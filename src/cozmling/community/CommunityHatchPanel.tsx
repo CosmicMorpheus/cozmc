@@ -203,7 +203,7 @@ function WalletHatchPanel({
             </button>}
             {!verified && (status.phase === 'open' || status.phase === 'claim') && (
               <>
-                <p>Connect and verify your Algorand wallet to contribute or claim an egg.</p>
+                <p>Connect and verify your Algorand wallet to {status.phase === 'open' ? 'light a lantern' : 'claim your egg'}.</p>
                 {walletAction && (
                   <div className="community-hatch__wallet">
                     <button className="btn community-hatch__cta" type="button" onClick={walletAction.onClick} disabled={walletAction.disabled}>
@@ -221,7 +221,7 @@ function WalletHatchPanel({
               </button>
             </>}
             {status.phase === 'claim' && verified && !status.eligible && <p>Wallets that contributed can now claim their eggs.</p>}
-            {status.phase === 'ended' && !receipt && <p>The egg claim window has closed.</p>}
+            {status.phase === 'ended' && <p className="community-hatch__thanks">Light the Grove has ended. {status.total === 1 ? 'One lantern was' : `${status.total.toLocaleString()} lanterns were`} lit. Thank you to everyone who lit one!{!receipt && ' The egg claim window has closed.'}</p>}
             {receipt && (canOpenEgg(receipt) ? (
               <button className="btn btn--phos" type="button" disabled={busy} onClick={() => onOpenEgg(receipt)}>Adopt my mystery egg</button>
             ) : <p>Your mystery egg has been added to your companions.</p>)}
@@ -258,9 +258,9 @@ function FirstLanterns({ places, wallets, mine, open, endsAt }: { places: number
       <h3>The first {places} lanterns</h3>
       <p>
         {left > 0
-          ? open ? <>The first {places} wallets to light a lantern by <time dateTime={endsAt}>{eventWhen(endsAt)}</time> are named here. {left === places ? 'No lanterns yet: be the first.' : `${left} of ${places} places left.`}</> : <>The lanterns have closed.</>
+          ? open ? <>The first {places} wallets to light a lantern by <time dateTime={endsAt}>{eventWhen(endsAt)}</time> are named here. {left === places ? 'No lanterns yet: be the first.' : `${left} of ${places} places left.`}</> : <>The lanterns have closed. Thank you to our first lanterns!</>
           : <>All {places} places are taken.</>}
-        {' '}Rewards for the first {places} will be announced in the COZMC Discord.
+        {' '}Rewards for {open ? `the first ${places}` : 'our first lanterns'} will be announced in the COZMC Discord.
       </p>
       {place > 0 && <p className="community-hatch__first-you"><strong>You lit lantern #{place}.</strong></p>}
       {wallets.length > 0 && (
