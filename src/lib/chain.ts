@@ -9,7 +9,7 @@ import {
 import { toWhole } from './format'
 import type { DailyPayout } from './dailyPrize'
 import { previewAsOf } from './previewDate'
-import { checkQuantumSignatures, feeParams, minFeeOf, txnFeeMicro } from './pq'
+import { checkQuantumSignatures, feeParams, fitQuantumFees, minFeeOf, simulateWithFees, txnFeeMicro } from './pq'
 
 /* ---------------- low-level REST ---------------- */
 async function getJSON<T = any>(url: string): Promise<T> {
@@ -259,6 +259,7 @@ export async function buildBurnGroup(algod: algosdk.Algodv2, sender: string, amo
   const note = enc.encode(NOTE_BURN + wish.trim())
   txns.push(algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: BONFIRE_ADDRESS, assetIndex: ASA_ID, amount: amountBase, note, suggestedParams: sp }))
   if (txns.length > 1) algosdk.assignGroupID(txns)
+  await fitQuantumFees(algod, txns, raw)
   const fees = txns.reduce((s, t) => s + Number(t.fee), 0) / 1e6
   return { txns, burnTxId: txns[txns.length - 1].txID(), needsOptIn: !bf.optedIn, extraAlgo, fees }
 }
@@ -280,15 +281,11 @@ export async function signerOf(addr: string): Promise<string | null> {
   return (a['auth-addr'] as string | undefined) ?? null
 }
 
-/** Dry-run a group. `signer` is the rekeyed wallet's real signer: without it the simulator rejects the group. */
-async function simulate(algod: algosdk.Algodv2, txns: algosdk.Transaction[], signer: string | null = null) {
-  const sgnr = signer ? algosdk.Address.fromString(signer) : undefined
-  const req = new algosdk.modelsv2.SimulateRequest({
-    txnGroups: [new algosdk.modelsv2.SimulateRequestTransactionGroup({ txns: txns.map(t => new algosdk.SignedTransaction({ txn: t, sgnr })) })],
-    allowEmptySignatures: true,
-  })
-  return (await algod.simulateTransactions(req).do()).txnGroups[0]
-}
+/** Dry-run a group. `signer` is the rekeyed wallet's real signer: without it the simulator rejects the group.
+    A quantum account is simulated with its Falcon envelope, and its fees are first raised to what the
+    network asks for, if that is more than the usual 0.003 ALGO (see pq.ts). */
+const simulate = (algod: algosdk.Algodv2, txns: algosdk.Transaction[], sp: algosdk.SuggestedParams, signer: string | null) =>
+  simulateWithFees(algod, txns, sp, signer)
 
 /**
  * Posting a score, as one atomic group the player signs once:
@@ -338,7 +335,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
   }
 
   // 1. quote: what does the fee buy right now?
-  const quote = await simulate(algod, group(0n, null), signer)
+  const quote = await simulate(algod, group(0n, null), raw, signer)
   if (quote.failureMessage) throw new Error(explainFailure(quote.failureMessage, needAlgo))
   const logs = quote.txnResults[optedIn ? 1 : 2]?.txnResult.logs ?? []
   const ret = logs.map(hex).reverse().find(h => h.startsWith(RETURN_PREFIX))
@@ -349,7 +346,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
 
   // 2. the real group, checked once more before the wallet sees it
   const txns = group(minOut, minOut)
-  const check = await simulate(algod, txns, signer)
+  const check = await simulate(algod, txns, raw, signer)
   if (check.failureMessage) throw new Error(explainFailure(check.failureMessage, needAlgo))
   const fees = txns.reduce((s, t) => s + Number(t.fee), 0) / 1e6
   return { txns, quoted: toWhole(out), burn: toWhole(minOut), fees, optIn: !optedIn, payTxId: txns[optedIn ? 0 : 1].txID() }
@@ -440,7 +437,7 @@ export async function fetchDrawBlock(deadlineMs: number): Promise<{ round: numbe
 /** Claim this week's free giveaway ticket: a 0-ALGO note to yourself (network fee only). */
 export async function buildTicketTxn(algod: algosdk.Algodv2, sender: string, week: number) {
   const sp = feeParams(await algod.getTransactionParams().do(), sender)
-  return algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_TICKET + JSON.stringify({ w: week })), suggestedParams: sp })
+  return (await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_TICKET + JSON.stringify({ w: week })), suggestedParams: sp })], sp))[0]
 }
 
 /* ---------------- daily prizes ---------------- */
@@ -464,10 +461,10 @@ export async function fetchDailyPayouts(): Promise<DailyPayout[]> {
 /** Pay one daily prize from the prize wallet. */
 export async function buildDailyPrizeTxn(algod: algosdk.Algodv2, sender: string, winner: string, note: { d: number; r: number; g: string }, amountWhole: number, assetId = ASA_ID) {
   const sp = feeParams(await algod.getTransactionParams().do(), sender)
-  return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
+  return (await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
     sender, receiver: winner, assetIndex: assetId, amount: BigInt(Math.round(amountWhole)) * 1_000_000n,
     note: enc.encode(NOTE_DAILY_PRIZE + JSON.stringify(note)), suggestedParams: sp,
-  })
+  })], sp))[0]
 }
 
 /* ---------------- Cozmling ---------------- */
@@ -506,20 +503,20 @@ export async function fetchPetNotes(): Promise<PetNote[]> {
 /** Save a Cozmling: a 0-ALGO note to yourself (network fee only). */
 export async function buildPetTxn(algod: algosdk.Algodv2, sender: string, data: object) {
   const sp = feeParams(await algod.getTransactionParams().do(), sender)
-  return algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_PET + JSON.stringify(data)), suggestedParams: sp })
+  return (await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_PET + JSON.stringify(data)), suggestedParams: sp })], sp))[0]
 }
 
 /** Opt in to COZMC (needed to receive a prize). */
 export async function buildOptInTxn(algod: algosdk.Algodv2, sender: string) {
   const sp = feeParams(await algod.getTransactionParams().do(), sender)
-  return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp })
+  return (await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp })], sp))[0]
 }
 
 /** Pay a week's prize from the giveaway wallet. */
 export async function buildPrizeTxn(algod: algosdk.Algodv2, sender: string, winner: string, week: number, amountWhole: number) {
   const sp = feeParams(await algod.getTransactionParams().do(), sender)
-  return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
+  return (await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
     sender, receiver: winner, assetIndex: ASA_ID, amount: BigInt(Math.round(amountWhole)) * 1_000_000n,
     note: enc.encode(NOTE_PRIZE + JSON.stringify({ w: week })), suggestedParams: sp,
-  })
+  })], sp))[0]
 }

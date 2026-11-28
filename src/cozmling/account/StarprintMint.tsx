@@ -8,7 +8,7 @@ import { useWallet } from '@txnlab/use-wallet-react'
 import type algosdkType from 'algosdk'
 import type { AdventurerCompanion } from '../types'
 import { AccountRequestError, deliverStarprint, mintStarprint, starprintMints, type StarprintFee, type StarprintMint } from './accountClient'
-import { checkQuantumSignatures, feeParams, feeText } from '../../lib/pq'
+import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../../lib/pq'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
@@ -108,11 +108,11 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
       await signAndSend(algosdk, algod, g.txns, () => remember(id, g.payTxId))
       return g.payTxId
     }
-    const txn = algosdk.makePaymentTxnWithSuggestedParamsFromObject({
-      sender: wallet, receiver: fee.receiver, amount: fee.amountMicro,
-      note: new TextEncoder().encode(fee.note), suggestedParams: feeParams(await algod.getTransactionParams().do(), wallet),
-    })
-    return signAndSend(algosdk, algod, [txn], txid => remember(id, txid))
+    const sp = feeParams(await algod.getTransactionParams().do(), wallet)
+    const txns = await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+      sender: wallet, receiver: fee.receiver, amount: fee.amountMicro, note: new TextEncoder().encode(fee.note), suggestedParams: sp,
+    })], sp)
+    return signAndSend(algosdk, algod, txns, txid => remember(id, txid))
   }
 
   /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
@@ -136,8 +136,8 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     try { await algod.accountAssetInformation(wallet, assetId).do(); optedIn = true } catch { /* not yet */ }
     if (!optedIn) {
       setStep('optin')
-      const txn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: assetId, amount: 0, suggestedParams: feeParams(await algod.getTransactionParams().do(), wallet) })
-      await signAndSend(algosdk, algod, [txn])
+      const sp = feeParams(await algod.getTransactionParams().do(), wallet)
+      await signAndSend(algosdk, algod, await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: assetId, amount: 0, suggestedParams: sp })], sp))
     }
     setStep('deliver')
     setMint(await deliverStarprint(wallet, id, new AbortController().signal))

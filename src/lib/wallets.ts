@@ -1,10 +1,10 @@
-import { NetworkConfigBuilder, NetworkId, WalletManager, getSignatureType, type State } from '@txnlab/use-wallet-react'
+import { NetworkConfigBuilder, NetworkId, WalletManager, decodeEmptySignature, getSignatureType, type State } from '@txnlab/use-wallet-react'
 import { pera } from '@perawallet/use-wallet-pera'
 import { defly } from '@txnlab/use-wallet-defly'
 import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'
 import { ALGOD } from '../config'
-import { setQuantum } from './pq'
+import { envelopeOf, setQuantum } from './pq'
 
 export const manager = new WalletManager({
   wallets: [pera(), defly(), lute({ siteName: 'COZMC' }), exodus()],
@@ -20,8 +20,12 @@ function noteAccountTypes(state: State) {
   for (const wallet of Object.values(state.wallets)) {
     for (const account of wallet?.accounts ?? []) {
       const type = getSignatureType(account.emptySignature)
-      if (type === 'pqsig') setQuantum(account.address, true)
-      else if (type === 'sig' || type === 'msig') setQuantum(account.address, false)
+      if (type === 'pqsig') {
+        // keep the Falcon key too, so fees can be checked against the network before signing
+        let fields: ReturnType<typeof decodeEmptySignature> | undefined
+        try { fields = decodeEmptySignature(account.emptySignature!) } catch { /* the type alone still sets the fee */ }
+        setQuantum(account.address, true, fields?.pqsig ? envelopeOf(fields.pqsig, fields.sgnr) : undefined)
+      } else if (type === 'sig' || type === 'msig') setQuantum(account.address, false)
     }
   }
 }
