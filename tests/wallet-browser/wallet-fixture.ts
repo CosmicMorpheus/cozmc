@@ -32,5 +32,7 @@ Object.assign(window, {
 })
 
 export const ScopeType = { AUTH: 1 }
+/** The real one reads the account's empty signature; these simulated accounts are all ed25519. */
+export const getSignDataScheme = (_emptySignature?: string) => undefined
 export const useWallet = () => ({ ...useSyncExternalStore(subscribe, () => snapshot), isReady: true, signData })
 export const useMe = () => ({ openConnect: () => { details.connections++ } })

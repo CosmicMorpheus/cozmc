@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ScopeType, useWallet } from '@txnlab/use-wallet-react'
+import { ScopeType, getSignDataScheme, useWallet } from '@txnlab/use-wallet-react'
 import { useMe } from '../../components/Wallet'
 import { verifyWalletChallenge, walletChallenge, walletLogout, walletSession } from './accountClient'
 
@@ -24,6 +24,10 @@ function base64(bytes: Uint8Array) {
 }
 
 export function useWalletVerification(address: string | null, signData?: SignData) {
+  // A post-quantum (Falcon) account signs ARC-60 with another scheme, which the server must put in the
+  // challenge. The wallet says which through the account's empty signature (Pera, Lute).
+  const { activeAccount } = useWallet()
+  const scheme = getSignDataScheme(activeAccount?.address === address ? activeAccount?.emptySignature : undefined) ?? 'ed25519'
   const [verified, setVerified] = useState(false)
   const [busy, setBusy] = useState(!!address)
   const [problem, setProblem] = useState('')
@@ -67,12 +71,14 @@ export function useWalletVerification(address: string | null, signData?: SignDat
     setBusy(true)
     setProblem('')
     try {
-      const challenge = await walletChallenge(address, task.signal)
+      const challenge = await walletChallenge(address, task.signal, scheme)
       task.signal.throwIfAborted()
       const response = await signData(challenge.data, { scope: ScopeType.AUTH, encoding: 'base64' })
       task.signal.throwIfAborted()
       const ok = await verifyWalletChallenge(address, challenge, {
         signature: base64(response.signature), authenticatorData: base64(response.authenticatorData),
+        // a Falcon address is a hash of its key, so the server needs the key itself to check the signature
+        ...(scheme === 'falcon-1024-det' ? { signer: base64(response.signer) } : {}),
       }, task.signal)
       task.signal.throwIfAborted()
       if (!ok) throw new Error('Wallet changed')

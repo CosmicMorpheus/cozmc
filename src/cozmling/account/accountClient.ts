@@ -43,15 +43,16 @@ export async function walletSession(address: string, signal: AbortSignal) {
   return result?.address === address
 }
 
-export async function walletChallenge(address: string, signal: AbortSignal) {
-  const result = object(await request(WALLET_ENDPOINT, signal, { action: 'challenge', address }))
+/** `scheme` is how the account signs: 'ed25519', or 'falcon-1024-det' for a post-quantum (Pera Quantum) account. */
+export async function walletChallenge(address: string, signal: AbortSignal, scheme: 'ed25519' | 'falcon-1024-det' = 'ed25519') {
+  const result = object(await request(WALLET_ENDPOINT, signal, { action: 'challenge', address, ...(scheme === 'ed25519' ? {} : { scheme }) }))
   if (typeof result?.data !== 'string' || typeof result.token !== 'string') throw new Error('The wallet verification request was incomplete.')
   return { data: result.data, token: result.token }
 }
 
 export async function verifyWalletChallenge(
   address: string, challenge: { data: string; token: string },
-  proof: { signature: string; authenticatorData: string }, signal: AbortSignal,
+  proof: { signature: string; authenticatorData: string; signer?: string }, signal: AbortSignal,
 ) {
   const result = object(await request(WALLET_ENDPOINT, signal, { action: 'verify', ...challenge, ...proof }))
   return result?.address === address

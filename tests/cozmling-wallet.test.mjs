@@ -185,3 +185,80 @@ test('foreign, altered, detached and stale proofs fail before a session is writt
   advance(5 * 60_000)
   assert.equal((await request(userRequest({ body: signProof(challenge, owner.key), cookie }))).status, 401)
 })
+
+/* Post-quantum accounts (Pera's Quantum Accounts): Falcon-1024 keys, signing ARC-60 with "falcon-1024-det". */
+const { generateKey, signCompressed } = await import('falcon-1024')
+const { default: algosdk } = await import('algosdk')
+
+function falconWallet() {
+  const { publicKey, privateKey } = generateKey()
+  const address = algosdk.addressFromPQKey(algosdk.FALCON_1024_SCHEME, publicKey).address.toString()
+  return { publicKey, privateKey, address }
+}
+
+function signFalconProof(challenge, falcon, domain = new URL(origin).host) {
+  const authenticatorData = digest(domain)
+  const message = Buffer.concat([digest(Buffer.from(challenge.data, 'base64')), digest(authenticatorData)])
+  return {
+    action: 'verify', ...challenge, authenticatorData: authenticatorData.toString('base64'),
+    signature: Buffer.from(signCompressed(falcon.privateKey, message)).toString('base64'),
+    signer: Buffer.from(falcon.publicKey).toString('base64'),
+  }
+}
+
+async function falconChallengeFor(request, address) {
+  const response = await request(userRequest({ body: { action: 'challenge', address, scheme: 'falcon-1024-det' } }))
+  assert.equal(response.status, 200)
+  return { challenge: await response.json(), cookie: cookieValue(response) }
+}
+
+test('a Falcon-1024 (quantum) account signs in with its own key', async () => {
+  const owner = falconWallet()
+  const { request } = fixture()
+  const { challenge, cookie } = await falconChallengeFor(request, owner.address)
+  const signedFields = JSON.parse(Buffer.from(challenge.data, 'base64').toString())
+  assert.equal(signedFields.type, 'falcon-1024-det', 'the SIWA type names the scheme, as Pera requires')
+  assert.equal(signedFields.account_address, owner.address)
+  const response = await request(userRequest({ body: signFalconProof(challenge, owner), cookie }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { address: owner.address })
+  const session = cookieValue(response)
+  assert.deepEqual(await (await request(userRequest({ address: owner.address, cookie: session }))).json(), { address: owner.address })
+})
+
+test('an old address rekeyed to a Falcon key signs in with that key, and its old ed25519 key no longer works', async () => {
+  const account = wallet()
+  const quantum = falconWallet()
+  const { request } = fixture(async (address) => {
+    assert.equal(address, account.address)
+    return quantum.address
+  })
+  const plain = await challengeFor(request, account.address)
+  assert.equal((await request(userRequest({ body: signProof(plain.challenge, account.key), cookie: plain.cookie }))).status, 401)
+  const { challenge, cookie } = await falconChallengeFor(request, account.address)
+  const response = await request(userRequest({ body: signFalconProof(challenge, quantum), cookie }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { address: account.address })
+})
+
+test('Falcon proofs with another key, a changed signature, no key or the wrong scheme fail', async () => {
+  const owner = falconWallet()
+  const stranger = falconWallet()
+  const { request } = fixture()
+  assert.equal((await request(userRequest({ body: { action: 'challenge', address: owner.address, scheme: 'rsa' } }))).status, 400)
+
+  const { challenge, cookie } = await falconChallengeFor(request, owner.address)
+  // a valid signature, but from a key that doesn't control this account
+  assert.equal((await request(userRequest({ body: signFalconProof(challenge, stranger), cookie }))).status, 401)
+  // the right key, but a signature by another key
+  assert.equal((await request(userRequest({ body: { ...signFalconProof(challenge, stranger), signer: Buffer.from(owner.publicKey).toString('base64') }, cookie }))).status, 401)
+  const good = signFalconProof(challenge, owner)
+  const altered = Buffer.from(good.signature, 'base64'); altered[altered.length - 1] ^= 1
+  assert.equal((await request(userRequest({ body: { ...good, signature: altered.toString('base64') }, cookie }))).status, 401)
+  const { signer: _, ...keyless } = good
+  assert.equal((await request(userRequest({ body: keyless, cookie }))).status, 401)
+  // an ed25519 challenge (SIWA type "ed25519") can't be answered with a Falcon signature
+  const plain = await challengeFor(request, owner.address)
+  assert.equal((await request(userRequest({ body: signFalconProof(plain.challenge, owner), cookie: plain.cookie }))).status, 401)
+  assert.equal((await request(userRequest({ body: good, cookie }))).status, 200)
+})

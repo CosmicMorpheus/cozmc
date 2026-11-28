@@ -9,6 +9,7 @@ import {
 import { toWhole } from './format'
 import type { DailyPayout } from './dailyPrize'
 import { previewAsOf } from './previewDate'
+import { checkQuantumSignatures, feeParams, minFeeOf, txnFeeMicro } from './pq'
 
 /* ---------------- low-level REST ---------------- */
 async function getJSON<T = any>(url: string): Promise<T> {
@@ -230,12 +231,9 @@ export async function fetchBonfireTotal(): Promise<number> {
 }
 
 /* ---------------- writes ---------------- */
-/** A flat fee covering this transaction plus `inner` inner transactions, at the network's current minimum fee,
-    so app calls keep working if Algorand ever raises the minimum (it's 0.001 ALGO today). */
-export const coverInner = (sp: algosdk.SuggestedParams, inner: number): algosdk.SuggestedParams => {
-  const min = BigInt(sp.minFee || 1000) > 1000n ? BigInt(sp.minFee) : 1000n
-  return { ...sp, fee: min * BigInt(inner + 1), flatFee: true }
-}
+/* Fees come from feeParams (pq.ts): a flat fee that covers any inner transactions an app call makes,
+   at the network's current minimum fee (0.001 ALGO today), plus the Falcon surcharge when the sender
+   is a quantum account. */
 const ARC54_OPT_IN = new algosdk.ABIMethod({ name: 'arc54_optIntoASA', args: [{ type: 'asset', name: 'asa' }], returns: { type: 'void' } })
 
 /**
@@ -244,7 +242,8 @@ const ARC54_OPT_IN = new algosdk.ABIMethod({ name: 'arc54_optIntoASA', args: [{ 
  * opt in (ARC-54), funding its minimum balance only if it can't cover it.
  */
 export async function buildBurnGroup(algod: algosdk.Algodv2, sender: string, amountBase: bigint, wish: string) {
-  const [sp, bf] = await Promise.all([algod.getTransactionParams().do(), bonfireState()])
+  const [raw, bf] = await Promise.all([algod.getTransactionParams().do(), bonfireState()])
+  const sp = feeParams(raw, sender)
   const txns: algosdk.Transaction[] = []
   let extraAlgo = 0
   if (!bf.optedIn) {
@@ -254,7 +253,7 @@ export async function buildBurnGroup(algod: algosdk.Algodv2, sender: string, amo
     }
     txns.push(algosdk.makeApplicationNoOpTxnFromObject({
       sender, appIndex: BONFIRE_APP_ID, appArgs: [ARC54_OPT_IN.getSelector(), new Uint8Array([0])], foreignAssets: [ASA_ID],
-      suggestedParams: coverInner(sp, 1), // covers the app's inner opt-in transaction
+      suggestedParams: feeParams(raw, sender, 1), // covers the app's inner opt-in transaction
     }))
   }
   const note = enc.encode(NOTE_BURN + wish.trim())
@@ -316,9 +315,10 @@ export async function buildStarprintFeeGroup(algod: algosdk.Algodv2, sender: str
 
 /** Pay `feeMicro` to the Pact Vault (carrying `note`), swap it for COZMC and burn every unit in the Bonfire. */
 async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeMicro: number, note: Uint8Array) {
-  const [sp, held, signer] = await Promise.all([algod.getTransactionParams().do(), fetchCozmcBalance(sender), signerOf(sender)])
+  const [raw, held, signer] = await Promise.all([algod.getTransactionParams().do(), fetchCozmcBalance(sender), signerOf(sender)])
+  const sp = feeParams(raw, sender)
   const optedIn = held != null
-  const needAlgo = feeMicro / 1e6 + 7 * Math.max(1000, Number(sp.minFee || 1000)) / 1e6 + (optedIn ? 0 : 0.1)   // fees: about 7 × the minimum fee
+  const needAlgo = feeMicro / 1e6 + (4 * txnFeeMicro(sender, raw) + 3 * Number(minFeeOf(raw))) / 1e6 + (optedIn ? 0 : 0.1)   // fees: up to 4 transactions plus 3 inner ones
   const group = (minOut: bigint, burn: bigint | null) => {
     const txns: algosdk.Transaction[] = []
     if (!optedIn) txns.push(algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp }))
@@ -327,7 +327,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
       sender, appIndex: PACT_POOL_APP, appArgs: [SWAP.getSelector(), algosdk.encodeUint64(minOut)],
       foreignAssets: [ASA_ID], foreignApps: [PACT_VAULT_APP],
       boxes: [{ appIndex: PACT_VAULT_APP, name: algosdk.encodeUint64(0) }, { appIndex: PACT_VAULT_APP, name: algosdk.encodeUint64(ASA_ID) }],
-      suggestedParams: coverInner(sp, 3),   // covers the pool's and the Vault's inner transactions
+      suggestedParams: feeParams(raw, sender, 3),   // covers the pool's and the Vault's inner transactions
     }))
     if (burn != null) txns.push(algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
       sender, receiver: BONFIRE_ADDRESS, assetIndex: ASA_ID, amount: burn, note: enc.encode(NOTE_BURN),
@@ -363,6 +363,7 @@ export async function signAndSend(algod: algosdk.Algodv2, sign: Signer, txns: al
   noPreviewWrites()
   const signed = (await sign(txns)).filter((x): x is Uint8Array => !!x)
   if (signed.length !== txns.length) throw new Error('The wallet did not sign every transaction.')
+  checkQuantumSignatures(signed)
   const { txid } = await algod.sendRawTransaction(signed).do()
   await algosdk.waitForConfirmation(algod, txid, 8)
   return txid
@@ -373,6 +374,7 @@ export async function signSendConfirm(algod: algosdk.Algodv2, sign: Signer, txns
   noPreviewWrites()
   const signed = (await sign(txns)).filter((x): x is Uint8Array => !!x)
   if (signed.length !== txns.length) throw new Error('The wallet did not sign every transaction.')
+  checkQuantumSignatures(signed)
   onSigned?.()
   const { txid } = await algod.sendRawTransaction(signed).do()
   const r = await algosdk.waitForConfirmation(algod, txid, 8)
@@ -437,7 +439,7 @@ export async function fetchDrawBlock(deadlineMs: number): Promise<{ round: numbe
 
 /** Claim this week's free giveaway ticket: a 0-ALGO note to yourself (network fee only). */
 export async function buildTicketTxn(algod: algosdk.Algodv2, sender: string, week: number) {
-  const sp = await algod.getTransactionParams().do()
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
   return algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_TICKET + JSON.stringify({ w: week })), suggestedParams: sp })
 }
 
@@ -461,7 +463,7 @@ export async function fetchDailyPayouts(): Promise<DailyPayout[]> {
 
 /** Pay one daily prize from the prize wallet. */
 export async function buildDailyPrizeTxn(algod: algosdk.Algodv2, sender: string, winner: string, note: { d: number; r: number; g: string }, amountWhole: number, assetId = ASA_ID) {
-  const sp = await algod.getTransactionParams().do()
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
   return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
     sender, receiver: winner, assetIndex: assetId, amount: BigInt(Math.round(amountWhole)) * 1_000_000n,
     note: enc.encode(NOTE_DAILY_PRIZE + JSON.stringify(note)), suggestedParams: sp,
@@ -503,19 +505,19 @@ export async function fetchPetNotes(): Promise<PetNote[]> {
 
 /** Save a Cozmling: a 0-ALGO note to yourself (network fee only). */
 export async function buildPetTxn(algod: algosdk.Algodv2, sender: string, data: object) {
-  const sp = await algod.getTransactionParams().do()
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
   return algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_PET + JSON.stringify(data)), suggestedParams: sp })
 }
 
 /** Opt in to COZMC (needed to receive a prize). */
 export async function buildOptInTxn(algod: algosdk.Algodv2, sender: string) {
-  const sp = await algod.getTransactionParams().do()
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
   return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp })
 }
 
 /** Pay a week's prize from the giveaway wallet. */
 export async function buildPrizeTxn(algod: algosdk.Algodv2, sender: string, winner: string, week: number, amountWhole: number) {
-  const sp = await algod.getTransactionParams().do()
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
   return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
     sender, receiver: winner, assetIndex: ASA_ID, amount: BigInt(Math.round(amountWhole)) * 1_000_000n,
     note: enc.encode(NOTE_PRIZE + JSON.stringify({ w: week })), suggestedParams: sp,

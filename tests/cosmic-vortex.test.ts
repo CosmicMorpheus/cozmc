@@ -76,9 +76,10 @@ test('the palette is crimson, gold and midnight, as in the references', () => {
 
 test('no new library was added for it', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  // The wallet account preview's server functions (netlify/) use these three. The site itself gained none.
-  const serverOnly = ['@netlify/database', '@noble/curves', 'pg']
-  assert.deepEqual(Object.keys(pkg.dependencies).filter(name => !serverOnly.includes(name)).sort(), ['@galaxypay/use-wallet-lute', '@phosphor-icons/react', '@txnlab/use-wallet-defly', '@txnlab/use-wallet-exodus', '@txnlab/use-wallet-pera', '@txnlab/use-wallet-react', 'algosdk', 'astronomy-engine', 'react', 'react-dom'])
+  // The wallet account preview's server functions (netlify/) use these. The site itself gained none.
+  // (falcon-1024 verifies post-quantum sign-ins; Pera's own adapter replaced @txnlab/use-wallet-pera.)
+  const serverOnly = ['@netlify/database', '@noble/curves', 'falcon-1024', 'pg']
+  assert.deepEqual(Object.keys(pkg.dependencies).filter(name => !serverOnly.includes(name)).sort(), ['@galaxypay/use-wallet-lute', '@perawallet/use-wallet-pera', '@phosphor-icons/react', '@txnlab/use-wallet-defly', '@txnlab/use-wallet-exodus', '@txnlab/use-wallet-react', 'algosdk', 'astronomy-engine', 'react', 'react-dom'])
   const imports = (dir: URL): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
     ? imports(new URL(`${entry.name}/`, dir)) : /\.(ts|tsx)$/.test(entry.name) ? [readFileSync(new URL(entry.name, dir), 'utf8')] : [])
   for (const source of imports(new URL('../src/', import.meta.url))) {

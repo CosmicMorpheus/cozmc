@@ -8,6 +8,7 @@ import { useWallet } from '@txnlab/use-wallet-react'
 import type algosdkType from 'algosdk'
 import type { AdventurerCompanion } from '../types'
 import { AccountRequestError, deliverStarprint, mintStarprint, starprintMints, type StarprintFee, type StarprintMint } from './accountClient'
+import { checkQuantumSignatures, feeParams, feeText } from '../../lib/pq'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
@@ -88,6 +89,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     setStep('sign')
     const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
+    checkQuantumSignatures(signed)
     setStep('send')
     await algod.sendRawTransaction(signed).do()
     const first = txns[0].txID()
@@ -108,7 +110,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     }
     const txn = algosdk.makePaymentTxnWithSuggestedParamsFromObject({
       sender: wallet, receiver: fee.receiver, amount: fee.amountMicro,
-      note: new TextEncoder().encode(fee.note), suggestedParams: await algod.getTransactionParams().do(),
+      note: new TextEncoder().encode(fee.note), suggestedParams: feeParams(await algod.getTransactionParams().do(), wallet),
     })
     return signAndSend(algosdk, algod, [txn], txid => remember(id, txid))
   }
@@ -134,7 +136,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     try { await algod.accountAssetInformation(wallet, assetId).do(); optedIn = true } catch { /* not yet */ }
     if (!optedIn) {
       setStep('optin')
-      const txn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: assetId, amount: 0, suggestedParams: await algod.getTransactionParams().do() })
+      const txn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: assetId, amount: 0, suggestedParams: feeParams(await algod.getTransactionParams().do(), wallet) })
       await signAndSend(algosdk, algod, [txn])
     }
     setStep('deliver')
@@ -177,7 +179,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
           </p>
           {!delivered && mint.delivery?.status !== 'sending' && (
             <>
-              <p className="sl-fine">Your wallet will ask you to accept the asset first. That holds back 0.1 {T}ALGO of your balance while you keep it, plus a 0.001 network fee.</p>
+              <p className="sl-fine">Your wallet will ask you to accept the asset first. That holds back 0.1 {T}ALGO of your balance while you keep it, plus a {feeText(wallet)} network fee.</p>
               <p><button type="button" className="btn btn--phos" disabled={busy} onClick={() => void run(() => receive(mint.assetId!))}>{step ? labels[step as keyof typeof labels] : 'Receive in my wallet'}</button></p>
             </>
           )}
@@ -193,8 +195,8 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
             ? <p className="sl-fine">A rehearsal for the MainNet launch: mint {companion.name} as a one-of-one Algorand <strong>TestNet</strong> asset. TestNet assets have no value.</p>
             : <p className="sl-fine">Mint {companion.name} as a one-of-one Algorand asset that you hold in your wallet.</p>}
           {net === 'testnet'
-            ? <p className="sl-fine">Mint fee: <strong>{fee} TestNet ALGO</strong> plus a 0.001 network fee, the same {fee} as on MainNet. Set your wallet to TestNet first; TestNet ALGO is free from the <a className="link" href={TESTNET_FAUCET} target="_blank" rel="noreferrer">TestNet faucet</a>.</p>
-            : <p className="sl-fine">Mint fee: <strong>{fee} ALGO</strong>, which buys COZMC and burns it, plus about 0.006 ALGO in network fees.</p>}
+            ? <p className="sl-fine">Mint fee: <strong>{fee} TestNet ALGO</strong> plus a {feeText(wallet)} network fee, the same {fee} as on MainNet. Set your wallet to TestNet first; TestNet ALGO is free from the <a className="link" href={TESTNET_FAUCET} target="_blank" rel="noreferrer">TestNet faucet</a>.</p>
+            : <p className="sl-fine">Mint fee: <strong>{fee} ALGO</strong>, which buys COZMC and burns it, plus about {feeText(wallet, 3, 3)} ALGO in network fees.</p>}
           <p className="sl-fine">Public on the asset: a serial number and its Star Chart’s Sun sign, element and archetype. Never its birthplace, birthday, story or anything else about you.</p>
           {mint === null && (
             <div className="sl-share__opts">

@@ -82,7 +82,13 @@ Visitors who already have the site open pick up a new deploy on their next visit
 
 ## How the on-chain parts work
 
-**Wallets.** Wallet connection uses [TxnLab use-wallet v5](https://github.com/TxnLab/use-wallet) with Pera, Defly, Lute and Exodus. Change the list in `src/lib/wallets.ts`. Rekeyed accounts work: before anything is signed, the site looks up the account's real signer so its checks match what the wallet will do.
+**Wallets.** Wallet connection uses [TxnLab use-wallet v5](https://github.com/TxnLab/use-wallet) with Pera (through Pera's own adapter, `@perawallet/use-wallet-pera`), Defly, Lute and Exodus. Change the list in `src/lib/wallets.ts`. Rekeyed accounts work: before anything is signed, the site looks up the account's real signer so its checks match what the wallet will do.
+
+**Quantum accounts (post-quantum, Falcon-1024).** Pera's Quantum Accounts sign with Falcon-1024 instead of ed25519. That can be a new account, or an existing address rekeyed to a Falcon key, which keeps the same address. They work everywhere on the site:
+- **Fees.** Since consensus v42 the network charges a Falcon-signed transaction 3 minimum fees (0.003 ALGO, against 0.001), and it rejects one that pays less. `src/lib/pq.ts` adds the surcharge to every transaction a quantum account signs, and the fees shown on the page follow it.
+- **Knowing which accounts are quantum.** On connect, Pera tells use-wallet each account's "empty signature", and its shape says whether the account is ed25519 or Falcon (`src/lib/wallets.ts`). Older Pera versions and Pera Web don't say. For those, the site checks what came back signed: if it's a Falcon signature with too small a fee, nothing is sent, the account is remembered in the browser, and the player taps again to sign with the right fee.
+- **Cozmling sign-in.** The message is signed with the `falcon-1024-det` scheme. The server checks that the Falcon key hashes to the account's signing address (its own, or the key it was rekeyed to), then verifies the signature with `falcon-1024`, which wraps the same C code go-algorand uses (`netlify/cozmling/wallet.mjs`).
+- **Tests.** `tests/pq.test.ts` checks the fees and the sign-then-retry path with real Falcon signatures. `tests/cozmling-wallet.test.mjs` checks Falcon sign-in, including rekeyed accounts and forged proofs.
 
 **Pact.fi.** The Pact panels (About, Home) and the footer button link to the ALGO/COZMC pool's Add Liquidity page and to each COZMC farm. Farm APRs and TVL come live from Pact's public API (`pact.fi/api/v1/factory-farms`). They're shown as APR, which is what Pact shows for these farms, because rewards are paid in POW and don't compound by themselves.
 

@@ -1,15 +1,32 @@
-import { NetworkConfigBuilder, NetworkId, WalletManager } from '@txnlab/use-wallet-react'
-import { pera } from '@txnlab/use-wallet-pera'
+import { NetworkConfigBuilder, NetworkId, WalletManager, getSignatureType, type State } from '@txnlab/use-wallet-react'
+import { pera } from '@perawallet/use-wallet-pera'
 import { defly } from '@txnlab/use-wallet-defly'
 import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'
 import { ALGOD } from '../config'
+import { setQuantum } from './pq'
 
 export const manager = new WalletManager({
   wallets: [pera(), defly(), lute({ siteName: 'COZMC' }), exodus()],
   networks: new NetworkConfigBuilder().mainnet({ algod: { baseServer: ALGOD, port: '', token: '' } }).build(),
   defaultNetwork: NetworkId.MAINNET,
 })
+
+/* Pera's adapter (maintained by Pera; it replaced TxnLab's @txnlab/use-wallet-pera and keeps the
+   wallet id "pera", so saved sessions carry over) asks Pera for each account's empty signature right
+   after connecting. Its shape says whether the account signs with ed25519 or, for Pera's Quantum
+   Accounts, Falcon-1024. Quantum accounts pay a higher network fee (see pq.ts), so note which is which. */
+function noteAccountTypes(state: State) {
+  for (const wallet of Object.values(state.wallets)) {
+    for (const account of wallet?.accounts ?? []) {
+      const type = getSignatureType(account.emptySignature)
+      if (type === 'pqsig') setQuantum(account.address, true)
+      else if (type === 'sig' || type === 'msig') setQuantum(account.address, false)
+    }
+  }
+}
+manager.subscribe(noteAccountTypes)
+noteAccountTypes(manager.store.state)
 
 /* Pera's first connect is slow: after the click it downloads its SDK, then fetches its bridge
    config (uncached, 1–2 s from Pera's server), and only then shows the QR. Both start here as

@@ -22,7 +22,7 @@ const fixtures = await build({
   format: 'esm',
   target: 'es2022',
   jsx: 'automatic',
-  loader: { '.webp': 'file' },
+  loader: { '.webp': 'file', '.jpg': 'file', '.webm': 'file', '.mp4': 'file' },
   define: {
     'import.meta.env.DEV': 'true',
     'import.meta.env.VITE_COZMLING_V2': '"1"',
