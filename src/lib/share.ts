@@ -81,11 +81,6 @@ function frame(ctx: CanvasRenderingContext2D, mark: HTMLImageElement, label: str
   ctx.textAlign = 'left'
 }
 
-function scanlines(ctx: CanvasRenderingContext2D, x = 0, y = 0, w = W, h = H, a = 0.2) {
-  ctx.fillStyle = `rgba(0,0,0,${a})`
-  for (let yy = y; yy < y + h; yy += 3) ctx.fillRect(x, yy, w, 1)
-}
-
 function pixelArt(ctx: CanvasRenderingContext2D, rows: string[], pal: Record<string, string>, x: number, y: number, scale: number) {
   rows.forEach((row, ry) => [...row].forEach((ch, rx) => { if (pal[ch]) { ctx.fillStyle = pal[ch]; ctx.fillRect(x + rx * scale, y + ry * scale, scale, scale) } }))
 }
@@ -118,7 +113,6 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     const bx = 760, by = 160, bw = 384, bh = 288
     bezel(ctx, bx, by, bw, bh)
     if (card.shot) { ctx.imageSmoothingEnabled = false; ctx.drawImage(card.shot, bx, by, bw, bh); ctx.imageSmoothingEnabled = true }
-    scanlines(ctx, bx, by, bw, bh, 0.28)
     ctx.textAlign = 'center'
     text(ctx, 'INSERT COIN? NAH, IT’S FREE', bx + bw / 2, by + bh + 52, `700 16px ${PIXEL}`, C.dim, 0, '2px')
     ctx.textAlign = 'left'
@@ -171,7 +165,6 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     const ay = y + q.lines.length * q.px * 1.36 + 44
     text(ctx, `— ${card.a.toUpperCase()}`, px0 + 48, ay, `700 26px ${PIXEL}`, C.phos, 10, '2px')
     if (card.src) text(ctx, card.src, px0 + 48, ay + 34, `400 20px ${MONO}`, C.phosDim)
-    scanlines(ctx, px0, py0, pw, ph, 0.25)
   }
 
   if (card.kind === 'player') {
@@ -209,7 +202,6 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     if (!n) text(ctx, 'NO BADGES YET', cw / 2, 400, `400 14px ${PIXEL}`, C.dim, 0, '2px')
     text(ctx, `${card.badges}/${card.total} BADGES`, cw / 2, 434, `700 14px ${PIXEL}`, C.mist, 0, '2px')
     ctx.textAlign = 'left'
-    scanlines(ctx, 0, 0, cw, ch, 0.15)
     ctx.restore()
 
     // the right side: what it says
@@ -254,7 +246,6 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     if (details) text(ctx, details, 58, 402, `500 26px ${MONO}`, C.mist)
   }
 
-  scanlines(ctx, 0, 0, W, H, 0.12)
   return new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error('Could not render the image'))), 'image/png'))
 }
 

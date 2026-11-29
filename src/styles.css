@@ -27,8 +27,6 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0 }
 html { -webkit-text-size-adjust: 100%; overflow-x: clip; scroll-padding-top: 90px }
 body { background: var(--bg); color: var(--text); font: 400 16.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; min-height: 100vh }
-/* CRT scanlines over the whole page, very faint */
-body::after { content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(0,0,0,.13) 0 1px, transparent 1px 3px); mix-blend-mode: multiply }
 img, video, svg, canvas { display: block; max-width: 100% }
 a { color: inherit }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer }
@@ -270,7 +268,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .crt { position: relative; background: #000; border-radius: 14px; overflow: hidden;
   box-shadow: inset 0 0 70px rgba(141,255,106,.07), 0 0 0 2px #1c1c1c, 0 0 0 9px #0a0a0a, 0 0 0 10px #262626 }
 .crt::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background: repeating-linear-gradient(180deg, rgba(0,0,0,.4) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(0,0,0,.65) 100%) }
+  background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(0,0,0,.65) 100%) }
 .crt canvas { width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges }
 
 /* ---------- arcade floor ---------- */
@@ -568,7 +566,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mp__screen { position: relative; flex: none; width: 168px; height: 44px; padding: 5px 10px; display: grid; align-content: center; gap: 3px; overflow: hidden; border-radius: 13px;
   background: radial-gradient(140% 160% at 30% 15%, #11200c, #020402 72%);
   box-shadow: inset 0 3px 7px rgba(0, 0, 0, .95), inset 0 0 0 2px #133a0b, 0 1px 0 rgba(255, 255, 255, .55) }
-.mp__screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px), linear-gradient(115deg, rgba(255, 255, 255, .09), transparent 42%) }
+.mp__screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(115deg, rgba(255, 255, 255, .09), transparent 42%) }
 .mp__status { display: flex; align-items: center; gap: 6px; min-width: 0; font: 700 9px/1 var(--pixel); text-transform: uppercase; letter-spacing: .06em; color: #6fc457 }
 .mp__state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mp__no { flex: none; color: #4c8f3b }
