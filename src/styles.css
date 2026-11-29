@@ -41,8 +41,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* focus placed on the page by the skip link or after navigation: no ring on a heading that isn't a control */
 .main:focus, .main h1[tabindex="-1"]:focus { outline: none }
 .cosmic-background { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none }
-.cosmic-background--stars { opacity: .89 }
-.cosmic-background--galaxies { opacity: .87 }
 .muted { color: var(--dim) }
 .small { font-size: 14px }
 .fire { color: var(--ember) }
@@ -1526,8 +1524,6 @@ p, li, dd, figcaption { text-wrap: pretty }
   .acct__addr--short { display: inline }
 }
 @media (max-width: 760px) {
-  .cosmic-background--stars { opacity: .72 }
-  .cosmic-background--galaxies { opacity: .67 }
   /* a row of sub-tabs that scrolls says so: the last one fades at the edge, and scrolls fully clear of the fade */
   .subnav__links { padding-right: 32px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent) }
 }
