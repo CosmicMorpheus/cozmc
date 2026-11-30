@@ -57,7 +57,7 @@ function hatchRefusal(error: unknown, name: string) {
   if (payload?.error === 'egg_not_ready' && Number.isFinite(payload.readyAt)) {
     const mins = Math.max(1, Math.ceil((payload.readyAt! - Date.now()) / 60_000))
     const at = new Date(payload.readyAt!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    const preview = payload.preview ? ` (on this preview, an egg waits ${payload.minutes} minutes before it can hatch)` : ''
+    const preview = payload.preview ? ` (on this preview, an egg waits ${payload.minutes} minute${payload.minutes === 1 ? '' : 's'} before it can hatch)` : ''
     return `Not yet: ${name}’s egg is still settling in. It can hatch at ${at}, in about ${mins} minute${mins === 1 ? '' : 's'}${preview}.`
   }
   if (payload?.error === 'hatch_unconfigured') return `${name}’s egg can’t hatch just yet. Hatching opens soon.`

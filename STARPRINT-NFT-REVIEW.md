@@ -163,7 +163,7 @@ game and mint route answers "disabled".
 | `COZMC_STARPRINT_LOW_BALANCE_ALGO` | `2` | The level for the low-balance alert. |
 | `COZMC_ALERT_WEBHOOK_URL` | optional (secret) | A private Discord channel webhook for the hourly low-balance alert. |
 | `COZMC_STARPRINTS_PER_WALLET` | leave unset (10) | Starprints per wallet. |
-| `COZMC_EGG_MINIMUM_MINUTES` | your choice, for example `1440` (a day) | **Required to hatch in production.** How long a new egg waits before it can hatch, by the server's clock. Until it's set, eggs can be adopted but not hatched. Previews use 10 minutes and say so. |
+| `COZMC_EGG_MINIMUM_MINUTES` | your choice, for example `1440` (a day) | **Required to hatch in production.** How long a new egg waits before it can hatch, by the server's clock. Until it's set, eggs can be adopted but not hatched. Previews use 1 minute and say so. cozmc.us is set to 1 (Mark, Nov 30, 2026). |
 | Build flags | `VITE_COZMLING_V2=1`, `VITE_COZMLING_WALLET_ACCOUNT=1`, `VITE_COZMC_STARPRINT_MINT=1` | The player-facing parts. Never set `VITE_COZMLING_DEV` on the live site. |
 
 To make the session secret:

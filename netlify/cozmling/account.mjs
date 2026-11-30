@@ -17,9 +17,9 @@ const publicCompanion = (row) => ({
   ...(row.hatch_eligible_at && row.snapshot?.record?.hatch?.status === 'egg' ? { hatchReadyAt: new Date(row.hatch_eligible_at).getTime() } : {}),
 })
 
-/** How long an egg waits before it may hatch. Previews: COZMC_EGG_MINIMUM_MINUTES, or 10 minutes, labelled as a
+/** How long an egg waits before it may hatch. Previews: COZMC_EGG_MINIMUM_MINUTES, or 1 minute (Mark, Nov 30, 2026), labelled as a
     preview setting. Production: only what Mark sets in COZMC_EGG_MINIMUM_MINUTES (null until then: no hatching). */
-export const PREVIEW_EGG_MINIMUM_MINUTES = 10
+export const PREVIEW_EGG_MINIMUM_MINUTES = 1
 export function eggMinimumFrom(env, production) {
   const raw = env?.COZMC_EGG_MINIMUM_MINUTES
   const n = Number(raw)
