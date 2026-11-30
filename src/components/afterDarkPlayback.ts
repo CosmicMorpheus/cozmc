@@ -1,6 +1,9 @@
-/* The site background, "After Dark": a looping galaxy video (desktop 1600x900, phone 720x1280) over its still
-   poster. Plays only while visible, never with reduced motion or save-data, and pauses with the Pause background
+/* The site background, "After Dark": a looping galaxy video over its still poster. Mark's 4K masters (Nov 30,
+   2026) as 3840x2160 for big high-resolution screens, 1920x1080 for others and 1080x1920 for phones. Plays only while visible, never with reduced motion or save-data, and pauses with the Pause background
    button and while a game is played. Mark's review package, Nov 29, 2026. */
+/** Device pixels across from which the 4K clip (3840x2160) is used instead of the 1080p one. */
+export const BIG_SCREEN_PIXELS = 2560
+
 export function mountAfterDark(host: HTMLElement, video: HTMLVideoElement, assetRoot: string, initiallyPaused = false) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const portrait = matchMedia('(orientation: portrait)')
@@ -18,9 +21,12 @@ export function mountAfterDark(host: HTMLElement, video: HTMLVideoElement, asset
   const canPlay = () => !dead && visible && inView && !paused && !reduced.matches && !saveData() && !document.hidden
   const update = () => {
     const token = ++generation
-    const device = portrait.matches ? 'mobile' : 'desktop'
-    const formats = video.canPlayType('video/mp4') ? ['mp4', 'webm'] : ['webm']
-    const url = formats.map(ext => root + '/' + device + '.' + ext).find(path => !failed.has(path))
+    const mp4 = !!video.canPlayType('video/mp4')
+    // a big, high-resolution landscape screen gets the 4K clip first; the 1080p one, then WebM, if that can't play
+    const big = Math.max(screen.width, innerWidth) * (devicePixelRatio || 1) >= BIG_SCREEN_PIXELS
+    const candidates = portrait.matches ? [...(mp4 ? ['mobile.mp4'] : []), 'mobile.webm']
+      : [...(mp4 && big ? ['desktop-2160.mp4'] : []), ...(mp4 ? ['desktop.mp4'] : []), 'desktop.webm']
+    const url = candidates.map(name => root + '/' + name).find(path => !failed.has(path))
     if (video.getAttribute('src') !== url || reduced.matches) still()
     if (!canPlay() || !url) { video.pause(); return }
     if (video.getAttribute('src') !== url) video.src = url
