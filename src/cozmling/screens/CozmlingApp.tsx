@@ -204,7 +204,7 @@ function CozmlingView({ sub = null, extra = null, account: given }: Route & { ac
 
   if (sub === 'sky') return (
     <Suspense fallback={<p className="state state--load" role="status">Opening the observatory…</p>}>
-      <Observatory key={selected.companionId} companion={selected} mode={extra === 'today' ? 'today' : 'birth'} />
+      <Observatory key={selected.companionId} companion={selected} mode={extra === 'today' ? 'today' : 'birth'} readingWallet={isOwned && account?.address ? account.address : null} />
     </Suspense>
   )
 

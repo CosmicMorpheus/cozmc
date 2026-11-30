@@ -141,7 +141,7 @@ ALTER TABLE starprint_mints ADD CONSTRAINT starprint_mints_network_check CHECK (
 /** Which tables the database has. Production stops with database_not_migrated until scripts/db-migrate.mjs has
     applied at least this version. Raise it whenever the SQL above changes, and keep changes additive, so the
     previous code still runs on the new tables (that is what makes a site rollback safe). */
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 const VERSION_SCHEMA = `
 -- hatching decided by the server: when each egg may hatch, and when it did (both by the server's clock, set once)
 ALTER TABLE cozmling_account_companions ADD COLUMN IF NOT EXISTS hatch_eligible_at timestamptz;
@@ -149,6 +149,23 @@ ALTER TABLE cozmling_account_companions ADD COLUMN IF NOT EXISTS hatched_at time
 
 -- Light the Grove: when each lantern was lit, so the first wallets to light one can be named (version 7)
 ALTER TABLE cozmling_hatch_contributions ADD COLUMN IF NOT EXISTS lit_at timestamptz NOT NULL DEFAULT now();
+
+-- star readings written for a wallet's Cozmlings, kept so each is written once (version 8)
+CREATE TABLE IF NOT EXISTS cozmc_star_readings (
+  companion_id text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('birth', 'daily')),
+  day text NOT NULL,
+  wallet_address text NOT NULL CHECK (wallet_address ~ '^[A-Z2-7]{58}$'),
+  title text NOT NULL,
+  paragraphs jsonb NOT NULL,
+  model text NOT NULL,
+  input_tokens integer NOT NULL DEFAULT 0,
+  output_tokens integer NOT NULL DEFAULT 0,
+  cost_usd numeric(12, 6) NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (companion_id, kind, day)
+);
+CREATE INDEX IF NOT EXISTS cozmc_star_readings_month ON cozmc_star_readings (created_at);
 
 -- switches that take effect at once, without a redeploy (scripts/starprint-pause.mjs sets them)
 CREATE TABLE IF NOT EXISTS cozmc_runtime_flags (
