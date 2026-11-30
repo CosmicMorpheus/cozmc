@@ -185,3 +185,74 @@ test('foreign, altered, detached and stale proofs fail before a session is writt
   advance(5 * 60_000)
   assert.equal((await request(userRequest({ body: signProof(challenge, owner.key), cookie }))).status, 401)
 })
+
+test('a quantum (Falcon-1024) account signs in with its Falcon key, and only that key', async () => {
+  const { generateKey, signCompressed } = await import('falcon-1024')
+  const { addressFromPQKey, FALCON_1024_SCHEME } = await import('algosdk')
+  const falconWallet = () => {
+    const { publicKey, privateKey } = generateKey()
+    return { publicKey, privateKey, address: addressFromPQKey(FALCON_1024_SCHEME, publicKey).address.toString() }
+  }
+  const falconProof = (challenge, key, signer = key.publicKey) => {
+    const authenticatorData = digest(new URL(origin).host)
+    const message = Buffer.concat([digest(Buffer.from(challenge.data, 'base64')), digest(authenticatorData)])
+    return {
+      action: 'verify', ...challenge, authenticatorData: authenticatorData.toString('base64'), scheme: 'falcon-1024-det',
+      signer: Buffer.from(signer).toString('base64'), signature: Buffer.from(signCompressed(key.privateKey, message)).toString('base64'),
+    }
+  }
+  const owner = falconWallet()
+  const intruder = falconWallet()
+  const { request } = fixture()
+  const challengeFalcon = async (address) => {
+    const response = await request(userRequest({ body: { action: 'challenge', address, scheme: 'falcon-1024-det' } }))
+    assert.equal(response.status, 200)
+    return { challenge: await response.json(), cookie: cookieValue(response) }
+  }
+
+  // the SIWA payload names the Falcon scheme, as the wallet requires
+  let { challenge, cookie } = await challengeFalcon(owner.address)
+  assert.equal(JSON.parse(Buffer.from(challenge.data, 'base64').toString()).type, 'falcon-1024-det')
+
+  // another Falcon key, even with a valid signature of its own, is refused
+  let response = await request(userRequest({ body: falconProof(challenge, intruder), cookie }))
+  assert.equal(response.status, 401)
+  // a signature by one key presented with the owner's key is refused
+  response = await request(userRequest({ body: falconProof(challenge, intruder, owner.publicKey), cookie }))
+  assert.equal(response.status, 401)
+  // an ed25519-shaped proof for a Falcon challenge is refused
+  response = await request(userRequest({ body: { ...falconProof(challenge, owner), scheme: undefined }, cookie }))
+  assert.equal(response.status, 401)
+
+  response = await request(userRequest({ body: falconProof(challenge, owner), cookie }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { address: owner.address })
+
+  // a Falcon proof for an ed25519 challenge is refused
+  ;({ challenge, cookie } = await challengeFor(request, owner.address))
+  response = await request(userRequest({ body: falconProof(challenge, owner), cookie }))
+  assert.equal(response.status, 401)
+
+  // unknown schemes are refused up front
+  response = await request(userRequest({ body: { action: 'challenge', address: owner.address, scheme: 'falcon-512' } }))
+  assert.equal(response.status, 400)
+})
+
+test('a rekeyed account signs in with the Falcon key of its auth address', async () => {
+  const { generateKey, signCompressed } = await import('falcon-1024')
+  const { addressFromPQKey, FALCON_1024_SCHEME } = await import('algosdk')
+  const { publicKey, privateKey } = generateKey()
+  const authAddress = addressFromPQKey(FALCON_1024_SCHEME, publicKey).address.toString()
+  const account = wallet().address
+  const { request } = fixture(async (address) => (address === account ? authAddress : address))
+  const begin = await request(userRequest({ body: { action: 'challenge', address: account, scheme: 'falcon-1024-det' } }))
+  const challenge = await begin.json()
+  const authenticatorData = digest(new URL(origin).host)
+  const message = Buffer.concat([digest(Buffer.from(challenge.data, 'base64')), digest(authenticatorData)])
+  const response = await request(userRequest({ cookie: cookieValue(begin), body: {
+    action: 'verify', ...challenge, authenticatorData: authenticatorData.toString('base64'), scheme: 'falcon-1024-det',
+    signer: Buffer.from(publicKey).toString('base64'), signature: Buffer.from(signCompressed(privateKey, message)).toString('base64'),
+  } }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { address: account })
+})

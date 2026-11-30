@@ -1,5 +1,5 @@
 import { NetworkConfigBuilder, NetworkId, WalletManager } from '@txnlab/use-wallet-react'
-import { pera } from '@txnlab/use-wallet-pera'
+import { pera } from '@perawallet/use-wallet-pera'   // Pera's own adapter: knows its quantum (Falcon) accounts
 import { defly } from '@txnlab/use-wallet-defly'
 import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'

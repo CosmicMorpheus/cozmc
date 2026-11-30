@@ -8,6 +8,17 @@ async function strictVerify(signature, bytes, publicKey) {
   return ed25519.verify(signature, bytes, publicKey, { zip215: false })
 }
 
+/** A Falcon-1024 signature counts only if its key hashes to `authorized`, the address that controls the account. */
+async function strictVerifyFalcon(signature, bytes, falconKey, authorized) {
+  const [{ addressFromPQKey, FALCON_1024_SCHEME }, { verifyCompressed }] = await Promise.all([import('algosdk'), import('falcon-1024')])
+  try {
+    if (addressFromPQKey(FALCON_1024_SCHEME, falconKey).address.toString() !== authorized) return false
+    return verifyCompressed(falconKey, signature, bytes)
+  } catch {
+    return false   // a malformed key or signature
+  }
+}
+
 async function resolveAuthorizedSigner(address, config) {
   const endpoint = new URL(`/v2/accounts/${address}`, config.algodUrl)
   endpoint.searchParams.set('exclude', 'all')
@@ -103,7 +114,7 @@ async function readAction(request) {
     throw new WalletError('invalid_request', 400)
   }
   const body = await request.text()
-  if (body.length > 4096) throw new WalletError('invalid_request', 400)
+  if (body.length > 8192) throw new WalletError('invalid_request', 400)
   try {
     const value = JSON.parse(body)
     if (value && typeof value === 'object' && !Array.isArray(value)) return value
@@ -116,7 +127,8 @@ async function readAction(request) {
 export function createWalletHandler(config, db, options = {}) {
   const proof = createWalletProof({
     config, resolveSigner: options.resolveSigner ?? ((address) => resolveAuthorizedSigner(address, config)),
-    verifySignature: options.verifySignature ?? strictVerify, clock: options.clock,
+    verifySignature: options.verifySignature ?? strictVerify,
+    verifyFalcon: options.verifyFalcon ?? strictVerifyFalcon, clock: options.clock,
   })
   return async function handle(request) {
     const url = new URL(request.url)
@@ -132,7 +144,7 @@ export function createWalletHandler(config, db, options = {}) {
       if (request.method !== 'POST') return walletResponse({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST' })
       const body = await readAction(request)
       if (body.action === 'challenge') {
-        const { data, token, cookie } = proof.begin(body.address)
+        const { data, token, cookie } = proof.begin(body.address, body.scheme)
         return walletResponse({ data, token }, 200, { 'Set-Cookie': cookie })
       }
       if (body.action === 'verify') {

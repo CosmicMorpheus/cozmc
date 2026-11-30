@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ScopeType, useWallet } from '@txnlab/use-wallet-react'
+import { ScopeType, getSignDataScheme, useWallet } from '@txnlab/use-wallet-react'
 import { useMe } from '../../components/Wallet'
-import { verifyWalletChallenge, walletChallenge, walletLogout, walletSession } from './accountClient'
+import { verifyWalletChallenge, walletChallenge, walletLogout, walletSession, type WalletScheme } from './accountClient'
 
 type SignData = ReturnType<typeof useWallet>['signData']
 
@@ -23,7 +23,13 @@ function base64(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes))
 }
 
-export function useWalletVerification(address: string | null, signData?: SignData) {
+/** How the account signs: Falcon-1024 for a quantum account, else ed25519. An account whose
+    kind isn't known yet (the wallet is still reporting it) signs as ed25519, as it always has. */
+export function signingScheme(emptySignature: string | undefined): WalletScheme {
+  return getSignDataScheme(emptySignature) === 'falcon-1024-det' ? 'falcon-1024-det' : 'ed25519'
+}
+
+export function useWalletVerification(address: string | null, signData?: SignData, scheme: WalletScheme = 'ed25519') {
   const [verified, setVerified] = useState(false)
   const [busy, setBusy] = useState(!!address)
   const [problem, setProblem] = useState('')
@@ -67,12 +73,15 @@ export function useWalletVerification(address: string | null, signData?: SignDat
     setBusy(true)
     setProblem('')
     try {
-      const challenge = await walletChallenge(address, task.signal)
+      const challenge = await walletChallenge(address, scheme, task.signal)
       task.signal.throwIfAborted()
       const response = await signData(challenge.data, { scope: ScopeType.AUTH, encoding: 'base64' })
       task.signal.throwIfAborted()
+      const falcon = response.scheme === 'falcon-1024-det'
+      if (falcon !== (scheme === 'falcon-1024-det')) throw new Error('Signing scheme changed')
       const ok = await verifyWalletChallenge(address, challenge, {
         signature: base64(response.signature), authenticatorData: base64(response.authenticatorData),
+        ...(falcon ? { scheme, signer: base64(response.signer) } : {}),
       }, task.signal)
       task.signal.throwIfAborted()
       if (!ok) throw new Error('Wallet changed')
@@ -80,7 +89,9 @@ export function useWalletVerification(address: string | null, signData?: SignDat
     } catch {
       if (!task.signal.aborted) {
         setSession(false)
-        setProblem('The message was not verified. Check the account in your wallet and try again.')
+        setProblem(scheme === 'falcon-1024-det'
+          ? 'Your quantum account did not sign the message. Update your wallet app (older versions cannot sign in with quantum accounts) and try again.'
+          : 'The message was not verified. Check the account in your wallet and try again.')
       }
     } finally {
       if (pending.current === task) { pending.current = null; setBusy(false) }
