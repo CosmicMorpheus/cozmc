@@ -74,8 +74,8 @@ export interface Rendered { paragraphs: Paragraph[]; prompt: string; choices: { 
 
 const fill = (s: string, name: string) => s.replace(/\{name\}/g, name)
 /** Lines as words: the Cozmling's voice line where one is marked (none for a first-version Cozmling without a sky). */
-const said = (lines: Line[], who: { name: string; archetype: Archetype | null }): string[] =>
-  lines.flatMap(l => typeof l === 'string' ? [fill(l, who.name)] : (v => v ? [v] : [])(voiceLine(who.archetype, l.voice)))
+const said = (lines: Line[], who: { name: string; archetype: Archetype | null }): { text: string; voice: boolean }[] =>
+  lines.flatMap((l): { text: string; voice: boolean }[] => typeof l === 'string' ? [{ text: fill(l, who.name), voice: false }] : (v => v ? [{ text: v, voice: true }] : [])(voiceLine(who.archetype, l.voice)))
 
 /** A scene as this Cozmling sees it. Only the paragraphs marked `voice` depend on its Starprint. */
 export function render(arc: Arc, scene: ArcScene, c: SceneCtx, who: { name: string; archetype: Archetype | null }): Rendered {
@@ -126,17 +126,19 @@ export function choiceEvent(arc: Arc, scene: ArcScene, c: SceneCtx, choiceId: st
   const shown = render(arc, scene, c, who), ch = scene.choices(c).find(x => x.id === choiceId)
   if (!ch) throw new Error(`No choice ${choiceId} in ${arc.id}/${scene.id}`)
   const effects = [...ch.effects(c), ...(scene.last ? [{ do: 'finish' as const, arc: arc.id }] : [])]
+  const outcome = outcomeOf(arc, scene, ch, c, who), voiceAt = outcome.flatMap((o, i) => o.voice ? [i] : [])
   const data: StoryModeData = {
     schema: 1, kind: 'choice', run, arc: arc.id, arcVersion: arc.version, title: arc.title, scene: scene.id, day: c.day,
     choice: { id: ch.id, label: fill(ch.label, who.name) }, effects,
-    shown: { paragraphs: shown.paragraphs.map(p => p.text), prompt: shown.prompt, offered: shown.choices.map(x => x.label), outcome: outcomeOf(arc, scene, ch, c, who), voice: who.archetype, ...(ch.ending ? { ending: ch.ending } : {}) },
+    shown: { paragraphs: shown.paragraphs.map(p => p.text), prompt: shown.prompt, offered: shown.choices.map(x => x.label), outcome: outcome.map(o => o.text), voice: who.archetype,
+      ...(voiceAt.length ? { voiceAt } : {}), ...(ch.ending ? { ending: ch.ending } : {}) },
   }
   return { eventId: storyModeEventId(who.companionId, run, arc.id, scene.id), companionId: who.companionId, type: 'story-mode', at: now, data: data as unknown as Record<string, unknown> }
 }
 
 /** What follows a choice, ending at a natural place to stop. On the last visit, a story with a finale goes on
     after the stop line to that shared scene and then its closing line; one without closes before the stop line. */
-function outcomeOf(arc: Arc, scene: ArcScene, ch: SceneChoice, c: SceneCtx, who: { name: string; archetype: Archetype | null }): string[] {
+function outcomeOf(arc: Arc, scene: ArcScene, ch: SceneChoice, c: SceneCtx, who: { name: string; archetype: Archetype | null }) {
   const lines: Line[] = !scene.last ? [...ch.outcome(c), arc.stop]
     : arc.finale ? [...ch.outcome(c), arc.stop, ...arc.finale, arc.closing]
     : [...ch.outcome(c), arc.closing, arc.stop]

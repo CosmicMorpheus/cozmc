@@ -80,7 +80,7 @@ function Body({ c, name, v, story, head, kicker }: { c: Companion; name: string;
         <h2 id="sl-sm-title" ref={head} tabIndex={-1}>{v.arc.title}</h2>
         <p className="sl-sm__visit">Visit {v.ctx.arc?.visits.length ?? 1} of {v.arc.visits} · you chose: {v.last.choice?.label}</p>
         <Picture p={v.arc.picture(v.ctx)} />
-        <div className="sl-cs__body" aria-live="polite">{(shown?.outcome ?? []).map((t, i) => <p key={i}>{t}</p>)}</div>
+        <div className="sl-cs__body" aria-live="polite">{(shown?.outcome ?? []).map((t, i) => shown?.voiceAt?.includes(i) ? <p key={i} className="sl-cs__voice" data-voice={shown.voice ?? ''}>{t}</p> : <p key={i}>{t}</p>)}</div>
         {shown?.ending && <p className="sl-sm__ending">Ending: <b>{shown.ending}</b></p>}
         <p className="sl-cs__kept" role="status"><span aria-hidden="true">✓</span> Kept in {name}’s story.</p>
         <p className="sl-fine">{done ? <>The end of {v.arc.title}. Something new may begin another day.</> : next}</p>
