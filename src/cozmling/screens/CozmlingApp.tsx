@@ -23,7 +23,7 @@ import { CozmlingShare } from '../community/CozmlingShare'
 import { COZMC_COMMUNITY_HATCH, COZMC_STARPRINT_MINT, COZMLING_WALLET_ACCOUNT } from '../flags'
 import { STARPRINTS_PER_WALLET } from '../../config'
 import { StarprintMintPanel } from '../account/StarprintMint'
-import { WalletAccess, useWalletVerification } from '../account/walletSession'
+import { WalletAccess, signingScheme, useWalletVerification } from '../account/walletSession'
 import { useCloudAccount } from '../account/useCloudAccount'
 import { downloadCozmlingCopy } from '../components/SaveStatus'
 
@@ -51,11 +51,11 @@ type Account = ReturnType<typeof useCloudAccount> & {
 }
 
 function WalletCozmlingView({ address, route }: { address: string | null; route: Route }) {
-  const { activeWallet, signData } = useWallet()
+  const { activeWallet, activeAccount, signData } = useWallet()
   const { openConnect } = useMe()
   const st = useCozmling()
   const canSign = !!activeWallet?.canSignData
-  const session = useWalletVerification(address, canSign ? signData : undefined)
+  const session = useWalletVerification(address, canSign ? signData : undefined, signingScheme(activeAccount?.emptySignature))
   const verifiedAddress = session.verified ? address : null
   const cloud = useCloudAccount(verifiedAddress, session.sessionSignal, st.status === 'ready', session.invalidate)
   const access = <WalletAccess address={address} canSign={canSign} state={session} />

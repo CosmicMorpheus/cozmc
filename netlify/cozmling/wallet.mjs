@@ -7,6 +7,12 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const COOKIE_PREFIX = 'cozmc-wallet-v1'
 const SESSION_TOKEN = /^[A-Za-z0-9_-]{43}$/
 const digest = (bytes) => createHash('sha256').update(bytes).digest()
+/* ARC-60 signing schemes. Pera's and Lute's quantum accounts sign with Falcon-1024: their address is a
+   hash of the Falcon key, so the wallet sends that key (signer) beside the signature. */
+export const ED25519 = 'ed25519'
+export const FALCON = 'falcon-1024-det'
+const FALCON_KEY_BYTES = 1793
+const FALCON_SIGNATURE_MAX_BYTES = 1423
 
 export class WalletError extends Error {
   constructor(code, status) {
@@ -71,7 +77,7 @@ function readBase64(value, min, max) {
   return bytes.length >= min && bytes.length <= max && bytes.toString('base64') === value ? bytes : null
 }
 
-export function createWalletProof({ config, resolveSigner, verifySignature, clock = Date.now }) {
+export function createWalletProof({ config, resolveSigner, verifySignature, verifyFalcon, clock = Date.now }) {
   const domain = new URL(config.origin).host
   const domainHash = digest(domain)
   const scope = walletScope(config)
@@ -91,17 +97,20 @@ export function createWalletProof({ config, resolveSigner, verifySignature, cloc
       nonce: challenge.nonce,
       resources: [`${config.origin}/api/cozmling-wallet`],
       statement: 'Sign in to your COZMC Cozmling account.',
-      type: 'ed25519',
+      type: challenge.scheme ?? ED25519,
       uri: config.origin,
       version: '1',
     })).toString('base64')
   }
 
-  function begin(address) {
+  function begin(address, scheme = ED25519) {
     if (!isWalletAddress(address)) throw new WalletError('invalid_wallet', 400)
+    if (scheme !== ED25519 && scheme !== FALCON) throw new WalletError('invalid_scheme', 400)
     const issuedAt = clock()
     const challenge = {
       address, issuedAt, expiresAt: issuedAt + CHALLENGE_AGE_SECONDS * 1000, nonce: randomBytes(16).toString('hex'),
+      // older challenges carried no scheme and were always ed25519
+      ...(scheme === FALCON ? { scheme } : {}),
     }
     const encoded = Buffer.from(JSON.stringify(challenge)).toString('base64url')
     const cookie = makeCookie(config, 'challenge', `${encoded}.${challengeMac(encoded)}`, CHALLENGE_AGE_SECONDS)
@@ -118,23 +127,31 @@ export function createWalletProof({ config, resolveSigner, verifySignature, cloc
     return challenge.expiresAt > clock() ? challenge : null
   }
 
-  async function verify(request, { data, token, signature, authenticatorData }) {
+  async function verify(request, { data, token, signature, authenticatorData, scheme, signer }) {
     const challenge = readChallenge(request)
     if (!challenge || token !== challenge.nonce || data !== signingData(challenge)) {
       throw new WalletError('invalid_challenge', 401)
     }
+    const falcon = challenge.scheme === FALCON
+    if ((scheme ?? ED25519) !== (challenge.scheme ?? ED25519)) throw new WalletError('invalid_signature', 401)
 
-    const signed = readBase64(signature, 64, 64)
+    const signed = falcon ? readBase64(signature, 1, FALCON_SIGNATURE_MAX_BYTES) : readBase64(signature, 64, 64)
     const authenticator = readBase64(authenticatorData, 32, 1024)
-    if (!signed || !authenticator || !timingSafeEqual(authenticator.subarray(0, 32), domainHash)) {
+    const falconKey = falcon ? readBase64(signer, FALCON_KEY_BYTES, FALCON_KEY_BYTES) : null
+    if (!signed || !authenticator || (falcon && !falconKey) || !timingSafeEqual(authenticator.subarray(0, 32), domainHash)) {
       throw new WalletError('invalid_signature', 401)
     }
 
-    const publicKey = keyForAddress(await resolveSigner(challenge.address))
+    const authorized = await resolveSigner(challenge.address)
+    const publicKey = keyForAddress(authorized)
     if (!publicKey) throw new Error('Could not resolve the Algorand signing address.')
     // TxnLab's ARC-60 AUTH covers the hash of each byte sequence, including any authenticator flags.
     const signedBytes = Buffer.concat([digest(Buffer.from(data, 'base64')), digest(authenticator)])
-    if (!await verifySignature(signed, signedBytes, publicKey)) throw new WalletError('invalid_signature', 401)
+    const valid = falcon
+      // the Falcon key must be the one that controls the account (its own, or its auth address after a rekey)
+      ? await verifyFalcon(signed, signedBytes, falconKey, authorized)
+      : await verifySignature(signed, signedBytes, publicKey)
+    if (!valid) throw new WalletError('invalid_signature', 401)
     if (challenge.expiresAt <= clock()) throw new WalletError('invalid_challenge', 401)
     return { address: challenge.address, nonce: challenge.nonce, expiresAt: challenge.expiresAt }
   }
