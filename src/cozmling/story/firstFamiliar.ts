@@ -1,7 +1,7 @@
 /* ============================================================
    THE FIRST FAMILIAR THING: a three-visit opening story for a Sprout or older Cozmling.
 
-   Original COZMC story (story return of November 30, 2026, reviewed by Bex; draft for Mark's approval).
+   Original COZMC story (story return of November 30, 2026, reviewed by Bex; approved by Mark, November 30, 2026).
    Pip is the friend and Alder the lamplighter of the earlier stories, given names here.
 
    Visit 1, Room Beside the Log: Pip is gathering moss by the mossy log and wants something on its bare
@@ -91,8 +91,8 @@ const last = (c: SceneCtx): Line[] => { const f = first(c), s = second(c); retur
 
 export const FIRST_FAMILIAR: Arc = {
   id: 'first-familiar-thing',
-  version: 'draft-1',
-  status: 'draft',
+  version: '1',
+  status: 'approved',
   title: 'The First Familiar Thing',
   minStage: 'sprout',
   visits: 3,

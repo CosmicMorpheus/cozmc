@@ -24,8 +24,8 @@ test('the bridge is a sound story: six routes, four endings, no dead ends or loo
 
 test('the opening leaves the decision to the player: three equally offered first steps, and voices that lean toward none of them', () => {
   const sc = scene(BRIDGE, 'S0', { name: 'Orbi', archetype: 'Pathfinder' })
-  assert.deepEqual(sc.choices.map(c => [c.id, c.label]), [['A', 'Look closely at what happened.'], ['B', 'Ask a friend to help make a new plan.'], ['C', 'Rest together and return later.']])
-  assert.equal(sc.prompt, 'What would you like to do first?')
+  assert.deepEqual(sc.choices.map(c => [c.id, c.label]), [['A', 'Look closely at what happened.'], ['B', 'Ask Pip to help make a new plan.'], ['C', 'Rest together and come back later.']])
+  assert.equal(sc.prompt, 'What would Orbi like to do first?')
   // the voice line sits after the friend arrives, before the question
   assert.deepEqual(sc.paragraphs.map(p => !!p.voice), [false, false, false, true])
   assert.match(sc.paragraphs[0].text, /^Yesterday, Orbi built a small bridge/)
@@ -78,18 +78,18 @@ test('where routes meet, the ending says how you got there; each reading is kept
   assert.equal(new Set([a1, b1, c1].map(r => JSON.stringify(r))).size, 3, 'three different records')
   // the record is the text exactly as shown, with every choice that was offered
   const c2 = runRecord(BRIDGE, who, ['C', 'C2'], times)
-  assert.deepEqual(c2.choices, [{ node: 'S0', id: 'C', label: 'Rest together and return later.' }, { node: 'S1C', id: 'C2', label: 'Leave a safe-path note for visitors and stop for today.' }])
+  assert.deepEqual(c2.choices, [{ node: 'S0', id: 'C', label: 'Rest together and come back later.' }, { node: 'S1C', id: 'C2', label: 'Leave a safe-path note for visitors and stop for today.' }])
   assert.deepEqual(c2.ending, { id: 'E4', title: 'Enough for today', outcome: 'The crossing closed, a safe path marked, and time to rest.' })
   assert.deepEqual(c2.shown.scenes.map(s => s.paragraphs), [scene(BRIDGE, 'S0', who), scene(BRIDGE, 'S1C', who, 'C'), scene(BRIDGE, 'E4', who, 'C2')].map(s => s.paragraphs.map(p => p.text)))
-  assert.deepEqual(c2.shown.scenes[0].offered, ['Look closely at what happened.', 'Ask a friend to help make a new plan.', 'Rest together and return later.'])
-  assert.equal(c2.shown.invitation, 'If you need a pause, let yourself take one. You can come back later.')
-  assert.deepEqual([c2.storyId, c2.version, c2.shown.voice, c2.provenance.label, c2.replayOf], ['bridge-after-rain', 'draft-0.3', 'Harmonizer', 'Original COZMC draft story', null])
+  assert.deepEqual(c2.shown.scenes[0].offered, ['Look closely at what happened.', 'Ask Pip to help make a new plan.', 'Rest together and come back later.'])
+  assert.equal(c2.shown.invitation, 'A pause is allowed. The stream will still be there.')
+  assert.deepEqual([c2.storyId, c2.version, c2.shown.voice, c2.provenance.label, c2.replayOf], ['bridge-after-rain', 'draft-0.4', 'Harmonizer', 'Original COZMC draft story', null])
   assert.deepEqual(asChoiceRun(JSON.parse(JSON.stringify(c2))), c2, 'it survives being saved')
   // reading it again is a new record that points to the first
   const again = runRecord(BRIDGE, who, ['A', 'A2'], times, 'choice:first')
   assert.equal(again.replayOf, 'choice:first')
   const r1 = { startedAt: 1_700_000_000_000, nonce: 'a1b2c3d4' }, id1 = choiceEventId('c1', BRIDGE, r1)
-  assert.match(id1, /^choice:c1:bridge-after-rain@draft-0\.3:/)
+  assert.match(id1, /^choice:c1:bridge-after-rain@draft-0\.4:/)
   assert.equal(choiceEventId('c1', BRIDGE, { ...r1 }), id1, 'the same reading saved twice (a double tap, a retry) has one id, so it is kept once')
   assert.notEqual(choiceEventId('c1', BRIDGE, { startedAt: r1.startedAt, nonce: 'e5f6a7b8' }), id1, 'two readings, two records, even begun in the same millisecond')
   assert.throws(() => runRecord(BRIDGE, who, ['A'], times)); assert.throws(() => runRecord(BRIDGE, who, ['A', 'Z'], times))

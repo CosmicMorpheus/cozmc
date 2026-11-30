@@ -74,7 +74,7 @@ test('the starflower: every route finishes in three visits, one a story day, eac
 test('Ask for help: the lamplighter promises a lantern after the route; the next day it stands by the same stone, kept once', async () => {
   const s = newSave()
   const { v } = await choose(s, D, 'ask')
-  assert.match(words(text(v)), /beside a mossy stone, Orbi finds a starflower[\s\S]*the lamplighter has started the evening route/)
+  assert.match(words(text(v)), /beside a mossy stone, Orbi finds a starflower[\s\S]*Alder has started the evening route/)
   let w = worldFrom(await s.events(), 'main')
   assert.deepEqual([w.promises.lantern.status, w.promises.lantern.by, w.promises.lantern.dueOn], ['open', 'lamplighter', addDays(D, 1)])
   assert.equal(w.objects.lantern, undefined, 'no lantern yet')
@@ -91,15 +91,15 @@ test('Ask for help: the lamplighter promises a lantern after the route; the next
   // what changed shows: the lantern in the scene and the picture, the lamplighter's own view
   const v2 = day2.v as any, r = text(v2)!
   assert.equal(v2.scene.id, 'lantern'); assert.equal(r.picture.lantern, 'stone'); assert.equal(r.picture.flower, 'curled')
-  assert.match(words(r), /Beside the same stone stands a small brass lantern, its glass still warm\. The lamplighter kept the promise, once the route was done\./)
-  assert.match(words(r), /Its friend comes over the stream and stops\. “Where did that lantern come from\?”/, 'its friend was elsewhere, so it asks')
+  assert.match(words(r), /Beside the same stone stands a small brass lantern, its glass still warm\. Alder kept the promise, once the route was done\./)
+  assert.match(words(r), /Pip comes over the stream and stops\. “Where did that lantern come from\?”/, 'its friend was elsewhere, so it asks')
   assert.deepEqual([knows(w, 'lamplighter', 'petals-curled')?.how, knows(w, 'lamplighter', 'frost')?.how, knows(w, 'friend', 'promise:lantern')], ['saw', 'guessed', null])
   await choose(s, addDays(D, 1), 'tell')
   assert.equal(knows(worldFrom(await s.events(), 'main'), 'friend', 'promise:lantern')?.from, 'cozmling', 'now its friend has heard')
   // the third visit: the lamplighter acts on what they saw and guessed, and offers a new choice
   const v3 = (await visit(s, addDays(D, 2))).v as any
   assert.equal(v3.scene.id, 'return')
-  assert.match(words(text(v3)), /the petals were already curled,” they say\. “I think the frost got here first\. I can’t be sure\.”/)
+  assert.match(words(text(v3)), /the petals were already curled,” Alder says\. “I think the frost got here first\. I can’t be sure\.”/)
   assert.deepEqual(text(v3)!.choices.map((c: any) => c.id), ['leave', 'back'])
   await choose(s, addDays(D, 2), 'leave')
   assert.deepEqual(worldFrom(await s.events(), 'main').objects.lantern, { at: 'path', since: addDays(D, 2) })
@@ -111,13 +111,13 @@ test('Stay a while: what it saw is kept and shared later; its friend, who was el
   let w = worldFrom(await s.events(), 'main')
   assert.equal(knows(w, 'cozmling', 'petal-fold')?.how, 'saw'); assert.equal(knows(w, 'friend', 'starflower'), null)
   const v2 = (await visit(s, addDays(D, 1))).v
-  assert.match(words(text(v2)), /“I didn’t see you all evening,” it says\. “What happened here\?”/)
-  assert.deepEqual(text(v2)!.choices.map((c: any) => c.label), ['Show your friend how the petals folded.', 'Keep it to yourself for now.'])
+  assert.match(words(text(v2)), /“I didn’t see you all evening,” Pip says\. “What happened here\?”/)
+  assert.deepEqual(text(v2)!.choices.map((c: any) => c.label), ['Show Pip how the petals folded.', 'Keep it to yourself for now.'])
   await choose(s, addDays(D, 1), 'show')
   w = worldFrom(await s.events(), 'main')
   assert.deepEqual([knows(w, 'friend', 'petal-fold')?.how, knows(w, 'friend', 'petal-fold')?.from], ['heard', 'cozmling'])
   const v3 = (await visit(s, addDays(D, 2))).v
-  assert.match(words(text(v3)), /In its sketch, the petals fold toward the warm side of the stone, just the way it saw them that night\. Its friend adds the stream and the moss/)
+  assert.match(words(text(v3)), /In its sketch, the petals fold toward the warm side of the stone, just the way it saw them that night\. Pip adds the stream and the moss/)
 })
 
 test('Rest for now: its friend’s offer comes back as a new choice; the walk opens a question about where to go next', async () => {
@@ -129,7 +129,7 @@ test('Rest for now: its friend’s offer comes back as a new choice; the walk op
   assert.equal(text(v2)!.choices[0].label, 'Walk back together, the long way round.')
   await choose(s, addDays(D, 1), 'walk')
   const v3 = (await visit(s, addDays(D, 2))).v
-  assert.match(words(text(v3)), /On the way back, its friend asks, “Where should we go next time\?”/)
+  assert.match(words(text(v3)), /On the way back, Pip asks, “Where should we go next time\?”/)
   await choose(s, addDays(D, 2), 'stream')
   assert.equal(worldFrom(await s.events(), 'main').threads['next-walk'].note, 'along the stream', 'something a later story can pick up')
 })
@@ -142,7 +142,7 @@ test('skipped visits: a short catch-up, the promise kept on the day it fell due,
   assert.equal(w.promises.lantern.keptOn, addDays(D, 1), 'kept the day it fell due, not the day you came back')
   const r = text(v)!
   assert.match(words(r), /^It has been three days since Orbi was last by the mossy stone\. The starflower has closed for the season\./)
-  assert.match(words(r), /Beside the same stone stands a small brass lantern\. The lamplighter kept the promise/)
+  assert.match(words(r), /Beside the same stone stands a small brass lantern\. Alder kept the promise/)
   assert.doesNotMatch(words(r), /still warm/)
   assert.equal(r.picture.flower, 'seeds')
   // the flower's rule is the same for every choice and everyone
