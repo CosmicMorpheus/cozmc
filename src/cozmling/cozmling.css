@@ -390,6 +390,7 @@
 .sl-sm h2 { font: 800 clamp(1.35rem, 2.6vw, 1.75rem)/1.05 var(--sans); font-stretch: 75%; text-transform: uppercase; letter-spacing: -.005em; color: var(--text); text-wrap: balance }
 .sl-sm h2:focus { outline: none }
 .sl-sm__visit { margin-top: 8px; font: 700 11px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula-ink) }
+.sl-sm__ending { margin-top: 6px; font-size: 14px; color: var(--story-lilac, var(--nebula-ink)) }
 .sl-sm__pic { display: block; width: 100%; max-width: 100%; height: auto; margin-top: 14px; border: 1px solid var(--sl-id-line); image-rendering: pixelated }
 .sl-sm__test { margin-top: 16px; padding: 12px 14px; border: 1px dashed #5a4410; background: rgba(40, 28, 4, .35) }
 .sl-sm__testhead { font: 700 10.5px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--ember) }

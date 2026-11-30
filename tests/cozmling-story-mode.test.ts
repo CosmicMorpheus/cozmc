@@ -232,3 +232,68 @@ test('the preview’s test save: its own story day, advanced once per tap, reset
   assert.equal((await TS.resetTestStory('test-sm-young', D, 'cadet')).stage, 'cadet')
   assert.equal((await TS.setTestStage('test-sm-young', null))!.stage, null, 'and the tester can still choose its own stage')
 })
+
+/* ---------------- The First Familiar Thing ---------------- */
+const { FIRST_FAMILIAR } = await import('../src/cozmling/story/firstFamiliar')
+const { STORY_ARCS } = await import('../src/cozmling/story/arcs')
+async function visitAll(s: Save, day: string, stage: any = 'sprout') {
+  const w = worldFrom(await s.events(), 'main')
+  return { w, v: nextVisit(w, { day, stage }, STORY_ARCS) }
+}
+async function chooseAll(s: Save, day: string, choiceId: string, archetype: any = 'Keeper', stage: any = 'sprout') {
+  const { v } = await visitAll(s, day, stage)
+  assert.equal(v.kind, 'scene', `a scene to choose in on ${day}`)
+  if (v.kind !== 'scene') throw new Error()
+  const e = choiceEvent(v.arc, v.scene, v.ctx, choiceId, { companionId: CID, name: 'Orbi', archetype }, 'main', Date.parse(day) + 3_600_000)
+  return { e, kept: await s.keep(e), v }
+}
+
+test('The First Familiar Thing: all 27 routes finish in three visits, each remembered, each ending at a place to stop', async () => {
+  const played: { path: string[]; finished: boolean }[] = []
+  for (const a of ['pebbles', 'tune', 'drawing']) for (const b of ['view', 'name', 'listen']) for (const c of ['window', 'mossy-corner', 'company']) {
+    const s = newSave(), path: string[] = []
+    for (const [i, pick] of [a, b, c].entries()) {
+      const day = addDays(D, i * 3)                                  // any time away: the next visit simply waits
+      const { kept, v } = await chooseAll(s, day, pick)
+      assert.equal(kept, 'kept'); assert.equal((v as any).number, i + 1); assert.equal((v as any).arc.id, 'first-familiar-thing')
+      const r = text(v)!
+      assert.ok(!/\{name\}/.test(words(r) + r.prompt) && r.prompt.includes('Orbi'), 'the name is filled in, in the question too')
+      assert.ok(!/\byou\b|\byour\b/i.test(words(r) + r.prompt), 'told about the Cozmling, never as "you"')
+      if (i === 1) assert.ok(words(r).includes({ pebbles: 'pebble face', tune: 'two-note greeting', drawing: 'crooked mushroom' }[a]!), 'the first choice comes back')
+      if (i === 2) {
+        assert.ok(words(r).includes({ pebbles: 'pebble face', tune: 'two-note greeting', drawing: 'crooked cap' }[a]!), 'the first choice comes back again')
+        assert.ok(words(r).includes({ view: 'The boat was on that side', name: 'The Very Small Giant', listen: 'smooth stone' }[b]!), 'and the second')
+      }
+      path.push((v as any).scene.id)
+      const after = (await visitAll(s, day)).v as any
+      assert.equal(after.kind, 'today')
+      const outcome = after.last.shown.outcome as string[]
+      if (i < 2) assert.equal(outcome[outcome.length - 1], 'The lanterns are lit. Orbi and Pip take the path home.')
+      else {
+        assert.equal(outcome[outcome.length - 1], FIRST_FAMILIAR.closing.replace('{name}', 'Orbi'), 'the last visit: stop line, the nest, then the closing line')
+        assert.ok(outcome.indexOf('The lanterns are lit. Orbi and Pip take the path home.') < outcome.findIndex(t => t.startsWith('At its nest')))
+        assert.equal(after.last.shown.ending, { window: 'The Same Small Window', 'mossy-corner': 'Mossy Corner', company: 'Comfortable Company' }[c])
+      }
+    }
+    const w = worldFrom(await s.events(), 'main')
+    assert.ok(w.arcs['first-familiar-thing'].finished); assert.equal(w.arcs['first-familiar-thing'].branch, a)
+    // only the route's own creation exists
+    assert.equal(!!w.objects['pebble-face'], a === 'pebbles'); assert.equal(!!w.objects['mushroom-drawing'], a === 'drawing')
+    assert.equal(!!knows(w, 'friend', 'greeting-tune'), a === 'tune')
+    played.push({ path, finished: true })
+  }
+  assert.equal(played.length, 27)
+  assert.deepEqual(arcProblems(FIRST_FAMILIAR, () => played), [])
+})
+
+test('The First Familiar Thing opens for Sprouts first; a Cadet who finishes it then meets the starflower', async () => {
+  const w = worldFrom([], 'main')
+  assert.equal((nextVisit(w, { day: D, stage: 'sprout' }, STORY_ARCS) as any).arc.id, 'first-familiar-thing')
+  assert.equal((nextVisit(w, { day: D, stage: 'cadet' }, STORY_ARCS) as any).arc.id, 'first-familiar-thing', 'an older Cozmling can begin it too')
+  const s = newSave()
+  for (const [i, pick] of ['tune', 'listen', 'company'].entries()) await chooseAll(s, addDays(D, i), pick, 'Keeper', 'cadet')
+  assert.equal(((await visitAll(s, addDays(D, 3), 'cadet')).v as any).arc.id, 'starflower')
+  // the voice lines differ by Starprint; the story, choices and outcomes don't
+  const one = text((await visitAll(newSave(), D)).v, 'Dreamer')!, two = text((await visitAll(newSave(), D)).v, 'Builder')!
+  assert.equal(words(one), words(two)); assert.deepEqual(one.choices, two.choices)
+})
