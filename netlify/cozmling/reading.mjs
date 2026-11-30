@@ -93,7 +93,8 @@ export function createReadingService({ db, write, model, budgetUsd, readingFor, 
           // the writer couldn't be reached or refused the request: say why in the logs and the answer (never the key)
           const status = typeof e?.status === 'number' ? e.status : null
           console.error('star reading: writer unavailable', status ?? '', e?.name ?? '', e?.error?.error?.type ?? '')
-          return { reading: null, reason: 'unavailable', ...(status ? { status } : {}) }
+          const detail = typeof e?.error?.error?.message === 'string' ? e.error.error.message.slice(0, 160) : null
+          return { reading: null, reason: 'unavailable', ...(status ? { status } : {}), ...(detail ? { detail } : {}) }
         }
         const cost = costOf(model, out?.usage)
         const problem = out?.reading ? check(out.reading, record.name) : out?.why ?? 'empty'
