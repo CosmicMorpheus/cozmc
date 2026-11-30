@@ -47,7 +47,7 @@ export interface StoryModeData {
   choice?: { id: string; label: string }
   effects: Effect[]
   /** a choice: everything as it appeared, and what followed */
-  shown?: { paragraphs: string[]; prompt: string | null; offered: string[]; outcome: string[]; voice: string | null }
+  shown?: { paragraphs: string[]; prompt: string | null; offered: string[]; outcome: string[]; voice: string | null; voiceAt?: number[]; ending?: string }
   /** a world event: what happened, in a line */
   note?: string
 }

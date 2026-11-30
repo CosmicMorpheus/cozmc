@@ -39,11 +39,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* focus placed on the page by the skip link or after navigation: no ring on a heading that isn't a control */
 .main:focus, .main h1[tabindex="-1"]:focus { outline: none }
 .cosmic-background { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none }
-.cosmic-background__stars, .cosmic-background__vignette { position: absolute; inset: 0; width: 100%; height: 100%; display: none }
-/* only on screens big enough to stretch the 1600px galaxy clip (sharpStars.ts sets data-sharp) */
-.cosmic-background[data-sharp] .cosmic-background__stars, .cosmic-background[data-sharp] .cosmic-background__vignette { display: block }
-.cosmic-background__vignette { background: radial-gradient(ellipse 75% 85% at 50% 45%, transparent 35%, rgba(0,0,0,.38) 75%, rgba(0,0,0,.7) 100%) }
-@media (min-aspect-ratio: 2/1) { .cosmic-background__vignette { background: radial-gradient(ellipse 60% 95% at 50% 45%, transparent 30%, rgba(0,0,0,.45) 72%, rgba(0,0,0,.78) 100%) } }
 .muted { color: var(--dim) }
 .small { font-size: 14px }
 .fire { color: var(--ember) }

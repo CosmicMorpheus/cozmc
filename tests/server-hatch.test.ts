@@ -7,8 +7,8 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { eggMinimumFrom } from '../netlify/cozmling/account.mjs'
 
-test('the egg wait: 10 minutes on previews (labelled), only what Mark sets in production', () => {
-  assert.equal(eggMinimumFrom({}, false), 10 * 60_000)
+test('the egg wait: 1 minute on previews (labelled), only what Mark sets in production', () => {
+  assert.equal(eggMinimumFrom({}, false), 1 * 60_000)
   assert.equal(eggMinimumFrom({}, true), null, 'production waits for Mark’s setting')
   assert.equal(eggMinimumFrom({ COZMC_EGG_MINIMUM_MINUTES: '1440' }, true), 1440 * 60_000)
   assert.equal(eggMinimumFrom({ COZMC_EGG_MINIMUM_MINUTES: '0' }, false), 0)
@@ -35,7 +35,7 @@ test('real PostgreSQL: the server decides when and how an egg hatches', { skip: 
   }
   try {
     await db.query(SCHEMA)
-    const account = createAccountService({ db, validateRecord: companionProblem, hatchRecord: hatchWithSky })   // a 10-minute preview wait
+    const account = createAccountService({ db, validateRecord: companionProblem, hatchRecord: hatchWithSky })   // a 1-minute preview wait
 
     // a browser whose clock is far ahead can't adopt at all; one that's hours off still gets the server's wait
     await assert.rejects(account.adopt(wallet, { record: egg(Date.now() + 40 * 86_400_000), events: [] }), /invalid_starter/)
@@ -44,11 +44,11 @@ test('real PostgreSQL: the server decides when and how an egg hatches', { skip: 
     const id = adopted.companion.snapshot.record.companionId
     const { rows: [row] } = await db.query('SELECT created_at, hatch_eligible_at FROM cozmling_account_companions WHERE companion_id = $1', [id])
     const wait = new Date(row.hatch_eligible_at).getTime() - new Date(row.created_at).getTime()
-    assert.ok(Math.abs(wait - 10 * 60_000) < 2000, `the wait is the server's 10 minutes (${wait} ms)`)
+    assert.ok(Math.abs(wait - 1 * 60_000) < 2000, `the wait is the server's 1 minute (${wait} ms)`)
     assert.equal((await account.list(wallet)).companions[0].hatchReadyAt, new Date(row.hatch_eligible_at).getTime(), 'the page is told when it may hatch')
 
     // too early: refused, with when it can hatch, labelled as the preview's wait
-    await assert.rejects(account.hatch(wallet, { companionId: id }), (e: any) => e.message === 'egg_not_ready' && e.fields.readyAt > Date.now() && e.fields.preview === true && e.fields.minutes === 10)
+    await assert.rejects(account.hatch(wallet, { companionId: id }), (e: any) => e.message === 'egg_not_ready' && e.fields.readyAt > Date.now() && e.fields.preview === true && e.fields.minutes === 1)
     // and a save can't hatch it either
     const byClient = hatchWithSky(adopted.companion.snapshot.record, lying, 'UTC')!
     await assert.rejects(account.save(wallet, { expectedRevision: 0, opId: randomUUID(), snapshot: {

@@ -17,6 +17,7 @@
    after it is found, and it has gone to seed two days later. Nothing anyone does saves or harms it.
    Characters act on what they saw, heard or guessed, on their own errands, and on what they promised.
    Every visit ends at a natural place to stop. No choice earns a reward, a score or a rank.
+   Pip is its friend and Alder the lamplighter, named in The First Familiar Thing (Nov 30, 2026).
    ============================================================ */
 import type { Arc, Line, SceneCtx } from './arc'
 import { daysBetween, knows, type World } from './world'
@@ -43,7 +44,7 @@ const lanternAt = (w: World) => w.objects.lantern?.at ?? null
 
 export const STARFLOWER: Arc = {
   id: 'starflower',
-  version: 'draft-1',
+  version: 'draft-2',
   status: 'draft',
   title: 'The Fading Starflower',
   minStage: 'cadet',
@@ -59,7 +60,7 @@ export const STARFLOWER: Arc = {
       lines: () => [
         FLOWER_LINE.fading,
         { voice: 'noticing' },
-        'The air smells of frost tonight. Its friend is somewhere nearby, gathering moss for a new nest. Down the path, the lamplighter has started the evening route, one lantern at a time.',
+        'The air smells of frost tonight. Pip is somewhere nearby, gathering moss for a new nest. Down the path, Alder has started the evening route, one lantern at a time.',
       ],
       prompt: 'What would you like to do?',
       choices: () => [
@@ -80,8 +81,8 @@ export const STARFLOWER: Arc = {
               then: [{ do: 'place', object: 'lantern', at: 'stone' }, { do: 'observe', fact: 'petals-curled', who: 'lamplighter' }, { do: 'guess', fact: 'frost', who: 'lamplighter' }] },
           ],
           outcome: () => [
-            '{name} hurries down the path and catches up with the lamplighter.',
-            '“A starflower by the mossy stone? I can bring a lantern,” says the lamplighter, “but not until my route is done. Every path needs its light first. I’ll come as soon as I can.”',
+            '{name} hurries down the path and catches up with Alder.',
+            '“A starflower by the mossy stone? I can bring a lantern,” says Alder, “but not until my route is done. Every path needs its light first. I’ll come as soon as I can.”',
             'It’s a promise. {name} heads home to wait.',
           ],
         },
@@ -93,8 +94,8 @@ export const STARFLOWER: Arc = {
             { do: 'offer', id: 'walk-back', by: 'friend', what: 'walk back together after the next visit' },
           ],
           outcome: () => [
-            '{name} sits down beside the stone. Before long, its friend wanders over and sits too, without asking anything.',
-            'They watch the starflower glow until it’s time to go. “Come back tomorrow?” says its friend. “We could walk home together after.”',
+            '{name} sits down beside the stone. Before long, Pip wanders over and sits too, without asking anything.',
+            'They watch the starflower glow until it’s time to go. “Come back tomorrow?” says Pip. “We could walk home together after.”',
           ],
         },
       ],
@@ -107,23 +108,23 @@ export const STARFLOWER: Arc = {
       lines: c => [
         ...catchUp(c), FLOWER_LINE[flower(c)], { voice: 'setback' },
         knows(c.world, 'friend', 'starflower')
-          ? 'Its friend is there too, looking at the curled petals. “What did you see, that last evening?”'
-          : 'Its friend finds {name} there. “I didn’t see you all evening,” it says. “What happened here?”',
+          ? 'Pip is there too, looking at the curled petals. “What did you see, that last evening?”'
+          : 'Pip finds {name} there. “I didn’t see you all evening,” Pip says. “What happened here?”',
       ],
       prompt: 'What would you like to do?',
       choices: () => [
         {
-          id: 'show', label: 'Show your friend how the petals folded.',
+          id: 'show', label: 'Show Pip how the petals folded.',
           effects: () => [{ do: 'tell', fact: 'petal-fold', from: 'cozmling', to: 'friend' }, { do: 'observe', fact: 'starflower', who: 'friend' }],
           outcome: () => [
             '{name} points to the warm side of the stone. “They folded this way, toward the warmth,” it says.',
-            'Its friend looks for a long time. “I would never have known,” it says quietly.',
+            'Pip looks for a long time. “I would never have known,” Pip says quietly.',
           ],
         },
         {
           id: 'later', label: 'Keep it to yourself for now.',
           effects: () => [{ do: 'thread', id: 'fold-kept', note: 'a detail kept for another day' }],
-          outcome: () => ['“I’ll tell you another day,” says {name}. Its friend nods. Some things are easier to share later.'],
+          outcome: () => ['“I’ll tell you another day,” says {name}. Pip nods. Some things are easier to share later.'],
         },
       ],
     },
@@ -135,22 +136,22 @@ export const STARFLOWER: Arc = {
         return [
           ...catchUp(c), FLOWER_LINE[flower(c)], { voice: 'setback' },
           at?.at === 'stone'
-            ? `Beside the same stone stands a small brass lantern${at.since === c.day ? ', its glass still warm' : ''}. The lamplighter kept the promise, once the route was done.`
-            : 'The lamplighter hasn’t come yet. The route must be long tonight.',
+            ? `Beside the same stone stands a small brass lantern${at.since === c.day ? ', its glass still warm' : ''}. Alder kept the promise, once the route was done.`
+            : 'Alder hasn’t come yet. The route must be long tonight.',
           ...(at?.at === 'stone' ? [{ voice: 'small-win' } as Line] : []),
           at?.at === 'stone'
-            ? 'Its friend comes over the stream and stops. “Where did that lantern come from?”'
-            : 'Its friend comes over the stream to wait with {name}.',
+            ? 'Pip comes over the stream and stops. “Where did that lantern come from?”'
+            : 'Pip comes over the stream to wait with {name}.',
         ]
       },
       prompt: 'What would you like to do?',
       choices: () => [
         {
-          id: 'tell', label: 'Tell your friend about the lamplighter’s promise.',
+          id: 'tell', label: 'Tell Pip about Alder’s promise.',
           effects: () => [{ do: 'tell', fact: 'promise:lantern', from: 'cozmling', to: 'friend' }, { do: 'observe', fact: 'lantern', who: 'friend' }],
           outcome: () => [
-            '“I asked for help, and the lamplighter came after the route,” says {name}.',
-            'Its friend smiles at the lantern. “Then we’re not the only ones looking after this place.”',
+            '“I asked for help, and Alder came after the route,” says {name}.',
+            'Pip smiles at the lantern. “Then we’re not the only ones looking after this place.”',
           ],
         },
         {
@@ -165,7 +166,7 @@ export const STARFLOWER: Arc = {
       when: branchIs('rest', 1),
       lines: c => [
         ...catchUp(c), FLOWER_LINE[flower(c)], { voice: 'setback' },
-        'Its friend is already by the stone. It saw the frost too. “I hoped it would hold on a little longer,” it says.',
+        'Pip is already by the stone. Pip saw the frost too. “I hoped it would hold on a little longer,” Pip says.',
         ...(c.world.offers['walk-back'] ? ['“Shall we walk back together, like we said?”'] : []),
       ],
       prompt: 'What would you like to do?',
@@ -178,7 +179,7 @@ export const STARFLOWER: Arc = {
         {
           id: 'linger', label: 'Stay by the stone a little longer.',
           effects: () => [{ do: 'thread', id: 'lingered', note: 'a little longer by the stone' }],
-          outcome: () => ['{name} isn’t ready to go yet. Its friend waits nearby, close but not too close, until it is.'],
+          outcome: () => ['{name} isn’t ready to go yet. Pip waits nearby, close but not too close, until it is.'],
         },
       ],
     },
@@ -192,7 +193,7 @@ export const STARFLOWER: Arc = {
         ...catchUp(c), FLOWER_LINE[flower(c)], { voice: 'noticing' },
         '{name} sits down to sketch the mossy stone, so it won’t forget the starflower.',
         knows(c.world, 'cozmling', 'petal-fold') ? 'In its sketch, the petals fold toward the warm side of the stone, just the way it saw them that night.' : 'It draws the petals as it remembers them.',
-        knows(c.world, 'friend', 'petal-fold') ? 'Its friend adds the stream and the moss, and leaves the petals for {name} to draw.' : 'Its friend watches, curious about the way the petals lean.',
+        knows(c.world, 'friend', 'petal-fold') ? 'Pip adds the stream and the moss, and leaves the petals for {name} to draw.' : 'Pip watches, curious about the way the petals lean.',
       ],
       prompt: 'What would you like to do with the sketch?',
       choices: c => [
@@ -202,9 +203,9 @@ export const STARFLOWER: Arc = {
           outcome: () => ['The sketch goes up by its bed, where it can see it before sleep.'],
         },
         {
-          id: 'give', label: 'Give the sketch to its friend.',
+          id: 'give', label: 'Give the sketch to Pip.',
           effects: () => [{ do: 'place', object: 'sketch', at: 'friend' }, ...(knows(c.world, 'friend', 'petal-fold') ? [] : [{ do: 'tell' as const, fact: 'petal-fold', from: 'cozmling' as const, to: 'friend' as const }])],
-          outcome: () => ['Its friend holds the sketch carefully. “I’ll keep it somewhere safe,” it says.'],
+          outcome: () => ['Pip holds the sketch carefully. “I’ll keep it somewhere safe,” Pip says.'],
         },
       ],
     },
@@ -215,8 +216,8 @@ export const STARFLOWER: Arc = {
       lines: c => [
         ...catchUp(c), FLOWER_LINE[flower(c)], { voice: 'noticing' },
         knows(c.world, 'lamplighter', 'petals-curled')
-          ? 'The lamplighter stops by on the morning route. “When I came with the lantern, the petals were already curled,” they say. “I think the frost got here first. I can’t be sure.”'
-          : 'The lamplighter stops by on the morning route.',
+          ? 'Alder stops by on the morning route. “When I came with the lantern, the petals were already curled,” Alder says. “I think the frost got here first. I can’t be sure.”'
+          : 'Alder stops by on the morning route.',
         '“Shall I leave the lantern here for the path home,” they ask, “or take it back for my route?”',
       ],
       prompt: 'What would you like to do?',
@@ -224,12 +225,12 @@ export const STARFLOWER: Arc = {
         {
           id: 'leave', label: 'Leave it here for the path home.',
           effects: () => [{ do: 'place', object: 'lantern', at: 'path' }],
-          outcome: () => ['The lamplighter sets the lantern on the path that leads home. Tonight, anyone walking back will see the way.'],
+          outcome: () => ['Alder sets the lantern on the path that leads home. Tonight, anyone walking back will see the way.'],
         },
         {
           id: 'back', label: 'Give it back for the route.',
           effects: () => [{ do: 'place', object: 'lantern', at: 'lamplighter' }],
-          outcome: () => ['“Then it will light someone else’s way,” says the lamplighter, lifting it carefully. “Thank you for asking me.”'],
+          outcome: () => ['“Then it will light someone else’s way,” says Alder, lifting it carefully. “Thank you for asking me.”'],
         },
       ],
     },
@@ -240,20 +241,20 @@ export const STARFLOWER: Arc = {
       lines: c => [
         ...catchUp(c), FLOWER_LINE[flower(c)], { voice: 'noticing' },
         c.world.threads['walked-together']
-          ? 'On the way back, its friend asks, “Where should we go next time?”'
-          : 'This time they walk back together. Halfway home, its friend asks, “Where should we go next time?”',
+          ? 'On the way back, Pip asks, “Where should we go next time?”'
+          : 'This time they walk back together. Halfway home, Pip asks, “Where should we go next time?”',
       ],
       prompt: 'Where would you like to go?',
       choices: () => [
         {
           id: 'moon', label: 'Up to the Moon Base, to see the stars up close.',
           effects: () => [{ do: 'thread', id: 'next-walk', note: 'the Moon Base' }],
-          outcome: () => ['“The Moon Base it is,” says its friend. “Maybe not tomorrow. But soon.”'],
+          outcome: () => ['“The Moon Base it is,” says Pip. “Maybe not tomorrow. But soon.”'],
         },
         {
           id: 'stream', label: 'Along the stream, to where the water sings.',
           effects: () => [{ do: 'thread', id: 'next-walk', note: 'along the stream' }],
-          outcome: () => ['“I know the place,” says its friend. “Let’s go when the frost has gone.”'],
+          outcome: () => ['“I know the place,” says Pip. “Let’s go when the frost has gone.”'],
         },
       ],
     },

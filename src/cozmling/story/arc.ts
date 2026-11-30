@@ -32,11 +32,15 @@ export interface SceneChoice {
   id: string
   label: string
   effects: (c: SceneCtx) => Effect[]
-  /** what follows, in the story's own words ({name} is the Cozmling's name) */
-  outcome: (c: SceneCtx) => string[]
+  /** what follows, in the story's own words ({name} is the Cozmling's name; a voice line may sit among them) */
+  outcome: (c: SceneCtx) => Line[]
+  /** on a story's last visit: the name of the ending this choice leads to */
+  ending?: string
 }
 export interface ArcScene {
   id: string
+  /** the visit's own title, shown under the story's */
+  title?: string
   /** may this be the arc's next scene? (`arc` is null when the arc hasn't begun) */
   when: (arc: ArcState | null, w: World) => boolean
   lines: (c: SceneCtx) => Line[]
@@ -61,12 +65,17 @@ export interface Arc {
   stop: string
   /** said when the arc is over */
   closing: string
+  /** told after the stop line on the last visit, before the closing line (a scene shared by every ending) */
+  finale?: Line[]
 }
 
 export interface Paragraph { text: string; voice?: true }
 export interface Rendered { paragraphs: Paragraph[]; prompt: string; choices: { id: string; label: string }[]; picture: Record<string, string> }
 
 const fill = (s: string, name: string) => s.replace(/\{name\}/g, name)
+/** Lines as words: the Cozmling's voice line where one is marked (none for a first-version Cozmling without a sky). */
+const said = (lines: Line[], who: { name: string; archetype: Archetype | null }): { text: string; voice: boolean }[] =>
+  lines.flatMap((l): { text: string; voice: boolean }[] => typeof l === 'string' ? [{ text: fill(l, who.name), voice: false }] : (v => v ? [{ text: v, voice: true }] : [])(voiceLine(who.archetype, l.voice)))
 
 /** A scene as this Cozmling sees it. Only the paragraphs marked `voice` depend on its Starprint. */
 export function render(arc: Arc, scene: ArcScene, c: SceneCtx, who: { name: string; archetype: Archetype | null }): Rendered {
@@ -75,7 +84,7 @@ export function render(arc: Arc, scene: ArcScene, c: SceneCtx, who: { name: stri
     const v = voiceLine(who.archetype, l.voice)
     return v ? [{ text: v, voice: true }] : []
   })
-  return { paragraphs, prompt: scene.prompt, choices: scene.choices(c).map(ch => ({ id: ch.id, label: fill(ch.label, who.name) })), picture: arc.picture(c) }
+  return { paragraphs, prompt: fill(scene.prompt, who.name), choices: scene.choices(c).map(ch => ({ id: ch.id, label: fill(ch.label, who.name) })), picture: arc.picture(c) }
 }
 
 export type Visit =
@@ -117,12 +126,23 @@ export function choiceEvent(arc: Arc, scene: ArcScene, c: SceneCtx, choiceId: st
   const shown = render(arc, scene, c, who), ch = scene.choices(c).find(x => x.id === choiceId)
   if (!ch) throw new Error(`No choice ${choiceId} in ${arc.id}/${scene.id}`)
   const effects = [...ch.effects(c), ...(scene.last ? [{ do: 'finish' as const, arc: arc.id }] : [])]
+  const outcome = outcomeOf(arc, scene, ch, c, who), voiceAt = outcome.flatMap((o, i) => o.voice ? [i] : [])
   const data: StoryModeData = {
     schema: 1, kind: 'choice', run, arc: arc.id, arcVersion: arc.version, title: arc.title, scene: scene.id, day: c.day,
     choice: { id: ch.id, label: fill(ch.label, who.name) }, effects,
-    shown: { paragraphs: shown.paragraphs.map(p => p.text), prompt: scene.prompt, offered: shown.choices.map(x => x.label), outcome: [...ch.outcome(c), ...(scene.last ? [arc.closing] : []), arc.stop].map(s => fill(s, who.name)), voice: who.archetype },
+    shown: { paragraphs: shown.paragraphs.map(p => p.text), prompt: shown.prompt, offered: shown.choices.map(x => x.label), outcome: outcome.map(o => o.text), voice: who.archetype,
+      ...(voiceAt.length ? { voiceAt } : {}), ...(ch.ending ? { ending: ch.ending } : {}) },
   }
   return { eventId: storyModeEventId(who.companionId, run, arc.id, scene.id), companionId: who.companionId, type: 'story-mode', at: now, data: data as unknown as Record<string, unknown> }
+}
+
+/** What follows a choice, ending at a natural place to stop. On the last visit, a story with a finale goes on
+    after the stop line to that shared scene and then its closing line; one without closes before the stop line. */
+function outcomeOf(arc: Arc, scene: ArcScene, ch: SceneChoice, c: SceneCtx, who: { name: string; archetype: Archetype | null }) {
+  const lines: Line[] = !scene.last ? [...ch.outcome(c), arc.stop]
+    : arc.finale ? [...ch.outcome(c), arc.stop, ...arc.finale, arc.closing]
+    : [...ch.outcome(c), arc.closing, arc.stop]
+  return said(lines, who)
 }
 
 /** What's wrong with an arc, if anything: a branch that can't finish in its visits, a scene that can never come, a choice without effects. */

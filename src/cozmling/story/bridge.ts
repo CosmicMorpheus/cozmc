@@ -6,6 +6,8 @@
    writing review (November 13, 2026); they let the Cozmling feel the moment without leaning
    toward any choice. Looking closely, asking for help and resting are equally good first steps,
    and every route ends safely with a friend nearby. Fiction: no claim about today's sky.
+   Draft 0.4 (Nov 30, 2026): told about the Cozmling throughout, never as "you"; the friend is Pip; lighter
+   invitations and reflections.
    ============================================================ */
 import type { ChoiceStory } from './choice'
 import type { Archetype } from './voices'
@@ -28,7 +30,7 @@ const OPENINGS: Record<Archetype, string> = {
 
 export const BRIDGE: ChoiceStory = {
   id: 'bridge-after-rain',
-  version: 'draft-0.3',
+  version: 'draft-0.4',
   status: 'draft',
   title: 'The Bridge After the Rain',
   minutes: 3,
@@ -44,90 +46,90 @@ export const BRIDGE: ChoiceStory = {
       text: [
         'Yesterday, {name} built a small bridge over the Grove’s stream. This morning, rain has pushed two planks loose. The crossing is closed, and the stepping stones are hidden beneath the water.',
         '{name} sits on the bank. All that work, it thinks.',
-        'A friend arrives with a warm snack. The friend does not rush to explain the feeling away.',
+        'Pip arrives with a warm snack, and sits down without trying to explain the feeling away.',
       ],
       voice: { at: 3, line: 'opening' },
-      prompt: 'What would you like to do first?',
+      prompt: 'What would {name} like to do first?',
       choices: [
         { id: 'A', label: 'Look closely at what happened.', to: 'S1A' },
-        { id: 'B', label: 'Ask a friend to help make a new plan.', to: 'S1B' },
-        { id: 'C', label: 'Rest together and return later.', to: 'S1C' },
+        { id: 'B', label: 'Ask Pip to help make a new plan.', to: 'S1B' },
+        { id: 'C', label: 'Rest together and come back later.', to: 'S1C' },
       ],
     },
     S1A: {
       text: [
-        'From the safe bank, you notice leaves gathered near the bridge.',
-        'You sketch where the water flows. The bridge is still broken, but the problem looks a little clearer.',
+        'From the safe bank, {name} notices leaves gathered near the bridge.',
+        'It sketches where the water flows. The bridge is still broken, but the problem looks a little clearer.',
       ],
       voice: { at: 1, line: 'noticing' },
-      prompt: 'What would you like to do next?',
+      prompt: 'What would {name} like to do next?',
       choices: [
-        { id: 'A1', label: 'Share the sketch and plan a stronger crossing.', to: 'E1' },
-        { id: 'A2', label: 'Keep observing from the bank and decide tomorrow.', to: 'E2' },
+        { id: 'A1', label: 'Share the sketch with Pip and plan a stronger crossing.', to: 'E1' },
+        { id: 'A2', label: 'Keep watching from the bank and decide tomorrow.', to: 'E2' },
       ],
     },
     S1B: {
       text: [
-        'Your friend has ideas, too. One plan uses fewer materials. Another leaves more room for high water. You cannot know everything yet, but you can listen and compare.',
+        'Pip has ideas too. One plan uses fewer planks. Another leaves more room for high water. Neither of them can know everything yet, but they can listen and compare.',
       ],
       voice: { at: 0, line: 'asking-for-help' },
-      prompt: 'What would you like to do next?',
+      prompt: 'What would {name} like to do next?',
       choices: [
         { id: 'B1', label: 'Draw a plan together and test a small model on dry ground.', to: 'E1' },
-        { id: 'B2', label: 'Ask another neighbor what they have noticed before choosing.', to: 'E3' },
+        { id: 'B2', label: 'Ask a neighbor what they have noticed before choosing.', to: 'E3' },
       ],
     },
     S1C: {
       text: [
-        'You share the snack away from the water. The bridge is not fixed, and it is still all right to take a break.',
-        'Your friend stays beside you.',
+        '{name} and Pip share the snack away from the water. The bridge isn’t fixed, and that is all right for now.',
+        'Pip stays close.',
       ],
       voice: { at: 1, line: 'resting' },
-      prompt: 'What would you like to do next?',
+      prompt: 'What would {name} like to do next?',
       choices: [
-        { id: 'C1', label: 'Return later and make a plan together.', to: 'E1' },
+        { id: 'C1', label: 'Come back later and make a plan together.', to: 'E1' },
         { id: 'C2', label: 'Leave a safe-path note for visitors and stop for today.', to: 'E4' },
       ],
     },
     E1: {
       arrivals: {
-        A1: 'You spread the sketch on a flat rock, and your friend points at the leaves: that’s where the water pushed hardest.',
-        B1: 'Your friend’s two ideas turn into one: fewer materials, and room for high water.',
-        C1: 'After the snack and a rest, things feel a little lighter. You come back to the stream together.',
+        A1: '{name} spreads the sketch on a flat rock. Pip points at the leaves: that’s where the water pushed hardest.',
+        B1: 'Pip’s two ideas turn into one: fewer planks, and room for high water.',
+        C1: 'After the snack and a rest, things feel a little lighter. {name} and Pip come back to the stream together.',
       },
       text: [
-        'On dry ground, you try a small model. One part wobbles. You change it together.',
-        'The real crossing stays closed until it can be repaired safely, but now there is a plan and someone to share it with.',
+        'On dry ground, they try a small model. One part wobbles. They change it together.',
+        'The real crossing stays closed until it can be mended safely, but now there is a plan, and someone to share it with.',
       ],
       voice: { at: 1, line: 'small-win' },
       ending: {
         id: 'E1', title: 'A new plan', outcome: 'A plan for a safer crossing, made and tested together.',
-        invitation: 'Try one small step on a task, or ask someone to think it through with you.',
-        reflection: 'A setback can leave room for a new plan and a helping hand.',
+        invitation: 'Maybe try one small step on something today, with a friend nearby.',
+        reflection: 'Some plans are better made by two.',
       },
     },
     E2: {
-      text: ['You save the sketch and mark the crossing closed. Nothing needs to be decided this minute. Tomorrow, you will have your observations to help you begin.'],
+      text: ['{name} saves the sketch and marks the crossing closed. Nothing needs deciding this minute. Tomorrow, it will have its notes to start from.'],
       ending: {
         id: 'E2', title: 'Time to notice', outcome: 'The crossing marked closed, and the sketch saved for tomorrow.',
-        invitation: 'Notice one detail before deciding what to do next.',
-        reflection: 'Looking carefully can be part of moving forward.',
+        invitation: 'Maybe notice one small detail before deciding what comes next.',
+        reflection: 'Looking closely is a kind of moving forward.',
       },
     },
     E3: {
-      text: ['A neighbor remembers where the stream rose last season. Their memory adds something your plans could not show. Together, you choose a safe meeting place to plan the repair another day.'],
+      text: ['A neighbor remembers where the stream rose last season. That memory adds something no plan could show. Together, they choose a dry spot to plan the repair another day.'],
       ending: {
-        id: 'E3', title: 'Another view', outcome: 'A neighbor’s memory added, and a safe place chosen to plan the repair.',
-        invitation: 'Ask someone what they have noticed about a shared problem.',
-        reflection: 'Another person’s view can make the picture larger.',
+        id: 'E3', title: 'Another view', outcome: 'A neighbor’s memory added, and a dry spot chosen to plan the repair.',
+        invitation: 'Maybe ask someone what they have noticed.',
+        reflection: 'Another pair of eyes makes the picture bigger.',
       },
     },
     E4: {
-      text: ['Your note helps visitors find the longer, dry path. The bridge can wait. You and your friend head home, knowing where to return when you have more energy.'],
+      text: ['The note shows visitors the longer, dry path. The bridge can wait. {name} and Pip head home, knowing where to come back to when they have more energy.'],
       ending: {
         id: 'E4', title: 'Enough for today', outcome: 'The crossing closed, a safe path marked, and time to rest.',
-        invitation: 'If you need a pause, let yourself take one. You can come back later.',
-        reflection: 'Rest and care can belong to the same day.',
+        invitation: 'A pause is allowed. The stream will still be there.',
+        reflection: 'Rest belongs to the day too.',
       },
     },
   },

@@ -52,7 +52,7 @@ export function StoryModePanel({ c, story }: { c: Companion; story: StoryModeSta
 
 function Body({ c, name, v, story, head, kicker }: { c: Companion; name: string; v: Visit; story: StoryModeState; head: React.RefObject<HTMLHeadingElement | null>; kicker: React.ReactNode }) {
   const test = COZMLING_DEV && story.testing && story.test?.active ? story.testing : null
-  const next = test ? 'In the test save, see what happens next:' : 'Come back tomorrow to see what happens next.'
+  const next = test ? 'In the test save, see what happens next:' : 'The story goes on another day, whenever you come back.'
   // in the test save, the next story day is offered right here too (on a phone, the box at the top is far above)
   const advanceHere = test && <p className="sl-cs__go sl-sm__next"><button type="button" className="btn btn--phos btn--sm" onClick={() => void test.advance()} disabled={story.busy}>Advance one story day</button></p>
   if (v.kind === 'scene') {
@@ -61,7 +61,7 @@ function Body({ c, name, v, story, head, kicker }: { c: Companion; name: string;
       <>
         {kicker}
         <h2 id="sl-sm-title" ref={head} tabIndex={-1}>{v.arc.title}</h2>
-        <p className="sl-sm__visit">Visit {v.number} of {v.arc.visits}{v.arc.status === 'draft' ? ' · draft' : ''}</p>
+        <p className="sl-sm__visit">Visit {v.number} of {v.arc.visits}{v.scene.title ? <> · <b>{v.scene.title}</b></> : null}{v.arc.status === 'draft' ? ' · draft' : ''}</p>
         <Picture p={r.picture} />
         <div className="sl-cs__body">{r.paragraphs.map((p, i) => <p key={i} className={p.voice ? 'sl-cs__voice' : undefined} data-voice={p.voice ? voiceOf(c) ?? '' : undefined}>{p.text}</p>)}</div>
         <fieldset className="sl-cs__choices" disabled={story.busy}>
@@ -80,7 +80,8 @@ function Body({ c, name, v, story, head, kicker }: { c: Companion; name: string;
         <h2 id="sl-sm-title" ref={head} tabIndex={-1}>{v.arc.title}</h2>
         <p className="sl-sm__visit">Visit {v.ctx.arc?.visits.length ?? 1} of {v.arc.visits} · you chose: {v.last.choice?.label}</p>
         <Picture p={v.arc.picture(v.ctx)} />
-        <div className="sl-cs__body" aria-live="polite">{(shown?.outcome ?? []).map((t, i) => <p key={i}>{t}</p>)}</div>
+        <div className="sl-cs__body" aria-live="polite">{(shown?.outcome ?? []).map((t, i) => shown?.voiceAt?.includes(i) ? <p key={i} className="sl-cs__voice" data-voice={shown.voice ?? ''}>{t}</p> : <p key={i}>{t}</p>)}</div>
+        {shown?.ending && <p className="sl-sm__ending">Ending: <b>{shown.ending}</b></p>}
         <p className="sl-cs__kept" role="status"><span aria-hidden="true">✓</span> Kept in {name}’s story.</p>
         <p className="sl-fine">{done ? <>The end of {v.arc.title}. Something new may begin another day.</> : next}</p>
         {advanceHere}
@@ -101,14 +102,49 @@ function Body({ c, name, v, story, head, kicker }: { c: Companion; name: string;
     <>
       {kicker}
       <h2 id="sl-sm-title" ref={head} tabIndex={-1}>A quiet day in the Grove</h2>
-      <p className="sl-fine">{v.finished.length ? <>{v.finished.map(a => a.title).join(', ')}: told and kept. Nothing new by the mossy stone today.</> : <>Nothing new today.</>}</p>
+      <p className="sl-fine">{v.finished.length ? <>{v.finished.map(a => a.title).join(', ')}: told and kept. Nothing new in the Grove today.</> : <>Nothing new today.</>}</p>
       {advanceHere}
     </>
   )
 }
 
-/** The mossy stone, the starflower as the world's rules have left it, and the lantern wherever it is. */
+/** The mossy log by the path (The First Familiar Thing), with whatever the Cozmling made there. */
+function LogPicture({ creation }: { creation: string }) {
+  const said = ['The mossy log beside the path, under the pines, with glowing mushrooms and a lit lantern.',
+    creation === 'pebbles' ? 'A serious pebble face sits on its ledge.' : creation === 'tune' ? 'Two little notes, and a third, hang in the air.' : creation === 'drawing' ? 'A folded picture peeks out of the dry hollow.' : ''].filter(Boolean).join(' ')
+  return (
+    <svg className="sl-sm__pic" viewBox="0 0 200 84" role="img" aria-label={said} data-scene="log" data-creation={creation}>
+      <defs><radialGradient id="sm-lamp"><stop offset="0" stopColor="#ffd98a" stopOpacity=".85" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0" /></radialGradient></defs>
+      <rect width="200" height="84" fill="#120a26" />
+      {[[12, 8], [40, 18], [96, 6], [150, 12], [184, 20]].map(([x, y], i) => <rect key={i} x={x} y={y} width="1.6" height="1.6" fill="#e9e3ff" opacity={0.5 + (i % 3) * 0.2} />)}
+      {[[18, 60], [34, 64], [176, 58], [190, 63]].map(([x, h], i) => <path key={i} d={`M${x} ${h + 6} L${x - 9} ${h + 6} L${x} ${h - 34} L${x + 9} ${h + 6}Z`} fill="#16301f" />)}
+      <path d="M0 68 Q60 62 110 66 T200 64 V84 H0Z" fill="#1d3b2a" />
+      {/* the lantern on the path, lit by Alder */}
+      <circle cx="160" cy="46" r="16" fill="url(#sm-lamp)" />
+      <line x1="160" y1="66" x2="160" y2="44" stroke="#5d6470" strokeWidth="1.4" />
+      <rect x="156.5" y="40" width="7" height="9" rx="1.5" fill="#ffe3a0" stroke="#a9803c" strokeWidth=".8" />
+      {/* the mossy log, its ledge and the dry hollow */}
+      <rect x="54" y="52" width="78" height="16" rx="8" fill="#6b4a32" />
+      <path d="M58 54 Q80 46 104 50 Q122 48 130 55 Q110 52 92 54 Q72 52 58 56Z" fill="#4f8a55" />
+      <rect x="68" y="51" width="40" height="2.4" rx="1" fill="#8a6a4c" />
+      <ellipse cx="92" cy="62" rx="9" ry="4" fill="#2b1c12" />
+      {/* glowing mushrooms */}
+      {[[46, 66], [138, 66], [143, 67]].map(([x, y], i) => <g key={i}><line x1={x} y1={y} x2={x} y2={y - 4} stroke="#d9d4ec" strokeWidth="1.2" /><ellipse cx={x} cy={y - 5} rx="3.4" ry="1.8" fill="#9fe8ff" opacity=".85" /></g>)}
+      {creation === 'pebbles' && <g><ellipse cx="82" cy="48.6" rx="2" ry="1.8" fill="#bdbdb6" /><ellipse cx="90" cy="48.6" rx="2" ry="1.8" fill="#bdbdb6" /><rect x="79" y="44.6" width="14" height="1.8" rx=".9" fill="#a9b2c6" /></g>}
+      {creation === 'tune' && <g fill="#ffcf6b"><circle cx="76" cy="38" r="1.8" /><line x1="77.6" y1="38" x2="77.6" y2="31" stroke="#ffcf6b" strokeWidth=".8" /><circle cx="86" cy="34" r="1.8" /><line x1="87.6" y1="34" x2="87.6" y2="27" stroke="#ffcf6b" strokeWidth=".8" /><circle cx="96" cy="30" r="1.8" opacity=".75" /><line x1="97.6" y1="30" x2="97.6" y2="23" stroke="#ffcf6b" strokeWidth=".8" opacity=".75" /></g>}
+      {creation === 'drawing' && <g><rect x="86" y="58.5" width="10" height="6" fill="#efe9da" transform="rotate(-8 91 61)" /><path d="M88.5 62 q1.5 -2 3 0" stroke="#2a2a2a" strokeWidth=".6" fill="none" transform="rotate(-8 91 61)" /></g>}
+    </svg>
+  )
+}
+
+/** The picture beside a visit: the mossy log for The First Familiar Thing, otherwise the mossy stone. */
 function Picture({ p }: { p: Record<string, string> }) {
+  if (p.scene === 'log') return <LogPicture creation={p.creation ?? 'none'} />
+  return <StonePicture p={p} />
+}
+
+/** The mossy stone, the starflower as the world's rules have left it, and the lantern wherever it is. */
+function StonePicture({ p }: { p: Record<string, string> }) {
   const flower = p.flower ?? 'fading', lantern = p.lantern ?? 'none'
   const said = [
     'The mossy stone at the edge of the Grove.',

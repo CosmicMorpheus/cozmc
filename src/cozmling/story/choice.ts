@@ -58,7 +58,7 @@ export function scene(story: ChoiceStory, id: string, who: Who, arrivedBy?: stri
     paragraphs.push({ text: fill(t) })
   })
   if (voice && node.voice!.at >= node.text.length) paragraphs.push({ text: voice, voice: true })
-  return { id, paragraphs, prompt: node.prompt ?? null, choices: node.choices ?? [], ending: node.ending ?? null }
+  return { id, paragraphs, prompt: node.prompt ? fill(node.prompt) : null, choices: node.choices ?? [], ending: node.ending ?? null }
 }
 
 /** The scene a choice leads to, or null if that choice isn't offered there. */

@@ -23,6 +23,8 @@ import { skyColors, useLateSky } from '../useSky'
 import { BODIES, dms, ORDINAL, POINTS } from '../zodiac'
 import { AS_TEXT as T, ASPECT_GLYPH, ChartWheel } from './ChartWheel'
 import { AboutToday, TodaySky } from './TodaySky'
+import { StarReading } from './StarReading'
+import { plainBirthReading, plainDailyReading } from '../readingFacts'
 import './celestial.css'
 
 export type SkyMode = 'birth' | 'today'
@@ -45,7 +47,8 @@ function SkyTabs({ mode, kind }: { mode: SkyMode; kind: CelestialBirthRecord['ki
   )
 }
 
-export function ObservatoryScreen({ companion: c, mode = 'birth' }: { companion: Companion; mode?: SkyMode }) {
+/** readingWallet: the wallet that owns this Cozmling, for a reading written on the server (null: the plain reading only). */
+export function ObservatoryScreen({ companion: c, mode = 'birth', readingWallet = null }: { companion: Companion; mode?: SkyMode; readingWallet?: string | null }) {
   const sky = c.celestial, name = nameOf(c), [o1, o2] = skyColors(c)
   const stage = useRef<HTMLDivElement>(null), wheel = useRef<SVGSVGElement>(null)
   const today = useLiveSky(c, { enabled: mode === 'today' })
@@ -73,6 +76,9 @@ export function ObservatoryScreen({ companion: c, mode = 'birth' }: { companion:
     <div className="sk-page sl-page" style={{ '--o1': o1, '--o2': o2 } as CSSProperties}>
       <NebulaBackground />
       <p className="sk-back"><a className="link" href="#/cozmling">← Back to the Star Loft</a></p>
+      <StarReading companionId={c.companionId} name={name} kind={mode === 'today' ? 'daily' : 'birth'} wallet={readingWallet}
+        plain={mode === 'today' ? (today.report ? plainDailyReading(today.report, name) : null) : plainBirthReading(sky, name)}
+        day={mode === 'today' ? today.report?.day : undefined} />
       <div className="sk-stage" ref={stage}>
         {mode === 'today'
           ? <TodaySky natal={sky} name={name} live={today} wheel={wheel} tabs={tabs} onChoose={bringIntoView} />

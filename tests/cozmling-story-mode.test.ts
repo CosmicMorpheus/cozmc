@@ -74,7 +74,7 @@ test('the starflower: every route finishes in three visits, one a story day, eac
 test('Ask for help: the lamplighter promises a lantern after the route; the next day it stands by the same stone, kept once', async () => {
   const s = newSave()
   const { v } = await choose(s, D, 'ask')
-  assert.match(words(text(v)), /beside a mossy stone, Orbi finds a starflower[\s\S]*the lamplighter has started the evening route/)
+  assert.match(words(text(v)), /beside a mossy stone, Orbi finds a starflower[\s\S]*Alder has started the evening route/)
   let w = worldFrom(await s.events(), 'main')
   assert.deepEqual([w.promises.lantern.status, w.promises.lantern.by, w.promises.lantern.dueOn], ['open', 'lamplighter', addDays(D, 1)])
   assert.equal(w.objects.lantern, undefined, 'no lantern yet')
@@ -91,15 +91,15 @@ test('Ask for help: the lamplighter promises a lantern after the route; the next
   // what changed shows: the lantern in the scene and the picture, the lamplighter's own view
   const v2 = day2.v as any, r = text(v2)!
   assert.equal(v2.scene.id, 'lantern'); assert.equal(r.picture.lantern, 'stone'); assert.equal(r.picture.flower, 'curled')
-  assert.match(words(r), /Beside the same stone stands a small brass lantern, its glass still warm\. The lamplighter kept the promise, once the route was done\./)
-  assert.match(words(r), /Its friend comes over the stream and stops\. “Where did that lantern come from\?”/, 'its friend was elsewhere, so it asks')
+  assert.match(words(r), /Beside the same stone stands a small brass lantern, its glass still warm\. Alder kept the promise, once the route was done\./)
+  assert.match(words(r), /Pip comes over the stream and stops\. “Where did that lantern come from\?”/, 'its friend was elsewhere, so it asks')
   assert.deepEqual([knows(w, 'lamplighter', 'petals-curled')?.how, knows(w, 'lamplighter', 'frost')?.how, knows(w, 'friend', 'promise:lantern')], ['saw', 'guessed', null])
   await choose(s, addDays(D, 1), 'tell')
   assert.equal(knows(worldFrom(await s.events(), 'main'), 'friend', 'promise:lantern')?.from, 'cozmling', 'now its friend has heard')
   // the third visit: the lamplighter acts on what they saw and guessed, and offers a new choice
   const v3 = (await visit(s, addDays(D, 2))).v as any
   assert.equal(v3.scene.id, 'return')
-  assert.match(words(text(v3)), /the petals were already curled,” they say\. “I think the frost got here first\. I can’t be sure\.”/)
+  assert.match(words(text(v3)), /the petals were already curled,” Alder says\. “I think the frost got here first\. I can’t be sure\.”/)
   assert.deepEqual(text(v3)!.choices.map((c: any) => c.id), ['leave', 'back'])
   await choose(s, addDays(D, 2), 'leave')
   assert.deepEqual(worldFrom(await s.events(), 'main').objects.lantern, { at: 'path', since: addDays(D, 2) })
@@ -111,13 +111,13 @@ test('Stay a while: what it saw is kept and shared later; its friend, who was el
   let w = worldFrom(await s.events(), 'main')
   assert.equal(knows(w, 'cozmling', 'petal-fold')?.how, 'saw'); assert.equal(knows(w, 'friend', 'starflower'), null)
   const v2 = (await visit(s, addDays(D, 1))).v
-  assert.match(words(text(v2)), /“I didn’t see you all evening,” it says\. “What happened here\?”/)
-  assert.deepEqual(text(v2)!.choices.map((c: any) => c.label), ['Show your friend how the petals folded.', 'Keep it to yourself for now.'])
+  assert.match(words(text(v2)), /“I didn’t see you all evening,” Pip says\. “What happened here\?”/)
+  assert.deepEqual(text(v2)!.choices.map((c: any) => c.label), ['Show Pip how the petals folded.', 'Keep it to yourself for now.'])
   await choose(s, addDays(D, 1), 'show')
   w = worldFrom(await s.events(), 'main')
   assert.deepEqual([knows(w, 'friend', 'petal-fold')?.how, knows(w, 'friend', 'petal-fold')?.from], ['heard', 'cozmling'])
   const v3 = (await visit(s, addDays(D, 2))).v
-  assert.match(words(text(v3)), /In its sketch, the petals fold toward the warm side of the stone, just the way it saw them that night\. Its friend adds the stream and the moss/)
+  assert.match(words(text(v3)), /In its sketch, the petals fold toward the warm side of the stone, just the way it saw them that night\. Pip adds the stream and the moss/)
 })
 
 test('Rest for now: its friend’s offer comes back as a new choice; the walk opens a question about where to go next', async () => {
@@ -129,7 +129,7 @@ test('Rest for now: its friend’s offer comes back as a new choice; the walk op
   assert.equal(text(v2)!.choices[0].label, 'Walk back together, the long way round.')
   await choose(s, addDays(D, 1), 'walk')
   const v3 = (await visit(s, addDays(D, 2))).v
-  assert.match(words(text(v3)), /On the way back, its friend asks, “Where should we go next time\?”/)
+  assert.match(words(text(v3)), /On the way back, Pip asks, “Where should we go next time\?”/)
   await choose(s, addDays(D, 2), 'stream')
   assert.equal(worldFrom(await s.events(), 'main').threads['next-walk'].note, 'along the stream', 'something a later story can pick up')
 })
@@ -142,7 +142,7 @@ test('skipped visits: a short catch-up, the promise kept on the day it fell due,
   assert.equal(w.promises.lantern.keptOn, addDays(D, 1), 'kept the day it fell due, not the day you came back')
   const r = text(v)!
   assert.match(words(r), /^It has been three days since Orbi was last by the mossy stone\. The starflower has closed for the season\./)
-  assert.match(words(r), /Beside the same stone stands a small brass lantern\. The lamplighter kept the promise/)
+  assert.match(words(r), /Beside the same stone stands a small brass lantern\. Alder kept the promise/)
   assert.doesNotMatch(words(r), /still warm/)
   assert.equal(r.picture.flower, 'seeds')
   // the flower's rule is the same for every choice and everyone
@@ -231,4 +231,69 @@ test('the preview’s test save: its own story day, advanced once per tap, reset
   assert.deepEqual([young.stage, young.run], ['cadet', 1])
   assert.equal((await TS.resetTestStory('test-sm-young', D, 'cadet')).stage, 'cadet')
   assert.equal((await TS.setTestStage('test-sm-young', null))!.stage, null, 'and the tester can still choose its own stage')
+})
+
+/* ---------------- The First Familiar Thing ---------------- */
+const { FIRST_FAMILIAR } = await import('../src/cozmling/story/firstFamiliar')
+const { STORY_ARCS } = await import('../src/cozmling/story/arcs')
+async function visitAll(s: Save, day: string, stage: any = 'sprout') {
+  const w = worldFrom(await s.events(), 'main')
+  return { w, v: nextVisit(w, { day, stage }, STORY_ARCS) }
+}
+async function chooseAll(s: Save, day: string, choiceId: string, archetype: any = 'Keeper', stage: any = 'sprout') {
+  const { v } = await visitAll(s, day, stage)
+  assert.equal(v.kind, 'scene', `a scene to choose in on ${day}`)
+  if (v.kind !== 'scene') throw new Error()
+  const e = choiceEvent(v.arc, v.scene, v.ctx, choiceId, { companionId: CID, name: 'Orbi', archetype }, 'main', Date.parse(day) + 3_600_000)
+  return { e, kept: await s.keep(e), v }
+}
+
+test('The First Familiar Thing: all 27 routes finish in three visits, each remembered, each ending at a place to stop', async () => {
+  const played: { path: string[]; finished: boolean }[] = []
+  for (const a of ['pebbles', 'tune', 'drawing']) for (const b of ['view', 'name', 'listen']) for (const c of ['window', 'mossy-corner', 'company']) {
+    const s = newSave(), path: string[] = []
+    for (const [i, pick] of [a, b, c].entries()) {
+      const day = addDays(D, i * 3)                                  // any time away: the next visit simply waits
+      const { kept, v } = await chooseAll(s, day, pick)
+      assert.equal(kept, 'kept'); assert.equal((v as any).number, i + 1); assert.equal((v as any).arc.id, 'first-familiar-thing')
+      const r = text(v)!
+      assert.ok(!/\{name\}/.test(words(r) + r.prompt) && r.prompt.includes('Orbi'), 'the name is filled in, in the question too')
+      assert.ok(!/\byou\b|\byour\b/i.test(words(r) + r.prompt), 'told about the Cozmling, never as "you"')
+      if (i === 1) assert.ok(words(r).includes({ pebbles: 'pebble face', tune: 'two-note greeting', drawing: 'crooked mushroom' }[a]!), 'the first choice comes back')
+      if (i === 2) {
+        assert.ok(words(r).includes({ pebbles: 'pebble face', tune: 'two-note greeting', drawing: 'crooked cap' }[a]!), 'the first choice comes back again')
+        assert.ok(words(r).includes({ view: 'The boat was on that side', name: 'The Very Small Giant', listen: 'smooth stone' }[b]!), 'and the second')
+      }
+      path.push((v as any).scene.id)
+      const after = (await visitAll(s, day)).v as any
+      assert.equal(after.kind, 'today')
+      const outcome = after.last.shown.outcome as string[]
+      if (i < 2) assert.equal(outcome[outcome.length - 1], 'The lanterns are lit. Orbi and Pip take the path home.')
+      else {
+        assert.equal(outcome[outcome.length - 1], FIRST_FAMILIAR.closing.replace('{name}', 'Orbi'), 'the last visit: stop line, the nest, then the closing line')
+        assert.ok(outcome.indexOf('The lanterns are lit. Orbi and Pip take the path home.') < outcome.findIndex(t => t.startsWith('At its nest')))
+        assert.equal(after.last.shown.ending, { window: 'The Same Small Window', 'mossy-corner': 'Mossy Corner', company: 'Comfortable Company' }[c])
+      }
+    }
+    const w = worldFrom(await s.events(), 'main')
+    assert.ok(w.arcs['first-familiar-thing'].finished); assert.equal(w.arcs['first-familiar-thing'].branch, a)
+    // only the route's own creation exists
+    assert.equal(!!w.objects['pebble-face'], a === 'pebbles'); assert.equal(!!w.objects['mushroom-drawing'], a === 'drawing')
+    assert.equal(!!knows(w, 'friend', 'greeting-tune'), a === 'tune')
+    played.push({ path, finished: true })
+  }
+  assert.equal(played.length, 27)
+  assert.deepEqual(arcProblems(FIRST_FAMILIAR, () => played), [])
+})
+
+test('The First Familiar Thing opens for Sprouts first; a Cadet who finishes it then meets the starflower', async () => {
+  const w = worldFrom([], 'main')
+  assert.equal((nextVisit(w, { day: D, stage: 'sprout' }, STORY_ARCS) as any).arc.id, 'first-familiar-thing')
+  assert.equal((nextVisit(w, { day: D, stage: 'cadet' }, STORY_ARCS) as any).arc.id, 'first-familiar-thing', 'an older Cozmling can begin it too')
+  const s = newSave()
+  for (const [i, pick] of ['tune', 'listen', 'company'].entries()) await chooseAll(s, addDays(D, i), pick, 'Keeper', 'cadet')
+  assert.equal(((await visitAll(s, addDays(D, 3), 'cadet')).v as any).arc.id, 'starflower')
+  // the voice lines differ by Starprint; the story, choices and outcomes don't
+  const one = text((await visitAll(newSave(), D)).v, 'Dreamer')!, two = text((await visitAll(newSave(), D)).v, 'Builder')!
+  assert.equal(words(one), words(two)); assert.deepEqual(one.choices, two.choices)
 })
