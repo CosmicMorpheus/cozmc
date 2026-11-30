@@ -89,7 +89,12 @@ export function createReadingService({ db, write, model, budgetUsd, readingFor, 
           WHERE created_at >= date_trunc('month', now())`)
         if (spent >= budgetUsd) return { reading: null, reason: 'budget' }
         let out
-        try { out = await write(plan.facts) } catch { return { reading: null, reason: 'unavailable' } }
+        try { out = await write(plan.facts) } catch (e) {
+          // the writer couldn't be reached or refused the request: say why in the logs and the answer (never the key)
+          const status = typeof e?.status === 'number' ? e.status : null
+          console.error('star reading: writer unavailable', status ?? '', e?.name ?? '', e?.error?.error?.type ?? '')
+          return { reading: null, reason: 'unavailable', ...(status ? { status } : {}) }
+        }
         const cost = costOf(model, out?.usage)
         const problem = out?.reading ? check(out.reading, record.name) : out?.why ?? 'empty'
         if (problem) return { reading: null, reason: 'rejected' }
