@@ -7,7 +7,7 @@
    toward any choice. Looking closely, asking for help and resting are equally good first steps,
    and every route ends safely with a friend nearby. Fiction: no claim about today's sky.
    Draft 0.4 (Nov 30, 2026): told about the Cozmling throughout, never as "you"; the friend is Pip; lighter
-   invitations and reflections.
+   invitations and reflections. Approved by Mark, Dec 2, 2026 (version 1).
    ============================================================ */
 import type { ChoiceStory } from './choice'
 import type { Archetype } from './voices'
@@ -30,15 +30,15 @@ const OPENINGS: Record<Archetype, string> = {
 
 export const BRIDGE: ChoiceStory = {
   id: 'bridge-after-rain',
-  version: 'draft-0.4',
-  status: 'draft',
+  version: '1',
+  status: 'approved',
   title: 'The Bridge After the Rain',
   minutes: 3,
   entry: 'S0',
   openings: OPENINGS,
   provenance: {
     kind: 'original',
-    label: 'Original COZMC draft story',
+    label: 'Original COZMC story',
     notes: 'Draft 0.2 from the philosophy handoff. Added in 0.3: the Cozmling’s name; its voice (an opening line per archetype, and its line for noticing, asking for help, resting and a small win); a first line in “A new plan” for each route that leads there; a question before the second choice; and “plans” for “sketch” in “Another view”, a route with no sketch.',
   },
   nodes: {

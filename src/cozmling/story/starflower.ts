@@ -18,6 +18,7 @@
    Characters act on what they saw, heard or guessed, on their own errands, and on what they promised.
    Every visit ends at a natural place to stop. No choice earns a reward, a score or a rank.
    Pip is its friend and Alder the lamplighter, named in The First Familiar Thing (Nov 30, 2026).
+   Approved by Mark, Dec 2, 2026 (version 2).
    ============================================================ */
 import type { Arc, Line, SceneCtx } from './arc'
 import { daysBetween, knows, type World } from './world'
@@ -44,8 +45,8 @@ const lanternAt = (w: World) => w.objects.lantern?.at ?? null
 
 export const STARFLOWER: Arc = {
   id: 'starflower',
-  version: 'draft-2',
-  status: 'draft',
+  version: '2',
+  status: 'approved',
   title: 'The Fading Starflower',
   minStage: 'cadet',
   visits: 3,

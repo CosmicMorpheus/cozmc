@@ -19,7 +19,7 @@ test('the bridge is a sound story: six routes, four endings, no dead ends or loo
   assert.deepEqual(routes(BRIDGE).map(r => `${r.picks.join(' ')} → ${r.path[r.path.length - 1]}`).sort(), ['A A1 → E1', 'A A2 → E2', 'B B1 → E1', 'B B2 → E3', 'C C1 → E1', 'C C2 → E4'])
   assert.equal(next(BRIDGE, 'S0', 'B'), 'S1B'); assert.equal(next(BRIDGE, 'S0', 'Z'), null)
   for (const id of ['E1', 'E2', 'E3', 'E4']) assert.ok(BRIDGE.nodes[id].ending!.invitation && BRIDGE.nodes[id].ending!.reflection)
-  assert.equal(BRIDGE.status, 'draft', 'a draft: shown only on the preview site and in local work')
+  assert.equal(BRIDGE.status, 'approved', 'approved by Mark (Dec 2, 2026): shown to every hatched Cozmling')
 })
 
 test('the opening leaves the decision to the player: three equally offered first steps, and voices that lean toward none of them', () => {
@@ -83,13 +83,13 @@ test('where routes meet, the ending says how you got there; each reading is kept
   assert.deepEqual(c2.shown.scenes.map(s => s.paragraphs), [scene(BRIDGE, 'S0', who), scene(BRIDGE, 'S1C', who, 'C'), scene(BRIDGE, 'E4', who, 'C2')].map(s => s.paragraphs.map(p => p.text)))
   assert.deepEqual(c2.shown.scenes[0].offered, ['Look closely at what happened.', 'Ask Pip to help make a new plan.', 'Rest together and come back later.'])
   assert.equal(c2.shown.invitation, 'A pause is allowed. The stream will still be there.')
-  assert.deepEqual([c2.storyId, c2.version, c2.shown.voice, c2.provenance.label, c2.replayOf], ['bridge-after-rain', 'draft-0.4', 'Harmonizer', 'Original COZMC draft story', null])
+  assert.deepEqual([c2.storyId, c2.version, c2.shown.voice, c2.provenance.label, c2.replayOf], ['bridge-after-rain', '1', 'Harmonizer', 'Original COZMC story', null])
   assert.deepEqual(asChoiceRun(JSON.parse(JSON.stringify(c2))), c2, 'it survives being saved')
   // reading it again is a new record that points to the first
   const again = runRecord(BRIDGE, who, ['A', 'A2'], times, 'choice:first')
   assert.equal(again.replayOf, 'choice:first')
   const r1 = { startedAt: 1_700_000_000_000, nonce: 'a1b2c3d4' }, id1 = choiceEventId('c1', BRIDGE, r1)
-  assert.match(id1, /^choice:c1:bridge-after-rain@draft-0\.4:/)
+  assert.match(id1, /^choice:c1:bridge-after-rain@1:/)
   assert.equal(choiceEventId('c1', BRIDGE, { ...r1 }), id1, 'the same reading saved twice (a double tap, a retry) has one id, so it is kept once')
   assert.notEqual(choiceEventId('c1', BRIDGE, { startedAt: r1.startedAt, nonce: 'e5f6a7b8' }), id1, 'two readings, two records, even begun in the same millisecond')
   assert.throws(() => runRecord(BRIDGE, who, ['A'], times)); assert.throws(() => runRecord(BRIDGE, who, ['A', 'Z'], times))
