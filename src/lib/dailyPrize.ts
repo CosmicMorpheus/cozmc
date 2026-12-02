@@ -2,7 +2,7 @@
    THE DAILY PRIZES: which game is featured, who's winning, who won.
    Everything is a pure function of on-chain data, so the site and the
    payout job (scripts/daily-payout.ts) always agree, and anyone can check:
-     1. Each UTC day has one featured game, rotating through DAILY_PRIZES.rotation.
+     1. Each UTC day has one featured game, using the rotation effective that day.
      2. That day's standings = the Daily Challenge board for the featured game:
         each wallet's best paid run posted that day (same filters as the
         leaderboard), ties going to whoever posted first. Team wallets,
@@ -16,6 +16,7 @@ import type { ArcadeGame } from '../arcade/types'
 import { gameBoard, type ScoreRow } from './boards'
 import { DAY_MS, utcDay } from './daily'
 import type { ScoreTx } from './chain'
+import { prizeGameId } from './prizeRotation'
 
 /** The first prize day, as a UTC day number. */
 export const PRIZE_START_DAY = Math.floor(Date.parse(`${DAILY_PRIZES.start}T00:00:00Z`) / DAY_MS)
@@ -25,8 +26,7 @@ export const PRIZE_TOTAL = DAILY_PRIZES.prizes.reduce((a, b) => a + b, 0)
 
 /** The featured game on a UTC day. */
 export function featuredGame(day = utcDay()): ArcadeGame {
-  const r = DAILY_PRIZES.rotation, i = ((day - PRIZE_START_DAY) % r.length + r.length) % r.length
-  return gameById(r[i])!
+  return gameById(prizeGameId(day, DAILY_PRIZES))!
 }
 
 /** Can this wallet win? Not the prize wallet, the creator, labelled contracts or disqualified wallets. */

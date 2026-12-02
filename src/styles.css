@@ -312,6 +312,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pad__btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #000; border-color: var(--phos); color: var(--phos) }
 .pad__btn--jump, .pad__btn--drop { background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
 .pad__btn--rotate { font-size: 24px }
+.pad--directional { grid-template-columns: repeat(3, 1fr); max-width: 340px; margin-inline: auto }
+.pad--directional .pad__btn--up { grid-column: 2; grid-row: 1 }
+.pad--directional .pad__btn--left { grid-column: 1; grid-row: 2 }
+.pad--directional .pad__btn--down { grid-column: 2; grid-row: 2 }
+.pad--directional .pad__btn--right { grid-column: 3; grid-row: 2 }
+.maze-power { min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin: 0 0 12px; border: 1px solid #67517a; background: linear-gradient(110deg,#19132a,#0b1720); color: #eee7f8 }
+.maze-power__symbol { font-size: 36px; line-height: 1; color: var(--gold) }
+.maze-power b { font: 700 14px var(--pixel); color: var(--gold); text-transform: uppercase }
+.maze-power p { font-size: 14px; margin: 4px 0 0; line-height: 1.4 }
+.maze-power strong { margin-left: auto; font: 700 28px var(--pixel); color: var(--gold) }
+.maze-power.is-active { border-color: var(--gold); background: linear-gradient(110deg,#3a2b1c,#2c1944 65%,#15382c); box-shadow: 0 0 22px #f2c45c26 }
+@media (max-width: 720px) { .pad--directional { display: grid } }
 .screen canvas { touch-action: none }
 
 /* ---------- segmented control + tables ---------- */
@@ -780,6 +792,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* game thumbnails (cover art on a small CRT) */
 .thumb { display: block; border-radius: 6px }
 .thumb canvas { display: block; width: 100%; height: auto }
+.thumb--art { position: relative; overflow: hidden }
+.thumb--art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .thumb--xs { width: 64px; flex: none; border-radius: 3px; border: 1px solid var(--line-3) }
 .daily__game { display: flex; align-items: center; gap: 14px; min-width: 0 }
 

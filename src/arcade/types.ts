@@ -9,7 +9,7 @@
 
 export interface GameHud { score: number; lives: number; level: number }
 
-export type TouchButton = 'left' | 'right' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap'
+export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap'
 
 export interface GameHooks {
   /** call whenever the score/lives change (cheap; the cabinet throttles rendering) */
@@ -29,6 +29,8 @@ export interface GameHandle {
   start(opts?: StartOptions): void
   destroy(): void
   setMuted(muted: boolean): void
+  /** Optional pause control for games that support touch-accessible pausing. */
+  setPaused?(paused: boolean): void
   /** switch cosmetic skin live */
   setSkin?(id: string): void
 }
@@ -41,6 +43,8 @@ export interface ArcadeGame {
   id: string
   title: string
   tagline: string
+  /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. */
+  coverArt?: string
   controls: string[]
   /** logical canvas size; the cabinet scales it up with crisp pixels */
   width: number

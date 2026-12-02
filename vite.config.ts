@@ -16,7 +16,8 @@ function precacheManifest(): Plugin {
         if (c.type !== 'chunk') return
         c.imports.forEach(visit)
         c.viteMetadata?.importedCss.forEach(css => files.add(css))
-        c.dynamicImports.forEach(d => { const dc = bundle[d]; if (dc?.type === 'chunk' && dc.facadeModuleId?.includes('/src/tabs/')) visit(d) })
+        c.viteMetadata?.importedAssets.forEach(asset => files.add(asset))
+        c.dynamicImports.forEach(d => { const dc = bundle[d]; if (dc?.type === 'chunk' && (dc.facadeModuleId?.includes('/src/tabs/') || dc.facadeModuleId?.includes('/src/arcade/games/art/'))) visit(d) })
       }
       Object.values(bundle).forEach(c => { if (c.type === 'chunk' && c.isEntry) visit(c.fileName) })
       const list = [...files].sort().map(f => `/${f}`)

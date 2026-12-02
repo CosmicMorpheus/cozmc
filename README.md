@@ -153,7 +153,7 @@ From **Monday 9 Nov 2026** the weekly giveaway is replaced by daily high-score p
 - `voidScores: { '<score txid>': 'reason' }` drops one run. That wallet's next-best run still counts.
 - `ineligible: { '<address>': 'reason' }` bars a wallet for good. Add team wallets here too.
 
-**Changing it:** `prizes`, `rotation` (game ids) and `start` live in `DAILY_PRIZES`.
+**Changing it:** `prizes` and the dated `rotationUpdates` live in `DAILY_PRIZES`. Add a future dated update to change the lineup; preserve `start`, the original `rotation` and older updates so past winners keep their original prize game.
 
 ## Weekly giveaway (Arcade › Giveaway, ended after week 3)
 
@@ -274,10 +274,16 @@ Append `{ t, a, src?, y? }` to `WISDOM` in `src/data/quotes.ts` (y = year, negat
 
 ## Add a game
 
+**Infinity Maze** (`stardust-run`) is the COZMC maze chase cabinet: collect gold stardust, dodge voidlings and use Supernova orbs to turn the chase around. Runs have three lives and a three-minute limit. Arrow keys / WASD and a four-way touch pad steer the cosmic reaper. Its fixed-step, seeded engine is in `src/arcade/games/stardustRunEngine.ts`; the canvas art and cabinet are in `stardustRun.ts`. The polished renderer uses the cover palette, a detailed two-arm reaper sprite, violet stone, holographic trim, gold infinity orbs, a Supernova banner/countdown, activation effects and reduced-motion support. Its displayed name is Infinity Maze; keep the stable `stardust-run` id for existing routes, daily seeds and scores. The original illustrated cover is `public/assets/stardust-run/cover.webp`.
+
+The game uses the existing wallet score posting, Daily Challenge board and top-three prizes. `DAILY_PRIZES.rotationUpdates` adds it from **2026-12-04 at 00:00 UTC** (draft launch date; change before release if needed). Keep the original `rotation` and earlier updates intact: historical winner calculations depend on them. The website and payout job share the dated schedule through `featuredGame()`.
+
+Like the other arcade games, its leaderboard accepts wallet-posted scores with plausibility limits; deterministic gameplay alone does not verify submitted scores or prevent bots.
+
 1. Create `src/arcade/games/yourGame.ts` that exports an `ArcadeGame`. The contract is in `src/arcade/types.ts`, and `moonBounce.ts` and `brickByBrick.ts` are complete examples. A game draws to a canvas and calls `onHud()` and `onOver({ score, ms })`.
 2. Add it to the `GAMES` list in `src/arcade/games/index.ts`.
 
-Set `maxLives` to control the hearts in the HUD, and `touch: [...]` (left, right, jump, rotate, down, drop, hold, in display order) to get on-screen buttons on phones. They press the same keys as a keyboard, so the game only has to listen for keys.
+Set `maxLives` to control the hearts in the HUD, and `touch: [...]` (left, right, up, jump, rotate, down, drop, hold, in display order) to get on-screen buttons on phones. They press the same keys as a keyboard, so the game only has to listen for keys. Four directional buttons including `up` form a cross-shaped pad.
 
 To join in on everything else:
 - **Daily Challenge:** `start({ seed })` hands you a seed. Draw every gameplay random number from `rng(seed)` (in `src/lib/daily.ts`) instead of `Math.random()`. Cosmetic randomness like particles can stay on `Math.random()`.

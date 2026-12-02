@@ -218,6 +218,7 @@
 .sl-game { --g: var(--sl-coral); display: grid; place-items: center; min-height: 58px; padding: 8px 6px; border: 2px solid var(--g); background: #090909; color: var(--text); text-align: center; text-decoration: none; font: 700 11px/1.3 var(--pixel); text-transform: uppercase; box-shadow: 0 0 20px -9px var(--g); transition: transform .1s, background-color .2s }
 .sl-game--brick-by-brick { --g: var(--gold) }
 .sl-game--moonshot { --g: var(--cyan) }                   /* the arcade's own colour for this game */
+.sl-game--stardust-run { --g: var(--violet, #b87dff) }
 .sl-game:hover { transform: translateY(-2px); background: #151515 }
 
 .sl-switch { display: grid; gap: 10px; margin-top: 30px }

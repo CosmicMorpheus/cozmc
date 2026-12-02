@@ -45,7 +45,7 @@ import './starLoftDetails.css'
 type AdvStage = NonNullable<AdventurerCompanion['progress']['visualStage']>
 const ADV_STAGE: Record<AdvStage, string> = { hatchling: 'Hatchling', adolescent: 'Adolescent', ascended: 'Ascended' }
 const ADV_STAGES = Object.keys(ADV_STAGE) as AdvStage[]
-const ARCADE: [string, string][] = [['moon-bounce', 'Moon Bounce'], ['brick-by-brick', 'Brick by Brick'], ['moonshot', 'Moonshot']]
+const ARCADE: [string, string][] = [['moon-bounce', 'Moon Bounce'], ['brick-by-brick', 'Brick by Brick'], ['moonshot', 'Moonshot'], ['stardust-run', 'Infinity Maze']]
 const NOT_SAVED = 'That didn’t save. Try again in a moment.'
 const GROVE_LANTERN = {
   rows: ['...ww...', '..w..w..', '..wwww..', '.wyyyyw.', '.wyffyw.', '.wyffyw.', '.wyyyyw.', '..wwww..'],

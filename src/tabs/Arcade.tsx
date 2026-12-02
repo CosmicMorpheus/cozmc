@@ -129,12 +129,13 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
 }
 
 /* ---------- on-screen controls: they press the same keys a keyboard would ---------- */
-const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ' }
-const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP' }
+const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ' }
+const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP' }
 function TouchPad({ buttons }: { buttons: TouchButton[] }) {
   const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
+  const directional = buttons.length === 4 && buttons.includes('up')
   return (
-    <div className="pad" aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
+    <div className={`pad${directional ? ' pad--directional' : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
       {buttons.map(b => (
         <button key={b} className={`pad__btn pad__btn--${b}`} aria-label={b}
           onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); press(KEY[b], true) }}
@@ -182,6 +183,9 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const handle = useRef<GameHandle | null>(null)
   const lives = game.maxLives ?? 3
   const [hud, setHud] = useState<GameHud>({ score: 0, lives, level: 1 })
+  const [powerSeconds, setPowerSeconds] = useState(0)
+  const [gamePaused, setGamePaused] = useState(false)
+  const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
   const overAt = useRef(0)
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
   const [mode, setModeState] = useState<'free' | 'daily'>(startDaily ? 'daily' : 'free')
@@ -217,8 +221,16 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     let last = 0
     const h = game.create(canvas.current!, {
       onHud(next) { const now = performance.now(); if (now - last > 80) { last = now; setHud(next) } },
-      onEvent(type, v) { gameEvent(type, v) },
+      onEvent(type, v) {
+        if (type === 'pause') { setGamePaused(!!v); return }
+        if (type === 'supernova-time') { setPowerSeconds(v); return }
+        if (type === 'supernova') { setPowerMessage('Supernova activated! Chase the voidlings for bonus points.'); return }
+        if (type === 'supernova-ending') { setPowerMessage('Supernova is fading. Get ready to dodge again.'); return }
+        if (type === 'supernova-end') { setPowerMessage('Supernova ended. Dodge the voidlings and find another orb.'); return }
+        gameEvent(type, v)
+      },
       onOver(r) {
+        setGamePaused(false); setPowerSeconds(0); setPowerMessage('Run complete. Your next orbit is waiting.')
         overAt.current = performance.now()
         const day = runDay.current
         const rec = recordRun(game.id, r.score, day)
@@ -249,6 +261,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const start = () => {
     const day = utcDay()
     runDay.current = mode === 'daily' ? day : null
+    setPowerSeconds(0); setPowerMessage('Collect a gold infinity orb to turn the chase.')
+    setGamePaused(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
     handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
   }
@@ -292,6 +306,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
         <h1 className="cabinet__title">{game.title}</h1>
+        {game.id === 'stardust-run' && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
 
@@ -316,6 +331,11 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
             <span>{game.levelLabel ?? 'Lvl'} <b>{hud.level}</b></span>
             <span className="hide-sm">{mode === 'daily' ? 'Today' : 'Best'} <b>{fmt(best)}</b></span>
           </div>
+          {game.id === 'stardust-run' && <div className={`maze-power${powerSeconds > 0 ? ' is-active' : ''}`}>
+            <span className="maze-power__symbol" aria-hidden="true">∞</span>
+            <div><b>{powerSeconds > 0 ? 'Supernova active' : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
+            {powerSeconds > 0 && <strong aria-label={`${powerSeconds} seconds remaining`}>{powerSeconds}s</strong>}
+          </div>}
           <div className="screen crt">
             <canvas ref={canvas} tabIndex={0} aria-label={`${game.title} game screen`} />
             {phase === 'ready' && (

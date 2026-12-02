@@ -5,6 +5,7 @@ import { buildOptInTxn, fetchCozmcBalance, signAndSend } from '../lib/chain'
 import { fmt } from '../lib/format'
 import { friendlyError } from '../lib/errors'
 import { DAY_MS, utcDay } from '../lib/daily'
+import { prizeRotationAt } from '../lib/prizeRotation'
 import { dailyLive, dayEnd, featuredGame, payoutAt, PRIZE_START_DAY, PRIZE_TOTAL, standings, winners, type DailyPayout, type Standing } from '../lib/dailyPrize'
 import { Addr, Failed, Loading, useToast } from '../components/ui'
 import { Icon } from '../components/Pixel'
@@ -163,7 +164,7 @@ function Rules() {
     <details className="gw__rules" open>
       <summary>Rules, eligibility and payouts<span className="pm" aria-hidden="true" /></summary>
       <ul>
-        <li><b>The competition.</b> Each UTC day (00:00 to 00:00 UTC) has one prize game, rotating {DAILY_PRIZES.rotation.map(id => gameById(id)?.title).join(' → ')}. Only that game’s <b>Daily Challenge</b> runs count, and only when posted on-chain that same day (a run that ends right at midnight has 15 minutes to be posted). Free-play runs and other games don’t count.</li>
+        <li><b>The competition.</b> Each UTC day (00:00 to 00:00 UTC) has one prize game, rotating {prizeRotationAt(utcDay(), DAILY_PRIZES).rotation.map(id => gameById(id)?.title).join(' → ')}. Only that game’s <b>Daily Challenge</b> runs count, and only when posted on-chain that same day (a run that ends right at midnight has 15 minutes to be posted). Free-play runs and other games don’t count.</li>
         <li><b>Prizes.</b> 1st {fmt(DAILY_PRIZES.prizes[0])}, 2nd {fmt(DAILY_PRIZES.prizes[1])} and 3rd {fmt(DAILY_PRIZES.prizes[2])} COZMC, every day. If fewer than three wallets post, only those places are paid.</li>
         <li><b>One entry per wallet.</b> Each wallet’s best run of the day is its entry; posting more runs only helps if you beat your score. Ties go to whoever posted the score first. Using several wallets to take more than one place is against the rules and can be disqualified.</li>
         <li><b>Fair play.</b> Everyone gets the same seeded run each day. Scores that are impossible for the game (too high, or too fast for the time played) are left off automatically. Every day’s final standings are reviewed for a full day before payout; runs or wallets found cheating are disqualified, and the next player moves up. Each post costs 0.1 ALGO (it buys and burns COZMC), which keeps spam off the board.</li>

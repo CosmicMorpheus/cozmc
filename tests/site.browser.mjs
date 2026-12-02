@@ -41,7 +41,7 @@ const active = () => page.evaluate(() => {
 const taken = key => page.evaluate(k => { const e = new KeyboardEvent('keydown', { key: k, cancelable: true, bubbles: true }); document.body.dispatchEvent(e); return e.defaultPrevented }, key)
 
 try {
-  for (const game of ['brick-by-brick', 'moon-bounce', 'moonshot']) {
+  for (const game of ['brick-by-brick', 'moon-bounce', 'moonshot', 'stardust-run']) {
     await go(`arcade/${game}`)
     // before a run, the page keeps its keys (Space and the arrows scroll)
     assert.equal(await taken('ArrowDown'), false, `${game}: no run, no keys taken`)

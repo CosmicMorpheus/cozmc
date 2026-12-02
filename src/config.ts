@@ -92,14 +92,19 @@ export const NOTE_TICKET = 'cozmc:ticket:v1:'
 
 /**
  * The daily high-score prizes. Each UTC day has one featured game (rotating through
- * `rotation`); the top three wallets on that day's Daily Challenge board for it win `prizes`.
+ * the rotation effective that day); the top three wallets on that day's Daily Challenge board win `prizes`.
  * Every day at 00:05 UTC the payout job (scripts/daily-payout.ts) announces the day that just
  * ended and pays the day before that, from `payer`, so there's a full day to review the results.
  */
 export const DAILY_PRIZES = {
   start: '2026-11-09',            // the first prize day (UTC); the weekly giveaway ends as it begins
   prizes: [5_000, 3_000, 1_000],  // COZMC for 1st, 2nd and 3rd
-  rotation: ['moon-bounce', 'moonshot', 'brick-by-brick'],   // the featured game, one per day, in this order from `start`
+  rotation: ['moon-bounce', 'moonshot', 'brick-by-brick'],   // original rotation; retain it so past prize days never change
+  rotationUpdates: [
+    // Draft launch date: adjust before release if needed. Starts at 00:00 UTC;
+    // retain this entry after launch so historical winners keep their game.
+    { start: '2026-12-04', rotation: ['stardust-run', 'moon-bounce', 'moonshot', 'brick-by-brick'] },
+  ],
   payer: 'KVKJDMESHWEVEVG2YWIL3DGP7KRKFR2FML4RFRSHYDJ5CE62PV4KOEFZYY',   // the prize wallet; pays the prizes and can't win
   /** Wallets that can't win: team wallets, and anyone disqualified for cheating. */
   ineligible: {} as Record<string, string>,      // address → reason, e.g. { 'ABC…': 'faked scores' }
