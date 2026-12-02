@@ -107,6 +107,11 @@ export const ACHIEVEMENTS: Ach[] = [
   { id: 'km-club', name: '1 km Club', desc: 'Fly 1,000 m in Moonshot', kind: 'arcade' },
   { id: 'slingshot', name: 'Slingshot', desc: 'Skim a black hole and get flung', kind: 'chain' },
   { id: 'chain-reaction', name: 'Chain Reaction', desc: 'Hit 3 fuel cans in one flight', kind: 'chain' },
+  { id: 'turn-the-chase', name: 'Turn the Chase', desc: 'Catch a voidling during Supernova in Infinity Maze', kind: 'arcade' },
+  { id: 'supernova-sweep', name: 'Supernova', desc: 'Catch all three voidlings in one Supernova', kind: 'chain' },
+  { id: 'first-orbit', name: 'First Orbit', desc: 'Clear the whole maze in Infinity Maze', kind: 'arcade' },
+  { id: 'star-sweeper', name: 'Star Sweeper', desc: 'Clear the maze twice in one run', kind: 'chain' },
+  { id: 'stargazer', name: 'Stargazer', desc: 'Collect 1,000 stardust in Infinity Maze', kind: 'arcade' },
   { id: 'daily-1', name: 'Daily Debut', desc: 'Finish a Daily Challenge', kind: 'daily' },
   { id: 'streak-3', name: 'On a Roll', desc: 'Play the daily 3 days in a row', kind: 'daily' },
   { id: 'streak-7', name: 'Devoted', desc: 'Play the daily 7 days in a row', kind: 'daily' },
@@ -132,6 +137,9 @@ export function gameEvent(type: string, v: number) {
   if (type === 'distance' && v >= 1000) unlock('km-club')
   if (type === 'slingshot') unlock('slingshot')
   if (type === 'boom' && v >= 3) unlock('chain-reaction')
+  if (type === 'maze-catch') { unlock('turn-the-chase'); if (v >= 3) unlock('supernova-sweep') }
+  if (type === 'maze-orbit') { unlock('first-orbit'); if (v >= 3) unlock('star-sweeper') }
+  if (type === 'maze-stars' && bump('stars', v) >= 1000) unlock('stargazer')
 }
 
 /** After a run is recorded: daily badges. */

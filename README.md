@@ -15,7 +15,7 @@ Five tabs: **Home · Cozmling · Arcade · Community · About**. Arcade and Comm
 | **Arcade** | Games | Game cabinets: **Moon Bounce** (stomp aliens on a moon trampoline, chain for combos; inspired by Sunflat's PapiTrampoline) **Brick by Brick** (a falling-block puzzle: stack, clear lines, don't top out) and **Moonshot** (a Kitten Cannon-style launch game: lock the angle, lock the power, fire the astronaut across the moon; fuel cans and pads boost you, black holes swallow you unless you skim them for a slingshot, octos grab you). Free to play with no wallet. Each game has **Free play** and the **Daily Challenge**. Connect a wallet to post your run on-chain and to unlock tier skins |
 | | Leaderboards | One board per game (each wallet's best run), switchable between all-time and today's Daily, plus **Top Burners** |
 | | Giveaway | The weekly giveaway (see below) |
-| | Your card | Your holographic player card: tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Below it, all 25 badges (one is a secret) |
+| | Your card | Your holographic player card: tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Below it, all 30 badges (one is a secret) |
 | **Community** | Holders | Every holder ranked into six tiers, from Stardust to Black Hole, plus your own rank and progress when connected |
 | | Bonfire | Everything burned, the community goal, the latest wishes and the top burners |
 | | Wisdom | Daily wisdom: a CRT that types out a new quote every day (philosophers, poets, proverbs), tap for another, plus the six COZMC principles |
@@ -105,7 +105,7 @@ Visitors who already have the site open pick up a new deploy on their next visit
 
 **Daily Challenge.** Every UTC day, each game gets one seed (`src/lib/daily.ts`), so everyone plays the identical run: the same brick order in Brick by Brick, the same alien waves in Moon Bounce, the same course in Moonshot. Play it as often as you like; your best counts. Playing a daily on consecutive days builds a streak. The board resets at midnight UTC.
 
-**Badges, bests and streaks** are kept in the player's browser (`src/lib/profile.ts`): 25 badges for gameplay moments, dailies, streaks, burning, holding and sharing. Wallet-backed badges (holder, Planet, Black Hole, burner, on the board) are awarded from chain data whenever a wallet connects, so they come back on a new device. Add or rename badges in the `ACHIEVEMENTS` list.
+**Badges, bests and streaks** are kept in the player's browser (`src/lib/profile.ts`): 30 badges for gameplay moments, dailies, streaks, burning, holding and sharing. Wallet-backed badges (holder, Planet, Black Hole, burner, on the board) are awarded from chain data whenever a wallet connects, so they come back on a new device. Add or rename badges in the `ACHIEVEMENTS` list.
 
 **Skins.** Each game has six looks, one per holder tier: Classic for everyone, then Comet, Moon, Planet, Star and Black Hole. A skin unlocks when the connected wallet holds that tier's amount. They're cosmetic only and never affect the score.
 

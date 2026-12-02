@@ -735,8 +735,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard__stats > span > span { font: 700 3.4cqw var(--pixel); white-space: nowrap }
 .pcard__foot { position: absolute; left: 8.5%; right: 8.5%; bottom: 6.4%; display: flex; justify-content: space-between; gap: 4cqw; font: 700 2.8cqw var(--pixel); color: var(--dim); text-transform: uppercase }
 .pcard__foot span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pcard__medals { position: absolute; left: 9%; right: 9%; top: 15%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3.4cqw 1.5cqw; justify-items: center }
-.pcard__medals svg { width: 12cqw; height: auto }
+.pcard__medals { position: absolute; left: 9%; right: 9%; top: 15%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3.4cqw 1.2cqw; justify-items: center }
+.pcard__medals svg { width: 10.5cqw; height: auto }
 .pcard .holo__shine { opacity: calc(var(--op) * var(--fk) * .95) }
 .pcard .holo__glitter { opacity: calc(var(--op) * var(--fk) * .75) }
 .pcard--bh .holo__shine { animation: bh-hue 7s linear infinite }

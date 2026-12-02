@@ -67,7 +67,7 @@ export const stardustRun: ArcadeGame = {
         if (e.type === 'over') continue
         if (e.type === 'clear') {
           pops.push({ x: LEFT + COLS * TILE / 2, y: TOP + 70, text: 'ORBIT COMPLETE +500', color: GOLD, life: 1.6 })
-          sfx.level(); hooks.onEvent?.('orbit', state.wave); continue
+          sfx.level(); hooks.onEvent?.('maze-orbit', state.wave); continue
         }
         const q = screenPos(e.x, e.y), color = e.type === 'hit' ? '#ff9ea8' : e.type === 'power' ? GOLD : CYAN
         if (e.type !== 'dust') {
@@ -79,7 +79,7 @@ export const stardustRun: ArcadeGame = {
         }
         if (e.type === 'dust' && state.tick - pickupSoundTick > 8) { pickupSoundTick = state.tick; sfx.tone(600 + state.collected % 4 * 100, .035, 'triangle', .025) }
         if (e.type === 'power') { notice = 1.8; endingAnnounced = false; pulses.push({ ...q, life: .85 }); chord([523, 659, 784, 1047], .21); hooks.onEvent?.('supernova', 1) }
-        if (e.type === 'capture') { sfx.pickup(); hooks.onEvent?.('chain', state.chain) }
+        if (e.type === 'capture') { sfx.pickup(); hooks.onEvent?.('maze-catch', state.chain) }
         if (e.type === 'hit') { hitFlash = reduced() ? 0 : .18; sfx.hit() }
       }
       if (events.length) hud()
@@ -125,7 +125,7 @@ export const stardustRun: ArcadeGame = {
           accumulator -= TICK_MS; steps++
           effects(tickStardust(state, [...heldDirections.values()].at(-1))); powerStatus()
           if (state.over) {
-            running = false; ended = true; accumulator = 0; sfx.over(); hud(); hooks.onEvent?.('supernova-time', 0)
+            running = false; ended = true; accumulator = 0; sfx.over(); hud(); hooks.onEvent?.('supernova-time', 0); hooks.onEvent?.('maze-stars', state.collected)
             hooks.onOver({ score: state.score, ms: Math.round(state.tick * TICK_MS) }); break
           }
         }
