@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+/* After a deploy: does the live site still have the wallet fixes that older copies of the code lack?
+   npm run check:live            (checks https://cozmc.us)
+   npm run check:live -- <url>   (checks another deploy, e.g. a permalink)
+   Exits 1 if anything is missing, which usually means the deploy came from an out-of-date copy. */
+import { addressFromPQKey, FALCON_1024_SCHEME } from 'algosdk'
+import { generateKey } from 'falcon-1024'
+
+const site = new URL(process.argv[2] ?? 'https://cozmc.us').origin
+const results = []
+const check = (name, ok, hint) => { results.push({ name, ok, hint }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` — ${hint}`}`) }
+const text = async (path) => { const r = await fetch(new URL(path, site)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.text() }
+
+const html = await text('/')
+check('Pera shows the name COZMC', html.includes('<meta name="name" content="COZMC"'), 'index.html lacks <meta name="name" content="COZMC" />')
+
+// the wallet set-up lives in the entry bundle; the wallet adapters in a lazily loaded chunk
+const entries = [...html.matchAll(/static\/[\w.-]+\.js/g)].map(m => m[0])
+const entryCode = (await Promise.all(entries.map(text))).join('\n')
+const chunks = [...new Set([...entryCode.matchAll(/static\/wallets-[\w-]+\.js/g)].map(m => m[0]))]
+const walletCode = entryCode + (await Promise.all(chunks.map(text))).join('\n')
+check('Pera is pinned to MainNet (chainId 416001)', /chainId:416001/.test(walletCode), 'src/lib/wallets.ts should use pera({ chainId: 416001 })')
+check('the wallet code knows quantum (Falcon) accounts', walletCode.includes('falcon-1024-det'), 'old wallet packages: @perawallet/use-wallet-pera and @txnlab/use-wallet 5.4+ are missing')
+
+// ask the server for a quantum-account sign-in challenge (it only sets a short-lived cookie; nothing is stored)
+const address = addressFromPQKey(FALCON_1024_SCHEME, generateKey().publicKey).address.toString()
+let scheme = null
+try {
+  const reply = await fetch(new URL('/api/cozmling-wallet', site), {
+    method: 'POST', headers: { Origin: site, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'challenge', address, scheme: 'falcon-1024-det' }),
+  })
+  const { data } = await reply.json()
+  scheme = JSON.parse(Buffer.from(data, 'base64').toString()).type
+} catch { /* reported below */ }
+check('the sign-in server accepts quantum (Falcon) accounts', scheme === 'falcon-1024-det',
+  `server answered ${scheme ? `"${scheme}"` : 'nothing usable'}: netlify/cozmling/wallet.mjs lacks Falcon support`)
+
+const failed = results.filter(r => !r.ok).length
+console.log(failed ? `\n${failed} check(s) failed on ${site}. Redeploy from the latest main.` : `\nAll checks passed on ${site}.`)
+process.exit(failed ? 1 : 0)

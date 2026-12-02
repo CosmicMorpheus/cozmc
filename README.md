@@ -50,15 +50,11 @@ Open http://localhost:5173. To try a wallet on your phone, run `npm run dev -- -
 
 ## Deploy (Netlify)
 
-There are two ways to deploy. Both update the existing cozmc.us site and keep the domain.
+**Always deploy the latest `main`**, and run `npm run check:live` afterwards. A deploy from an out-of-date copy replaces the whole live site, server functions included, and undoes whatever was live. The full checklist is in `CLAUDE.md`.
 
-**Quick way (drag and drop)**
-1. Run `npm install`, then `npm run build`. This makes the `dist` folder.
-2. In Netlify, open the cozmc.us site and go to the **Deploys** tab.
-3. Drag the **`dist`** folder (the folder itself, not the whole project) onto the drop area at the bottom of that page.
-4. Netlify publishes it in a few seconds. To undo, click an older deploy and choose **Publish deploy**.
+**Don't drag and drop `dist`.** It leaves out the Netlify Functions (wallet sign-in, accounts, star readings), so they stop working. To undo a deploy, click an older deploy in the **Deploys** tab and choose **Publish deploy**.
 
-**Proper way (auto-deploy from GitHub)**
+**Best way (auto-deploy from GitHub)**
 1. Put this folder in a GitHub repo; the `.gitignore` already leaves out `node_modules` and `dist`.
 2. In Netlify go to **Site configuration → Build & deploy → Link repository** and pick the repo.
 3. `netlify.toml` sets everything: build `npm run build`, publish `dist`, Node 22. From then on, every push to `main` redeploys the site. Other branches, like `TestVersion`, never touch the live site.
