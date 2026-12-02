@@ -6,7 +6,8 @@ import { lute } from '@galaxypay/use-wallet-lute'
 import { ALGOD } from '../config'
 
 export const manager = new WalletManager({
-  wallets: [pera(), defly(), lute({ siteName: 'COZMC' }), exodus()],
+  // chainId 416001 pins Pera to MainNet, the only network the site uses (Pera's recommendation for sign-in)
+  wallets: [pera({ chainId: 416001 }), defly(), lute({ siteName: 'COZMC' }), exodus()],
   networks: new NetworkConfigBuilder().mainnet({ algod: { baseServer: ALGOD, port: '', token: '' } }).build(),
   defaultNetwork: NetworkId.MAINNET,
 })
