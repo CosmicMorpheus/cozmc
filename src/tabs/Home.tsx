@@ -10,6 +10,7 @@ import { ASA_ID, HAYSTACK_INVITE } from '../config'
 import type { TabId } from '../App'
 import { GiveawayBanner } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
+import { NewGameBanner } from '../components/NewGameBanner'
 import { dailyLive } from '../lib/dailyPrize'
 import { GameThumb } from '../components/GameThumb'
 import { CommunityButtons, HaystackPanel, PactPanel, SocialIcon, socialLinks } from '../components/Community'
@@ -28,6 +29,9 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
 
   return (
     <>
+      {/* launch banner for the newest game; it removes itself after NEW_GAME.until */}
+      <NewGameBanner />
+
       {/* who we are and three ways in come first; today's prizes follow in one line */}
       <section className="hero">
         <div className="hero__copy">

@@ -1565,3 +1565,33 @@ p, li, dd, figcaption { text-wrap: pretty }
   .hero__actions .btn { font-size: 12px; letter-spacing: .02em }
   .hero__actions .btn svg { display: none }
 }
+
+/* ---------- New-game banner (Home, top): see components/NewGameBanner.tsx ---------- */
+.ngb { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; margin: 0 0 clamp(28px, 4vw, 48px);
+  border: 2px solid var(--phos); background: radial-gradient(120% 140% at 100% 0%, #1d0f33 0%, #07060f 60%); box-shadow: 8px 8px 0 var(--phos-deep), 0 0 42px rgba(141,255,106,.16); overflow: hidden }
+.ngb__art { display: block; position: relative; min-height: 100%; overflow: hidden }
+.ngb__art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--out) }
+.ngb__art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 62%, #07060f 100%); pointer-events: none }
+.ngb:hover .ngb__art img { transform: scale(1.03) }
+.ngb__copy { padding: clamp(22px, 3.2vw, 38px) clamp(22px, 3.4vw, 42px) clamp(22px, 3vw, 34px) clamp(16px, 2vw, 24px); display: flex; flex-direction: column; justify-content: center; gap: 12px }
+.ngb__kicker { display: flex; align-items: center; gap: 10px; font: 700 12px var(--pixel); color: var(--phos); text-transform: uppercase; letter-spacing: .08em }
+.ngb__new { background: var(--phos); color: #000; padding: 3px 8px 2px; box-shadow: 3px 3px 0 var(--phos-deep); animation: ngb-pulse 1.6s ease-in-out infinite }
+@keyframes ngb-pulse { 50% { box-shadow: 3px 3px 0 var(--phos-deep), 0 0 18px rgba(141,255,106,.75) } }
+.ngb__title { font: 800 clamp(44px, 6.4vw, 78px)/.9 var(--sans); font-stretch: 75%; text-transform: uppercase; letter-spacing: -.01em; margin: 0;
+  background: linear-gradient(180deg, #fff6d6 0%, #f6ce76 55%, #e09a2c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #3a1f63) }
+.ngb__lead { margin: 0; color: #e6dcff; font-size: clamp(16px, 1.5vw, 18px); line-height: 1.45; max-width: 46ch }
+.ngb__lead b { color: var(--cyan) }
+.ngb__prize { margin: 2px 0 0; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #6b5212; background: rgba(42,29,6,.55); color: var(--text); font-size: 15px; line-height: 1.4 }
+.ngb__prize svg { flex: none; margin-top: 4px; color: var(--gold) }
+.ngb__prize b { color: var(--gold) }
+.ngb__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px }
+.ngb__close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 1px solid var(--line-3); background: rgba(0,0,0,.6); color: var(--mist); font: 700 20px/1 var(--sans); cursor: pointer }
+.ngb__close:hover, .ngb__close:focus-visible { color: var(--text); border-color: var(--phos) }
+@media (max-width: 760px) {
+  .ngb { grid-template-columns: 1fr }
+  .ngb__art { aspect-ratio: 16 / 8 }
+  .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }
+  .ngb__copy { padding: 4px 18px 22px }
+}
+@media (prefers-reduced-motion: reduce) { .ngb__new { animation: none } .ngb__art img { transition: none } }
