@@ -18,8 +18,11 @@ export const ASA_ID = 3739851986
 export const ASA_DECIMALS = 6
 export const ASA_TOTAL = 1_000_000_000
 export const CREATOR = 'JM2AUDGBHZYIIN5MFP4VPKKAGJH27PWI3XXITX4UAHSQQ5ZL7BAGD72YOQ'
-/** The live site, used in share posts. */
+/** The live site's address: share posts, share cards, the page's link-preview tags (index.html, filled in by
+    vite.config.ts) and the daily-payout posts. Change it here, and only here, to move the site to another address. */
 export const SITE_URL = 'https://cozmc.us'
+/** SITE_URL without https://, as printed on share cards and in share text: "cozmc.us". */
+export const SITE_HOST = new URL(SITE_URL).host
 export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFMozQpSN'
 
 // ---- the Bonfire (ARC-54 burn app — anything sent here can never leave) ----

@@ -5,6 +5,7 @@ import { RescueScene, type SceneStatus } from '../adrift/scene'
 import { RescueArt } from '../adrift/RescueArt'
 import { onPreviewSite } from '../lib/previewDate'
 import { Icon } from '../components/Pixel'
+import { SITE_HOST } from '../config'
 
 /* ============================================================
    ADRIFT: the daily word rescue, in the COZMC arcade.
@@ -100,7 +101,7 @@ export function Adrift() {
   const heading = !s ? 'Bring them home.' : playing ? 'Find the rescue word.' : s.status === 'won' ? 'Safely back on board.' : 'Signal lost. Mission over.'
   const desc = !s ? 'Find the missing word to lock onto our explorer’s signal.' : playing ? 'Solve the word to winch our explorer back. Every miss pushes them farther away.' : s.status === 'won' ? 'One small word. One explorer, safely home.' : 'Our explorer is out of reach this time. A new rescue is waiting tomorrow.'
   const announce = done ? (s!.status === 'won' ? `Explorer rescued! The word was ${word}. Today’s attempt is complete.` : `Mission over. The word was ${word}. Today’s attempt is complete.`) : message
-  const shareText = done ? `COZMC · ADRIFT\n${isoDay(s!.day)}\n${s!.status === 'won' ? '🟩 Explorer rescued' : '⬛ Signal lost'}\n${'🟧'.repeat(wrong)}${'🟩'.repeat(CONFIG.misses - wrong)}\n${s!.status === 'won' ? `${tookText(s!.ended! - s!.started)} · ` : ''}One word. One shot. #COZMC\ncozmc.us/#/arcade/adrift` : ''
+  const shareText = done ? `COZMC · ADRIFT\n${isoDay(s!.day)}\n${s!.status === 'won' ? '🟩 Explorer rescued' : '⬛ Signal lost'}\n${'🟧'.repeat(wrong)}${'🟩'.repeat(CONFIG.misses - wrong)}\n${s!.status === 'won' ? `${tookText(s!.ended! - s!.started)} · ` : ''}One word. One shot. #COZMC\n${SITE_HOST}/#/arcade/adrift` : ''
 
   async function copyResult() {
     try { await navigator.clipboard.writeText(shareText); setShareMsg('Result copied. The word stays secret.') }

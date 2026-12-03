@@ -4,7 +4,7 @@
    copies the PNG to the clipboard (desktop) or hands it to the native
    share sheet (phones), and opens X with the text ready.
    ============================================================ */
-import { ASA_ID, SITE_URL } from '../config'
+import { ASA_ID, SITE_HOST } from '../config'
 import { BADGE_COLOR, FLAME, FLAME_PAL } from '../components/Pixel'
 import { BODIES, drawCozmling, type Look, type Stage } from '../companion/look'
 
@@ -75,7 +75,7 @@ function frame(ctx: CanvasRenderingContext2D, mark: HTMLImageElement, label: str
   ctx.textAlign = 'right'
   text(ctx, label, W - 54, 80, `700 20px ${PIXEL}`, C.phosDim, 0, '2px')
   ctx.textAlign = 'left'
-  text(ctx, SITE_URL.replace(/^https?:\/\//, '').toUpperCase(), 54, H - 46, `700 22px ${PIXEL}`, C.phos, 10, '2px')
+  text(ctx, SITE_HOST.toUpperCase(), 54, H - 46, `700 22px ${PIXEL}`, C.phos, 10, '2px')
   ctx.textAlign = 'right'
   text(ctx, `ASA ${ASA_ID} · ALGORAND`, W - 54, H - 46, `400 18px ${PIXEL}`, C.dim, 0, '1px')
   ctx.textAlign = 'left'
@@ -216,7 +216,7 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
       text(ctx, v, xx, yy + 36, `700 30px ${PIXEL}`, C.bone)
     })
     y += Math.ceil(Math.min(card.stats.length, 6) / 2) * 74 + 6
-    text(ctx, 'GET YOURS AT COZMC.US', x, Math.min(y + 20, H - 92), `700 22px ${PIXEL}`, C.ember, 12, '2px')
+    text(ctx, `GET YOURS AT ${SITE_HOST.toUpperCase()}`, x, Math.min(y + 20, H - 92), `700 22px ${PIXEL}`, C.ember, 12, '2px')
   }
 
   if (card.kind === 'cozmling') {

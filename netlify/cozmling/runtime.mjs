@@ -5,9 +5,12 @@ import { SCHEMA, SCHEMA_VERSION } from './schema.mjs'
 
 const PREVIEW_CONTEXTS = new Set(['deploy-preview', 'branch-deploy', 'dev'])
 // The live site's own addresses. The wallet account preview never runs there, whatever is configured.
-const LIVE_HOSTS = new Set(['cozmc.us', 'www.cozmc.us'])
-/** The one address production runs at. */
+const LIVE_HOSTS = new Set(['cozmc.us', 'www.cozmc.us', 'cozmc.live', 'www.cozmc.live'])
+/** The live database's identity: the address it was first bound to. It stays this when the site moves to
+    cozmc.live, so the move keeps every account (see previewPool). */
 export const PRODUCTION_ORIGIN = 'https://cozmc.us'
+/** The addresses production may run at (COZMC_ACCOUNT_ORIGIN): cozmc.us today, cozmc.live after the move. */
+export const PRODUCTION_ORIGINS = new Set([PRODUCTION_ORIGIN, 'https://cozmc.live'])
 export const MAINNET_ALGOD = 'https://mainnet-api.algonode.cloud'
 
 /** The independent launch switches. Production keeps each one off unless it is set to 1; previews keep the
@@ -38,7 +41,7 @@ function sessionSecret(env) {
 
    Production (cozmc.us): only when every one of these is set on the live site, so nothing turns it on by accident:
    COZMC_ACCOUNT_ENABLED=1 and COZMC_PRODUCTION=1, COZMC_PRODUCTION_SITE_ID naming this site, COZMC_ACCOUNT_ORIGIN
-   exactly https://cozmc.us, its own database (the live site's Netlify Database, or a DATABASE_URL, never the preview's)
+   exactly https://cozmc.us or https://cozmc.live, its own database (the live site's Netlify Database, or a DATABASE_URL, never the preview's)
    and a 32-byte COZMC_ACCOUNT_SESSION_SECRET.
    The game and minting then have their own switches, off unless set (see switchesFrom). */
 export function readConfig(context, env = process.env, siteId = undefined) {
@@ -46,13 +49,13 @@ export function readConfig(context, env = process.env, siteId = undefined) {
 
   if (context === 'production' && env.COZMC_PRODUCTION === '1') {
     if (!env.COZMC_PRODUCTION_SITE_ID || env.COZMC_PRODUCTION_SITE_ID !== siteId) return null   // settings copied to another site
-    if (env.COZMC_ACCOUNT_ORIGIN !== PRODUCTION_ORIGIN) throw new Error('Production runs only at https://cozmc.us.')
+    if (!PRODUCTION_ORIGINS.has(env.COZMC_ACCOUNT_ORIGIN)) throw new Error('Production runs only at https://cozmc.us or https://cozmc.live.')
     // its own database: the live site's Netlify Database (NETLIFY_DB_URL, set by Netlify), or an explicit DATABASE_URL
     if (!env.DATABASE_URL && !env.NETLIFY_DB_URL) throw new Error('Production needs its own database (Netlify Database or DATABASE_URL).')
     const walletSecret = sessionSecret(env)
     if (!walletSecret) throw new Error('Production needs a 32-byte COZMC_ACCOUNT_SESSION_SECRET.')
     return {
-      origin: PRODUCTION_ORIGIN, secure: true, walletSecret, algodUrl: MAINNET_ALGOD,
+      origin: env.COZMC_ACCOUNT_ORIGIN, databaseScope: PRODUCTION_ORIGIN, secure: true, walletSecret, algodUrl: MAINNET_ALGOD,
       event: env.COZMC_COMMUNITY_HATCH_EVENT, production: true, switches: switchesFrom(env, true),
     }
   }
@@ -152,7 +155,8 @@ export function sessionKey(db) {
 
 let productionChecked
 
-/** The account database, ready to use and bound to this origin. A preview migrates itself; production never
+/** The account database, ready to use and bound to this origin (production: to PRODUCTION_ORIGIN, whichever
+    live address it serves). A preview migrates itself; production never
     does: it only checks that scripts/db-migrate.mjs has brought it to this code's version, and stops if not. */
 export async function previewPool(config) {
   const db = await pool()
@@ -164,7 +168,7 @@ export async function previewPool(config) {
   } else {
     await ensureSchema(db)
   }
-  await bindPreviewOrigin(db, config.origin)
+  await bindPreviewOrigin(db, config.databaseScope ?? config.origin)
   return db
 }
 

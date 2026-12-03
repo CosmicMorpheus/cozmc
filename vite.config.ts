@@ -1,5 +1,11 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { SITE_URL } from './src/config'
+
+/** Fills %COZMC_SITE_URL% in index.html (the link-preview tags and the canonical link) from SITE_URL in src/config.ts. */
+function siteUrl(): Plugin {
+  return { name: 'cozmc-site-url', transformIndexHtml: (html) => html.replaceAll('%COZMC_SITE_URL%', SITE_URL) }
+}
 
 /** Writes sw-manifest.js: the built files the service worker precaches so the arcade works offline.
     That's the app shell plus every tab; wallet SDKs are left out (connecting needs the network anyway). */
@@ -28,7 +34,7 @@ function precacheManifest(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), precacheManifest()],
+  plugins: [react(), precacheManifest(), siteUrl()],
   define: { global: 'globalThis' },
   build: {
     target: 'es2022',

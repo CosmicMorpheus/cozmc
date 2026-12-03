@@ -27,7 +27,7 @@
    (even with no webhook connected). A dry run shows what a real run would post right now.
    ============================================================ */
 import algosdk from 'algosdk'
-import { ALGOD, ASA_ID, DAILY_PRIZES, EXPLORER_TX, INDEXER, NOTE_DAILY_PRIZE } from '../src/config'
+import { ALGOD, ASA_ID, DAILY_PRIZES, EXPLORER_TX, INDEXER, NOTE_DAILY_PRIZE, SITE_URL } from '../src/config'
 import { buildDailyPrizeTxn, fetchBurns, fetchScores } from '../src/lib/chain'
 import { joinScoresAndBurns } from '../src/lib/boards'
 import { featuredGame, PRIZE_START_DAY, standings, winners, payoutNote, payoutAt, type Standing } from '../src/lib/dailyPrize'
@@ -217,7 +217,7 @@ export function discordMessage(): string | null {
   }
   const waiting = report.waiting.length ? ['', `⏳ **Waiting to be paid:** opt in to COZMC (ASA ${ASA_ID}) to receive it. It's retried every day.`, ...report.waiting.map(prize)] : []
   const g = featuredGame(today)
-  const foot = ['', `🎮 Today's prize game: **${g.title}** · <https://cozmc.us/#/arcade/${g.id}/daily>`, '📋 Full board, rules and every payout: <https://cozmc.us/#/arcade/prizes>']
+  const foot = ['', `🎮 Today's prize game: **${g.title}** · <${SITE_URL}/#/arcade/${g.id}/daily>`, '📋 Full board, rules and every payout: <${SITE_URL}/#/arcade/prizes>']
   // a long delayed list is cut to fit, with "+N more"; at least one line always shows
   let shown = delayed.length, text = ''
   for (;;) {

@@ -1,4 +1,4 @@
-/* Production on cozmc.us: it turns on only when every production setting is there, never from a preview's
+/* Production on cozmc.us (or cozmc.live, after the move): it turns on only when every production setting is there, never from a preview's
    settings, with its own database and secret, never migrating itself, and each launch switch off unless set.
    The database part runs when COZMLING_TEST_DATABASE_URL names a disposable database. */
 import assert from 'node:assert/strict'
@@ -21,6 +21,17 @@ test('production runs on cozmc.us only with every production setting, and its sw
   assert.deepEqual(config.switches, { game: false, mint: false, mintPaused: false }, 'game and minting off until switched on')
   assert.deepEqual(readConfig('production', { ...prod, COZMC_GAME_ENABLED: '1', COZMC_STARPRINT_MINT: '1', COZMC_STARPRINT_PAUSED: '1' }, LIVE_SITE).switches,
     { game: true, mint: true, mintPaused: true })
+})
+
+test('production can also run at cozmc.live, on the same database, so the move keeps every account', () => {
+  const config = readConfig('production', { ...prod, COZMC_ACCOUNT_ORIGIN: 'https://cozmc.live' }, LIVE_SITE)
+  assert.equal(config.origin, 'https://cozmc.live', 'sign-in, requests and sessions use the new address')
+  assert.equal(config.databaseScope, 'https://cozmc.us', 'the live database keeps its identity')
+  assert.equal(readConfig('production', prod, LIVE_SITE).databaseScope, 'https://cozmc.us')
+  assert.throws(() => readConfig('production', { ...prod, COZMC_ACCOUNT_ORIGIN: 'https://www.cozmc.live' }, LIVE_SITE), /only at https:\/\/cozmc\.us or https:\/\/cozmc\.live/)
+  assert.throws(() => readConfig('deploy-preview', { ...prod, COZMC_ACCOUNT_ORIGIN: 'https://cozmc.live' }, LIVE_SITE), /never runs on the live site/,
+    'a preview never runs at the new live address either')
+  assert.throws(() => readConfig('deploy-preview', { ...prod, COZMC_ACCOUNT_ORIGIN: 'https://www.cozmc.live' }, LIVE_SITE), /never runs on the live site/)
 })
 
 test('production stays off, or refuses to start, when anything is missing or wrong', () => {
