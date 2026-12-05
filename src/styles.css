@@ -553,6 +553,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .foot__in { display: grid; justify-items: center; text-align: center; gap: 14px }
 .foot__mark { height: 44px; width: auto; filter: drop-shadow(0 2px 10px #b56d2645) }
 .foot__meta { font: 700 11px var(--pixel); color: var(--mist); text-transform: uppercase }
+.foot__markus { margin-top: -6px; font-size: 14px }
 .foot__legal { max-width: 44rem; font-size: 12.5px; color: var(--dim) }
 .toast { position: fixed; left: 50%; bottom: 24px; z-index: 180; translate: -50% 20px; opacity: 0; pointer-events: none; padding: 12px 16px; background: #000; border: 2px solid var(--phos); box-shadow: 4px 4px 0 var(--phos-deep); font: 700 12px var(--pixel); color: var(--phos); text-transform: uppercase; transition: opacity .25s, translate .3s var(--out); max-width: calc(100vw - 100px) }
 .toast.show { opacity: 1; translate: -50% 0 }
