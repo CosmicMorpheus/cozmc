@@ -118,6 +118,7 @@ export function About() {
           <p className="founder__big">“I’m here to get things started. We decide what comes next.”</p>
           <p>COZMC was launched by Markus, who loves gaming, philosophy, and good vibes. He lit the first spark, but this was never meant to be one person’s project. The goal is to grow the Algorand network together and build a steady, trustworthy place to ask questions, find good collaborators, and get honest, useful advice.</p>
           <p className="founder__sig">— Markus, on behalf of all of us</p>
+          {SOCIAL.x && <p><a className="btn btn--ghost btn--sm" href={SOCIAL.x} target="_blank" rel="noopener">Connect with Markus on X ↗</a></p>}
         </div>
       </section>
 
