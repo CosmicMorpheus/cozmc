@@ -1,0 +1,77 @@
+# Moving COZMC to cozmc.live
+
+One site, one Netlify project (**c0zmc**), one deploy workflow (see CLAUDE.md). cozmc.live becomes the address
+people see; cozmc.us stays registered for good and forwards there.
+
+## What is where (checked 6 Dec 2026)
+
+| | |
+|---|---|
+| Hosting | Netlify project c0zmc, deployed by uploading `main` (not from GitHub) |
+| cozmc.live DNS | Netlify DNS (nameservers `dns1–4.p06.nsone.net`), resolves to Netlify. Registrar: Squarespace |
+| cozmc.us DNS | Squarespace DNS: `cozmc.us` A `75.2.60.5`, `www` CNAME `c0zmc.netlify.app` |
+| HTTPS | cozmc.us valid. **cozmc.live: no certificate yet** (Netlify serves `*.netlify.app`) |
+| Server | Netlify Functions in `netlify/functions/`, one Netlify Database (bound to `https://cozmc.us` as its identity, kept on the move) |
+| Accounts | On (`COZMC_ACCOUNT_ENABLED=1`), `COZMC_ACCOUNT_ORIGIN=https://cozmc.us`. Minting off |
+
+## What moves by itself, and what doesn't
+
+- **Server data** (wallet accounts, their Cozmlings, star readings): one database, used by either address. Nothing to copy.
+- **Browser-only progress** (guest Cozmlings and journeys, arcade scores and badges, Adrift, Starprint fee receipts,
+  settings): kept per address by the browser. `src/move/move.ts` hands it over on the first visit to cozmc.us after
+  the switch (via `/api/save-transfer`, one-time code, 30 minutes), and adds it on cozmc.live without replacing
+  anything already there. If both differ, cozmc.live's copy stays and the incoming one is kept whole in the
+  `cozmc-move-backup` browser database.
+- **Players do once:** connect their wallet again and sign in again (wallet connections and sign-in cookies belong
+  to an address).
+
+Tested by `npm run test:move` (a real browser, both addresses pointed at a local copy of the built site).
+
+## Switch day
+
+Each step only after the one before it works.
+
+1. **cozmc.live has a valid certificate.** Netlify → c0zmc → Domain management → HTTPS → Verify DNS configuration →
+   Renew/Provision certificate. Check: `curl -sI https://cozmc.live/` answers without a certificate error.
+2. **Phase 1 and this hand-over are live on cozmc.us** (merged into `main`, deployed, `npm run check:live` passes).
+   Nothing changes for visitors at this step.
+3. **The switch, in one commit on `main`:**
+   - `src/config.ts`: `SITE_URL = 'https://cozmc.live'`
+   - `netlify.toml`: delete the two `cozmc.live → cozmc.us` redirect rules (otherwise the addresses bounce)
+4. **Netlify setting:** production `COZMC_ACCOUNT_ORIGIN` = `https://cozmc.live` (takes effect with the next deploy).
+5. **Deploy `main`** (the CLAUDE.md steps), then **Domain management → cozmc.live → Options → Set as primary domain**.
+6. **Verify:** `npm run check:live -- https://cozmc.live` and `npm run check:live` (cozmc.us still serves its page and the
+   hand-over server). In a browser: open an old cozmc.us link with a hash route, sign in, play, check a Cozmling.
+
+### Rollback
+
+Reverse steps 5 → 3: set cozmc.us as primary domain, set `COZMC_ACCOUNT_ORIGIN` back to `https://cozmc.us`, revert the
+switch commit, deploy `main`. Accounts are untouched either way (same database). Progress already handed over stays in
+both browsers' storage; nothing is deleted on cozmc.us. Players sign in once more on cozmc.us.
+
+## Later (not before ~3 months after the switch)
+
+Once nearly every returning player has passed through, cozmc.us can forward at the server instead of with its page
+(faster, and no browser needed). Add to `netlify.toml`, keeping the Starprint descriptions and the hand-over reachable:
+
+```toml
+[[redirects]]
+  from = "https://cozmc.us/api/starprint-meta/*"
+  to = "/api/starprint-meta/:splat"
+  status = 200
+[[redirects]]
+  from = "https://cozmc.us/*"
+  to = "https://cozmc.live/:splat"
+  status = 301
+  force = true
+# and the same two for https://www.cozmc.us
+```
+
+Anyone who returns after that with progress only on cozmc.us loses the automatic hand-over (it is still in their
+browser, but no page on cozmc.us can read it any more). Test the rules on a deploy before relying on them.
+
+## Decisions still open
+
+- **Starprint minting** is allowed only from cozmc.us (`MAINNET_ORIGIN`, `netlify/cozmling/mint.mjs`). Minting is off
+  today, so nothing is minted against either address yet. Decide before turning it on: mint with cozmc.live URLs (or
+  IPFS), and update `MAINNET_ORIGIN`. Keep cozmc.us registered regardless.

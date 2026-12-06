@@ -27,9 +27,10 @@ It checks the live site for the wallet fixes (Pera pinned to MainNet, the COZMC 
 
 ## Moving to cozmc.live
 
-cozmc.live (bought through Squarespace, DNS on Netlify) is on the c0zmc project as a domain alias. It will become the primary address. Until then it forwards to cozmc.us (`netlify.toml`, 302 on purpose: a 301 is cached forever by browsers).
+cozmc.live (Squarespace registrar, Netlify DNS) is a domain alias on c0zmc and will become the primary address; cozmc.us stays registered for good and forwards. The plan, current state, switch-day steps and rollback are in `MOVE-TO-COZMC-LIVE.md`. Keep it up to date.
 
-- **Phase 1 (done):** the site's address lives in one place, `SITE_URL` in `src/config.ts` (share posts, share cards, the `index.html` link-preview tags via `vite.config.ts`, daily-payout posts). Production accepts `COZMC_ACCOUNT_ORIGIN` of `https://cozmc.us` or `https://cozmc.live`. The live database stays bound to `https://cozmc.us` (`PRODUCTION_ORIGIN`, `databaseScope` in `netlify/cozmling/runtime.mjs`) whichever address it serves, so the move keeps every account.
-- **Phase 2:** hand each player's browser saves from cozmc.us over to cozmc.live. Browser storage is per address, so without this, players lose saves.
-- **Phase 3 (switch day):** set cozmc.live as primary in Netlify, set `COZMC_ACCOUNT_ORIGIN=https://cozmc.live`, change `SITE_URL`, turn the `netlify.toml` redirects around, deploy `main`, run `npm run check:live -- https://cozmc.live`. Wallet sessions are per address, so players sign in once more.
-- **Never let cozmc.us lapse.** MainNet Starprints point at `cozmc.us/api/starprint-meta/N` forever. Minting is still allowed only from cozmc.us (`MAINNET_ORIGIN` in `netlify/cozmling/mint.mjs`); deciding where new Starprints point is part of phase 3.
+- The address lives in one place: `SITE_URL` in `src/config.ts`. Former addresses (`FORMER_SITE_URLS`) hand their visitors' browser progress over and forward (`src/move/move.ts`, `netlify/functions/save-transfer.mts`). Never redirect cozmc.us at the server while players may still have progress only there: no page could read it any more.
+- Production accepts `COZMC_ACCOUNT_ORIGIN` of `https://cozmc.us` or `https://cozmc.live`; the live database stays bound to `https://cozmc.us` (`databaseScope` in `netlify/cozmling/runtime.mjs`) whichever it serves, so accounts survive the move.
+- Until the switch, `netlify.toml` forwards cozmc.live to cozmc.us (302, as a 301 is cached forever). Remove those rules in the switch commit, or the two addresses bounce.
+- Test the move with `npm run test:move` (a real browser on both addresses).
+- Never let cozmc.us lapse. Minting is allowed only from cozmc.us (`MAINNET_ORIGIN` in `netlify/cozmling/mint.mjs`); decide where new Starprints point before minting is switched on.

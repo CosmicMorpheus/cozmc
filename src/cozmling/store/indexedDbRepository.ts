@@ -9,7 +9,8 @@ const STORES = ['companions', 'sources', 'events', 'meta'] as const
 const req = <T,>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })
 const done = (tx: IDBTransaction) => new Promise<void>((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error ?? new Error('aborted')) })
 
-function open(name: string): Promise<IDBDatabase> {
+/** Opens (creating if needed) the Cozmling database. Also used by src/move/move.ts to bring saves to a new address. */
+export function openCozmlingDb(name: string = DB_NAME): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
     const r = indexedDB.open(name, 1)
     r.onupgradeneeded = () => {
@@ -30,7 +31,7 @@ export async function indexedDbRepository(name = DB_NAME): Promise<Repository | 
   let db: IDBDatabase
   try {
     if (typeof indexedDB === 'undefined') return null
-    db = await open(name)
+    db = await openCozmlingDb(name)
   } catch { return null }
   db.onversionchange = () => db.close()      // a newer tab upgraded the database: let it
   return {

@@ -23,6 +23,10 @@ export const CREATOR = 'JM2AUDGBHZYIIN5MFP4VPKKAGJH27PWI3XXITX4UAHSQQ5ZL7BAGD72Y
 export const SITE_URL = 'https://cozmc.us'
 /** SITE_URL without https://, as printed on share cards and in share text: "cozmc.us". */
 export const SITE_HOST = new URL(SITE_URL).host
+/** Addresses the site used to live at. A visit there hands that browser's saved progress over to SITE_URL and
+    forwards to the same place on it (src/move/move.ts, netlify/functions/save-transfer.mts). Leave cozmc.us here
+    for good once SITE_URL is cozmc.live: it is what old links and bookmarks reach. */
+export const FORMER_SITE_URLS = ['https://cozmc.us', 'https://www.cozmc.us'].filter(url => url !== SITE_URL)
 export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFMozQpSN'
 
 // ---- the Bonfire (ARC-54 burn app — anything sent here can never leave) ----

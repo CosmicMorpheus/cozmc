@@ -10,10 +10,11 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-# cozmc.live forwards to cozmc.us until the site moves there (CLAUDE.md, "Moving to cozmc.live"). Without this,
+# cozmc.live forwards to cozmc.us until the site moves there (MOVE-TO-COZMC-LIVE.md). Without this,
 # a visitor on cozmc.live would get browser saves separate from cozmc.us, and the wallet sign-in refuses that
 # address. 302 (temporary) on purpose: browsers keep a 301 forever, which would trap people on cozmc.us after
-# the move. On the switch day, these two rules turn around to send cozmc.us to cozmc.live.
+# the move. Delete both in the switch commit: from then on cozmc.us forwards with its page (src/move/move.ts), which
+# carries each player's browser progress along. A server redirect could not.
 [[redirects]]
   from = "https://cozmc.live/*"
   to = "https://cozmc.us/:splat"

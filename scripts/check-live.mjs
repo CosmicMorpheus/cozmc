@@ -36,6 +36,12 @@ try {
 check('the sign-in server accepts quantum (Falcon) accounts', scheme === 'falcon-1024-det',
   `server answered ${scheme ? `"${scheme}"` : 'nothing usable'}: netlify/cozmling/wallet.mjs lacks Falcon support`)
 
+// the server that carries progress from cozmc.us to cozmc.live (it refuses this request, which is the point:
+// a 404 would mean the deploy lacks it, and old-address visitors' progress would have nowhere to go)
+let transfer = 0
+try { transfer = (await fetch(new URL('/api/save-transfer', site), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status } catch { /* reported below */ }
+check('the progress hand-over server (cozmc.us to cozmc.live) is there', transfer === 403, `answered ${transfer || 'nothing'}: netlify/functions/save-transfer.mts is missing`)
+
 const failed = results.filter(r => !r.ok).length
 console.log(failed ? `\n${failed} check(s) failed on ${site}. Redeploy from the latest main.` : `\nAll checks passed on ${site}.`)
 process.exit(failed ? 1 : 0)

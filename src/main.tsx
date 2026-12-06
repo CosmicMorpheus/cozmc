@@ -1,32 +1,10 @@
 import './lib/previewDate'          // first: the preview site's ?as-of= clock (no effect elsewhere)
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { WalletProvider } from '@txnlab/use-wallet-react'
-import { App } from './App'
-import { ChainDataProvider } from './lib/data'
-import { ToastProvider } from './components/ui'
-import { MeProvider } from './components/Wallet'
-import { ShareProvider } from './components/Share'
-import { manager } from './lib/wallets'
-import './styles.css'
+import { FORMER_SITE_URLS, SITE_URL } from './config'
+import { arrive, leave } from './move/move'
 
-// installable + offline arcade (production only: a dev service worker would cache Vite's modules)
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* site works without it */ }) })
+// Before anything reads saved progress: on a former address (cozmc.us after the move) hand it over and forward;
+// on the new address, take in what was handed over. Neither does anything while SITE_URL is cozmc.us.
+if (!(await leave(SITE_URL, FORMER_SITE_URLS))) {
+  await arrive(SITE_URL, FORMER_SITE_URLS)
+  await import('./boot')
 }
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <WalletProvider manager={manager}>
-      <ChainDataProvider>
-        <ToastProvider>
-          <MeProvider>
-            <ShareProvider>
-              <App />
-            </ShareProvider>
-          </MeProvider>
-        </ToastProvider>
-      </ChainDataProvider>
-    </WalletProvider>
-  </StrictMode>,
-)
