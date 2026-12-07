@@ -3,14 +3,14 @@
 One site, one Netlify project (**c0zmc**), one deploy workflow (see CLAUDE.md). cozmc.live becomes the address
 people see; cozmc.us stays registered for good and forwards there.
 
-## What is where (checked 6 Dec 2026)
+## What is where (checked 7 Dec 2026)
 
 | | |
 |---|---|
 | Hosting | Netlify project c0zmc, deployed by uploading `main` (not from GitHub) |
 | cozmc.live DNS | Netlify DNS (nameservers `dns1–4.p06.nsone.net`), resolves to Netlify. Registrar: Squarespace |
 | cozmc.us DNS | Squarespace DNS: `cozmc.us` A `75.2.60.5`, `www` CNAME `c0zmc.netlify.app` |
-| HTTPS | cozmc.us valid. **cozmc.live: no certificate yet** (Netlify serves `*.netlify.app`) |
+| HTTPS | One Let's Encrypt certificate for cozmc.us, www.cozmc.us, cozmc.live, www.cozmc.live (renewed 7 Dec) |
 | Server | Netlify Functions in `netlify/functions/`, one Netlify Database (bound to `https://cozmc.us` as its identity, kept on the move) |
 | Accounts | On (`COZMC_ACCOUNT_ENABLED=1`), `COZMC_ACCOUNT_ORIGIN=https://cozmc.us`. Minting off |
 
@@ -31,9 +31,9 @@ Tested by `npm run test:move` (a real browser, both addresses pointed at a local
 
 Each step only after the one before it works.
 
-1. **cozmc.live has a valid certificate.** Netlify → c0zmc → Domain management → HTTPS → Verify DNS configuration →
+1. ✅ (7 Dec) **cozmc.live has a valid certificate.** Netlify → c0zmc → Domain management → HTTPS → Verify DNS configuration →
    Renew/Provision certificate. Check: `curl -sI https://cozmc.live/` answers without a certificate error.
-2. **Phase 1 and this hand-over are live on cozmc.us** (merged into `main`, deployed, `npm run check:live` passes).
+2. ✅ (7 Dec, deploy `6b17064d`, rollback point `6b145b49`) **Phase 1 and this hand-over are live on cozmc.us** (merged into `main`, deployed, `npm run check:live` passes).
    Nothing changes for visitors at this step.
 3. **The switch, in one commit on `main`:**
    - `src/config.ts`: `SITE_URL = 'https://cozmc.live'`
