@@ -20,8 +20,8 @@ export const ASA_TOTAL = 1_000_000_000
 export const CREATOR = 'JM2AUDGBHZYIIN5MFP4VPKKAGJH27PWI3XXITX4UAHSQQ5ZL7BAGD72YOQ'
 /** The live site's address: share posts, share cards, the page's link-preview tags (index.html, filled in by
     vite.config.ts) and the daily-payout posts. Change it here, and only here, to move the site to another address. */
-export const SITE_URL = 'https://cozmc.us'
-/** SITE_URL without https://, as printed on share cards and in share text: "cozmc.us". */
+export const SITE_URL = 'https://cozmc.live'
+/** SITE_URL without https://, as printed on share cards and in share text: "cozmc.live". */
 export const SITE_HOST = new URL(SITE_URL).host
 /** Addresses the site used to live at. A visit there hands that browser's saved progress over to SITE_URL and
     forwards to the same place on it (src/move/move.ts, netlify/functions/save-transfer.mts). Leave cozmc.us here

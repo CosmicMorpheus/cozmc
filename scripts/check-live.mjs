@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /* After a deploy: does the live site still have the wallet fixes that older copies of the code lack?
-   npm run check:live            (checks https://cozmc.us)
+   npm run check:live            (checks https://cozmc.live)
    npm run check:live -- <url>   (checks another deploy, e.g. a permalink)
    Exits 1 if anything is missing, which usually means the deploy came from an out-of-date copy. */
 import { addressFromPQKey, FALCON_1024_SCHEME } from 'algosdk'
 import { generateKey } from 'falcon-1024'
 
-const site = new URL(process.argv[2] ?? 'https://cozmc.us').origin
+const site = new URL(process.argv[2] ?? 'https://cozmc.live').origin
 const results = []
 const check = (name, ok, hint) => { results.push({ name, ok, hint }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` — ${hint}`}`) }
 const text = async (path) => { const r = await fetch(new URL(path, site)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.text() }
