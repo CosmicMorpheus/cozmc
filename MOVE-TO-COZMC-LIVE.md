@@ -12,7 +12,7 @@ people see; cozmc.us stays registered for good and forwards there.
 | cozmc.us DNS | Squarespace DNS: `cozmc.us` A `75.2.60.5`, `www` CNAME `c0zmc.netlify.app` |
 | HTTPS | One Let's Encrypt certificate for cozmc.us, www.cozmc.us, cozmc.live, www.cozmc.live (renewed 7 Dec) |
 | Server | Netlify Functions in `netlify/functions/`, one Netlify Database (bound to `https://cozmc.us` as its identity, kept on the move) |
-| Accounts | On (`COZMC_ACCOUNT_ENABLED=1`), `COZMC_ACCOUNT_ORIGIN=https://cozmc.us`. Minting off |
+| Accounts | On (`COZMC_ACCOUNT_ENABLED=1`), `COZMC_ACCOUNT_ORIGIN=https://cozmc.live` since 7 Dec. Minting off |
 
 ## What moves by itself, and what doesn't
 
@@ -35,12 +35,12 @@ Each step only after the one before it works.
    Renew/Provision certificate. Check: `curl -sI https://cozmc.live/` answers without a certificate error.
 2. ✅ (7 Dec, deploy `6b17064d`, rollback point `6b145b49`) **Phase 1 and this hand-over are live on cozmc.us** (merged into `main`, deployed, `npm run check:live` passes).
    Nothing changes for visitors at this step.
-3. **The switch, in one commit on `main`:**
+3. ✅ (7 Dec, `ffcf597`) **The switch, in one commit on `main`:**
    - `src/config.ts`: `SITE_URL = 'https://cozmc.live'`
-   - `netlify.toml`: delete the two `cozmc.live → cozmc.us` redirect rules (otherwise the addresses bounce)
-4. **Netlify setting:** production `COZMC_ACCOUNT_ORIGIN` = `https://cozmc.live` (takes effect with the next deploy).
-5. **Deploy `main`** (the CLAUDE.md steps), then **Domain management → cozmc.live → Options → Set as primary domain**.
-6. **Verify:** `npm run check:live -- https://cozmc.live` and `npm run check:live` (cozmc.us still serves its page and the
+   - `netlify.toml`: delete the two `cozmc.live → cozmc.us` redirect rules (otherwise the addresses bounce); add www.cozmc.live → cozmc.live
+4. ✅ (7 Dec) **Netlify setting:** production `COZMC_ACCOUNT_ORIGIN` = `https://cozmc.live` (takes effect with the next deploy).
+5. ✅ deployed 7 Dec (`6b1707c1`; rollback point `6b17064d`), primary domain: pending. **Deploy `main`** (the CLAUDE.md steps), then **Domain management → cozmc.live → Options → Set as primary domain**.
+6. ✅ (7 Dec: check:live passes on cozmc.live; real hand-over cozmc.us → cozmc.live checked in a browser, desktop and phone) **Verify:** `npm run check:live -- https://cozmc.live` and `npm run check:live` (cozmc.us still serves its page and the
    hand-over server). In a browser: open an old cozmc.us link with a hash route, sign in, play, check a Cozmling.
 
 ### Rollback
@@ -49,7 +49,7 @@ Reverse steps 5 → 3: set cozmc.us as primary domain, set `COZMC_ACCOUNT_ORIGIN
 switch commit, deploy `main`. Accounts are untouched either way (same database). Progress already handed over stays in
 both browsers' storage; nothing is deleted on cozmc.us. Players sign in once more on cozmc.us.
 
-## Later (not before ~3 months after the switch)
+## Later (not before ~3 months after the switch, so not before March 2027)
 
 Once nearly every returning player has passed through, cozmc.us can forward at the server instead of with its page
 (faster, and no browser needed). Add to `netlify.toml`, keeping the Starprint descriptions and the hand-over reachable:

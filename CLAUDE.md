@@ -1,8 +1,8 @@
-# COZMC (cozmc.us)
+# COZMC (cozmc.live, formerly cozmc.us)
 
-## Deploying to cozmc.us
+## Deploying to cozmc.live
 
-cozmc.us is the Netlify project **c0zmc** (site id `e7ab8d5b-45c4-4182-8bcf-efc3ed4e3609`). It is deployed by uploading the code, not from GitHub, so **whatever folder you upload replaces the whole live site**, functions included. A deploy from an out-of-date copy silently undoes work that is already live (this happened on 30 Nov 2026: an old copy removed the Pera quantum-account fix for two days).
+cozmc.live (and the old address cozmc.us) is the Netlify project **c0zmc** (site id `e7ab8d5b-45c4-4182-8bcf-efc3ed4e3609`). It is deployed by uploading the code, not from GitHub, so **whatever folder you upload replaces the whole live site**, functions included. A deploy from an out-of-date copy silently undoes work that is already live (this happened on 30 Nov 2026: an old copy removed the Pera quantum-account fix for two days).
 
 Before every deploy:
 
@@ -17,7 +17,7 @@ After every deploy, run:
 npm run check:live
 ```
 
-It checks the live site for the wallet fixes (Pera pinned to MainNet, the COZMC name tag, quantum-account support in the page and in the sign-in server). If a check fails, the deploy came from an out-of-date copy: redeploy from the latest `main`.
+It checks https://cozmc.live for the wallet fixes (Pera pinned to MainNet, the COZMC name tag, quantum-account support in the page and in the sign-in server). If a check fails, the deploy came from an out-of-date copy: redeploy from the latest `main`.
 
 ## Wallets: keep quantum (Falcon-1024) accounts working
 
@@ -27,10 +27,10 @@ It checks the live site for the wallet fixes (Pera pinned to MainNet, the COZMC 
 
 ## Moving to cozmc.live
 
-cozmc.live (Squarespace registrar, Netlify DNS) is a domain alias on c0zmc and will become the primary address; cozmc.us stays registered for good and forwards. The plan, current state, switch-day steps and rollback are in `MOVE-TO-COZMC-LIVE.md`. Keep it up to date.
+Done 7 Dec 2026: the site's address is cozmc.live (Squarespace registrar, Netlify DNS); cozmc.us stays registered for good and forwards, carrying each visitor's browser progress along. The plan, current state, switch-day steps and rollback are in `MOVE-TO-COZMC-LIVE.md`. Keep it up to date.
 
 - The address lives in one place: `SITE_URL` in `src/config.ts`. Former addresses (`FORMER_SITE_URLS`) hand their visitors' browser progress over and forward (`src/move/move.ts`, `netlify/functions/save-transfer.mts`). Never redirect cozmc.us at the server while players may still have progress only there: no page could read it any more.
 - Production accepts `COZMC_ACCOUNT_ORIGIN` of `https://cozmc.us` or `https://cozmc.live`; the live database stays bound to `https://cozmc.us` (`databaseScope` in `netlify/cozmling/runtime.mjs`) whichever it serves, so accounts survive the move.
-- Until the switch, `netlify.toml` forwards cozmc.live to cozmc.us (302, as a 301 is cached forever). Remove those rules in the switch commit, or the two addresses bounce.
+- `netlify.toml` sends www.cozmc.live to cozmc.live. Never add a cozmc.live → cozmc.us rule back: the two addresses would bounce.
 - Test the move with `npm run test:move` (a real browser on both addresses).
 - Never let cozmc.us lapse. Minting is allowed only from cozmc.us (`MAINNET_ORIGIN` in `netlify/cozmling/mint.mjs`); decide where new Starprints point before minting is switched on.
