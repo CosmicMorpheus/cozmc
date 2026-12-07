@@ -8,7 +8,7 @@ import { accountWallet } from '../cozmling/wallet-runtime.mjs'
 export const config: Config = { path: '/api/starprint-mint' }
 
 /* Starprint NFTs, for the wallet that owns them. Off unless the mint switch (COZMC_STARPRINT_MINT=1) is on where
-   the wallet account runs: previews, and cozmc.us once production is configured (see runtime.mjs). GET: the issuer and this wallet's mints.
+   the wallet account runs: previews, and the live site once production is configured (see runtime.mjs). GET: the issuer and this wallet's mints.
    POST { companionId, publicName? }: start minting that hatched Starprint; the reply says what fee to pay.
    POST { companionId, feeTxid }: once the fee payment has confirmed, mint it (or carry on minting it).
    POST { companionId, action: 'deliver' }: send the minted Starprint to the wallet, once it has opted in.

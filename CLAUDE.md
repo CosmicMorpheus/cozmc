@@ -33,4 +33,4 @@ Done 7 Dec 2026: the site's address is cozmc.live (Squarespace registrar, Netlif
 - Production accepts `COZMC_ACCOUNT_ORIGIN` of `https://cozmc.us` or `https://cozmc.live`; the live database stays bound to `https://cozmc.us` (`databaseScope` in `netlify/cozmling/runtime.mjs`) whichever it serves, so accounts survive the move.
 - `netlify.toml` sends www.cozmc.live to cozmc.live. Never add a cozmc.live → cozmc.us rule back: the two addresses would bounce.
 - Test the move with `npm run test:move` (a real browser on both addresses).
-- Never let cozmc.us lapse. Minting is allowed only from cozmc.us (`MAINNET_ORIGIN` in `netlify/cozmling/mint.mjs`); decide where new Starprints point before minting is switched on.
+- Never let cozmc.us lapse. MainNet minting is allowed only from cozmc.live (`MAINNET_ORIGIN` in `netlify/cozmling/mint.mjs`, which must equal `SITE_URL`); no Starprint was ever minted at cozmc.us.

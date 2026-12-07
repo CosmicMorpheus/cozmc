@@ -42,7 +42,7 @@ else about the player. A test checks this.
 - **MainNet guard rails**:
   - MainNet runs only with `COZMC_STARPRINT_NETWORK=mainnet` **and** `COZMC_STARPRINT_MAINNET=1`.
   - It refuses to start without the issuer key and a separate manager address.
-  - It refuses to mint from any address but https://cozmc.us, because an asset's URL is fixed forever.
+  - It refuses to mint from any address but https://cozmc.live (the site's address since 7 Dec 2026), because an asset's URL is fixed forever.
 - **Scores are untouched**: posting a score builds exactly the same transactions as before. This was checked
   against MainNet by simulation, and Starprint fee notes (`cozmc:starprint:v1:fee:`) can never count as scores.
 
@@ -71,7 +71,7 @@ Prerequisites, before any MainNet switch:
    and the explorer check on the preview. The site's wallet setup is MainNet-only, so this is the check that
    signing a TestNet payment works on a phone.
 3. **Make these decisions:**
-   - the metadata host: today it is cozmc.us/api/starprint-meta/N; the launch plan suggests ARC-19 with IPFS
+   - the metadata host: today it is cozmc.live/api/starprint-meta/N; the launch plan suggests ARC-19 with IPFS
      on two providers, which needs provider keys;
    - the final artwork (today it uses the card face as a placeholder);
    - the Genesis edition policy, terms and the public page.
@@ -135,13 +135,13 @@ To switch MainNet off again, unset `COZMC_STARPRINT_MAINNET` (it falls back to T
 
 - A fee payment is remembered on the device that paid it. If the player starts again on another device
   before the mint finishes, they could pay twice.
-- The asset's metadata lives at a cozmc.us address. If that address ever changes, older Starprints keep
+- The asset's metadata lives at a cozmc.live address (no MainNet Starprint was minted at cozmc.us). If that address ever changes, older Starprints keep
   pointing at the old one (ARC-19 would fix this).
 - The asset's name is "Starprint #N" and the unit name is STAR. Both fit Algorand's limits (32 and 8 bytes).
 
-## Production on cozmc.us (built Nov 17, 2026; everything off until Mark sets it)
+## Production on cozmc.live (built Nov 17, 2026 for cozmc.us, moved 7 Dec 2026; everything off until Mark sets it)
 
-The account, game and minting can now run on cozmc.us, but only when **every** production setting below is in
+The account, game and minting can now run on cozmc.live, but only when **every** production setting below is in
 place on the live site. Without them, the live site behaves exactly as today. This was checked: the regular build
 contains none of the new code, the existing site test passes on it, and with the settings missing every account,
 game and mint route answers "disabled".
@@ -153,7 +153,7 @@ game and mint route answers "disabled".
 | `COZMC_ACCOUNT_ENABLED` | `1` | **Wallet switch**: wallet sign-in and reading saved Starprints. |
 | `COZMC_PRODUCTION` | `1` | Allows production at all. |
 | `COZMC_PRODUCTION_SITE_ID` | the live site's ID | Settings copied to another site do nothing. |
-| `COZMC_ACCOUNT_ORIGIN` | `https://cozmc.us` | Exactly this; anything else refuses to start. |
+| `COZMC_ACCOUNT_ORIGIN` | `https://cozmc.live` (set 7 Dec 2026) | `https://cozmc.us` is also accepted, for a rollback; anything else refuses to start. MainNet minting needs `https://cozmc.live`. |
 | (database) | **nothing to set** | cozmc.us uses its own **Netlify Database**, which Netlify has already created for the live site (separate from the preview's) and connects automatically (`NETLIFY_DB_URL`). On first use it is bound to cozmc.us, so no other site can use it. Set `DATABASE_URL` only to use an outside PostgreSQL instead. |
 | `COZMC_ACCOUNT_SESSION_SECRET` | 32 random bytes, base64url (secret) | Signs sign-in sessions. Required in production. |
 | `COZMC_GAME_ENABLED` | `1` to turn on | **Game switch**: adoption, saves and the Grove. Off: Starprints can still be read and exported. |
@@ -181,7 +181,7 @@ For Starprints saved to a wallet:
 - A save can't hatch an egg or change its hatch time, Star Chart or Starprint.
 - Pressing Hatch too early tells the player when it can hatch.
 
-Starprints kept only in a browser (as on cozmc.us today) still hatch in the browser; they can't be minted.
+Starprints kept only in a browser still hatch in the browser; they can't be minted.
 
 ### Safety built in
 

@@ -37,7 +37,9 @@ export const MAINNET = {
   indexer: 'https://mainnet-idx.algonode.cloud',
   explorer: id => `https://lora.algokit.io/mainnet/asset/${id}`,
 }
-export const MAINNET_ORIGIN = 'https://cozmc.us'
+/** The address MainNet Starprints point at (their asset URL can never change). cozmc.live since the move; no MainNet
+    Starprint was minted at cozmc.us (checked 7 Dec 2026, before minting was switched on). */
+export const MAINNET_ORIGIN = 'https://cozmc.live'
 /** MainNet COZMC, the Bonfire and the Pact Vault (the same values as src/config.ts; a test checks they match). */
 export const COZMC_ASA = 3739851986
 export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY'
@@ -113,8 +115,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   if (mainnet) {
     // MainNet: the key comes from secret storage only, and the manager is a different (offline) account
     if (typeof issuerMnemonic !== 'string' || !algosdk.isValidAddress(String(managerAddress ?? ''))) throw new Error('MainNet minting needs its issuer key and manager address.')
-    // an asset's URL is fixed forever when it's minted: MainNet Starprints always point at cozmc.us
-    if (origin !== MAINNET_ORIGIN) throw new Error('MainNet Starprints can only be minted from https://cozmc.us.')
+    // an asset's URL is fixed forever when it's minted: MainNet Starprints always point at the site's address
+    if (origin !== MAINNET_ORIGIN) throw new Error(`MainNet Starprints can only be minted from ${MAINNET_ORIGIN}.`)
     const account = algosdk.mnemonicToSecretKey(issuerMnemonic)
     if (account.addr.toString() === managerAddress) throw new Error('The manager must be a different account from the issuer.')
     fixedIssuer = { address: account.addr.toString(), sk: account.sk, manager: managerAddress }

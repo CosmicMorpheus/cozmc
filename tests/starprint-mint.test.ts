@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import algosdk from 'algosdk'
-import { assetFields, BONFIRE_ADDRESS, COZMC_ASA, createMintService, feeNote, PACT_VAULT_APP, publicMetadata, publicTraits } from '../netlify/cozmling/mint.mjs'
+import { assetFields, BONFIRE_ADDRESS, COZMC_ASA, createMintService, feeNote, MAINNET_ORIGIN, PACT_VAULT_APP, publicMetadata, publicTraits } from '../netlify/cozmling/mint.mjs'
 import * as siteConfig from '../src/config'
 
 const origin = 'https://cozmc-preview.netlify.app'
@@ -46,8 +46,10 @@ test('MainNet constants match the site', () => {
 
 test('MainNet needs its key from secret storage and a separate manager', () => {
   const issuer = algosdk.generateAccount(), mnemonic = algosdk.secretKeyToMnemonic(issuer.sk)
-  const base = { db: null, origin: 'https://cozmc.us', algod: {}, indexer: {}, mainnet: true }
-  assert.throws(() => createMintService({ ...base, origin, issuerMnemonic: mnemonic, managerAddress: addr() }), /only be minted from https:\/\/cozmc\.us/, 'never a preview address baked into a MainNet asset')
+  const base = { db: null, origin: 'https://cozmc.live', algod: {}, indexer: {}, mainnet: true }
+  assert.throws(() => createMintService({ ...base, origin, issuerMnemonic: mnemonic, managerAddress: addr() }), /only be minted from https:\/\/cozmc\.live/, 'never a preview address baked into a MainNet asset')
+  assert.throws(() => createMintService({ ...base, origin: 'https://cozmc.us', issuerMnemonic: mnemonic, managerAddress: addr() }), /only be minted from https:\/\/cozmc\.live/, 'nor the old address')
+  assert.equal(MAINNET_ORIGIN, siteConfig.SITE_URL, 'MainNet Starprints point at the site\'s own address')
   assert.throws(() => createMintService({ ...base }), /issuer key and manager/)
   assert.throws(() => createMintService({ ...base, issuerMnemonic: mnemonic, managerAddress: issuer.addr.toString() }), /different account/)
   const svc = createMintService({ ...base, issuerMnemonic: mnemonic, managerAddress: addr() })
@@ -239,7 +241,7 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     // 8. MainNet: the fee must be paid to the Pact Vault in a group that burns COZMC in the Bonfire
     const nm = fakeNode()
     const issuerM = algosdk.generateAccount()
-    const sm = createMintService({ db, origin: 'https://cozmc.us', algod: nm, indexer: nm.indexer, dailyCap: 100, mainnet: true,
+    const sm = createMintService({ db, origin: 'https://cozmc.live', algod: nm, indexer: nm.indexer, dailyCap: 100, mainnet: true,
       issuerMnemonic: algosdk.secretKeyToMnemonic(issuerM.sk), managerAddress: addr() })
     const player = algosdk.generateAccount(), playerAddr = player.addr.toString()
     const eighth = await companion(playerAddr, 'hatched')

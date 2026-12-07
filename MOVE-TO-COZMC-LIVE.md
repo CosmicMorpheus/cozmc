@@ -70,8 +70,9 @@ Once nearly every returning player has passed through, cozmc.us can forward at t
 Anyone who returns after that with progress only on cozmc.us loses the automatic hand-over (it is still in their
 browser, but no page on cozmc.us can read it any more). Test the rules on a deploy before relying on them.
 
-## Decisions still open
+## Minting (settled 7 Dec 2026)
 
-- **Starprint minting** is allowed only from cozmc.us (`MAINNET_ORIGIN`, `netlify/cozmling/mint.mjs`). Minting is off
-  today, so nothing is minted against either address yet. Decide before turning it on: mint with cozmc.live URLs (or
-  IPFS), and update `MAINNET_ORIGIN`. Keep cozmc.us registered regardless.
+No MainNet Starprint was minted at cozmc.us (`/api/starprint-meta/1` answers not_found). `MAINNET_ORIGIN` in
+`netlify/cozmling/mint.mjs` is now `https://cozmc.live` and must equal `SITE_URL` (a test checks), so every MainNet
+Starprint points at `https://cozmc.live/api/starprint-meta/N`. Minting itself is still off until its own launch
+settings are set (STARPRINT-NFT-REVIEW.md). Keep cozmc.us registered regardless: old links and bookmarks reach it.
