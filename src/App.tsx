@@ -33,6 +33,7 @@ const Holders = lazy(() => import('./tabs/Holders').then(m => ({ default: m.Hold
 const Card = lazy(() => import('./tabs/Card').then(m => ({ default: m.Card })))
 const Giveaway = lazy(() => import('./tabs/Giveaway').then(m => ({ default: m.Giveaway })))
 const Prizes = lazy(() => import('./tabs/Prizes').then(m => ({ default: m.Prizes })))
+const HowToPlay = lazy(() => import('./tabs/HowToPlay').then(m => ({ default: m.HowToPlay })))
 const Adrift = lazy(() => import('./tabs/Adrift').then(m => ({ default: m.Adrift })))
 const Philosophy = lazy(() => import('./tabs/Philosophy').then(m => ({ default: m.Philosophy })))
 const Bonfire = lazy(() => import('./tabs/Bonfire').then(m => ({ default: m.Bonfire })))
@@ -62,6 +63,7 @@ const SECTIONS: Partial<Record<TabId, Section[]>> = {
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start
     { id: 'card', label: 'Your card', icon: 'card' },
+    { id: 'how-to-play', label: 'How to play', icon: 'play' },
   ],
   community: [
     { id: 'holders', label: 'Holders', icon: 'holders' },
@@ -101,7 +103,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
@@ -245,6 +247,7 @@ export function App() {
           route.sub === 'boards' ? <Leaderboard go={go} onBurn={openBurn} />
           : route.sub === 'giveaway' ? <Giveaway go={go} />
           : route.sub === 'prizes' ? <Prizes />
+          : route.sub === 'how-to-play' ? <HowToPlay />
           : route.sub === 'adrift' ? <Adrift />
           : route.sub === 'card' ? <Card go={go} />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />

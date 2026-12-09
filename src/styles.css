@@ -1596,3 +1596,76 @@ p, li, dd, figcaption { text-wrap: pretty }
   .ngb__copy { padding: 4px 18px 22px }
 }
 @media (prefers-reduced-motion: reduce) { .ngb__new { animation: none } .ngb__art img { transition: none } }
+
+/* ---- How to play (src/tabs/HowToPlay.tsx): the beginner's guide, phone first ---- */
+.htp { max-width: 46rem }
+.htp .page-head { margin-bottom: 22px }
+.htp__ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px }
+.htp__ctas .btn { flex: 1 1 200px }
+.htp__toc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 clamp(28px, 5vw, 44px) }
+.htp__toc a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--mist); font: 700 11px/1.3 var(--pixel); text-transform: uppercase; letter-spacing: .03em; text-decoration: none }
+.htp__toc a:hover, .htp__toc a:focus-visible { color: var(--text); border-color: var(--phos) }
+.htp__toc b { color: var(--phos) }
+.htp__sec { margin-bottom: clamp(40px, 7vw, 64px); scroll-margin-top: 90px }
+.htp__sec h2 { display: flex; align-items: center; gap: 12px; font: 800 clamp(1.7rem, 5vw, 2.4rem)/1 var(--sans); font-stretch: 70%; text-transform: uppercase; margin-bottom: 14px; scroll-margin-top: 90px }
+.htp__sec > p { color: var(--mist); margin-bottom: 16px }
+.htp__num { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; background: var(--phos); color: #000; font: 700 15px var(--pixel) }
+.htp h3 { font: 700 13px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--text) }
+.htp .panel { margin-bottom: 14px }
+.htp .panel p + p, .htp .panel p + ul, .htp .panel ul + p { margin-top: 10px }
+.htp .panel ul { list-style: none; display: grid; gap: 8px; margin-top: 12px }
+.htp .panel li { position: relative; padding-left: 18px; color: var(--mist); font-size: 15px }
+.htp .panel li::before { content: "▸"; position: absolute; left: 0; color: var(--phos) }
+.htp .panel li b, .htp .panel p b { color: var(--text) }
+.htp__steps { list-style: none; counter-reset: s; display: grid; gap: 10px; margin-bottom: 18px }
+.htp__steps li { counter-increment: s; position: relative; padding: 12px 14px 12px 50px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--mist); font-size: 15px }
+.htp__steps li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--phos); color: var(--phos); font: 700 11px var(--pixel) }
+.htp__steps b { color: var(--text) }
+.htp__lead { color: var(--text); font-size: 1.05rem; margin-bottom: 4px }
+.htp__dl { display: grid; gap: 12px; margin: 14px 0 18px }
+.htp__dl div { display: grid; gap: 2px }
+.htp__dl dt { font: 700 10px var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--phos) }
+.htp__dl dd { color: var(--mist); font-size: 15px }
+.htp__dl dd b { color: var(--text) }
+.htp kbd { display: inline-block; min-width: 24px; padding: 1px 6px; border: 1px solid var(--line-3); border-bottom-width: 3px; background: var(--bg-3); color: var(--text); font: 700 11px var(--pixel); text-align: center }
+.htp__more { color: var(--mist); font-size: 15px }
+.htp__more b { color: var(--text) }
+.htp__cards { display: grid; gap: 12px; margin-bottom: 14px }
+.htp__card { display: grid; gap: 8px; align-content: start }
+.htp__card p { color: var(--mist); font-size: 15px }
+.htp__card p b { color: var(--text) }
+.htp__card--fire { border-color: #4a1f0c }
+.htp__card--fire::before { border-color: var(--fire) }
+.htp__pill { justify-self: start; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--line-3); color: var(--mist); font: 700 9.5px var(--pixel); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; vertical-align: middle }
+.htp__pill--ok { color: var(--phos); border-color: var(--phos-deep) }
+.htp__pill--fire { color: var(--ember); border-color: #6b3a0c }
+.htp__pill--warn { color: var(--cyan); border-color: #1d5a68 }
+.htp__pill--soon { color: var(--violet); border-color: #4b2a70 }
+.htp__fees { border-color: #4a1f0c; background: linear-gradient(160deg, #120703, var(--bg-1) 60%) }
+.htp__fees::before { border-color: var(--ember) }
+.htp__note { display: block; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-3); color: var(--text); font-size: 15px }
+.htp__note svg { display: inline-block; color: var(--gold); margin-right: 6px; vertical-align: -1px }
+.htp__glossary { border: 1px solid var(--line-2); background: var(--bg-1); padding: 0 16px }
+.htp__glossary summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; font: 700 12px var(--pixel); text-transform: uppercase; letter-spacing: .04em; list-style: none }
+.htp__glossary summary::-webkit-details-marker { display: none }
+.htp__glossary summary::after { content: "+"; color: var(--phos); font-size: 16px }
+.htp__glossary[open] summary::after { content: "–" }
+.htp__glossary .pm { display: none }
+.htp__reward .panel__head { flex-wrap: wrap }
+.htp__reward--pact { border-color: #1d3e46 }
+.htp__reward--pact::before { border-color: var(--cyan) }
+.htp__status { margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--line-2); background: var(--bg-2) }
+.htp__status-h { font: 700 10px var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--cyan); margin-bottom: 6px }
+.htp__status ul { margin-top: 4px !important }
+.htp__status a, .htp__link, .htp .panel a:not(.btn) { color: var(--phos) }
+.htp__link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; font: 700 11px var(--pixel); text-transform: uppercase; letter-spacing: .04em; text-decoration: none }
+.htp__honest { border-color: var(--line-3) }
+.htp__honest p { color: var(--mist); margin-top: 8px }
+.htp__end { padding-top: 8px; border-top: 1px solid var(--line-2) }
+.htp__motto { margin-top: 26px; text-align: center; font: 800 clamp(1.5rem, 6vw, 2.2rem)/1 var(--sans); font-stretch: 70%; color: var(--phos); text-shadow: 0 0 18px rgba(141, 255, 106, .35) }
+@media (min-width: 700px) {
+  .htp__toc { grid-template-columns: repeat(4, 1fr) }
+  .htp__cards { grid-template-columns: repeat(3, 1fr) }
+  .htp__dl div { grid-template-columns: 90px 1fr; gap: 12px }
+  .htp__ctas .btn { flex: 0 0 auto }
+}

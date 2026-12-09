@@ -22,6 +22,7 @@ const PAGES: Destination[] = [
   { path: 'community/holders', label: 'Community', description: 'Holders, ranks & community', icon: 'holders', group: 'Start here', keywords: 'holders rankings tiers people token balance' },
   { path: 'community/bonfire', label: 'The Bonfire', description: 'Burn COZMC and make a wish', icon: 'fire', group: 'Start here', keywords: 'bonfire burn fire wishes goal supply' },
   { path: 'about', label: 'About COZMC', description: 'Our story & official links', icon: 'about', group: 'Start here', keywords: 'algorand asa discord socials contact buy pact liquidity token' },
+  { path: 'arcade/how-to-play', label: 'How to play', description: 'New here? Start your first free game', icon: 'play', group: 'Explore more', keywords: 'guide help beginner new start how to play wallet rewards playtest' },
   { path: 'arcade/boards', label: 'Leaderboards', description: 'See the scores to beat', icon: 'leaderboard', group: 'Explore more', keywords: 'scores high score rankings boards' },
   { path: 'arcade/prizes', label: 'Daily prizes', description: '9,000 COZMC up for grabs every day', icon: 'trophy', group: 'Explore more', keywords: 'giveaway win prizes rewards daily high score competition contest winners' },
   { path: 'arcade/card', label: 'Your card', description: 'Your profile & achievements', icon: 'card', group: 'Explore more', keywords: 'profile badges achievements unlocks' },
