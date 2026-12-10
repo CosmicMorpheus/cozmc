@@ -156,8 +156,8 @@ export function HowToPlay() {
 /** Third-party rewards on Pact, checked live. Shows only farms Pact itself reports as live; never an APR. */
 function PactRewards() {
   const { farms } = useChain()
-  // farms.data comes from Pact's API, or from a fallback list (no TVL) when Pact can't be reached: only trust the API
-  const fromPact = farms.data?.some(f => f.tvlUsd != null) ?? false
+  // farms.data comes from Pact's API, or from a backup list (status 'unknown') when Pact can't be reached: only trust the API
+  const fromPact = farms.data?.some(f => f.status !== 'unknown') ?? false
   const live = fromPact ? (farms.data ?? []).filter(f => f.status === 'live') : []
 
   return (
@@ -177,7 +177,7 @@ function PactRewards() {
                 </a>
               </li>))}
             </ul>}
-        {fromPact && !live.some(f => f.stakes === PACT_LP_ASSET) && <p className="small muted">No live farm for ALGO/COZMC LP tokens at the moment.</p>}
+        {fromPact && live.length > 0 && !live.some(f => f.stakes === PACT_LP_ASSET) && <p className="small muted">No live farm for ALGO/COZMC LP tokens at the moment.</p>}
       </div>
 
       <ul>

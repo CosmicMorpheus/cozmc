@@ -1,5 +1,6 @@
 import { CopyBtn } from './ui'
 import { useChain } from '../lib/data'
+import type { PactFarm } from '../lib/chain'
 import { compact } from '../lib/format'
 import { HAYSTACK_INVITE, PACT_LP_ASSET, PACT_POOL_APP, PACT_URL, SOCIAL } from '../config'
 
@@ -63,31 +64,42 @@ export function HaystackPanel() {
   )
 }
 
-/** Pact.fi: add ALGO/COZMC liquidity, or stake in the COZMC farms. APRs come live from Pact. */
+/** Pact.fi: add ALGO/COZMC liquidity, or stake in a COZMC farm. Pact is a third party; which farms are live, and
+    their APRs, come live from Pact. Only farms Pact reports as live are listed, and nothing here claims a farm is live
+    when Pact can't be reached. */
 export function PactPanel() {
   const { farms } = useChain()
-  const list = farms.data ?? []
-  const rewards = [...new Set(list.flatMap(f => f.rewards))]
+  const all = farms.data ?? []
+  const known = all.some(f => f.status !== 'unknown')    // false: Pact's API is down and these are the backup list
+  const live = all.filter(f => f.status === 'live')
+  const liveCozmc = live.filter(f => f.stakes !== PACT_LP_ASSET), liveLp = live.filter(f => f.stakes === PACT_LP_ASSET)
+  const earn = (fs: PactFarm[]) => { const r = [...new Set(fs.flatMap(f => f.rewards))]; return r.length ? ` to earn ${r.join(' + ')}` : '' }
   const pct = (apr: number) => `${apr >= 10 ? compact(Math.round(apr * 100)) : Math.round(apr * 100)}%`
+  const farmLine = !farms.data ? ''
+    : !known ? ' Check Pact for any farms that are live right now.'
+    : liveCozmc.length && liveLp.length ? ` Pact also has live farms: stake COZMC${earn(liveCozmc)}, or stake your LP tokens${earn(liveLp)}.`
+    : liveCozmc.length ? ` Pact also has a live farm: stake COZMC${earn(liveCozmc)}. There’s no live farm for LP tokens right now.`
+    : liveLp.length ? ` Pact also has a live farm: stake your LP tokens${earn(liveLp)}. There’s no live farm for COZMC on its own right now.`
+    : ' No COZMC farms are live on Pact right now.'
   return (
     <div className="pactp">
       <a className="pactp__logo" href={PACT_URL} target="_blank" rel="noopener" aria-label="Open Pact.fi">
         <img src="/assets/pact-logo.png" alt="Pact logo" width={200} height={200} loading="lazy" />
       </a>
       <div className="pactp__body">
-        <p className="pactp__kicker">Earn on Algorand</p>
-        <h3>Farm COZMC on Pact</h3>
-        <p>Add ALGO/COZMC liquidity or stake COZMC on Pact.fi{rewards.length ? ` and earn ${rewards.join(' + ')}` : ''}. Staked COZMC still counts toward your rank on the Holders board.</p>
-        {list.length > 0 && (
+        <p className="pactp__kicker">Optional · run by Pact</p>
+        <h3>COZMC on Pact</h3>
+        <p>Pact.fi is a separate Algorand exchange. Adding ALGO/COZMC liquidity earns a share of the pool’s trading fees.{farmLine} Rewards vary and farms end; if prices move, liquidity can be worth less than just holding, and network fees apply. Staked COZMC still counts toward your rank on the Holders board.</p>
+        {live.length > 0 && (
           <ul className="farms">
-            {list.map(f => {
+            {live.map(f => {
               const lp = f.stakes === PACT_LP_ASSET
               return (
                 <li key={f.id}>
                   <a href={`${PACT_URL}/farm/${f.id}`} target="_blank" rel="noopener">
                     <span className="farms__name">{lp ? 'ALGO/COZMC LP farm' : 'COZMC farm'}</span>
-                    <span className="farms__apr">{f.apr != null ? <>{pct(f.apr)} <small>APR</small></> : f.status === 'live' ? 'Live' : f.status}</span>
-                    <span className="farms__meta">{lp ? 'Stake your LP tokens' : 'Stake COZMC'}{f.tvlUsd != null && `, $${compact(Math.round(f.tvlUsd))} staked`}</span>
+                    <span className="farms__apr">{f.apr != null ? <>{pct(f.apr)} <small>APR now</small></> : 'Live'}</span>
+                    <span className="farms__meta">{lp ? 'Stake your LP tokens' : 'Stake COZMC'}{f.rewards.length ? `, earn ${f.rewards.join(' + ')}` : ''}{f.tvlUsd != null && `, $${compact(Math.round(f.tvlUsd))} staked`}</span>
                   </a>
                 </li>
               )

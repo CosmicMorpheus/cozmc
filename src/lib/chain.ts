@@ -84,7 +84,7 @@ export async function fetchPactPool() {
 
 export interface PactFarm { id: number; name: string; stakes: number; status: string; apr: number | null; tvlUsd: number | null; rewards: string[] }
 
-/** Live Pact farms that take COZMC or the ALGO/COZMC LP, with their reward APR (from Pact's public API). */
+/** Pact farms (live and ended) that take COZMC or the ALGO/COZMC LP, with their reward APR (from Pact's public API). */
 export async function fetchPactFarms(): Promise<PactFarm[]> {
   try {
     const d: any = await getJSON(`${PACT_URL}/api/v1/factory-farms?chain=algorand-mainnet`)
@@ -98,7 +98,8 @@ export async function fetchPactFarms(): Promise<PactFarm[]> {
       }))
     if (farms.length) return farms.sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || (b.tvlUsd ?? 0) - (a.tvlUsd ?? 0))
   } catch { /* Pact's API is down: fall back to the farms we know */ }
-  return PACT_FARMS.map(f => ({ ...f, status: 'live', apr: null, tvlUsd: null, rewards: [] }))
+  // Without Pact we can't tell which farms are live, so never claim one is: status 'unknown'
+  return PACT_FARMS.map(f => ({ ...f, status: 'unknown', apr: null, tvlUsd: null, rewards: [] }))
 }
 
 /**

@@ -74,9 +74,12 @@ export const PACT_URL = 'https://pact.fi'
  * Pact's public API; this list is the fallback if that API is down. Staked COZMC (and the COZMC
  * inside staked LP) still counts toward a holder's rank on the Holders board.
  */
+// Every Pact farm that takes COZMC or the ALGO/COZMC LP, live or ended (ended farms can still hold stakes, which
+// count on the Holders board). Only a backup for when Pact's API is down: whether a farm is live always comes from Pact.
 export const PACT_FARMS: { id: number; stakes: number; name: string }[] = [
-  { id: 3745441549, stakes: 3744648328, name: 'ALGO / COZMC' },
-  { id: 3745445228, stakes: 3739851986, name: 'COZMC' },
+  { id: 3805846339, stakes: 3739851986, name: 'COZMC' },          // run by Pact; 8 Dec 2026 to 7 Feb 2027, rewards POW
+  { id: 3745441549, stakes: 3744648328, name: 'ALGO / COZMC' },   // ended 16 Nov 2026
+  { id: 3745445228, stakes: 3739851986, name: 'COZMC' },          // ended 16 Nov 2026
 ]
 export const PACT_VAULT_APP = 3656084807       // Pact Vault (holds the pool's reserves; swaps pay into it)
 export const SCORE_SLIPPAGE = 0.03             // burn at least 97% of the quoted COZMC
