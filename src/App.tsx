@@ -264,7 +264,7 @@ export function App() {
       </main>
 
       {/* the motto at the foot of every page, except the Star Chart (its nebula is the page) */}
-      {!(route.tab === 'cozmling' && route.sub === 'sky') && <div className="wrap"><Motto /></div>}
+      {!(route.tab === 'cozmling' && route.sub === 'sky') && <Motto />}
 
       <footer className="foot">
         <div className="wrap foot__in">
