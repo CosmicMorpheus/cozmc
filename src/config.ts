@@ -76,11 +76,17 @@ export const PACT_URL = 'https://pact.fi'
  */
 // Every Pact farm that takes COZMC or the ALGO/COZMC LP, live or ended (ended farms can still hold stakes, which
 // count on the Holders board). Only a backup for when Pact's API is down: whether a farm is live always comes from Pact.
-export const PACT_FARMS: { id: number; stakes: number; name: string }[] = [
-  { id: 3805846339, stakes: 3739851986, name: 'COZMC' },          // run by Pact; 8 Dec 2026 to 7 Feb 2027, rewards POW
+// `rewards` and `ends` (the last day, UTC) are only for that backup: when Pact's API answers, its own reward list and
+// live status are used. After `ends` the backup list stops mentioning the farm's rewards.
+export const PACT_FARMS: { id: number; stakes: number; name: string; rewards?: string[]; ends?: string }[] = [
+  { id: 3805846339, stakes: 3739851986, name: 'COZMC', rewards: ['POW'], ends: '2027-02-07' },   // run by Pact; 8 Dec 2026 to 7 Feb 2027
   { id: 3745441549, stakes: 3744648328, name: 'ALGO / COZMC' },   // ended 16 Nov 2026
   { id: 3745445228, stakes: 3739851986, name: 'COZMC' },          // ended 16 Nov 2026
 ]
+/** Pictures of the tokens Pact farms pay out, by the symbol Pact reports. A reward without one is named in text only. */
+export const REWARD_COINS: Record<string, { src: string; srcSet: string; name: string }> = {
+  POW: { src: '/assets/pow-coin-96.webp', srcSet: '/assets/pow-coin-96.webp 96w, /assets/pow-coin-192.webp 192w', name: 'POW' },
+}
 export const PACT_VAULT_APP = 3656084807       // Pact Vault (holds the pool's reserves; swaps pay into it)
 export const SCORE_SLIPPAGE = 0.03             // burn at least 97% of the quoted COZMC
 /**

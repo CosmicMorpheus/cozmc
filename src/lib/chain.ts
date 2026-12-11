@@ -82,7 +82,8 @@ export async function fetchPactPool() {
   return { reserveCozmc: toWhole(reserve), issuedLp: toWhole(issued), cozmcPerLp: issued ? Number(reserve) / Number(issued) : 0, reserveAlgo: Number(g.get('reserve_a') ?? 0n) / 1e6 }
 }
 
-export interface PactFarm { id: number; name: string; stakes: number; status: string; apr: number | null; tvlUsd: number | null; rewards: string[] }
+/** status: Pact's own ('live', 'ended', …), or 'unknown' when Pact can't be reached. `ends` (last day, UTC) only on the backup list. */
+export interface PactFarm { id: number; name: string; stakes: number; status: string; apr: number | null; tvlUsd: number | null; rewards: string[]; ends?: string }
 
 /** Pact farms (live and ended) that take COZMC or the ALGO/COZMC LP, with their reward APR (from Pact's public API). */
 export async function fetchPactFarms(): Promise<PactFarm[]> {
@@ -99,7 +100,7 @@ export async function fetchPactFarms(): Promise<PactFarm[]> {
     if (farms.length) return farms.sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || (b.tvlUsd ?? 0) - (a.tvlUsd ?? 0))
   } catch { /* Pact's API is down: fall back to the farms we know */ }
   // Without Pact we can't tell which farms are live, so never claim one is: status 'unknown'
-  return PACT_FARMS.map(f => ({ ...f, status: 'unknown', apr: null, tvlUsd: null, rewards: [] }))
+  return PACT_FARMS.map(f => ({ ...f, status: 'unknown', apr: null, tvlUsd: null, rewards: f.rewards ?? [] }))
 }
 
 /**

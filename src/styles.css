@@ -1016,13 +1016,33 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .pactp__kicker { font: 700 10px var(--pixel); text-transform: uppercase; color: var(--pact); letter-spacing: .05em }
 .pactp h3 { font: 800 1.7rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase; margin: 6px 0 8px }
 .pactp__body > p:not(.pactp__kicker) { color: var(--mist); font-size: 15px; margin-bottom: 14px; text-wrap: pretty }
-.farms { list-style: none; display: grid; gap: 8px; margin-bottom: 16px }
-.farms a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid #123445; background: #010a0e; text-decoration: none; transition: border-color .15s }
-.farms a:hover, .farms a:focus-visible { border-color: var(--pact) }
-.farms__name { font: 700 11px var(--pixel); text-transform: uppercase; color: var(--text) }
-.farms__apr { grid-row: span 2; align-self: center; font: 700 18px var(--pixel); color: var(--pact) }
-.farms__apr small { font-size: 10px; color: #7fdfff }
-.farms__meta { font-size: 13px; color: var(--mist) }
+.farms { list-style: none; display: grid; gap: 10px; margin: 0 0 14px; padding: 0 }
+.farms a { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #0f4258; background: linear-gradient(100deg, rgba(0,191,255,.12), #010a0e 55%); text-decoration: none; color: var(--text); box-shadow: 4px 4px 0 #021821; transition: border-color .15s, transform .15s var(--out), box-shadow .15s }
+.farms a:hover, .farms a:focus-visible { border-color: var(--pact); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #052b3b }
+.farms a.is-unconfirmed { background: #010a0e; border-style: dashed; box-shadow: none }
+.farms__coins { flex: none; display: flex }
+.farms__coins img { width: 44px; height: 44px; filter: drop-shadow(0 0 10px rgba(46,220,230,.45)); transition: transform .4s var(--out) }
+.farms__coins img + img { margin-left: -14px }
+.farms a:hover .farms__coins img, .farms a:focus-visible .farms__coins img { transform: rotate(-12deg) scale(1.06) }
+.farms__text { flex: 1; min-width: 0; display: grid; gap: 3px }
+.farms__name { font: 700 1.15rem/1.1 var(--sans); font-stretch: 80%; text-transform: uppercase; letter-spacing: .01em }
+.farms__name b { color: #4fe3ff; font-weight: 800 }
+.farms__meta { font-size: 13px; line-height: 1.35; color: var(--mist) }
+.farms__side { flex: none; display: grid; justify-items: end; gap: 4px; text-align: right }
+.farms__apr { font: 700 18px/1 var(--pixel); color: var(--pact) }
+.farms__apr small { display: block; margin-top: 3px; font-size: 10px; color: #7fdfff }
+.farms__live { font: 700 11px var(--pixel); text-transform: uppercase; color: #000; background: var(--pact); padding: 3px 7px 2px }
+.farms__go { margin-top: 3px; font: 700 11px var(--pixel); text-transform: uppercase; color: #7fdfff }
+.pactp__fine { font-size: 13px; color: var(--dim); margin: 0 0 14px; text-wrap: pretty }
+/* narrow cards: coin and text on top, APR on its own line under the text */
+@media (max-width: 480px) {
+  .farms a { flex-wrap: wrap; align-items: flex-start; gap: 8px 12px }
+  .farms__coins img { width: 38px; height: 38px }
+  .farms__text { flex-basis: calc(100% - 50px) }
+  .farms__side { width: 100%; padding-left: 50px; display: flex; justify-content: flex-start; text-align: left }
+  .farms__apr small { display: inline; margin: 0 0 0 6px }
+}
+@media (prefers-reduced-motion: reduce) { .farms a, .farms__coins img { transition: none } .farms a:hover, .farms a:focus-visible { transform: none } }
 .pactp .btn { white-space: normal; text-align: center; line-height: 1.3; height: auto; min-height: 46px; padding-block: 8px }
 .holding-note { display: block; font: 400 11.5px var(--sans); color: #6fb8d6; margin-top: 2px }
 .me-card__sub { font-size: 13px; color: #6fb8d6; margin-top: 4px }
@@ -1658,6 +1678,10 @@ p, li, dd, figcaption { text-wrap: pretty }
 .htp__status-h { font: 700 10px var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--cyan); margin-bottom: 6px }
 .htp__status ul { margin-top: 4px !important }
 .htp__status a, .htp__link, .htp .panel a:not(.btn) { color: var(--phos) }
+/* the shared Pact farm rows keep their own look inside the guide's panels */
+.htp .panel .farms li { padding-left: 0; color: inherit; font-size: inherit } .htp .panel .farms li::before { content: none }
+.htp .panel .farms a { color: var(--text) } .htp .panel .farms__name b { color: #4fe3ff }
+.htp__status .farms { margin: 4px 0 0 }
 .htp__link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; font: 700 11px var(--pixel); text-transform: uppercase; letter-spacing: .04em; text-decoration: none }
 .htp__honest { border-color: var(--line-3) }
 .htp__honest p { color: var(--mist); margin-top: 8px }

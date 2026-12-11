@@ -8,7 +8,7 @@ import { fmt } from '../lib/format'
 import { dailyLive, featuredGame } from '../lib/dailyPrize'
 import { gameById } from '../arcade/games'
 import { Icon } from '../components/Pixel'
-import { SocialIcon } from '../components/Community'
+import { FarmList, SocialIcon } from '../components/Community'
 import { DAILY_PRIZES, PACT_URL, PACT_POOL_APP, PACT_LP_ASSET, SCORE_FEE_ALGO, SOCIAL } from '../config'
 
 const STARTER = gameById('moon-bounce')!
@@ -170,13 +170,7 @@ function PactRewards() {
         {!farms.data && !farms.error ? <p className="muted">Checking Pact…</p>
           : !fromPact ? <p className="muted">Couldn’t reach Pact just now. Check <a href={`${PACT_URL}/farms`} target="_blank" rel="noopener">pact.fi/farms</a> directly.</p>
           : live.length === 0 ? <p>No COZMC farms are live on Pact right now.</p>
-          : <ul>{live.map(f => (
-              <li key={f.id}>
-                <a href={`${PACT_URL}/farm/${f.id}`} target="_blank" rel="noopener">
-                  {f.stakes === PACT_LP_ASSET ? 'Stake ALGO/COZMC LP tokens' : 'Stake COZMC'}{f.rewards.length ? `, earn ${f.rewards.join(' + ')}` : ''} ↗
-                </a>
-              </li>))}
-            </ul>}
+          : <FarmList farms={live} apr={false} />}
         {fromPact && live.length > 0 && !live.some(f => f.stakes === PACT_LP_ASSET) && <p className="small muted">No live farm for ALGO/COZMC LP tokens at the moment.</p>}
       </div>
 
