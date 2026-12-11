@@ -32,6 +32,7 @@ export const ICONS = {
   trophy: ['aaaaaaaaa', 'a.aaaaa.a', 'a.aaaaa.a', '.aaaaaaa.', '..aaaaa..', '...aaa...', '....a....', '...aaa...', '..aaaaa..'],
   fire: ['....a....', '...aa....', '...aaa...', '..aaaa.a.', '.aaaaaaa.', '.aaa.aaa.', 'aaa...aaa', 'aaa...aaa', '.aaaaaaa.'],
   gift: ['..a...a..', '...a.a...', 'aaaaaaaaa', 'a...a...a', 'aaaaaaaaa', '.a..a..a.', '.a..a..a.', '.a..a..a.', '.aaaaaaa.'],
+  gallery: ['aaaaaaaaa', 'a.......a', 'a.....a.a', 'a.......a', 'a...a...a', 'a..aaa..a', 'a.aaaaaaa', 'aaaaaaaaa', '.........'],
   lock: ['..aaaaa..', '.a.....a.', '.a.....a.', 'aaaaaaaaa', 'aaaa.aaaa', 'aaa...aaa', 'aaaa.aaaa', 'aaaa.aaaa', 'aaaaaaaaa'],
 } as const
 

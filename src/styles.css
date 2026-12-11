@@ -1703,3 +1703,79 @@ p, li, dd, figcaption { text-wrap: pretty }
   .htp__dl div { grid-template-columns: 90px 1fr; gap: 12px }
   .htp__ctas .btn { flex: 0 0 auto }
 }
+
+/* ---------- Community › Gallery (src/tabs/Gallery.tsx) ---------- */
+.gal__head { margin-bottom: clamp(20px, 3vw, 30px) }
+.gal__head .kicker { margin-bottom: 10px }
+.gal__link { margin-top: 12px !important }
+.gal-demo { margin: 0 0 22px; padding: 12px 14px; border: 1px dashed var(--ember); background: #140c02; color: var(--mist); font-size: 14px; text-wrap: pretty }
+.gal-demo b { color: var(--ember) }
+.gal-demo a { color: var(--ember) }
+.gal-note { margin: 0 0 18px; padding: 10px 14px; border-left: 3px solid var(--ember); background: var(--bg-1); color: var(--mist); font-size: 14px }
+.gal-empty { display: grid; justify-items: start; gap: 10px; max-width: 40rem; color: var(--phos) }
+.gal-empty__title { font: 800 clamp(1.6rem, 4.5vw, 2.2rem)/1 var(--sans); font-stretch: 70%; text-transform: uppercase; color: var(--text) }
+.gal-empty__text { color: var(--mist) }
+.gal-empty .btn { margin-top: 6px }
+
+/* collection navigation: one scrolling row on phones, wrapping on wider screens */
+.gal-nav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px -4px 22px; padding: 4px }
+.gal-nav::-webkit-scrollbar { display: none }
+.gal-nav a { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--mist); font: 700 11px var(--pixel); text-transform: uppercase; letter-spacing: .04em; text-decoration: none; transition: color .15s, border-color .15s }
+.gal-nav a:hover { color: var(--text); border-color: var(--line-3) }
+.gal-nav a[aria-current=page] { color: var(--phos); border-color: var(--phos) }
+@media (min-width: 760px) { .gal-nav { flex-wrap: wrap; overflow: visible } }
+
+/* pictures: hold their space while loading; a plain notice if they can't load */
+.gal-pic { position: relative; display: block; overflow: hidden; background: var(--bg-2) }
+.gal-pic img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .25s }
+.gal-pic.is-loading img { opacity: 0 }
+.gal-pic__loading { position: absolute; inset: 0; background: linear-gradient(100deg, var(--bg-2) 30%, var(--bg-3) 50%, var(--bg-2) 70%) 0 0 / 300% 100%; animation: gal-shimmer 1.4s linear infinite }
+@keyframes gal-shimmer { to { background-position: -300% 0 } }
+.gal-pic__missing { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 12px; color: var(--dim); font: 700 10px var(--pixel); text-transform: uppercase; letter-spacing: .05em; text-align: center; background: repeating-linear-gradient(45deg, var(--bg-1) 0 10px, var(--bg-2) 10px 20px) }
+@media (prefers-reduced-motion: reduce) { .gal-pic__loading { animation: none } .gal-pic img { transition: none } }
+
+/* the collections */
+.gal-collections { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px }
+.gal-card { display: grid; height: 100%; border: 1px solid var(--line-2); background: var(--bg-1); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s var(--out) }
+.gal-card:hover, .gal-card:focus-visible { border-color: var(--phos) }
+.gal-card:hover { transform: translateY(-2px) }
+.gal-card__img { aspect-ratio: 3 / 2 }
+.gal-card__body { display: grid; align-content: start; gap: 8px; padding: 16px 16px 18px }
+.gal-card__name { font: 800 1.6rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase; color: var(--text) }
+.gal-card__desc { color: var(--mist); font-size: 15px; text-wrap: pretty }
+.gal-card__meta { margin-top: 4px; font: 700 11px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--phos) }
+
+/* the artwork grid: two columns on small phones, more as space allows */
+.gal-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, calc(50% - 6px)), 1fr)); gap: 12px }
+.gal-tile { display: grid; width: 100%; height: 100%; align-content: start; text-align: left; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); cursor: zoom-in; transition: border-color .15s }
+.gal-tile:hover, .gal-tile:focus-visible { border-color: var(--phos) }
+.gal-tile__img { aspect-ratio: 1 }
+.gal-tile__title { padding: 10px 12px 12px; font-size: 14px; line-height: 1.3; color: var(--mist); overflow-wrap: anywhere }
+.gal-tile:hover .gal-tile__title, .gal-tile:focus-visible .gal-tile__title { color: var(--text) }
+
+/* the enlarged view */
+.modal__box--gallery { width: min(1040px, 100%); padding: clamp(14px, 3vw, 26px) }
+.gal-view { display: grid; gap: 18px }
+.gal-view__figure { display: grid; place-items: center; background: #000; border: 1px solid var(--line-2); margin-top: 34px }
+.gal-view__img { width: 100%; min-height: 200px; background: #000 }
+.gal-view__img img { width: 100%; height: auto; max-height: min(68vh, 760px); object-fit: contain }
+.gal-view__img.is-loading { aspect-ratio: 1; max-height: min(68vh, 760px) }
+.gal-view__img.is-failed { aspect-ratio: 4 / 3 }
+.gal-view__info { display: grid; align-content: start; gap: 10px; min-width: 0 }
+.gal-view__title { font: 800 clamp(1.7rem, 4vw, 2.3rem)/1 var(--sans); font-stretch: 70%; text-transform: uppercase; overflow-wrap: anywhere }
+.gal-view__title:focus { outline: none }
+.gal-view__title:focus-visible { outline: 2px solid var(--phos); outline-offset: 4px }
+.gal-view__desc { color: var(--mist); font-size: 15px; text-wrap: pretty }
+.gal-view__facts { display: grid; gap: 8px; margin-top: 4px }
+.gal-view__facts div { display: grid; gap: 2px }
+.gal-view__facts dt { font: 700 10px var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--phos) }
+.gal-view__facts dd { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere }
+.gal-view__facts a { color: var(--cyan) }
+.gal-view__steps { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px }
+.gal-view__count { color: var(--dim); font: 700 10px var(--pixel); text-transform: uppercase; white-space: nowrap }
+@media (min-width: 860px) {
+  .gal-view { grid-template-columns: minmax(0, 1fr) 280px; align-items: start }
+  .gal-view__figure { margin-top: 0 }
+  .gal-view__info { padding-top: 34px }
+  .gal-view__steps { margin-top: 14px }
+}

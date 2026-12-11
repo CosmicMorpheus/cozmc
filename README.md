@@ -19,6 +19,7 @@ Five tabs: **Home · Cozmling · Arcade · Community · About**. Arcade and Comm
 | **Community** | Holders | Every holder ranked into six tiers, from Stardust to Black Hole, plus your own rank and progress when connected |
 | | Bonfire | Everything burned, the community goal, the latest wishes and the top burners |
 | | Wisdom | Daily wisdom: a CRT that types out a new quote every day (philosophers, poets, proverbs), tap for another, plus the six COZMC principles |
+| | Gallery | Featured collections and their artwork, no wallet needed. Content lives in `src/gallery/content.ts`; until something is approved it says "Gallery coming soon." See [GALLERY.md](GALLERY.md) |
 | **About** | | About us, values, the ecosystem (Haystack and Pact), facts, the world map, how it started, the FAQ and official channels |
 
 The fire strip across the top of every tab opens the burn dialog and shows the **community burn goal**. Under the header, a **live ticker** scrolls the latest burns, posted runs and new holders.
