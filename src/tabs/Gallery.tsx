@@ -1,0 +1,206 @@
+/* Community › Gallery: browse featured collections and their artwork. No wallet, nothing to buy, no live data:
+   everything comes from src/gallery/content.ts (approved) or, in local work and the gallery preview only, the
+   demonstration placeholders in src/gallery/demo.ts.
+     #/community/gallery                          every visible collection
+     #/community/gallery/<collection>             one collection's artwork
+     #/community/gallery/<collection>/<artwork>   that collection with one artwork enlarged
+   Hidden or unknown collections and artwork answer the same "not available", so a direct link reveals nothing. */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Modal } from '../components/ui'
+import { Icon } from '../components/Pixel'
+import { Enlarged, Picture } from '../gallery/parts'
+import { artworkIdFromHash, galleryHref, galleryView, isHttpsUrl } from '../gallery/model'
+import { approvedOnly, GALLERY_DEMO, useGalleryContent } from '../gallery/source'
+import type { GalleryArtwork, GalleryCollection } from '../gallery/types'
+
+export function Gallery({ collection: collectionId }: { collection: string | null }) {
+  const { content, demo } = useGalleryContent()
+  const view = useMemo(() => content && galleryView(content), [content])
+  const collection = view?.collection(collectionId) ?? null
+
+  // the browser tab says where you are (App leaves the title of gallery pages to this page)
+  useEffect(() => {
+    document.title = collectionId && collection ? `${collection.name} | COZMC Gallery` : 'Gallery | COZMC'
+  }, [collectionId, collection])
+
+  if (!view) return <p className="state state--load" role="status"><span className="blink">▮</span> Loading the gallery…</p>
+
+  return (
+    <article className="gal">
+      {/* GALLERY_DEMO is false in production, so these notices aren't even in that build */}
+      {GALLERY_DEMO && (demo ? <DemoNotice /> : approvedOnly() && <ApprovedOnlyNotice />)}
+      {!collectionId ? <Overview collections={view.collections} count={id => view.artworkOf(id).length} />
+        : collection ? <Collection key={collection.id} collection={collection} collections={view.collections} artwork={view.artworkOf(collection.id)} />
+          : <NotAvailable />}
+    </article>
+  )
+}
+
+/** Only in local work and the gallery preview: says plainly that what's shown is placeholder content. */
+function DemoNotice() {
+  return (
+    <aside className="gal-demo" aria-label="Demonstration content">
+      <b>Demonstration content.</b> Placeholder collections and pictures for the development preview only. They are not real collections, NFTs or ASAs, and a production build never includes them.{' '}
+      <a href={`?gallery=approved${location.hash}`}>See only approved content, as production would</a>
+    </aside>
+  )
+}
+
+/** In a demo build with ?gallery=approved: the page as production would show it, and the way back. */
+function ApprovedOnlyNotice() {
+  return (
+    <aside className="gal-demo" aria-label="Preview mode">
+      <b>Approved content only</b>, exactly as production would show it.{' '}
+      <a href={`${location.pathname}${location.hash}`}>Show the demonstration content again</a>
+    </aside>
+  )
+}
+
+function Head({ title, children, kicker = 'Community gallery' }: { title: string; children?: ReactNode; kicker?: string }) {
+  return (
+    <header className="page-head gal__head">
+      <p className="kicker">{kicker}</p>
+      <h1>{title}</h1>
+      {children}
+    </header>
+  )
+}
+
+function Overview({ collections, count }: { collections: GalleryCollection[]; count: (id: string) => number }) {
+  if (!collections.length) {
+    return (
+      <>
+        <Head title="Gallery" />
+        <div className="panel gal-empty" role="status">
+          <Icon name="gallery" size={36} />
+          <p className="gal-empty__title">Gallery coming soon.</p>
+          <p className="gal-empty__text">Featured artwork and collections from the COZMC community will appear here.</p>
+        </div>
+      </>
+    )
+  }
+  return (
+    <>
+      <Head title="Gallery"><p>Artwork and featured collections from the COZMC community. Browse as much as you like: no wallet needed.</p></Head>
+      <ul className="gal-collections" aria-label="Collections">
+        {collections.map(c => {
+          const n = count(c.id)
+          return (
+            <li key={c.id}>
+              <a className="gal-card" href={galleryHref(c.id)}>
+                <Picture image={c.cover} className="gal-card__img" />
+                <span className="gal-card__body">
+                  <span className="gal-card__name">{c.name}</span>
+                  <span className="gal-card__desc">{c.description}</span>
+                  <span className="gal-card__meta">{n === 0 ? 'No artwork yet' : `${n} ${n === 1 ? 'artwork' : 'artworks'}`} <span aria-hidden="true">→</span></span>
+                </span>
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
+/** Every visible collection, the current one marked: the way between collections. */
+function CollectionNav({ collections, current }: { collections: GalleryCollection[]; current?: string }) {
+  return (
+    <nav className="gal-nav" aria-label="Gallery collections">
+      <a href={galleryHref()} aria-current={current ? undefined : 'page'}><span aria-hidden="true">←</span> All collections</a>
+      {collections.map(c => <a key={c.id} href={galleryHref(c.id)} aria-current={c.id === current ? 'page' : undefined}>{c.name}</a>)}
+    </nav>
+  )
+}
+
+function NotAvailable() {
+  return (
+    <>
+      <Head title="Collection not available" />
+      <div className="panel gal-empty" role="status">
+        <p className="gal-empty__title">This collection isn’t in the gallery.</p>
+        <p className="gal-empty__text">It may have moved, or it isn’t available.</p>
+        <a className="btn btn--ghost btn--sm" href={galleryHref()}>Browse the gallery</a>
+      </div>
+    </>
+  )
+}
+
+function Collection({ collection, collections, artwork }: { collection: GalleryCollection; collections: GalleryCollection[]; artwork: GalleryArtwork[] }) {
+  // the artwork named in the address, if any (opened in the enlarged view)
+  const [requested, setRequested] = useState(() => artworkIdFromHash(location.hash))
+  const [openId, setOpenId] = useState<string | null>(() => requested && artwork.some(a => a.id === requested) ? requested : null)
+  const missing = requested != null && !artwork.some(a => a.id === requested)
+  const opener = useRef<string | null>(openId)
+
+  // an address typed or pasted while here (App re-renders this page but keeps it mounted)
+  useEffect(() => {
+    const on = () => {
+      const id = artworkIdFromHash(location.hash)
+      setRequested(id)
+      if (id && artwork.some(a => a.id === id)) { opener.current = id; setOpenId(id) } else setOpenId(null)
+    }
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [artwork])
+
+  // the address follows the enlarged view without adding history entries, so Back leaves the page as everywhere else
+  const show = useCallback((id: string | null) => {
+    setOpenId(id)
+    setRequested(id)
+    history.replaceState(history.state, '', galleryHref(collection.id, id))
+  }, [collection.id])
+
+  const open = (id: string) => { opener.current = id; show(id) }
+  const close = useCallback(() => show(null), [show])
+
+  // when the enlarged view closes, focus goes back to the artwork that opened it
+  const wasOpen = useRef(openId != null)
+  useEffect(() => {
+    if (openId) { wasOpen.current = true; return }
+    if (!wasOpen.current) return
+    wasOpen.current = false
+    const id = opener.current
+    if (id) document.querySelector<HTMLElement>(`[data-artwork="${CSS.escape(id)}"]`)?.focus()
+  }, [openId])
+
+  const index = openId ? artwork.findIndex(a => a.id === openId) : -1
+  const current = index >= 0 ? artwork[index] : null
+  const link = collection.link && isHttpsUrl(collection.link.url) ? collection.link : null
+
+  return (
+    <>
+      <CollectionNav collections={collections} current={collection.id} />
+      <Head title={collection.name}>
+        <p>{collection.description}</p>
+        {link && <p className="gal__link"><a className="link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || 'Visit the collection'} ↗<span className="sr-only"> (opens in a new tab)</span></a></p>}
+      </Head>
+
+      {missing && <p className="gal-note" role="status">That artwork isn’t available. Here is the rest of the collection.</p>}
+
+      {artwork.length === 0 ? (
+        <div className="panel gal-empty" role="status">
+          <p className="gal-empty__title">No artwork in this collection yet.</p>
+          <p className="gal-empty__text">Check back soon, or browse another collection.</p>
+          <a className="btn btn--ghost btn--sm" href={galleryHref()}>All collections</a>
+        </div>
+      ) : (
+        <ul className="gal-grid" aria-label={`Artwork in ${collection.name}`}>
+          {artwork.map(a => (
+            <li key={a.id}>
+              <button type="button" className="gal-tile" data-artwork={a.id} onClick={() => open(a.id)} aria-haspopup="dialog" aria-label={`${a.title}: open larger view`}>
+                <Picture image={a.image} className="gal-tile__img" />
+                <span className="gal-tile__title" aria-hidden="true">{a.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Modal open={current != null} onClose={close} labelledBy="gal-view-title" className="modal__box--gallery">
+        {current && <Enlarged art={current} collection={collection} position={index} total={artwork.length}
+          go={step => show(artwork[(index + step + artwork.length) % artwork.length].id)} />}
+      </Modal>
+    </>
+  )
+}
