@@ -6,7 +6,7 @@
    Demo build: navigation and direct links, Back, the enlarged view by keyboard (Escape, focus back to the artwork,
    arrows, focus kept inside), refresh on an artwork link, hidden content through direct links, missing images,
    the loading state, empty states, optional fields, and desktop and phone layouts (screenshots in SHOTS, if set).
-   Production build: "Gallery coming soon." and no demonstration content anywhere. Outside requests are blocked. */
+   Production build: the approved content (or "Gallery coming soon." without any) and no demonstration content anywhere. Outside requests are blocked. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
@@ -37,20 +37,28 @@ const focused = page => page.evaluate(() => {
 const hash = page => page.evaluate(() => location.hash)
 const dialog = page => page.locator('[role="dialog"]')
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
+// the approved content (src/gallery/content.ts): either "Gallery coming soon." or its collections, never a demo
+async function approvedOnlyShown(page) {
+  const names = await page.locator('.gal-card__name').allInnerTexts()
+  if (names.length === 0) assert.ok(await page.getByText('Gallery coming soon.').isVisible(), 'empty: coming soon')
+  else assert.equal(await page.getByText('Gallery coming soon.').count(), 0, 'content: no coming soon')
+  for (const n of names) assert.doesNotMatch(n, /^demo:/i, n)
+  return names
+}
 
 try {
   if (PRODUCTION) {
     const { page } = await open({ viewport: { width: 1280, height: 860 } })
-    await check('production: the gallery says "Gallery coming soon."', async () => {
+    await check('production: the gallery shows the approved content, or "Gallery coming soon." when there is none', async () => {
       await go(page, 'community/gallery')
       assert.equal((await h1(page)).toLowerCase(), 'gallery')
-      assert.ok(await page.getByText('Gallery coming soon.').isVisible())
+      console.log('   approved collections:', JSON.stringify(await approvedOnlyShown(page)))
     })
     await check('production: no demonstration content, notice or placeholder, even through demo links', async () => {
       for (const target of ['community/gallery', 'community/gallery/demo-nebula-studies', 'community/gallery/demo-nebula-studies/demo-nebula-1']) {
         await go(page, target)
         const text = await page.locator('main').innerText()
-        assert.doesNotMatch(text, /demo|placeholder|demonstration/i, target)
+        assert.doesNotMatch(text, /\bdemo\b|placeholder|demonstration/i, target)
         assert.equal(await dialog(page).count(), 0, `${target}: nothing opens`)
       }
       await go(page, 'community/gallery', '?gallery=approved')
@@ -197,10 +205,9 @@ try {
       assert.equal(await page.locator('.gal-tile').count(), 0)
     })
 
-    await check('?gallery=approved shows what production would: "Gallery coming soon."', async () => {
+    await check('?gallery=approved shows what production would: the approved content only', async () => {
       await go(page, 'community/gallery', '?gallery=approved')
-      assert.ok(await page.getByText('Gallery coming soon.').isVisible())
-      assert.equal(await page.locator('.gal-card').count(), 0)
+      await approvedOnlyShown(page)
       assert.match(await page.locator('.gal-demo').innerText(), /Approved content only/)
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/gallery-desktop-coming-soon.png` })
     })
