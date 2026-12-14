@@ -134,6 +134,8 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
           <h2 id="together-h" className="together__title">COZMC is about all of us.</h2>
           <p>It isn’t about one person or one idea. It’s about people who think we can build something better by working together, getting creative, and talking openly.</p>
           <p>Where we go from here hasn’t been decided yet. We’ll figure that out together, and every voice counts.</p>
+          {/* the gallery itself is still in review: just the notice, no link yet */}
+          <p className="soon"><span className="soon__tag">Coming soon</span> <span><b>The COZMC Gallery:</b> artwork and featured collections from the community.</span></p>
           <div className="row">
             <CommunityButtons />
             <button className="btn btn--ghost" onClick={() => go('about')}>Our mission →</button>

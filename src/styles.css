@@ -968,6 +968,9 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .together__title,.manifesto__title { font: 800 clamp(2.2rem,5vw,3.6rem)/.9 var(--sans); font-stretch: 70%; text-transform: uppercase; margin: 14px 0 18px }
 .together__copy>p:not(.kicker) { color: var(--mist); max-width: 34rem; margin-bottom: 12px; text-wrap: pretty }
 .together__copy .row { margin-top: 22px }
+.together__copy>p.soon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 18px 0 0; padding: 10px 14px; border: 1px dashed var(--line-3); background: var(--bg-1); color: var(--mist); font-size: 15px }
+.soon b { color: var(--text) }
+.soon__tag { flex: none; padding: 3px 8px; border: 1px solid var(--phos); color: var(--phos); font: 700 10px var(--pixel); text-transform: uppercase; letter-spacing: .05em }
 .haystack { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 20px; align-items: start; padding: clamp(18px,2.4vw,26px); border: 1px solid #4a3a14; background: linear-gradient(160deg,#141005,var(--bg-1) 60%); position: relative }
 .haystack:before { content: ""; position: absolute; left: -1px; top: -1px; width: 12px; height: 12px; border-left: 2px solid var(--ember); border-top: 2px solid var(--ember) }
 .haystack__logo { display: block; border-radius: 22px; overflow: hidden; background: #fff; border: 2px solid #4a3a14; transition: transform .1s,border-color .15s }
