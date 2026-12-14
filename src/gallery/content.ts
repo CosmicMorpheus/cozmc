@@ -67,7 +67,7 @@ export const ARTWORK: GalleryArtwork[] = [
       src: '/gallery/cozmc-originals/cozmc-og.webp',
       alt: 'A forest warrior with a golden, bark-carved skull face and glowing electric-blue eyes. A green infinity mark glows on the forehead and green energy lines run across the face. Root-like dreadlocks with moss fall over dark armor with bronze buckles and a charcoal scarf, against a blurred space background with a planet and a bright star.',
     },
-    description: 'COZMC OG carries the presence of an ancient forest warrior. Electric-blue eyes burn beneath a golden, bark-carved skull, while green energy flows through his face beneath a glowing infinity mark. Root-like dreadlocks woven with leaves fall over dark armor, bronze accents, and a charcoal scarf. With folded arms and an unwavering gaze, he embodies resilience, growth, and quiet strength. Rooted in nature. Built to endure.',
+    description: 'COZMC OG carries the presence of an ancient forest warrior. Electric-blue eyes burn beneath a golden, bark-carved skull, while green energy flows through his face beneath a glowing infinity mark. Root-like dreadlocks woven with leaves fall over dark armor, bronze accents, and a charcoal scarf. With an unwavering gaze, he embodies resilience, growth, and quiet strength. Rooted in nature. Built to endure.',
     // asaId and explorerUrl: add once it is minted and the ASA ID is verified
     visible: true,
     order: 1,
