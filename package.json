@@ -7,6 +7,7 @@
     "postinstall": "node scripts/mark-astronomy-esm.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:gallery-demo": "tsc --noEmit && vite build --mode gallery-demo",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
     "check:live": "node scripts/check-live.mjs",

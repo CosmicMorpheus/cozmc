@@ -37,6 +37,7 @@ const HowToPlay = lazy(() => import('./tabs/HowToPlay').then(m => ({ default: m.
 const Adrift = lazy(() => import('./tabs/Adrift').then(m => ({ default: m.Adrift })))
 const Philosophy = lazy(() => import('./tabs/Philosophy').then(m => ({ default: m.Philosophy })))
 const Bonfire = lazy(() => import('./tabs/Bonfire').then(m => ({ default: m.Bonfire })))
+const Gallery = lazy(() => import('./tabs/Gallery').then(m => ({ default: m.Gallery })))
 const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })))
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
@@ -69,6 +70,7 @@ const SECTIONS: Partial<Record<TabId, Section[]>> = {
     { id: 'holders', label: 'Holders', icon: 'holders' },
     { id: 'bonfire', label: 'The Bonfire', icon: 'fire' },
     { id: 'wisdom', label: 'Wisdom', icon: 'philosophy' },
+    { id: 'gallery', label: 'Gallery', icon: 'gallery' },
     { id: 'token', label: 'Token', icon: 'lock' },
   ],
 }
@@ -104,7 +106,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 
 const SITEMAP: [string, string][] = [
   ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
-  ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/token', 'Token'], ['about', 'About'],
+  ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
 /** Focus the page's main heading, or the main area if it has none (the skip link uses this directly). */
@@ -128,7 +130,8 @@ function focusNewPage(main: HTMLElement | null) {
   function settle() {
     if (done) return
     const active = document.activeElement
-    if (active && active !== before && active !== document.body && main!.contains(active)) return finish()
+    // (a dialog the new page opened, such as the gallery's enlarged view, counts as the page's own)
+    if (active && active !== before && active !== document.body && (main!.contains(active) || active.closest('[role="dialog"]'))) return finish()
     const heading = main!.querySelector('h1')
     if ((heading && (heading !== old || heading.textContent !== oldText)) || performance.now() - started > 2000) { finish(); focusPage(main) }
   }
@@ -166,6 +169,7 @@ export function App() {
 
   // the browser tab says where you are
   useEffect(() => {
+    if (route.tab === 'community' && route.sub === 'gallery') return   // the gallery names its own collections
     const game = route.tab === 'arcade' && route.sub ? GAMES.find(g => g.id === route.sub) : null
     const page = SECTIONS[route.tab]?.find(s => s.id && s.id === route.sub)
     const label = page?.label ?? TABS.find(t => t.id === route.tab)?.label
@@ -256,6 +260,7 @@ export function App() {
           route.sub === 'bonfire' ? <Bonfire onBurn={openBurn} />
           : route.sub === 'token' ? <Token />
           : route.sub === 'wisdom' ? <Philosophy />
+          : route.sub === 'gallery' ? <Gallery collection={route.extra} />
           : <Holders />
         )}
         {route.tab === 'about' && <About />}

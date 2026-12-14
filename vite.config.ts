@@ -65,8 +65,25 @@ function precacheManifest(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), precacheManifest(), siteUrl(), preloadApp()],
+/** The gallery's demonstration placeholders (src/gallery/demo.ts) belong only in local work and the gallery preview
+    (`npm run build:gallery-demo`). Any other build that contains them fails here, so they can never go live. */
+function galleryDemoGuard(mode: string): Plugin {
+  return {
+    name: 'cozmc-gallery-demo-guard',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      if (mode === 'gallery-demo') return
+      for (const c of Object.values(bundle)) {
+        if (c.type === 'chunk' && Object.keys(c.modules).some(id => /[\\/]src[\\/]gallery[\\/]demo\.ts$/.test(id))) {
+          this.error(`The gallery's demonstration placeholders (src/gallery/demo.ts) are in a "${mode}" build. They may only be in "npm run build:gallery-demo".`)
+        }
+      }
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), precacheManifest(), siteUrl(), preloadApp(), galleryDemoGuard(mode)],
   define: { global: 'globalThis' },
   build: {
     target: 'es2022',
@@ -84,4 +101,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

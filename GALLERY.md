@@ -1,0 +1,102 @@
+# The COZMC Gallery
+
+A page where visitors browse featured collections and their artwork, with no wallet needed: **Community › Gallery**, at `#/community/gallery`.
+
+It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| **Approved content (the file you edit)** | `src/gallery/content.ts` |
+| **Images** | `public/gallery/<collection-id>/`, written in the file as `/gallery/<collection-id>/<file>` |
+| Demonstration placeholders (never live) | `src/gallery/demo.ts` |
+| The page | `src/tabs/Gallery.tsx`, `src/gallery/parts.tsx`, styles under "Community › Gallery" in `src/styles.css` |
+| Rules: visibility, order, checks | `src/gallery/model.ts` |
+
+While `content.ts` is empty, the live page says **"Gallery coming soon."**
+
+## Add your first collection and artwork
+
+1. Put the images in a new folder named after the collection's id, for example `public/gallery/cosmic-relics/`:
+   - `cover.webp`: the collection's cover. It is shown at 3:2 (cropped to fit), so keep the subject near the centre.
+   - one file per artwork, for example `relic-001.webp`. In the grid it is cropped to a square; the enlarged view shows the whole image.
+
+   WebP or JPG, about 1600 px on the longest side, ideally under 500 KB each.
+
+2. Open `src/gallery/content.ts` and add the collection to `COLLECTIONS` and the artwork to `ARTWORK`:
+
+   ```ts
+   export const COLLECTIONS: GalleryCollection[] = [
+     {
+       id: 'cosmic-relics',                       // used in the link: #/community/gallery/cosmic-relics
+       name: 'Cosmic Relics',
+       description: 'Pixel artefacts recovered from the edge of the COZMC universe.',
+       cover: { src: '/gallery/cosmic-relics/cover.webp', alt: 'A glowing green relic floating above a violet nebula' },
+       // link: { url: 'https://…', label: 'Collection page' },   // optional: the collection's real page
+       visible: true,
+       order: 1,
+     },
+   ]
+
+   export const ARTWORK: GalleryArtwork[] = [
+     {
+       id: 'relic-001',                            // unique across the whole gallery
+       collection: 'cosmic-relics',                // the collection's id
+       title: 'Relic #001',
+       image: { src: '/gallery/cosmic-relics/relic-001.webp', alt: 'A cracked crystal orb with a tiny astronaut inside' },
+       description: 'The first relic recovered.', // optional
+       // asaId: 0000000000,                       // optional: only a verified ASA ID (a number, no quotes)
+       // explorerUrl: 'https://…',                // optional: only a verified explorer page
+       visible: true,
+       order: 1,
+     },
+   ]
+   ```
+
+   The names, text and images above are only an example; use the approved ones. To add a collection link, ASA ID or explorer link, remove the `//` and fill in the verified value.
+
+3. Check it:
+
+   ```bash
+   npm test
+   ```
+
+   The gallery checks in `npm test` tell you exactly what's wrong: a missing alt text, an id with capitals or spaces, artwork pointing at a collection that doesn't exist, a link that doesn't start with `https://`, an ASA ID that isn't a whole number.
+
+4. See it: `npm run dev`, then open http://localhost:5173/?gallery=approved#/community/gallery. Leaving out `?gallery=approved` shows the demonstration placeholders instead.
+
+5. Commit, and go live the usual way (see `CLAUDE.md`: deploy only `main`).
+
+## Everyday changes
+
+- **Edit text or an image:** change `name`, `description`, `title`, `alt` or `src`. To replace a picture, overwrite the file or point `src` at a new one.
+- **Reorder:** change `order`. Lower numbers come first; equal numbers sort by name or title.
+- **Hide:** set `visible: false`. The item disappears from the page and its direct links show "not available". Hiding a collection hides all its artwork. Hidden entries are still in the site's code and their image files can still be opened by address, so for anything that must stay private, leave it out of the repository.
+- **Remove:** delete the entry and its image files. Keep an id unchanged once it's live, because links use it.
+- **Collections:** start with one to three. Any number works.
+
+## Links
+
+- Gallery: `#/community/gallery`
+- A collection: `#/community/gallery/<collection-id>`
+- One artwork, opened large: `#/community/gallery/<collection-id>/<artwork-id>`
+
+## Demonstration content and the preview
+
+`src/gallery/demo.ts` holds clearly labelled placeholders: generated pictures marked "DEMO PLACEHOLDER", names that start with "Demo:", and no ASA IDs or explorer links. They also show the page's states (a hidden collection, an empty collection, hidden artwork, a missing image). They appear only in:
+
+- `npm run dev`
+- `npm run build:gallery-demo` (the development preview build)
+
+A normal `npm run build` never contains them: the build drops them, and `vite.config.ts` stops the build with an error if they ever slip in. Keep approved content out of `demo.ts` and placeholders out of `content.ts`.
+
+## Checks
+
+```bash
+npm test                                   # includes tests/gallery.test.ts
+npm run build:gallery-demo && npx vite preview --port 5199
+SITE=http://localhost:5199 node tests/gallery.browser.mjs
+npm run build && npx vite preview --port 5199
+SITE=http://localhost:5199 GALLERY=production node tests/gallery.browser.mjs
+```
