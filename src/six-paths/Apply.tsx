@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { paths } from './paths'
+import { choose, paths } from './paths'
 import type { useInterest } from './Interest'
 
 /** Netlify Forms registers this form from public/__forms.html, which must list the same field names. */
@@ -58,10 +58,11 @@ export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>,
         <p id="sp-contact" className={missing ? 'sp-error' : 'sp-small'}>
           {missing ? 'Add your Discord username or your email so we can reach you.' : 'We need one of these to reach you.'}</p>
         <fieldset>
-          <legend>Paths you’re into</legend>
+          <legend>{choose.title}</legend>
+          <p className="sp-small">{choose.intro}</p>
           <div className="sp-chips sp-roles">{paths.map(p =>
             <label key={p.id}><input type="checkbox" checked={form.ids.includes(p.id)}
-              onChange={() => form.toggle(p.id)} /> <span>{p.task} <small>{p.title}</small></span></label>
+              onChange={() => form.toggle(p.id)} /> <span><strong>{p.task}</strong> <small>{p.title} — {p.about}</small></span></label>
           )}</div>
           <input type="hidden" name="roles" value={roles} />
         </fieldset>

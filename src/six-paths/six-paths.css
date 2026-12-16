@@ -186,3 +186,7 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
   .sp-join { grid-template-columns: minmax(0,1fr); grid-template-rows: none; gap: 20px }
   .sp-join > .sp-apply { grid-column: auto; grid-row: auto }
 }
+.sp-root .sp-apply legend { font-size: 1.25rem; font-weight: 700 }
+.sp-roles label { align-items: flex-start; padding-block: 6px }
+.sp-roles input[type=checkbox] { margin-top: 3px !important; flex: none }
+.sp-root .sp-roles small { line-height: 1.45; margin-top: 2px }
