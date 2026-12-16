@@ -1,0 +1,14 @@
+{
+  "name": "COZMC 005 - The Lightbearer",
+  "description": "The Lightbearer opens a hand. A white lotus unfolds, lighting the path for whoever comes next.",
+  "image": "COZMC-005-The-Lightbearer.png",
+  "image_integrity": "sha256-hPbUxqPrDD82gcUDbJ5PTedC6ZbAVpi6yZ9Hp+TyQjs=",
+  "image_mimetype": "image/png",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "The Lightbearer",
+    "Path": "Goodness",
+    "Accent": "Pearl white",
+    "Motif": "Luminous lotus"
+  }
+}

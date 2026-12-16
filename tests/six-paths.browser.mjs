@@ -1,0 +1,105 @@
+// Run from repository root with Playwright available. No server or external traffic required.
+import { createRequire } from 'node:module'
+import { mkdirSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { local } from './offline.mjs'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const browser = await chromium.launch(process.env.PW_CHROMIUM ? {executablePath:process.env.PW_CHROMIUM} : {})
+const site='http://127.0.0.1:5247'
+const out=process.env.SHOTS
+if(out) mkdirSync(out,{recursive:true})
+const errors=[]
+const slugs=['wanderer','observer','builder','keeper','lightbearer','ascendant']
+const gallery='#/community/gallery/six-paths', lab='#/arcade/playtest-lab'
+try {
+for(const width of [1366,390,320]){
+ const ctx=await browser.newContext({viewport:{width,height:width>500?980:844},reducedMotion:'reduce',serviceWorkers:'block'})
+ await local(ctx,site,'dist')
+ const page=await ctx.newPage()
+ page.setDefaultTimeout(8000)
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.testCopy=text}}}))
+ const el=q=>page.locator(q)
+ async function shot(name,selector){
+   await page.evaluate(async()=>{await Promise.all(Array.from(document.querySelectorAll('main img')).map(i=>i.decode().catch(()=>{})))})
+   if(name==='Observer') await el('.gal-view__img.is-ready').waitFor()
+   const dimensions=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth])
+   assert.ok(dimensions[0]<=width+1, name+' horizontal overflow '+dimensions)
+   if(!out)return
+   const opts={path:out+'/'+name+'-'+width+'.jpg',type:'jpeg',quality:89,animations:'disabled'}
+   if(selector) {
+     const h=Math.ceil((await el(selector).boundingBox()).height)
+     const old=page.viewportSize()
+     await page.setViewportSize({width,height:Math.max(h+450,old.height)})
+     await el(selector).evaluate(t=>t.scrollIntoView({block:'center'}))
+     await el(selector).screenshot(opts)
+     await page.setViewportSize(old)
+   }
+   else await page.screenshot(opts)
+ }
+ await page.goto(site+'/?gallery=approved'+gallery)
+ await el('.sp-tile-link').first().waitFor()
+ assert.equal(await el('.sp-tile-link').count(),6)
+ assert.ok(await el('.sp-tile-link').evaluateAll(links=>links.every(a=>a.getBoundingClientRect().bottom<=a.parentElement.getBoundingClientRect().bottom+1)))
+ assert.equal(await el('.gal-tile img[alt]:not([alt=""])').count(),6)
+ await shot('Gallery','.gal-grid')
+ for(const id of (width>500?slugs:['observer'])){
+   const button=el('[data-artwork="'+id+'"]')
+   await button.focus()
+   await page.keyboard.press('Enter')
+   await el('.sp-bridge a').waitFor()
+   assert.equal(await el('.sp-bridge a').getAttribute('href'),lab+'/'+id)
+   if(id==='observer')await shot('Observer')
+   await el('.sp-bridge a').click()
+   await el('#sp-guardian').waitFor()
+   await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
+   assert.equal(await el('.sp-chips input:checked').count(),0)
+   assert.equal(await el('.sp-detail a').last().getAttribute('href'),gallery+'/'+id)
+   assert.match(await el('#sp-guardian').innerText(),new RegExp(id,'i'))
+   if(id==='observer'){
+     await page.reload()
+     await el('#sp-guardian').waitFor()
+     await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
+     await page.goBack()
+     await el('.sp-bridge a').waitFor()
+   }else await el('.sp-detail a').last().click()
+   await el('#gal-view-title').waitFor()
+   await page.keyboard.press('Escape')
+   await el('.sp-bridge').waitFor({state:'detached'})
+ }
+ console.log('PASS',width,'Gallery, keyboard, artwork, links, no preselection, focus, Back and refresh')
+ await page.goto(site+'/?gallery=approved'+lab)
+ await el('.sp-open').first().waitFor()
+ await shot('Lab')
+ assert.equal(await el('.sp-card').count(),6)
+ assert.equal(await el('.sp-preview').count(),0)
+ await el('.sp-card button').first().click()
+ await el('.sp-card button').last().click()
+ await el('#sp-device').selectOption('Android')
+ const draft=el('#sp-draft')
+ assert.match(await draft.inputValue(),/Wanderer.*Ascendant.*Android/)
+ await draft.fill('I play on Android.')
+ await draft.press('End')
+ await page.keyboard.type(' Happy to retest!')
+ const msg=await draft.inputValue()
+ assert.equal(msg,'I play on Android. Happy to retest!')
+ await el('.sp-message .sp-primary').click()
+ await el('.sp-confirm').getByText(/Copied/).or(el('.sp-confirm').filter({hasText:'Copied'})).first().waitFor()
+ assert.equal(await page.evaluate(()=>window.testCopy),msg)
+ assert.ok((await el('.sp-message a').getAttribute('href')).startsWith('https://discord.gg/'))
+ await page.getByRole('button',{name:'Rebuild draft'}).click()
+ await shot('Message','.sp-message')
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}))
+ await el('.sp-message .sp-primary').click()
+ await el('.sp-confirm').filter({hasText:'unavailable'}).waitFor()
+ assert.ok(await draft.evaluate(t=>t.selectionStart===0&&t.selectionEnd===t.value.length))
+ await el('.sp-message').getByRole('button',{name:'Reset'}).click()
+ assert.equal(await draft.inputValue(),'')
+ assert.equal(await el('#sp-device').inputValue(),'')
+ assert.equal(await el('.sp-chips input:checked').count(),0)
+ assert.ok(await el('.sp-message .sp-primary').isDisabled())
+ console.log('PASS',width,'two roles, device, typing, simulated copy, manual selection, reset, viewport width')
+ await ctx.close()
+}
+assert.deepEqual(errors,[])
+}finally{await browser.close()}

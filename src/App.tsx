@@ -27,6 +27,8 @@ const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
 const Companion = lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
+import './six-paths/six-paths.css'
+const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
 const Leaderboard = lazy(() => import('./tabs/Leaderboard').then(m => ({ default: m.Leaderboard })))
 const Holders = lazy(() => import('./tabs/Holders').then(m => ({ default: m.Holders })))
@@ -60,6 +62,7 @@ type Section = { id: string; label: string; icon: IconName }
 const SECTIONS: Partial<Record<TabId, Section[]>> = {
   arcade: [
     { id: '', label: 'Games', icon: 'arcade' },
+    { id: 'playtest-lab', label: 'Playtest Lab', icon: 'play' },
     { id: 'boards', label: 'Leaderboards', icon: 'leaderboard' },
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start
@@ -105,7 +108,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
@@ -251,6 +254,7 @@ export function App() {
           route.sub === 'boards' ? <Leaderboard go={go} onBurn={openBurn} />
           : route.sub === 'giveaway' ? <Giveaway go={go} />
           : route.sub === 'prizes' ? <Prizes />
+          : route.sub === 'playtest-lab' ? <PlaytestLab hash={location.hash} discord={SOCIAL.discord} />
           : route.sub === 'how-to-play' ? <HowToPlay />
           : route.sub === 'adrift' ? <Adrift />
           : route.sub === 'card' ? <Card go={go} />

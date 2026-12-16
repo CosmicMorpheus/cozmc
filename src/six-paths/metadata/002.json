@@ -1,0 +1,14 @@
+{
+  "name": "COZMC 002 - The Observer",
+  "description": "One drop hangs above the lake. The Observer watches the last ripple widen until the stars are still again.",
+  "image": "COZMC-002-The-Observer.png",
+  "image_integrity": "sha256-ZwhzY30D83p9SYpVEQ9dzXNItVBwYsXB61yylha7mfc=",
+  "image_mimetype": "image/png",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "The Observer",
+    "Path": "Presence",
+    "Accent": "Cyan",
+    "Motif": "Falling drop"
+  }
+}
