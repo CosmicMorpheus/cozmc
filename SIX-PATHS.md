@@ -57,7 +57,12 @@ The site calls the Guardians Starrunner (001), Skywatcher (002), Starsmith (003)
 
 ## Ideas for later (owner decision)
 
-- Requiring members to hold 1M COZMC (Andrew's idea) would reverse "free to join", and paying testers needs legal advice first. Not built or mentioned on the site.
+- **Owner's long-term goal (16 Dec 2026): Lab membership requires holding at least 1,000,000 COZMC and a Guardian NFT from one of the six paths.** Not built, not on the site, no date. NFT Pal could check both once Guardians are minted. Before switching it on:
+  - Change the site, the README and Notion, which say joining is free and needs no wallet or crypto.
+  - Decide what happens to existing members who don't hold both: keep them (grandfathered) or remove them.
+  - Reconcile it with "membership stays with the person after a sale": with an NFT requirement, selling the Guardian would mean losing access.
+  - Get legal advice on requiring a token purchase for access, and keep any wording about COZMC free of price or return claims.
+  - Check enough testers hold 1M COZMC, or the Lab may have no one to test games.
 
 ## Checks before review
 
