@@ -22,8 +22,8 @@ export const pitch = {
 export const stage = 'Free to apply. No wallet or crypto required. We’re building our founding playtest community.'
 export const notice = 'Playtests, recognition, member benefits and cosmetics depend on availability and program development. Applying does not guarantee acceptance or a testing assignment.'
 /** Guardian NFTs are planned, not live: say so wherever they come up. Nothing on the site mints, checks a wallet or opens a channel. */
-export const nftShort = 'Guardian NFTs are planned as a free way to recognize accepted members. They aren’t live yet, and you don’t need a wallet or NFT to apply.'
-export const nftFull = 'Guardian NFTs are a planned way to recognize accepted Playtest Lab members and connect them with their chosen paths. We intend to offer them free to eligible members when the system is ready. NFT issuance, wallet verification and automated Discord access are not live yet. You do not need a wallet or NFT to apply.'
+export const nftShort = 'If you’re accepted, the COZMC team gives you a Discord role for the Lab’s private channels. Guardian NFTs are planned for later as a free way to recognize accepted members. They aren’t live yet, and you don’t need a wallet or NFT to apply.'
+export const nftFull = 'If you’re accepted, the COZMC team gives you a Discord role by hand that opens the Lab’s private channels. Guardian NFTs are a planned, later way to recognize accepted members and connect them with their chosen paths. We intend to offer them free to eligible members when the system is ready. NFT issuance and wallet verification are not live yet. You do not need a wallet or NFT to apply.'
 /** What someone applying is here for. The Lab's two buttons and each Guardian's Apply button tick one. */
 export const wants = [
   { id: 'test', label: 'Test games' },

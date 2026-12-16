@@ -61,7 +61,7 @@ function PilotNotes() {
     <details><summary>What happens next?</summary>
       <ol>
         <li><strong>Now</strong> — Recruiting founding members.</li>
-        <li>Find a first developer and a small group of testers.</li>
+        <li>Find a first developer and a small group of testers, and give them their Discord roles.</li>
         <li>Run the first playtest and share a report.</li>
         <li>Improve the process and do it again.</li>
         <li>Later — Guardian NFTs, cosmetics and member benefits.</li>

@@ -5,9 +5,11 @@ The Lab is recruiting its founding members. Everything public on the site is cop
 | Real now (once released) | Planned, not live | Blocked on the owner |
 |---|---|---|
 | Guardian pages and Gallery art | Free Guardian NFTs for accepted members | Privacy contact and how long applications are kept |
-| Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Manual Discord roles first, or NFT access from the first test |
-| Manual review of applications | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests and handles deletion |
+| Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Creating the Lab's private channels and the role that opens them |
+| Manual review of applications, and Discord roles given by hand to accepted members | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests and handles deletion |
 | | | What a Guardian means after it's sold or transferred |
+
+Access decision (owner, 16 Dec 2026): the team gives accepted members a Discord role by hand, so playtests can start before any NFT exists. Guardian NFTs come later. Whether an NFT ever replaces the hand-given role is not decided.
 
 The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
 
