@@ -48,7 +48,7 @@ function PilotNotes() {
       <p>Credit and tester rank stay with the contributor after a transfer. Future access would follow verified ownership.</p>
     </details>
     <details><summary>How would ten places be shared?</summary>
-      <p>All ten would be public in the first rehearsal. If verification works and a later pilot offers an early draw, Wanderers would have 24 hours to enter a draw for two places. Each person could receive one place. Unused places return to everyone, so eight, nine or ten places stay public. Unsuccessful entrants can still apply in the public round.</p>
+      <p>All ten would be public in the first rehearsal. If verification works and a later pilot offers an early draw, Starrunners would have 24 hours to enter a draw for two places. Each person could receive one place. Unused places return to everyone, so eight, nine or ten places stay public. Unsuccessful entrants can still apply in the public round.</p>
       <p>Each person and each participating wallet would be limited to one seat and one perk request per pilot, plus one advisory vote per applicable round. No wallet is needed for public participation. Holding several paths would offer a choice of perks, subject to capacity, and one Guardian title. A full set could add a six-symbol frame only.</p>
     </details>
     <details><summary>What happens next?</summary>

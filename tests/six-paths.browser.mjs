@@ -9,7 +9,7 @@ const site='http://127.0.0.1:5247'
 const out=process.env.SHOTS
 if(out) mkdirSync(out,{recursive:true})
 const errors=[]
-const slugs=['wanderer','observer','builder','keeper','lightbearer','ascendant']
+const slugs=['starrunner','skywatcher','starsmith','nebula-warden','beaconcaller','glitchbreaker']
 const gallery='#/community/gallery/six-paths', lab='#/arcade/playtest-lab'
 try {
 for(const width of [1366,390,320]){
@@ -21,7 +21,7 @@ for(const width of [1366,390,320]){
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.testCopy=text}}}))
  const el=q=>page.locator(q)
  async function shot(name,selector){
-   if(name==='Observer') await el('.gal-view__img.is-ready').waitFor()
+   if(name==='Skywatcher') await el('.gal-view__img.is-ready').waitFor()
    // every image, including the enlarged view outside <main>: decoded, and past the gallery's opacity fade-in
    await page.evaluate(async()=>{await Promise.all(Array.from(document.querySelectorAll('img')).map(i=>i.decode().catch(()=>{})))})
    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.gal-pic.is-ready img')).every(i=>getComputedStyle(i).opacity==='1'))
@@ -45,20 +45,20 @@ for(const width of [1366,390,320]){
  assert.ok(await el('.sp-tile-link').evaluateAll(links=>links.every(a=>a.getBoundingClientRect().bottom<=a.parentElement.getBoundingClientRect().bottom+1)))
  assert.equal(await el('.gal-tile img[alt]:not([alt=""])').count(),6)
  await shot('Gallery','.gal-grid')
- for(const id of (width>500?slugs:['observer'])){
+ for(const id of (width>500?slugs:['skywatcher'])){
    const button=el('[data-artwork="'+id+'"]')
    await button.focus()
    await page.keyboard.press('Enter')
    await el('.sp-bridge a').waitFor()
    assert.equal(await el('.sp-bridge a').getAttribute('href'),lab+'/'+id)
-   if(id==='observer')await shot('Observer')
+   if(id==='skywatcher')await shot('Skywatcher')
    await el('.sp-bridge a').click()
    await el('#sp-guardian').waitFor()
    await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
    assert.equal(await el('.sp-chips input:checked').count(),0)
    assert.equal(await el('.sp-detail a').last().getAttribute('href'),gallery+'/'+id)
-   assert.match(await el('#sp-guardian').innerText(),new RegExp(id,'i'))
-   if(id==='observer'){
+   assert.match(await el('#sp-guardian').innerText(),new RegExp(id.replace('-',' '),'i'))
+   if(id==='skywatcher'){
      await page.reload()
      await el('#sp-guardian').waitFor()
      await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
@@ -79,7 +79,7 @@ for(const width of [1366,390,320]){
  await el('.sp-card button').last().click()
  await el('#sp-device').selectOption('Android')
  const draft=el('#sp-draft')
- assert.match(await draft.inputValue(),/Wanderer.*Ascendant.*Android/)
+ assert.match(await draft.inputValue(),/Starrunner.*Glitchbreaker.*Android/)
  await draft.fill('I play on Android.')
  await draft.press('End')
  await page.keyboard.type(' Happy to retest!')

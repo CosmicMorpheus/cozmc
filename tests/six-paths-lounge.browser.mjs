@@ -29,7 +29,7 @@ for (const width of [1366, 390, 320]) {
     const box = p.locator('.sp-preview [aria-live]')
     const text = await box.innerText(); const radios = await box.locator('input[type=radio]').count()
     if (width === 1366) res.push(`${s.padEnd(12)} radios=${radios} ${text.replace(/\s+/g, ' ').slice(0, 110)}`)
-    if (!['shared', 'wanderer', 'builder', 'both', 'all'].includes(s)) { assert.match(text, /^Lounge closed\. \S.+ The public Lab stays open\.$/s, s); assert.doesNotMatch(text, /undefined/) }
+    if (!['shared', 'starrunner', 'starsmith', 'both', 'all'].includes(s)) { assert.match(text, /^Lounge closed\. \S.+ The public Lab stays open\.$/s, s); assert.doesNotMatch(text, /undefined/) }
     if (s === 'shared') assert.equal(radios, 0)
     if (s === 'all') { assert.equal(radios, 6); await box.locator('input[type=radio]').nth(0).check(); await box.locator('input[type=radio]').nth(2).check(); assert.equal(await box.locator('input:checked').count(), 1) }
   }

@@ -63,7 +63,7 @@ export function Interest({ form, discord }: {
         <legend>My paths</legend>
         <div className="sp-chips">{paths.map(p =>
           <label key={p.id}><input type="checkbox" checked={ids.includes(p.id)}
-            onChange={() => form.toggle(p.id)} /> {p.name.slice(4)}</label>
+            onChange={() => form.toggle(p.id)} /> {p.title}</label>
         )}</div>
       </fieldset>
       <label htmlFor="sp-device">Device (optional)</label>

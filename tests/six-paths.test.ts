@@ -1,15 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { devices, paths, message, labHref, galleryHref, status, parseSixPaths } from '../src/six-paths/paths'
+import { devices, paths, message, labHref, galleryHref, status, parseSixPaths, slugs } from '../src/six-paths/paths'
 
 const expected = [
-  ['wanderer','Purpose','Guiding star','Gold'],
-  ['observer','Presence','Falling drop','Cyan'],
-  ['builder','Discipline','Fireclay brick','Ember'],
-  ['keeper','Nature','Seedling','Green'],
-  ['lightbearer','Goodness','Luminous lotus','Pearl white'],
-  ['ascendant','Self-Mastery','Eclipsed moon','Violet'],
+  ['starrunner','Purpose','Guiding star','Gold'],
+  ['skywatcher','Presence','Falling drop','Cyan'],
+  ['starsmith','Discipline','Fireclay brick','Ember'],
+  ['nebula-warden','Nature','Seedling','Green'],
+  ['beaconcaller','Goodness','Luminous lotus','Pearl white'],
+  ['glitchbreaker','Self-Mastery','Eclipsed moon','Violet'],
+]
+// the site's names, and the artworks' original names, which stay in their metadata
+const names = [
+  ['The Starrunner','The Wanderer'], ['The Skywatcher','The Observer'], ['The Starsmith','The Builder'],
+  ['The Nebula Warden','The Keeper'], ['The Beaconcaller','The Lightbearer'], ['The Glitchbreaker','The Ascendant'],
 ]
 test('all approved paths share one identity and correctly mapped images', () => {
   assert.equal(status,'Gathering interest')
@@ -18,7 +23,12 @@ test('all approved paths share one identity and correctly mapped images', () => 
   paths.forEach((p,i) => {
     assert.deepEqual([p.id,p.principle,p.motif,p.accent],expected[i])
     assert.equal(p.number,String(i+1).padStart(3,'0'))
-    assert.equal(p.name.slice(4).toLowerCase(),p.id)
+    assert.deepEqual([p.name,p.artworkName],names[i])
+    assert.equal(p.title.toLowerCase().replace(' ','-'),p.id)
+    assert.equal(slugs[i],p.id)
+    // the story uses the site's name, never the original one
+    assert.ok(p.story.includes(p.title),p.story)
+    assert.ok(!p.story.includes(p.artworkName.slice(4)),p.story)
     assert.ok(p.proposed && p.alt && p.story && p.activity && p.perk && p.cosmetic)
     for (const src of [p.src,p.thumb]) assert.ok(existsSync('public'+src),src)
     assert.equal(p.lab,labHref+'/'+p.id)
@@ -46,6 +56,6 @@ test('draft is empty or includes exactly the chosen roles, once each', () => {
       if (ids.length && device && device !== 'Other') assert.ok(draft.includes(device))
     }
   }
-  assert.match(message(['observer'],'iPhone'),/as an Observer\. I play on an iPhone\.$/)
-  assert.match(message(['wanderer','ascendant'],'Android'),/as a Wanderer and .*as an Ascendant\. I play on Android\.$/)
+  assert.match(message(['skywatcher'],'iPhone'),/as a Skywatcher\. I play on an iPhone\.$/)
+  assert.match(message(['starrunner','glitchbreaker'],'Android'),/as a Starrunner and .*as a Glitchbreaker\. I play on Android\.$/)
 })

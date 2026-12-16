@@ -6,13 +6,13 @@ const cases = {
   reaction: 'Interest reaction only', balance: 'Token balance only', expired: 'Expired session',
   missing: 'Missing role', revoked: 'Removed role', transfer: 'Transferred Guardian',
   stale: 'Stale verification', unavailable: 'Service unavailable',
-  shared: 'Collection role only', wanderer: 'Wanderer', builder: 'Builder',
-  both: 'Wanderer and Builder', all: 'All six Guardians',
+  shared: 'Collection role only', starrunner: 'Starrunner', starsmith: 'Starsmith',
+  both: 'Starrunner and Starsmith', all: 'All six Guardians',
 } as const
 
 type Scenario = keyof typeof cases
 const examples: Partial<Record<Scenario, PathId[]>> = {
-  shared: [], wanderer: ['wanderer'], builder: ['builder'], both: ['wanderer', 'builder'],
+  shared: [], starrunner: ['starrunner'], starsmith: ['starsmith'], both: ['starrunner', 'starsmith'],
   all: paths.map(p => p.id),
 }
 /** What a visitor could do next when the Lounge stays closed: one specific step for each state. */
