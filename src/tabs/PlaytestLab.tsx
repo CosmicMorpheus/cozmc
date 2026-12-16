@@ -1,13 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Interest, useInterest } from '../six-paths/Interest'
 import { Apply } from '../six-paths/Apply'
-import { galleryHref, invitation, labHref, notice, parseSixPaths, paths, reward, stage, status, type Guardian } from '../six-paths/paths'
+import { galleryHref, invitation, labHref, nftFull, nftShort, notice, parseSixPaths, paths, pitch, stage, status, type Guardian } from '../six-paths/paths'
+import { FORMER_SITE_URLS, SITE_URL } from '../config'
 import { GuardianInfo, theme } from '../six-paths/Guardian'
 import { approvedOnly, GALLERY_DEMO } from '../gallery/source'
 
 function artworkUrl(hash: string) {
   return GALLERY_DEMO && !approvedOnly() ? '?gallery=approved' + hash : hash
 }
+
+/** The real site's addresses. Anywhere else (the test site, a developer's computer) says it's for testing. */
+const liveHosts = [SITE_URL, ...FORMER_SITE_URLS].flatMap(u => { const h = new URL(u).hostname; return [h, 'www.' + h.replace(/^www\./, '')] })
 
 const Lounge = import.meta.env.DEV ? lazy(() => import('../six-paths/LoungePreview')) : null
 function jump(id: string) {
@@ -36,26 +40,31 @@ function Portrait({ p }: { p: Guardian }) {
 function PilotNotes() {
   return <section className="sp-notes" aria-label="How the Lab works">
     <h2>How a playtest works</h2>
-    <p>A dev brings a game and one question. Testers play it and share notes. We turn the notes into a short report the dev can act on. Then we test the fix together.</p>
-    <p><strong>Only download builds the COZMC team posts in the Lab channels.</strong> Ignore files sent by DM.</p>
+    <p>A dev brings a game and a testing goal. A small group of testers plays it and shares what they enjoyed, what confused them and what broke. We turn that into a short report the dev can act on. When there’s a fix, we test it again.</p>
+    <p><strong>Only download builds the COZMC team posts in the Lab channels.</strong> Ignore files sent by DM. We’ll never ask for passwords, seed phrases or a wallet connection to test a game.</p>
     <details><summary>What does a dev get back?</summary>
-      <p><strong>Made-up example · Lantern Ferry.</strong> Can a new player leave the dock in two minutes without help?</p>
-      <p>On Android, pausing made the Board button vanish. It happened three times out of three.</p>
-      <p>After the fix, the button stayed every time, and a new player left in 86 seconds. A good report says the device, the build, the steps and what happened.</p>
+      <p><strong>Made-up example · Lantern Ferry</strong>, a prototype on Android. Can players leave the dock without help, and is the opening fun?</p>
+      <ul>
+        <li><strong>Enjoyment:</strong> players liked the atmosphere but found the opening slow. Try a shorter opening.</li>
+        <li><strong>Usability:</strong> players missed the boarding control. Make it easier to spot, then retest.</li>
+        <li><strong>Bug:</strong> the Board button vanished after pausing, three times out of three on one phone. Check it on the next build.</li>
+        <li><strong>Keep:</strong> one tester said the controls felt responsive.</li>
+      </ul>
+      <p>A good report gives the device, the build, the steps, and what was expected versus what happened.</p>
     </details>
     <details><summary>Do I need an NFT or a wallet?</summary>
-      <p>No. Applying is free, and you don’t need a wallet or any crypto. If you’re accepted, you get a free Guardian NFT for your path. It opens the Lab’s private Discord channels. We’ll help you set up a wallet to hold it.</p>
+      <p>No. {nftFull}</p>
     </details>
     <details><summary>Can I pick more than one path?</summary>
-      <p>Yes, pick as many as you like. All six are equal.</p>
+      <p>Yes, pick as many as you like, or none yet. All six are equal.</p>
     </details>
     <details><summary>What happens next?</summary>
       <ol>
-        <li><strong>Now</strong> — Taking applications.</li>
-        <li>Talk with indie devs.</li>
-        <li>Practice the feedback steps.</li>
-        <li>Run a first test and check a fix.</li>
-        <li>Later — Member perks and cosmetics.</li>
+        <li><strong>Now</strong> — Recruiting founding members.</li>
+        <li>Find a first developer and a small group of testers.</li>
+        <li>Run the first playtest and share a report.</li>
+        <li>Improve the process and do it again.</li>
+        <li>Later — Guardian NFTs, cosmetics and member benefits.</li>
       </ol>
     </details>
   </section>
@@ -82,23 +91,30 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
     ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
     new URLSearchParams(window.location.search).get('lounge') === 'preview'
   return <article className="sp-root">
+    {!liveHosts.includes(window.location.hostname) && <p className="sp-test-banner" role="note">Test environment — submissions are for testing only.</p>}
     <section className="sp-join" aria-labelledby="sp-heading">
       <header className="sp-intro">
         <div className="sp-top">
-          <span className="sp-label">Arcade / Playtest Lab</span>
+          <span className="sp-label">COZMC Playtest Lab</span>
           <span className="sp-live">{status}</span>
         </div>
         <h1 id="sp-heading" tabIndex={-1}>{invitation}</h1>
-        <ul className="sp-hook">
-          <li><strong>Gamers:</strong> play new indie games early and help make them better.</li>
-          <li><strong>Devs:</strong> get real players to try your game and tell you what to fix.</li>
-        </ul>
+        <div className="sp-for">
+          <div><h2>For Gamers</h2><p>{pitch.gamers}</p></div>
+          <div><h2>For Game Developers</h2><p>{pitch.devs}</p></div>
+        </div>
         <p className="sp-stage">{stage}</p>
+        <div className="sp-actions">
+          <button type="button" className="sp-primary" onClick={() => { form.addWant('test'); jump('sp-apply') }}>I Want to Test Games</button>
+          <button type="button" className="sp-primary" onClick={() => { form.addWant('game'); jump('sp-apply') }}>I Want My Game Tested</button>
+        </div>
+        <button type="button" className="sp-link" onClick={() => jump('sp-guardians')}>Explore the Six Paths →</button>
+        <p className="sp-motto">Brick by brick, we build.</p>
       </header>
       <Apply form={form} discord={discord} />
       <div className="sp-more">
-        <p>{reward}</p>
-        <p>Prefer Discord? <button type="button" className="sp-link" onClick={() => jump('sp-share')}>Draft a message ↓</button></p>
+        <p>{nftShort}</p>
+        <p>Prefer Discord? <a href={discord} target="_blank" rel="noopener noreferrer">Open Discord ↗</a> or <button type="button" className="sp-link" onClick={() => jump('sp-share')}>draft a message ↓</button></p>
       </div>
     </section>
     <span className="sp-label sp-explore">Explore the Lab</span>
@@ -108,14 +124,15 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
       <div>
         <a href={labHref}>← All six Guardians</a>
         <h2 id="sp-guardian" tabIndex={-1}>{guardian.name}</h2>
-        <p className="sp-live">Free to join</p>
+        <p className="sp-live">Free to apply</p>
+        <p className="sp-summary">{guardian.task}.</p>
+        <div className="sp-actions">
+          <button type="button" className="sp-primary" onClick={() => { form.pick(guardian.id); jump('sp-apply') }}>Apply as a {guardian.title} ↑</button>
+        </div>
         <GuardianInfo guardian={guardian} />
-          <div className="sp-actions">
-            <button type="button" className="sp-primary" onClick={() => {
-              if (!form.ids.includes(guardian.id)) form.toggle(guardian.id)
-              jump('sp-apply')
-            }}>Apply as a {guardian.title} ↑</button>
-          </div>
+        <div className="sp-actions">
+          <button type="button" className="sp-primary" onClick={() => { form.pick(guardian.id); jump('sp-apply') }}>Apply as a {guardian.title} ↑</button>
+        </div>
       </div>
     </section>}
     <section aria-label="The six Guardians">

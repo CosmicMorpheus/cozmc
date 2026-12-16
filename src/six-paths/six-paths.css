@@ -157,15 +157,13 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 /* Apply to the Lab */
 .sp-apply form { display: grid; gap: 6px }
 .sp-apply form > label { margin-top: 8px }
-.sp-root .sp-apply input:is([type=text],[type=email],:not([type])) { width: 100%; max-width: 100%; display: block; min-height: 44px; padding: 10px 12px; background: #080d15; border: 1px solid #617182; border-radius: 6px; color: #fff; font: 1rem/1.4 system-ui,sans-serif }
+.sp-root .sp-apply input:is([type=text],[type=email],[type=url],:not([type])) { width: 100%; max-width: 100%; display: block; min-height: 44px; padding: 10px 12px; background: #080d15; border: 1px solid #617182; border-radius: 6px; color: #fff; font: 1rem/1.4 system-ui,sans-serif }
 .sp-root .sp-apply textarea { min-height: 6rem; margin-top: 0 }
 .sp-root .sp-apply input[aria-invalid=true] { border-color: #ff9a8a }
 .sp-root .sp-apply fieldset { margin: 10px 0 0 }
 .sp-root .sp-error { color: #ffb4a6; min-height: 1.5em; margin: 0 }
 .sp-root .sp-sent { color: #fff; font-size: 1.15rem; padding: 14px; border: 1px solid var(--sp-mint); border-radius: 6px }
 .sp-root .sp-sent:focus-visible { outline-offset: 2px }
-.sp-hook { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px }
-.sp-root .sp-hook li { font-size: 1.15rem; color: #e8edf4 }
 .sp-root button.sp-link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--sp-mint); text-decoration: underline; text-underline-offset: 4px; font-weight: 600 }
 .sp-roles { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px }
 .sp-root .sp-roles small { display: block; color: var(--sp-muted); font-size: .85rem; font-weight: 400 }
@@ -199,3 +197,23 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-brief .sp-closing, .sp-root .sp-brief .sp-closing { margin-top: 18px; color: #fff; font-weight: 600 }
 .sp-brief .sp-motto, .sp-root .sp-brief .sp-motto { margin: 6px 0 12px; color: var(--sp-accent); font: 700 .85rem/1.4 var(--pixel); letter-spacing: .09em; text-transform: uppercase }
 .sp-brief h3 ~ p + p:not(.sp-closing,.sp-motto,.sp-small), .sp-root .sp-brief h3 ~ p + p:not(.sp-closing,.sp-motto,.sp-small) { margin-top: 10px }
+
+/* The Lab's opening: For Gamers / For Game Developers, two buttons, the motto */
+.sp-for { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; width: 100% }
+.sp-for > div { padding: 12px 14px; border-left: 3px solid var(--sp-mint); background: #070b10b8 }
+.sp-root .sp-for h2 { font-size: 1.1rem; letter-spacing: normal; margin-bottom: 4px; color: #fff }
+.sp-root .sp-for p { font-size: .97rem }
+.sp-intro .sp-motto, .sp-root .sp-intro .sp-motto { color: var(--sp-mint); font: 700 .85rem/1.4 var(--pixel); letter-spacing: .09em; text-transform: uppercase }
+@media (max-width: 1100px) { .sp-for { grid-template-columns: minmax(0,1fr) } }
+.sp-root .sp-test-banner { margin: 0 0 18px; padding: 8px 12px; border: 1px dashed #ffd478; color: #ffd478; font: 700 .8rem/1.4 var(--pixel); letter-spacing: .06em; text-transform: uppercase }
+.sp-root .sp-summary { color: #fff; font-size: 1.1rem; margin: 6px 0 10px }
+.sp-dev { display: grid; gap: 6px }
+.sp-notes ul { padding-left: 1.2em; display: grid; gap: 6px }
+/* On a phone the two buttons come straight after the headline, so they are in the first screen */
+@media (max-width: 540px) {
+  .sp-join .sp-intro > .sp-actions { order: 1 }
+  .sp-join .sp-intro > .sp-stage { order: 2 }
+  .sp-join .sp-intro > .sp-for { order: 3 }
+  .sp-join .sp-intro > .sp-link { order: 4 }
+  .sp-join .sp-intro > .sp-motto { order: 5 }
+}

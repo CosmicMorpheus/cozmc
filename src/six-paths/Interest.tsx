@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { devices, message, paths, type Device, type PathId } from './paths'
+import { devices, message, paths, type Device, type PathId, type Want } from './paths'
 
 export function useInterest() {
   const [ids, setIds] = useState<PathId[]>([])
+  const [want, setWant] = useState<Want[]>([])
   const [device, setDevice] = useState<Device>('')
   const [edit, setEdit] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
@@ -41,7 +42,17 @@ export function useInterest() {
       setFeedback('Couldn’t copy it for you. The text is selected, so copy it yourself.')
     }
   }
+  /** What someone applying is here for (the form's first question). */
+  const toggleWant = (w: Want) => setWant(prev => prev.includes(w) ? prev.filter(x => x !== w) : [...prev, w])
+  const addWant = (w: Want) => setWant(prev => prev.includes(w) ? prev : [...prev, w])
+  /** A Guardian's Apply button: tick its path and what applying through it means. */
+  const pick = (id: PathId) => {
+    if (!ids.includes(id)) toggle(id)
+    const p = paths.find(x => x.id === id)
+    if (p) addWant(p.want)
+  }
   return {
+    want, toggleWant, addWant, pick,
     ids, device, text, changed, feedback, editor, copy, reset, toggle,
     changeDevice: (value: Device) => { clearResult(); setDevice(value) },
     changeText: (value: string) => { clearResult(); setEdit(value === generated ? null : value) },

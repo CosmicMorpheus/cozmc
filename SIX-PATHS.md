@@ -1,10 +1,21 @@
 # COZMC Playtest Lab and The Six Paths
 
-The Lab takes applications on the page (Netlify Forms) or in Discord. Accepted members would get a free Guardian NFT for their path, which opens the Lab's private Discord channels; the site only says so. No account connection, bot, booking, vote, mint or wallet operation is part of this change. Bex review is pending.
+The Lab is recruiting its founding members. Everything public on the site is copy and a form: no account connection, bot, booking, vote, mint, wallet prompt or reward exists. Bex review is pending. North Star's review (16 Dec 2026) shaped the opening, the form and the wording of planned features.
+
+| Real now (once released) | Planned, not live | Blocked on the owner |
+|---|---|---|
+| Guardian pages and Gallery art | Free Guardian NFTs for accepted members | Privacy contact and how long applications are kept |
+| Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Manual Discord roles first, or NFT access from the first test |
+| Manual review of applications | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests and handles deletion |
+| | | What a Guardian means after it's sold or transferred |
+
+The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
 
 ## Applications (Netlify Forms)
 
-The "Apply to the Lab" form (src/six-paths/Apply.tsx) posts to Netlify Forms. It asks for a name, a Discord username or an email (one is required), the paths they're into and an optional note. Netlify finds the form in public/__forms.html at deploy time, so keep that file's field names the same as the component's. Before it works on a site, switch on form detection in that Netlify project (Forms > Enable form detection) and redeploy. Submissions appear under Forms in Netlify; set email notifications there. Only the team reads them. Delete an application when its owner asks, and decide how long to keep the rest.
+The "Apply to the Lab" form (src/six-paths/Apply.tsx) posts to Netlify Forms. It asks for a name, a Discord username or an email (one is required; both are trimmed), what brings them here (test games, get my game tested, support the community, not sure yet), and optionally their Guardian paths and a note. Testers are asked what they play on; developers are asked for the game's name, platforms, stage, a public page and one testing goal, and told not to send files, private links or passwords. The Lab's two buttons and each Guardian's Apply button tick the matching interest (and path). The submit button reads "Request a playtest", "Apply to join the Lab" or "Send application". A failed send keeps every answer and links to Discord.
+
+Netlify finds the form in public/__forms.html at deploy time, so keep that file's field names the same as the component's. Before it works on a site, switch on form detection in that Netlify project (Forms > Enable form detection) and redeploy, then send one authorized test application, check it arrived in the Forms dashboard and delete it. Anywhere but cozmc.live and cozmc.us, the Lab shows "Test environment — submissions are for testing only."
 
 ## Local review
 
@@ -18,8 +29,8 @@ Change the phase, copy, mappings and perks in src/six-paths/paths.ts.
 
 ### How the Lab and the Gallery link
 
-- The Gallery is for the art. Each tile opens its picture. The enlarged view shows the Guardian's opening line and one button, "Join as a …", to that Guardian's page in the Lab. The collection's header links to the Lab once.
-- The Lab is for reading and applying. A Guardian's page has the full write-up, "Apply as a …" (picks that path in the form and goes to it) and "← All six Guardians", which returns to the six cards rather than the top of the page. The portrait enlarges in place, so the Guardian's page doesn't send people back to the Gallery. One link under the cards leads to the Gallery.
+- The Gallery is for the art. Each tile opens its picture. The enlarged view shows the Guardian’s opening line and one button, "Join as a …", to that Guardian’s page in the Lab. The collection’s header links to the Lab once.
+- The Lab is for reading and applying. A Guardian’s page has a one-line summary and "Apply as a …" near the top, the full write-up, and Apply again at the end (it ticks that path and interest in the form and goes to it) and "← All six Guardians", which returns to the six cards rather than the top of the page. The portrait enlarges in place, so the Guardian's page doesn't send people back to the Gallery. One link under the cards leads to the Gallery.
 - Back in the browser returns to where you came from: Lab to Gallery picture, Guardian's page to the six.
 
 ### Guardian names

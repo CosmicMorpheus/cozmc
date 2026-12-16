@@ -7,17 +7,32 @@ import ascendant from './metadata/006.json'
 
 export const labHref = '#/arcade/playtest-lab'
 export const galleryHref = '#/community/gallery/six-paths'
-export const status = 'Applications open'
-export const invitation = 'Six Guardians. Six ways to help a game grow.'
+export const status = 'Recruiting founding members'
+export const invitation = 'Play new games. Help build better ones.'
 /** The application form's path list. */
 export const choose = {
   title: 'Choose Your Path',
   intro: 'Whether you’re a gamer, game developer, or community builder, there’s a place for you in the COZMC Playtest Lab. Select all the paths that interest you.',
 }
-export const stage = 'Free to join. No wallet or crypto needed to apply.'
-export const notice = 'Member perks and cosmetics are plans, not promises. Applying doesn’t guarantee a spot.'
-/** What an accepted member gets. Copy only: nothing on the site mints, checks a wallet or opens a channel. */
-export const reward = 'Get accepted and you get a free Guardian NFT. It unlocks the Lab’s private Discord channels, and we’ll help you set up a wallet for it.'
+/** The Lab's opening (North Star's review, 16 Dec 2026). */
+export const pitch = {
+  gamers: 'Discover indie games in development and share what you enjoy, what feels confusing and what needs improvement.',
+  devs: 'Connect with players who can help uncover bugs, evaluate player experience and improve your game.',
+}
+export const stage = 'Free to apply. No wallet or crypto required. We’re building our founding playtest community.'
+export const notice = 'Playtests, recognition, member benefits and cosmetics depend on availability and program development. Applying does not guarantee acceptance or a testing assignment.'
+/** Guardian NFTs are planned, not live: say so wherever they come up. Nothing on the site mints, checks a wallet or opens a channel. */
+export const nftShort = 'Guardian NFTs are planned as a free way to recognize accepted members. They aren’t live yet, and you don’t need a wallet or NFT to apply.'
+export const nftFull = 'Guardian NFTs are a planned way to recognize accepted Playtest Lab members and connect them with their chosen paths. We intend to offer them free to eligible members when the system is ready. NFT issuance, wallet verification and automated Discord access are not live yet. You do not need a wallet or NFT to apply.'
+/** What someone applying is here for. The Lab's two buttons and each Guardian's Apply button tick one. */
+export const wants = [
+  { id: 'test', label: 'Test games' },
+  { id: 'game', label: 'Get my game tested' },
+  { id: 'community', label: 'Support the community' },
+  { id: 'unsure', label: 'Not sure yet' },
+] as const
+export type Want = typeof wants[number]['id']
+export const stages = ['Prototype', 'Alpha', 'Beta', 'Released', 'Other'] as const
 
 /** The artworks' own metadata, unchanged: the names in it (The Wanderer and so on) are the artworks' original names. */
 const originals = { wanderer, observer, builder, keeper, lightbearer, ascendant }
@@ -38,6 +53,8 @@ type Details = {
   perk: string
   cosmetic: string
   phrase: string
+  /** What applying through this Guardian means. */
+  want: Want
   /** The owner's full write-up for the Guardian's panel. */
   brief: Brief
 }
@@ -53,7 +70,8 @@ type Brief = {
   noExperienceTitle?: string
   noExperience: string
   closing: string
-  disclaimer: string
+  /** Added before the shared disclaimer (notice). */
+  note?: string
 }
 
 function path(original: Original, d: Details) {
@@ -74,8 +92,8 @@ function path(original: Original, d: Details) {
 export type Guardian = ReturnType<typeof path>
 export const paths: readonly Guardian[] = [
   path('wanderer', {
-    id: 'starrunner', title: 'Starrunner',
-    color: '#ffd478', task: 'Play games before they officially launch',
+    id: 'starrunner', title: 'Starrunner', want: 'test',
+    color: '#ffd478', task: 'Play new games and share honest feedback',
     about: 'Discover upcoming games and provide feedback on gameplay, enjoyment, difficulty, and replayability.',
     alt: 'A hooded Guardian follows a gold star above a winding mountain trail.',
     perk: 'An early draw for two spots in a ten-player test. The other eight stay open to everyone.',
@@ -95,17 +113,15 @@ export const paths: readonly Guardian[] = [
         'Opportunities to participate in early-access playtests.',
         'Direct interaction with independent game developers.',
         'Opportunities to influence games before their official release.',
-        'Recognition for meaningful contributions to the gaming community.',
-        'Potential rewards for completing eligible playtests.',
+        'Recognition for thoughtful gameplay feedback.',
       ],
       noExperience: 'You don’t need to be a professional game tester. Your perspective as a gamer is valuable.',
       closing: 'Play with purpose. Share your experience. Help others build something greater.',
-      disclaimer: 'Playtest availability, rewards, member benefits, and cosmetics are subject to development and eligibility. Participation is not guaranteed.',
     },
   }),
   path('observer', {
-    id: 'skywatcher', title: 'Skywatcher',
-    color: '#75e6ff', task: 'Evaluate gameplay and player experience',
+    id: 'skywatcher', title: 'Skywatcher', want: 'test',
+    color: '#75e6ff', task: 'Evaluate the player experience',
     about: 'Help developers understand first impressions, tutorials, controls, accessibility, and overall player experience.',
     alt: 'A silver-armored Guardian watches a drop fall toward ripples on a blue lake.',
     perk: 'Pick a question for players at the end of a test, and see a short summary of the answers.',
@@ -126,16 +142,14 @@ export const paths: readonly Guardian[] = [
         'Opportunities to participate in structured player experience testing.',
         'Collaboration with independent game developers.',
         'Develop skills in user experience research and game design.',
-        'Recognition for valuable insights and contributions.',
-        'Potential rewards for completing eligible playtests.',
+        'Recognition for actionable player-experience insights.',
       ],
       noExperience: 'Curiosity, patience, and attention to detail are all you need to get started.',
       closing: 'Observe with intention. Understand before judging. Help create better experiences.',
-      disclaimer: 'Playtest opportunities, member benefits, rewards, and cosmetics are subject to development and eligibility. Participation is not guaranteed.',
     },
   }),
   path('builder', {
-    id: 'starsmith', title: 'Starsmith',
+    id: 'starsmith', title: 'Starsmith', want: 'game',
     color: '#ffa376', task: 'Get your game playtested',
     about: 'Connect with a community of gamers to uncover bugs, gather constructive feedback, and improve your game before launch.',
     alt: 'A Guardian lays a glowing fireclay brick beneath a half-built arch.',
@@ -169,12 +183,12 @@ export const paths: readonly Guardian[] = [
       noExperienceTitle: 'Every Developer Starts Somewhere',
       noExperience: 'Whether you’re a solo developer, a small independent studio, or an aspiring game creator, there’s a place for you to connect, learn, and build.',
       closing: 'Create with purpose. Build with discipline. Grow through collaboration.',
-      disclaimer: 'Playtesting services, promotional opportunities, member benefits, and cosmetics are subject to development, availability, and eligibility. Joining is not guaranteed.',
+      note: 'Joining is free. Any future developer services may have separate terms.',
     },
   }),
   path('keeper', {
-    id: 'nebula-warden', title: 'Nebula Warden',
-    color: '#acf78b', task: 'Support and mentor fellow playtesters',
+    id: 'nebula-warden', title: 'Nebula Warden', want: 'community',
+    color: '#acf78b', task: 'Mentor and support fellow testers',
     about: 'Help new testers develop their skills, provide meaningful feedback, and participate in testing events.',
     alt: 'A leafy Guardian turns a small seedling on one shoulder toward the forest light.',
     perk: 'A short practice run with a newcomer before a real test.',
@@ -196,19 +210,17 @@ export const paths: readonly Guardian[] = [
         'Opportunities to develop leadership and mentoring skills.',
         'Opportunities to help coordinate community events.',
         'Collaboration with gamers and independent developers.',
-        'Recognition for supporting community growth.',
+        'Recognition for mentoring and dependable community support.',
         'Potential advancement into community leadership roles.',
-        'Potential rewards for eligible community contributions.',
       ],
       noExperienceTitle: 'Everyone Has Something to Teach',
       noExperience: 'You don’t need to be an expert to make a difference. Sometimes, the most valuable contribution is helping someone else take their first step.',
       closing: 'Plant the seed. Nurture potential. Grow together.',
-      disclaimer: 'Member benefits, leadership opportunities, rewards, and cosmetics are subject to development and eligibility.',
     },
   }),
   path('lightbearer', {
-    id: 'beaconcaller', title: 'Beaconcaller',
-    color: '#fff2ed', task: 'Discover and connect with indie developers',
+    id: 'beaconcaller', title: 'Beaconcaller', want: 'community',
+    color: '#fff2ed', task: 'Connect indie developers and gamers',
     about: 'Build relationships with game developers and introduce new games to the COZMC community.',
     alt: 'A white-cloaked Guardian holds a glowing lotus above an open palm.',
     perk: 'Put forward a dev for a spotlight post in our Discord.',
@@ -231,17 +243,15 @@ export const paths: readonly Guardian[] = [
         'Collaboration with independent developers and content creators.',
         'Opportunities to nominate developers for community spotlights.',
         'Develop networking, marketing, and community-building skills.',
-        'Recognition for meaningful introductions and partnerships.',
-        'Potential rewards for eligible contributions.',
+        'Recognition for meaningful, permission-based introductions.',
       ],
       noExperienceTitle: 'Be the Connection That Makes a Difference',
       noExperience: 'You don’t need a large following or industry experience. Sometimes, a single introduction can change the direction of someone’s journey.',
       closing: 'Discover potential. Create opportunities. Encourage others to shine.',
-      disclaimer: 'Member benefits, promotional opportunities, rewards, and cosmetics are subject to development and eligibility.',
     },
   }),
   path('ascendant', {
-    id: 'glitchbreaker', title: 'Glitchbreaker',
+    id: 'glitchbreaker', title: 'Glitchbreaker', want: 'test',
     color: '#d6a6ff', task: 'Find bugs and technical issues',
     about: 'Identify glitches, performance issues, exploits, and unexpected behavior through structured game testing.',
     alt: 'A violet-armored Guardian stands among floating peaks under an eclipsed moon.',
@@ -265,13 +275,11 @@ export const paths: readonly Guardian[] = [
         'Collaboration with independent game developers.',
         'Develop professional quality assurance and bug-reporting skills.',
         'Gain practical experience in the game development process.',
-        'Recognition for verified discoveries and meaningful contributions.',
-        'Potential rewards for completing eligible testing assignments.',
+        'Recognition for reproducible issue reports and fix verification.',
       ],
       noExperienceTitle: 'Turn Your Curiosity Into a Skill',
       noExperience: 'No programming or professional testing experience is required to get started. Attention to detail, patience, and a willingness to learn are your greatest tools.',
       closing: 'Challenge the expected. Discover the unexpected. Master your craft.',
-      disclaimer: 'Testing opportunities, member benefits, rewards, and cosmetics are subject to development, availability, and eligibility.',
     },
   }),
 ]

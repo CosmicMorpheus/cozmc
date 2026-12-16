@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { labHref, paths, status, type Guardian } from './paths'
+import { labHref, notice, paths, status, type Guardian } from './paths'
 
 export const theme = (p: Guardian) => ({ '--sp-accent': p.color }) as CSSProperties
 
@@ -7,7 +7,7 @@ export function LabInvitation() {
   return <a className="sp-invite" href={labHref}>
     <img src={paths[0].thumb} width="72" height="72" alt="" />
     <span><strong>Playtest Lab · {status}</strong>
-    <span>Help test indie games. Six ways to help, free to join.</span></span>
+    <span>Play new games. Help build better ones. Free to apply.</span></span>
     <span aria-hidden="true">→</span>
   </a>
 }
@@ -29,7 +29,7 @@ export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
     <p>{b.noExperience}</p>
     <p className="sp-closing">{b.closing}</p>
     <p className="sp-motto">Brick by brick, we build.</p>
-    <p className="sp-small">{b.disclaimer}</p>
+    <p className="sp-small">{b.note && b.note + ' '}{notice}</p>
   </div>
 }
 
@@ -39,6 +39,6 @@ export function GalleryPathLink({ guardian: p }: { guardian: Guardian }) {
     <div className="sp-label">{p.number} / {p.principle} — {p.motif}</div>
     <p className="sp-story">{p.brief.intro}</p>
     <a className="sp-primary" href={p.lab}>Join as a {p.title} <span aria-hidden="true">→</span></a>
-    <p>Free to join. The full role and the application are in the Playtest Lab.</p>
+    <p>Free to apply. The full role and the application are in the Playtest Lab.</p>
   </div>
 }

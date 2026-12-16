@@ -65,7 +65,8 @@ for(const width of [1366,390,320]){
    assert.deepEqual(await el('.sp-detail a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),[lab])
    // each Guardian's full write-up
    assert.equal(await el('.sp-detail .sp-brief').count(),1)
-   assert.match(await el('.sp-detail').innerText(),/Your Mission[\s\S]*How You’ll Contribute[\s\S]*(Member|Developer) Benefits \(Planned\)[\s\S]*Brick by brick, we build\.[\s\S]*eligibility\./i)
+   assert.doesNotMatch(await el('.sp-detail').innerText(),/reward/i)
+   assert.match(await el('.sp-detail').innerText(),/Your Mission[\s\S]*How You’ll Contribute[\s\S]*(Member|Developer) Benefits \(Planned\)[\s\S]*Brick by brick, we build\.[\s\S]*Applying does not guarantee acceptance/i)
    if(id==='skywatcher'){
      await page.reload()
      await el('#sp-guardian').waitFor()
@@ -82,10 +83,13 @@ for(const width of [1366,390,320]){
  // A Guardian's page: Apply picks that path and goes to the form; "All six Guardians" goes back to the six, not the top
  await page.goto(site+'/?gallery=approved'+lab+'/skywatcher')
  await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
- await page.getByRole('button',{name:'Apply as a Skywatcher ↑'}).click()
+ // Apply sits near the top of the long Guardian page and again at the end
+ assert.equal(await page.getByRole('button',{name:'Apply as a Skywatcher ↑'}).count(),2)
+ await page.getByRole('button',{name:'Apply as a Skywatcher ↑'}).first().click()
  await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
- assert.equal(await el('.sp-apply .sp-chips input:checked').count(),1)
- assert.ok(await el('.sp-apply').getByLabel(/Evaluate gameplay and player experience/).isChecked())
+ assert.equal(await el('.sp-roles input:checked').count(),1)
+ assert.ok(await el('.sp-apply').getByLabel('Test games',{exact:true}).isChecked())
+ assert.ok(await el('.sp-apply').getByLabel(/Evaluate the player experience/).isChecked())
  await page.getByRole('link',{name:'← All six Guardians'}).click()
  await page.waitForFunction(()=>document.activeElement?.id==='sp-guardians')
  assert.equal(await el('.sp-detail').count(),0)
@@ -96,13 +100,23 @@ for(const width of [1366,390,320]){
  await page.goto(site+'/?gallery=approved'+lab)
  await page.reload() // a fresh page: nothing picked
  await el('.sp-open').first().waitFor()
+ await page.evaluate(()=>scrollTo(0,0)) // a reload keeps the old scroll position; a newcomer starts at the top
  await shot('Lab')
- // Join comes first: the pitch and the start of the form are in the first screen, before any scrolling.
+ // The opening: what it is, who it's for, and both buttons in the first screen, before any scrolling.
  const fold=page.viewportSize().height
- const first=width>500?'#sp-name':'#sp-apply'
- assert.ok((await el(first).boundingBox()).y<fold,first+' below the fold at '+width)
+ for(const name of ['I Want to Test Games','I Want My Game Tested']){
+   const box=await page.getByRole('button',{name}).boundingBox()
+   assert.ok(box.y+box.height+await page.evaluate(()=>scrollY)<=fold,name+' below the fold at '+width)
+ }
+ if(width>500) assert.ok((await el('#sp-name').boundingBox()).y+await page.evaluate(()=>scrollY)<fold,'form below the fold at '+width)
+ assert.match(await el('.sp-intro').innerText(),/For Gamers[\s\S]*For Game Developers[\s\S]*Free to apply\. No wallet or crypto required\./)
  assert.ok(await el('.sp-join').evaluate(j=>j.compareDocumentPosition(document.querySelector('.sp-grid'))&Node.DOCUMENT_POSITION_FOLLOWING))
- assert.match(await el('.sp-hook').innerText(),/Gamers:[\s\S]*Devs:/)
+ await page.getByRole('button',{name:'Explore the Six Paths →'}).click()
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-guardians')
+ await page.getByRole('button',{name:'I Want to Test Games'}).click()
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
+ assert.equal(await el('.sp-roles input:checked').count(),0)
+ assert.ok(await el('.sp-apply').getByLabel('Test games',{exact:true}).isChecked())
  assert.equal(await el('.sp-card').count(),6)
  assert.equal(await el('.sp-preview').count(),0)
  await el('.sp-message:not(.sp-apply) .sp-chips input').first().check()
@@ -128,7 +142,7 @@ for(const width of [1366,390,320]){
  await el('.sp-message:not(.sp-apply)').getByRole('button',{name:'Reset'}).click()
  assert.equal(await draft.inputValue(),'')
  assert.equal(await el('#sp-device').inputValue(),'')
- assert.equal(await el('.sp-chips input:checked').count(),0)
+ assert.equal(await el('.sp-message:not(.sp-apply) .sp-chips input:checked').count(),0)
  assert.ok(await el('.sp-message:not(.sp-apply) .sp-primary').isDisabled())
  console.log('PASS',width,'two roles, device, typing, simulated copy, manual selection, reset, viewport width')
  // Application form. Every POST is answered here: nothing is ever sent to Netlify.
@@ -141,29 +155,48 @@ for(const width of [1366,390,320]){
  })
  const apply=el('.sp-apply')
  assert.equal(await apply.locator('input[name=bot-field]').isVisible(),false)
- await apply.getByLabel(/Get your game playtested/).check()
- assert.deepEqual(await apply.locator('.sp-chips input:checked').evaluateAll(i=>i.map(x=>x.parentElement.querySelector('small').textContent.split(' — ')[0])),['Starsmith'])
- await apply.getByLabel('Name',{exact:true}).fill('Sam')
+ await page.getByRole('button',{name:'I Want My Game Tested'}).click()
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
+ // both opening buttons were used: both interests ticked, and both sets of extra questions show
+ const wanted=()=>apply.locator('fieldset').first().locator('input:checked').evaluateAll(i=>i.map(x=>x.parentElement.textContent.trim()))
+ assert.deepEqual(await wanted(),['Test games','Get my game tested'])
+ assert.ok(await apply.getByText('What do you play on? (optional)').isVisible())
+ assert.ok(await apply.getByLabel('Game name').isVisible())
+ assert.ok(await apply.getByRole('button',{name:'Send application'}).isVisible())
+ // a name of spaces doesn't count; then a contact is needed
+ await apply.getByLabel('Name or community display name').fill('   ')
+ await apply.getByRole('button',{name:'Send application'}).click()
+ await apply.getByText('Add the name you’d like us to use.').waitFor()
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'sp-name')
+ await apply.getByLabel('Name or community display name').fill('Sam')
  await apply.getByRole('button',{name:'Send application'}).click()
  await apply.getByText('Add your Discord username or your email').waitFor()
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'sp-discord')
  assert.equal(posts.length,0)
- await apply.getByLabel('Discord username').fill('sam_plays')
+ await apply.getByLabel('Discord username').fill(' sam_plays ')
+ // a developer only: the tester questions go and the button says what happens
+ await apply.getByLabel('Test games',{exact:true}).uncheck()
+ assert.equal(await apply.getByText('What do you play on? (optional)').count(),0)
+ await apply.getByLabel('Game name').fill('Lantern Ferry')
+ await apply.getByLabel('Stage').selectOption('Prototype')
+ await apply.getByLabel('One thing you want to learn from testers').fill('Is the opening fun?')
  await apply.getByLabel(/Find bugs and technical issues/).check()
- assert.equal(await apply.locator('.sp-chips input:checked').count(),2)
  await apply.getByLabel('Anything else? (optional)').fill('I love roguelikes.')
  await shot('Apply','.sp-apply')
  reply=500
- await apply.getByRole('button',{name:'Send application'}).click()
- await apply.getByText('That didn’t send. Try again, or apply in Discord instead.').waitFor()
- assert.equal(await apply.getByLabel('Discord username').inputValue(),'sam_plays')
+ await apply.getByRole('button',{name:'Request a playtest'}).click()
+ await apply.getByText('That didn’t send, and your answers are still here.').waitFor()
+ assert.ok((await apply.locator('.sp-error a').getAttribute('href')).startsWith('https://discord.gg/'))
+ assert.equal(await apply.getByLabel('Game name').inputValue(),'Lantern Ferry')
  reply=200
- await apply.getByRole('button',{name:'Send application'}).click()
- await apply.getByText('Thanks! We’ll be in touch. Come say hi in Discord.').waitFor()
+ await apply.getByRole('button',{name:'Request a playtest'}).click()
+ await apply.getByText('Application received. We’ll review your interests and contact you about next steps.').waitFor()
  assert.ok((await apply.locator('.sp-sent a').getAttribute('href')).startsWith('https://discord.gg/'))
  assert.equal(posts.length,2)
  assert.deepEqual(posts[1],{'form-name':'lab-application',subject:'New Playtest Lab application','bot-field':'',
-   name:'Sam',discord:'sam_plays',email:'',roles:'Starsmith, Glitchbreaker',note:'I love roguelikes.'})
+   name:'Sam',discord:'sam_plays',email:'',interest:'Get my game tested',
+   game:'Lantern Ferry',platforms:'',stage:'Prototype',link:'',goal:'Is the opening fun?',
+   roles:'Glitchbreaker',note:'I love roguelikes.'})
  await shot('Applied','.sp-apply')
  console.log('PASS',width,'application form: contact check, faked failure and success, fields sent')
  await ctx.close()

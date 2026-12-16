@@ -17,7 +17,7 @@ const names = [
   ['The Nebula Warden','The Keeper'], ['The Beaconcaller','The Lightbearer'], ['The Glitchbreaker','The Ascendant'],
 ]
 test('all approved paths share one identity and correctly mapped images', () => {
-  assert.equal(status,'Applications open')
+  assert.equal(status,'Recruiting founding members')
   assert.equal(paths.length,6)
   assert.equal(new Set(paths.map(p => p.id)).size,6)
   paths.forEach((p,i) => {
@@ -30,7 +30,8 @@ test('all approved paths share one identity and correctly mapped images', () => 
     assert.ok(p.story.includes(p.title),p.story)
     assert.ok(!p.story.includes(p.artworkName.slice(4)),p.story)
     assert.ok(p.proposed && p.alt && p.story && p.perk && p.cosmetic)
-    assert.ok(p.brief.intro.includes(p.title) && p.brief.contribute.length && p.brief.benefits.length && p.brief.disclaimer)
+    assert.ok(p.brief.intro.includes(p.title) && p.brief.contribute.length && p.brief.benefits.length)
+    assert.ok(!JSON.stringify(p).match(/reward/i), p.id)
     for (const src of [p.src,p.thumb]) assert.ok(existsSync('public'+src),src)
     assert.equal(p.lab,labHref+'/'+p.id)
     assert.equal(p.art,galleryHref+'/'+p.id)
