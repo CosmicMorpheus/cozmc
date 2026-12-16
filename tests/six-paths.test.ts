@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { devices, paths, message, labHref, galleryHref, status, parseSixPaths, slugs } from '../src/six-paths/paths'
 
 const expected = [
@@ -17,7 +17,7 @@ const names = [
   ['The Nebula Warden','The Keeper'], ['The Beaconcaller','The Lightbearer'], ['The Glitchbreaker','The Ascendant'],
 ]
 test('all approved paths share one identity and correctly mapped images', () => {
-  assert.equal(status,'Gathering interest')
+  assert.equal(status,'Applications open')
   assert.equal(paths.length,6)
   assert.equal(new Set(paths.map(p => p.id)).size,6)
   paths.forEach((p,i) => {
@@ -56,6 +56,16 @@ test('draft is empty or includes exactly the chosen roles, once each', () => {
       if (ids.length && device && device !== 'Other') assert.ok(draft.includes(device))
     }
   }
-  assert.match(message(['skywatcher'],'iPhone'),/as a Skywatcher\. I play on an iPhone\.$/)
-  assert.match(message(['starrunner','glitchbreaker'],'Android'),/as a Starrunner and .*as a Glitchbreaker\. I play on Android\.$/)
+  assert.equal(message(['skywatcher'],'iPhone'),'Hey! I’d like to join the COZMC Playtest Lab. I’m up for watching people play. I play on iPhone.')
+  assert.equal(message(['starrunner','glitchbreaker'],'Android'),'Hey! I’d like to join the COZMC Playtest Lab. I’m up for trying new games and hunting bugs. I play on Android.')
+  assert.match(message(['starrunner','skywatcher','glitchbreaker']),/trying new games, watching people play, and hunting bugs\.$/)
+})
+
+test('the application form and its Netlify skeleton send the same fields', () => {
+  const skeleton=readFileSync('public/__forms.html','utf8').split('<form')[1]
+  const component=readFileSync('src/six-paths/Apply.tsx','utf8')
+  assert.match(skeleton,/^ name="lab-application" data-netlify="true" netlify-honeypot="bot-field"/)
+  const names=(text:string)=>new Set([...text.matchAll(/name="([^"]+)"/g)].map(m=>m[1]).filter(n=>n!=='lab-application'))
+  assert.deepEqual([...names(component)].sort(),[...names(skeleton)].sort())
+  assert.ok(component.includes("fetch('/__forms.html'"))
 })

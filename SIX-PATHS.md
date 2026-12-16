@@ -1,6 +1,10 @@
 # COZMC Playtest Lab and The Six Paths
 
-M1 is an interest check. No deployment, account connection, bot, booking, vote, submission, mint or wallet operation is part of this change. Bex review is pending.
+The Lab takes applications on the page (Netlify Forms) or in Discord. Accepted members would get a free Guardian NFT for their path, which opens the Lab's private Discord channels; the site only says so. No account connection, bot, booking, vote, mint or wallet operation is part of this change. Bex review is pending.
+
+## Applications (Netlify Forms)
+
+The "Apply to the Lab" form (src/six-paths/Apply.tsx) posts to Netlify Forms. It asks for a name, a Discord username or an email (one is required), the paths they're into and an optional note. Netlify finds the form in public/__forms.html at deploy time, so keep that file's field names the same as the component's. Before it works on a site, switch on form detection in that Netlify project (Forms > Enable form detection) and redeploy. Submissions appear under Forms in Netlify; set email notifications there. Only the team reads them. Delete an application when its owner asks, and decide how long to keep the rest.
 
 ## Local review
 
@@ -24,9 +28,13 @@ The site calls the Guardians Starrunner (001), Skywatcher (002), Starsmith (003)
 - Set a freshness limit and test revocation. Close private access with helpful retry text when checks expire or fail, keeping the public Lab available. Require fresh supported wallet-bound proof for limited requests. Do not enable claims until person, wallet and asset deduplication work. Roles alone cannot enforce those limits. Transfers must not recycle a used claim within a pilot. Credit stays with the original contributor.
 - Get owner decisions on editions, capacity, hosts and backup, consent, transfer timing, fallback when unverified, and whether each proposed perk is deliverable. In the first rehearsal, offer all places publicly. In later verified pilots cap early places at two of ten and return unused places. One title, request and seat per eligible person and wallet per pilot. At most one advisory vote per person and wallet per applicable round. A full set adds a cosmetic only.
 
+## Ideas for later (owner decision)
+
+- Requiring members to hold 1M COZMC (Andrew's idea) would reverse "free to join", and paying testers needs legal advice first. Not built or mentioned on the site.
+
 ## Checks before review
 
-Run npm test and npm run build. Then, from the repository root with Playwright available: `node tests/six-paths.browser.mjs` (reads `dist/`, no server; `SHOTS=<folder outside public/>` saves screenshots), and with `npx vite --host 127.0.0.1 --port 5288` running, `node tests/six-paths-lounge.browser.mjs` for the fictional Lounge states. Check existing Gallery tests, approved and demo content, production asset exclusions, Arcade games, Cozmling and the disconnected wallet flow without signing anything. Test desktop, 390px and 320px. Test keyboard focus on direct and return links, Back, refresh, alt text, reduced motion, sticky music controls, two paths and device, edited text, copy success and denial, manual copy, reset, and no posting. Rehearse signed out, nonmember, wrong server, interest-only, balance-only, single path, multiple paths, collection-only, expired, revoked, transferred, stale and unavailable states. A mock cannot establish live authorization.
+Run npm test and npm run build. Then, from the repository root with Playwright available: `node tests/six-paths.browser.mjs` (reads `dist/`, no server; `SHOTS=<folder outside public/>` saves screenshots), and with `npx vite --host 127.0.0.1 --port 5288` running, `node tests/six-paths-lounge.browser.mjs` for the fictional Lounge states. Check existing Gallery tests, approved and demo content, production asset exclusions, Arcade games, Cozmling and the disconnected wallet flow without signing anything. Test desktop, 390px and 320px. Test keyboard focus on direct and return links, Back, refresh, alt text, reduced motion, sticky music controls, two paths and device, edited text, copy success and denial, manual copy, reset, and no posting. Test the application form with a faked submission only: the contact check, success, failure and the honeypot. Rehearse signed out, nonmember, wrong server, interest-only, balance-only, single path, multiple paths, collection-only, expired, revoked, transferred, stale and unavailable states. A mock cannot establish live authorization.
 
 ## Request for Bex
 

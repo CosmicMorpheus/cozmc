@@ -25,7 +25,7 @@ export function useInterest() {
     setEdit(null)
     setIds([])
     setDevice('')
-    setFeedback('Selections and message cleared.')
+    setFeedback('Cleared.')
   }
   async function copy() {
     if (!text.trim() || !ids.length) return
@@ -33,12 +33,12 @@ export function useInterest() {
     setFeedback('')
     try {
       await navigator.clipboard.writeText(text)
-      if (version.current === attempt) setFeedback('Copied. Open Discord and paste when you’re ready. Nothing was posted.')
+      if (version.current === attempt) setFeedback('Copied! Paste it in Discord when you’re ready.')
     } catch {
       if (version.current !== attempt) return
       editor.current?.focus()
       editor.current?.select()
-      setFeedback('Automatic copy is unavailable. Use Ctrl+C, Command+C or the Copy option on your phone.')
+      setFeedback('Couldn’t copy it for you. The text is selected, so copy it yourself.')
     }
   }
   return {
@@ -56,9 +56,9 @@ export function Interest({ form, discord }: {
   const { ids, device, text, feedback, editor, changed } = form
   return <section className="sp-message" aria-labelledby="sp-share">
     <div>
-      <span className="sp-label">Discord interest check</span>
-      <h2 id="sp-share" tabIndex={-1}>Tell us how you’d help</h2>
-      <p>Choose as many paths as you like. This draft stays on the page. Copying it won’t register you or send anything.</p>
+      <span className="sp-label">Prefer Discord?</span>
+      <h2 id="sp-share" tabIndex={-1}>Say hi in Discord</h2>
+      <p>Pick your paths and we’ll write a message for you. Copy it and post it in our Discord. Nothing is sent from this page.</p>
       <fieldset>
         <legend>My paths</legend>
         <div className="sp-chips">{paths.map(p =>
@@ -73,15 +73,15 @@ export function Interest({ form, discord }: {
       </select>
     </div>
     <div>
-      <label htmlFor="sp-draft">Your editable message</label>
+      <label htmlFor="sp-draft">Your message (you can edit it)</label>
       <textarea ref={editor} id="sp-draft" value={text} rows={6}
-        aria-describedby="sp-help" placeholder="Choose a path to start your message."
+        aria-describedby="sp-help" placeholder="Pick a path to start your message."
         readOnly={!ids.length && !text}
         onChange={e => form.changeText(e.currentTarget.value)}
         onKeyDown={e => e.stopPropagation()} onKeyUp={e => e.stopPropagation()} />
-      <p id="sp-help">{!ids.length ? 'Choose at least one path to copy your message.' :
-        changed ? 'Your edits are preserved. Rebuild to replace them with your current selections.' :
-        'Open the server separately and paste your message in the community discussion.'}</p>
+      <p id="sp-help">{!ids.length ? 'Pick a path to start your message.' :
+        changed ? 'Your edits are kept. Rebuild to start over from your picks.' :
+        'Open Discord and paste it in the community chat.'}</p>
       <div className="sp-actions">
         <button type="button" className="sp-primary" disabled={!ids.length || !text.trim()} onClick={form.copy}>Copy my message</button>
         {discord && <a className="sp-button" href={discord} target="_blank" rel="noopener noreferrer">Open Discord ↗</a>}

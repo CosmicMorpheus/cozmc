@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Interest, useInterest } from '../six-paths/Interest'
+import { Apply } from '../six-paths/Apply'
 import { galleryHref, invitation, labHref, notice, parseSixPaths, paths, stage, status, type Guardian } from '../six-paths/paths'
 import { GuardianInfo, theme } from '../six-paths/Guardian'
 import { approvedOnly, GALLERY_DEMO } from '../gallery/source'
@@ -33,32 +34,28 @@ function Portrait({ p }: { p: Guardian }) {
 }
 
 function PilotNotes() {
-  return <section className="sp-notes" aria-label="About the proposed pilot">
-    <h2>Inside a future playtest</h2>
-    <p>A developer brings one question. Volunteers play an approved build or observe with permission. A reviewer turns their notes into findings the developer can act on. Then we test a change together.</p>
-    <p><strong>Only use builds posted by the COZMC team in the Lab channel.</strong> Ignore files sent by DM. Don’t post builds or downloads in the interest thread.</p>
-    <details><summary>What would a developer get back?</summary>
-      <p><strong>Fictional example · Lantern Ferry.</strong> Can a new player leave the dock in two minutes without a hint?</p>
-      <p>On Android in build 0.3, lighting the lantern and pausing made the Board button disappear after resume on three out of three tries. Without pausing it stayed visible.</p>
-      <p>In build 0.4 the button survived all three pause cycles. A new player left in 86 seconds. A useful report names the device, build, exact steps and result, including what worked.</p>
+  return <section className="sp-notes" aria-label="How the Lab works">
+    <h2>How a playtest works</h2>
+    <p>A dev brings a game and one question. Testers play it and share notes. We turn the notes into a short report the dev can act on. Then we test the fix together.</p>
+    <p><strong>Only download builds the COZMC team posts in the Lab channels.</strong> Ignore files sent by DM.</p>
+    <details><summary>What does a dev get back?</summary>
+      <p><strong>Made-up example · Lantern Ferry.</strong> Can a new player leave the dock in two minutes without help?</p>
+      <p>On Android, pausing made the Board button vanish. It happened three times out of three.</p>
+      <p>After the fix, the button stayed every time, and a new player left in 86 seconds. A good report says the device, the build, the steps and what happened.</p>
     </details>
-    <details><summary>Do I need a Guardian?</summary>
-      <p>No. Pick as many roles as you like. The numbers identify the artworks. All six roles are equal. Anyone could apply for a public test or earn credit for an accepted contribution under a chosen alias, with consent.</p>
-      <p>Only a proposed Guardian Lounge and its perks would require verified ownership of an approved Six Paths NFT. A Discord reaction, a path selection or a COZMC token balance cannot prove ownership. NFT Pal support remains unconfirmed.</p>
-      <p>Credit and tester rank stay with the contributor after a transfer. Future access would follow verified ownership.</p>
+    <details><summary>Do I need an NFT or a wallet?</summary>
+      <p>No. Applying is free, and you don’t need a wallet or any crypto. If you’re accepted, you get a free Guardian NFT for your path. It opens the Lab’s private Discord channels. We’ll help you set up a wallet to hold it.</p>
     </details>
-    <details><summary>How would ten places be shared?</summary>
-      <p>All ten would be public in the first rehearsal. If verification works and a later pilot offers an early draw, Starrunners would have 24 hours to enter a draw for two places. Each person could receive one place. Unused places return to everyone, so eight, nine or ten places stay public. Unsuccessful entrants can still apply in the public round.</p>
-      <p>Each person and each participating wallet would be limited to one seat and one perk request per pilot, plus one advisory vote per applicable round. No wallet is needed for public participation. Holding several paths would offer a choice of perks, subject to capacity, and one Guardian title. A full set could add a six-symbol frame only.</p>
+    <details><summary>Can I pick more than one path?</summary>
+      <p>Yes, pick as many as you like. All six are equal.</p>
     </details>
     <details><summary>What happens next?</summary>
       <ol>
-        <li><strong>M1 · Now</strong> — Gather interest on Discord.</li>
-        <li>M2 — Talk with five indie developers.</li>
-        <li>M3 — Rehearse the feedback templates.</li>
-        <li>M4 — Run a volunteer pilot and check a fix.</li>
-        <li>M5 — On hold under Lab rules.</li>
-        <li>M6 — Consider verification, contribution history, cosmetics and advisory voting.</li>
+        <li><strong>Now</strong> — Taking applications.</li>
+        <li>Talk with indie devs.</li>
+        <li>Practice the feedback steps.</li>
+        <li>Run a first test and check a fix.</li>
+        <li>Later — Member perks and cosmetics.</li>
       </ol>
     </details>
   </section>
@@ -88,12 +85,11 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
         <span className="sp-live">{status}</span>
       </div>
       <h1 id="sp-heading" tabIndex={-1}>{invitation}</h1>
-      <p>Try an unfinished game, spot a moment of confusion or help a developer check a fix. Choose your paths and tell us in Discord.</p>
+      <p>Play unfinished indie games, find bugs and help devs make their games better. Pick how you want to help, then apply below or say hi in Discord.</p>
       <p className="sp-stage">{stage}</p>
       <div className="sp-actions">
-          <button type="button" className="sp-primary" onClick={() => jump('sp-share')}>
-            Draft my message{form.ids.length > 0 && ' (' + form.ids.length + ')'} ↓
-          </button>
+          <button type="button" className="sp-primary" onClick={() => jump('sp-apply')}>Apply now ↓</button>
+          <button type="button" onClick={() => jump('sp-share')}>Use Discord instead ↓</button>
           <a href={artworkUrl(galleryHref)}>Visit the Gallery →</a>
       </div>
       {missing && <p role="status">That path wasn’t found. Choose a Guardian below.</p>}
@@ -103,13 +99,13 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
       <div>
         <a href={labHref}>← All six paths</a>
         <h2 id="sp-guardian" tabIndex={-1}>{guardian.name}</h2>
-        <p className="sp-live">Interest only · Free to volunteer</p>
+        <p className="sp-live">Free to join</p>
         <GuardianInfo guardian={guardian} />
           <p className="sp-small">{notice}</p>
           <div className="sp-actions">
             <button type="button" className="sp-primary" aria-pressed={form.ids.includes(guardian.id)}
-              onClick={() => form.toggle(guardian.id)}>{form.ids.includes(guardian.id) ? '✓ Path added' : '+ Add this path'}</button>
-            <button type="button" onClick={() => jump('sp-share')}>Edit message ↓</button>
+              onClick={() => form.toggle(guardian.id)}>{form.ids.includes(guardian.id) ? '✓ Picked' : '+ Pick this path'}</button>
+            <button type="button" onClick={() => jump('sp-apply')}>Apply ↓</button>
             <a href={artworkUrl(guardian.art)}>View full artwork →</a>
           </div>
       </div>
@@ -117,7 +113,7 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
     <section aria-label="The six Guardians">
       <div className="sp-row">
         <h2>How would you like to help?</h2>
-        <span role="status">{form.ids.length ? form.ids.length + ' selected' : 'Choose any combination'}</span>
+        <span role="status">{form.ids.length ? form.ids.length + ' selected' : 'Pick as many as you like'}</span>
       </div>
       <div className="sp-grid">{paths.map(p =>
         <div className="sp-card" key={p.id} style={theme(p)}>
@@ -130,11 +126,12 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
             <span className="sp-task">{p.task}</span>
           </a>
           <button type="button" aria-pressed={form.ids.includes(p.id)}
-            aria-label={'Include ' + p.name} onClick={() => form.toggle(p.id)}>
-            {form.ids.includes(p.id) ? '✓ Added to message' : '+ Add to message'}</button>
+            aria-label={'Pick ' + p.name} onClick={() => form.toggle(p.id)}>
+            {form.ids.includes(p.id) ? '✓ Picked' : '+ Pick this path'}</button>
         </div>
       )}</div>
     </section>
+    <Apply form={form} discord={discord} />
     <Interest form={form} discord={discord} />
     <PilotNotes />
     <p className="sp-small">{notice}</p>

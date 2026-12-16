@@ -7,7 +7,7 @@ export function LabInvitation() {
   return <a className="sp-invite" href={labHref}>
     <img src={paths[0].thumb} width="72" height="72" alt="" />
     <span><strong>Playtest Lab · {status}</strong>
-    <span>Help an indie game grow. Explore six ways to volunteer for free.</span></span>
+    <span>Help test indie games. Six ways to help, free to join.</span></span>
     <span aria-hidden="true">→</span>
   </a>
 }
@@ -17,8 +17,8 @@ export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
     <div className="sp-label">{p.number} / {p.principle} · {p.motif}</div>
     <p className="sp-story">{p.story}</p>
     <dl>
-      <dt>Anyone can help</dt><dd>{p.activity}</dd>
-      <dt>Proposed holder perk</dt><dd>{p.perk}</dd>
+      <dt>What you’d do</dt><dd>{p.activity}</dd>
+      <dt>Member perk (planned)</dt><dd>{p.perk}</dd>
       <dt>Future cosmetic</dt><dd>{p.cosmetic}</dd>
     </dl>
   </div>

@@ -7,10 +7,17 @@ import ascendant from './metadata/006.json'
 
 export const labHref = '#/arcade/playtest-lab'
 export const galleryHref = '#/community/gallery/six-paths'
-export const status = 'Gathering interest'
+export const status = 'Applications open'
 export const invitation = 'Six Guardians. Six ways to help a game grow.'
-export const stage = 'Anyone can volunteer for free. No wallet, tokens or NFT required. We’re only gathering interest in Discord. Bookings and game submissions are closed.'
-export const notice = 'Holder perks and cosmetics are proposals. No place, vote or benefit is guaranteed.'
+export const stage = 'It’s free to join. You don’t need a wallet, crypto or an NFT to apply. Apply here or say hi in Discord.'
+export const notice = 'Member perks and cosmetics are plans, not promises. Applying doesn’t guarantee a spot.'
+/** What happens after someone applies. Copy only: nothing here mints, checks a wallet or opens a channel. */
+export const steps = [
+  'Apply here or in Discord.',
+  'If you’re accepted, you get a free Guardian NFT for your path.',
+  'Your Guardian opens the Lab’s private Discord channels.',
+] as const
+export const walletHelp = 'You don’t need a wallet to apply. If you’re accepted, we’ll help you set one up.'
 
 /** The artworks' own metadata, unchanged: the names in it (The Wanderer and so on) are the artworks' original names. */
 const originals = { wanderer, observer, builder, keeper, lightbearer, ascendant }
@@ -51,57 +58,57 @@ export type Guardian = ReturnType<typeof path>
 export const paths: readonly Guardian[] = [
   path('wanderer', {
     id: 'starrunner', title: 'Starrunner',
-    color: '#ffd478', task: 'Try the first five minutes',
+    color: '#ffd478', task: 'Play the first five minutes',
     alt: 'A hooded Guardian follows a gold star above a winding mountain trail.',
-    activity: 'Play for five minutes without hints. Tell the developer when the goal clicked or where you lost the trail.',
-    perk: 'You could enter a 24-hour draw for one of two early places in a ten-player test. At least eight places stay public, and any early place left unused goes back to everyone.',
+    activity: 'Jump into a new game with no hints. Tell the dev when it clicked, or where you got lost.',
+    perk: 'An early draw for two spots in a ten-player test. The other eight stay open to everyone.',
     cosmetic: 'A gold guiding star on your player card.',
-    phrase: 'try the first five minutes as a Starrunner',
+    phrase: 'trying new games',
   }),
   path('observer', {
     id: 'skywatcher', title: 'Skywatcher',
-    color: '#75e6ff', task: 'Notice a moment of hesitation',
+    color: '#75e6ff', task: 'Watch someone play',
     alt: 'A silver-armored Guardian watches a drop fall toward ripples on a blue lake.',
-    activity: 'With permission, watch a player. Note one pause and ask what they expected to happen next. No recording needed.',
-    perk: 'You could pick one of two developer-approved closing questions and receive a short anonymous summary of the answers.',
+    activity: 'Watch someone play (ask first). Spot where they get stuck, then ask what they expected.',
+    perk: 'Pick a question for players at the end of a test, and see a short summary of the answers.',
     cosmetic: 'Cyan ripples around your profile portrait.',
-    phrase: 'watch a session with permission as a Skywatcher',
+    phrase: 'watching people play',
   }),
   path('builder', {
     id: 'starsmith', title: 'Starsmith',
-    color: '#ffa376', task: 'Ask a question about your game',
+    color: '#ffa376', task: 'Get feedback on your game',
     alt: 'A Guardian lays a glowing fireclay brick beneath a half-built arch.',
-    activity: 'Tell us one thing you want to learn about your game. In a future session, bring a playable build for review and show what changed. Please keep files out of Discord replies.',
-    perk: 'You could request a 15-minute test-plan review with the host for yourself or a developer you choose. Game selection stays independent.',
+    activity: 'Making a game? Tell us what you want to find out, and we’ll set up a test. Don’t post game files in chat.',
+    perk: 'A 15-minute chat with the host to plan your test.',
     cosmetic: 'An ember brick border on your player card.',
-    phrase: 'discuss a question about my game as a Starsmith',
+    phrase: 'getting feedback on my own game',
   }),
   path('keeper', {
     id: 'nebula-warden', title: 'Nebula Warden',
-    color: '#acf78b', task: 'Welcome a first-time tester',
+    color: '#acf78b', task: 'Help new testers',
     alt: 'A leafy Guardian turns a small seedling on one shoulder toward the forest light.',
-    activity: 'Help someone get set up, then let them play without hints. Ask what would have made joining easier.',
-    perk: 'You could request a hosted ten-minute practice with a newcomer using a sample report. You would each apply separately for a playtest seat.',
+    activity: 'Help a new tester get set up, then let them play. Ask what would have made it easier.',
+    perk: 'A short practice run with a newcomer before a real test.',
     cosmetic: 'A green seedling around your profile portrait.',
-    phrase: 'welcome a first-time tester as a Nebula Warden',
+    phrase: 'helping new testers',
   }),
   path('lightbearer', {
     id: 'beaconcaller', title: 'Beaconcaller',
-    color: '#fff2ed', task: 'Introduce an indie developer',
+    color: '#fff2ed', task: 'Bring in indie devs',
     alt: 'A white-cloaked Guardian holds a glowing lotus above an open palm.',
-    activity: 'Ask a developer if they want an introduction. Find out who their game is for and what they want to learn.',
-    perk: 'You could nominate a willing developer for a three-question Discord spotlight. The team reviews it and the developer approves the post. It carries no test slot.',
+    activity: 'Know an indie dev? Ask if they’d like testers, then introduce them to us.',
+    perk: 'Put forward a dev for a spotlight post in our Discord.',
     cosmetic: 'A luminous white lotus on your nameplate.',
-    phrase: 'introduce a willing developer as a Beaconcaller',
+    phrase: 'bringing in indie devs',
   }),
   path('ascendant', {
     id: 'glitchbreaker', title: 'Glitchbreaker',
-    color: '#d6a6ff', task: 'Reproduce a bug and retest it',
+    color: '#d6a6ff', task: 'Hunt down bugs',
     alt: 'A violet-armored Guardian stands among floating peaks under an eclipsed moon.',
-    activity: 'Find the shortest steps that trigger a problem. Repeat those steps on the same device after the fix.',
-    perk: 'You could choose an approved fix or design change for a host-led demonstration. See the same steps before and after the change, with no extra seat required.',
+    activity: 'Find the steps that make a bug happen. Once it’s fixed, try the same steps again.',
+    perk: 'Pick a fix and watch the host show it before and after.',
     cosmetic: 'A violet eclipse behind your player name.',
-    phrase: 'retest bug fixes as a Glitchbreaker',
+    phrase: 'hunting bugs',
   }),
 ]
 
@@ -112,11 +119,9 @@ export function findPath(slug: string) {
 export function message(ids: readonly PathId[], device: Device = '') {
   const phrases = paths.filter(p => ids.includes(p.id)).map(p => p.phrase)
   if (!phrases.length) return ''
-  const articles: Record<string,string> = { PC: 'a ', Mac: 'a ', iPhone: 'an ', iPad: 'an ' }
-  const platform = !device ? '' : device === 'Other' ? ' I play on another device.' :
-    ' I play on ' + (articles[device] || '') + device + '.'
+  const platform = !device ? '' : device === 'Other' ? ' I play on another device.' : ' I play on ' + device + '.'
   const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
-  return 'I’m interested in the COZMC Playtest Lab. I’d like to ' + list.format(phrases) + '.' + platform
+  return 'Hey! I’d like to join the COZMC Playtest Lab. I’m up for ' + list.format(phrases) + '.' + platform
 }
 
 export function parseSixPaths(hash: string) {
