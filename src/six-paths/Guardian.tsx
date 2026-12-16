@@ -27,14 +27,14 @@ export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
     <div className="sp-label">{p.number} / {p.principle} — {p.motif}</div>
     <p className="sp-story">{b.intro}</p>
     <h3>Your Mission</h3>
-    <p>{b.mission}</p>
+    {[b.mission].flat().map(x => <p key={x}>{x}</p>)}
     <h3>How You’ll Contribute</h3>
     <ul>{b.contribute.map(x => <li key={x}>{x}</li>)}</ul>
-    <h3>Member Benefits (Planned)</h3>
+    <h3>{b.benefitsTitle ?? 'Member Benefits (Planned)'}</h3>
     <ul>{b.benefits.map(x => <li key={x}>{x}</li>)}</ul>
     <h3>Future Cosmetic</h3>
     <p>{p.cosmetic}</p>
-    <h3>No Experience Required</h3>
+    <h3>{b.noExperienceTitle ?? 'No Experience Required'}</h3>
     <p>{b.noExperience}</p>
     <p className="sp-closing">{b.closing}</p>
     <p className="sp-motto">Brick by brick, we build.</p>

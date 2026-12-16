@@ -44,9 +44,14 @@ type Details = {
 }
 type Brief = {
   intro: string
-  mission: string
+  /** One paragraph, or several. */
+  mission: string | string[]
   contribute: string[]
+  /** Heading for the benefits list; "Member Benefits (Planned)" if not given. */
+  benefitsTitle?: string
   benefits: string[]
+  /** Heading for the line about experience; "No Experience Required" if not given. */
+  noExperienceTitle?: string
   noExperience: string
   closing: string
   disclaimer: string
@@ -139,8 +144,38 @@ export const paths: readonly Guardian[] = [
     alt: 'A Guardian lays a glowing fireclay brick beneath a half-built arch.',
     activity: 'Making a game? Tell us what you want to find out, and we’ll set up a test. Don’t post game files in chat.',
     perk: 'A 15-minute chat with the host to plan your test.',
-    cosmetic: 'An ember brick border on your player card.',
+    cosmetic: 'An ember brick border surrounding your COZMC profile portrait, representing the discipline, patience, and dedication required to build something meaningful.',
     phrase: 'getting feedback on my own game',
+    brief: {
+      intro: 'Great worlds are not built overnight. The Starsmith understands that every improvement, every lesson, and every contribution lays the foundation for something greater.',
+      mission: [
+        'Bring your game to the COZMC Playtest Lab and connect with a community of gamers who want to help independent developers succeed.',
+        'Whether you’re developing your first prototype or preparing for an official release, meaningful player feedback can help turn your vision into a better gaming experience.',
+      ],
+      contribute: [
+        'Introduce your game to the COZMC community.',
+        'Recruit playtesters at different stages of development.',
+        'Identify bugs, glitches, and performance issues.',
+        'Gather feedback on gameplay, enjoyment, and replayability.',
+        'Evaluate game mechanics, accessibility, and player experience.',
+        'Use player feedback to guide development decisions.',
+        'Build relationships with gamers and fellow developers.',
+      ],
+      benefitsTitle: 'Developer Benefits (Planned)',
+      benefits: [
+        'Access to a community of dedicated playtesters.',
+        'Coordinated playtesting sessions tailored to your game’s needs.',
+        'Structured feedback and bug reports.',
+        'Community exposure and promotional opportunities.',
+        'Opportunities to build an early player base.',
+        'Potential opportunities to showcase your game within the COZMC Arcade.',
+      ],
+      noExperienceTitle: 'Every Developer Starts Somewhere',
+      noExperience: 'Whether you’re a solo developer, a small independent studio, or an aspiring game creator, there’s a place for you to connect, learn, and build.',
+      closing: 'Create with purpose. Build with discipline. Grow through collaboration.',
+      // The owner's text was cut off after "Joining is": finish it once they send the rest.
+      disclaimer: 'Playtesting services, promotional opportunities, member benefits, and cosmetics are subject to development, availability, and eligibility.',
+    },
   }),
   path('keeper', {
     id: 'nebula-warden', title: 'Nebula Warden',

@@ -198,3 +198,4 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-brief li::marker { color: var(--sp-accent) }
 .sp-brief .sp-closing, .sp-root .sp-brief .sp-closing { margin-top: 18px; color: #fff; font-weight: 600 }
 .sp-brief .sp-motto, .sp-root .sp-brief .sp-motto { margin: 6px 0 12px; color: var(--sp-accent); font: 700 .85rem/1.4 var(--pixel); letter-spacing: .09em; text-transform: uppercase }
+.sp-brief h3 ~ p + p:not(.sp-closing,.sp-motto,.sp-small), .sp-root .sp-brief h3 ~ p + p:not(.sp-closing,.sp-motto,.sp-small) { margin-top: 10px }
