@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { labHref, notice, paths, stage, status, type Guardian } from './paths'
+import { labHref, paths, status, type Guardian } from './paths'
 
 export const theme = (p: Guardian) => ({ '--sp-accent': p.color }) as CSSProperties
 
@@ -33,10 +33,12 @@ export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
   </div>
 }
 
+/** In the Gallery's enlarged view: the Guardian in a line, and one way on to its page in the Lab. */
 export function GalleryPathLink({ guardian: p }: { guardian: Guardian }) {
-  return <div className="sp-bridge">
-    <p><strong>Playtest Lab · {status}.</strong> {stage}</p>
-    <p>{notice}</p>
-    <a className="sp-primary" href={p.lab}>Explore this path <span aria-hidden="true">→</span></a>
+  return <div className="sp-bridge sp-info" style={theme(p)}>
+    <div className="sp-label">{p.number} / {p.principle} — {p.motif}</div>
+    <p className="sp-story">{p.brief.intro}</p>
+    <a className="sp-primary" href={p.lab}>Join as a {p.title} <span aria-hidden="true">→</span></a>
+    <p>Free to join. The full role and the application are in the Playtest Lab.</p>
   </div>
 }

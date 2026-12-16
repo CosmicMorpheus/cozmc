@@ -16,6 +16,12 @@ The main app uses its existing Gallery view, hash router, Arcade menu, footer, s
 
 Change the phase, copy, mappings and perks in src/six-paths/paths.ts.
 
+### How the Lab and the Gallery link
+
+- The Gallery is for the art. Each tile opens its picture. The enlarged view shows the Guardian's opening line and one button, "Join as a …", to that Guardian's page in the Lab. The collection's header links to the Lab once.
+- The Lab is for reading and applying. A Guardian's page has the full write-up, "Apply as a …" (picks that path in the form and goes to it) and "← All six Guardians", which returns to the six cards rather than the top of the page. The portrait enlarges in place, so the Guardian's page doesn't send people back to the Gallery. One link under the cards leads to the Gallery.
+- Back in the browser returns to where you came from: Lab to Gallery picture, Guardian's page to the six.
+
 ### Guardian names
 
 The site calls the Guardians Starrunner (001), Skywatcher (002), Starsmith (003), Nebula Warden (004), Beaconcaller (005) and Glitchbreaker (006), chosen by the owner on 16 Dec 2026. Their slugs in links are the same names (`nebula-warden`). The artworks' metadata keeps their original names (The Wanderer, The Observer, The Builder, The Keeper, The Lightbearer, The Ascendant): the site shows each story with the new name in place of the old one. Each Guardian's path word stays as in its metadata: Purpose, Presence, Discipline, Nature, Goodness and Self-Mastery (owner's decision, 16 Dec 2026). Before minting, issue metadata with the new names; the image integrity values describe the pictures, not the names, so they stay valid. To rename again, change `slugs` and each path's `id` and `title` in paths.ts, then the tests in tests/six-paths*. Replace art only from approved originals. Copy complete metadata unchanged, verify the original PNG against image_integrity, then regenerate the WebPs. The integrity value describes the original PNG. Do not change it to match a web copy. Never publish planning files or source archives from public/.

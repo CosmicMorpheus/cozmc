@@ -23,7 +23,7 @@ for(const width of [1366,390,320]){
  async function shot(name,selector){
    if(name==='Skywatcher') await el('.gal-view__img.is-ready').waitFor()
    // every image, including the enlarged view outside <main>: decoded, and past the gallery's opacity fade-in
-   await page.evaluate(async()=>{await Promise.all(Array.from(document.querySelectorAll('img')).map(i=>i.decode().catch(()=>{})))})
+   await page.evaluate(async()=>{await Promise.all(Array.from(document.querySelectorAll('img')).map(i=>Promise.race([i.decode().catch(()=>{}),new Promise(r=>setTimeout(r,2000))])))}) // a lazy picture far below never loads, so don't wait on it forever
    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.gal-pic.is-ready img')).every(i=>getComputedStyle(i).opacity==='1'))
    const dimensions=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth])
    assert.ok(dimensions[0]<=width+1, name+' horizontal overflow '+dimensions)
@@ -40,9 +40,10 @@ for(const width of [1366,390,320]){
    else await page.screenshot(opts)
  }
  await page.goto(site+'/?gallery=approved'+gallery)
- await el('.sp-tile-link').first().waitFor()
- assert.equal(await el('.sp-tile-link').count(),6)
- assert.ok(await el('.sp-tile-link').evaluateAll(links=>links.every(a=>a.getBoundingClientRect().bottom<=a.parentElement.getBoundingClientRect().bottom+1)))
+ await el('.gal-tile').first().waitFor()
+ // the Gallery is for the art: each tile opens its picture, and one link leads on to the Lab
+ assert.equal(await el('.gal-grid a').count(),0)
+ assert.equal(await page.getByRole('link',{name:'Join the Playtest Lab →'}).getAttribute('href'),lab)
  assert.equal(await el('.gal-tile img[alt]:not([alt=""])').count(),6)
  await shot('Gallery','.gal-grid')
  for(const id of (width>500?slugs:['skywatcher'])){
@@ -50,14 +51,18 @@ for(const width of [1366,390,320]){
    await button.focus()
    await page.keyboard.press('Enter')
    await el('.sp-bridge a').waitFor()
+   // the enlarged view: one line about the Guardian and one way on, not the Lab's whole page again
+   assert.equal(await el('.gal-view .sp-brief').count(),0)
+   assert.equal(await el('.gal-view__info a').count(),1)
    assert.equal(await el('.sp-bridge a').getAttribute('href'),lab+'/'+id)
    if(id==='skywatcher')await shot('Skywatcher')
    await el('.sp-bridge a').click()
    await el('#sp-guardian').waitFor()
    await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
    assert.equal(await el('.sp-chips input:checked').count(),0)
-   assert.equal(await el('.sp-detail a').last().getAttribute('href'),gallery+'/'+id)
    assert.match(await el('#sp-guardian').innerText(),new RegExp(id.replace('-',' '),'i'))
+   // the Guardian's page links nowhere but back to the six; no loop back to the Gallery
+   assert.deepEqual(await el('.sp-detail a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),[lab])
    // each Guardian's full write-up
    assert.equal(await el('.sp-detail .sp-brief').count(),1)
    assert.match(await el('.sp-detail').innerText(),/Your Mission[\s\S]*How You’ll Contribute[\s\S]*(Member|Developer) Benefits \(Planned\)[\s\S]*Brick by brick, we build\.[\s\S]*eligibility\./i)
@@ -65,15 +70,31 @@ for(const width of [1366,390,320]){
      await page.reload()
      await el('#sp-guardian').waitFor()
      await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
-     await page.goBack()
-     await el('.sp-bridge a').waitFor()
-   }else await el('.sp-detail a').last().click()
+   }
+   // Back returns to the picture in the Gallery
+   await page.goBack()
+   await el('.sp-bridge a').waitFor()
    await el('#gal-view-title').waitFor()
    await page.keyboard.press('Escape')
    await el('.sp-bridge').waitFor({state:'detached'})
  }
  console.log('PASS',width,'Gallery, keyboard, artwork, links, no preselection, focus, Back and refresh')
+ // A Guardian's page: Apply picks that path and goes to the form; "All six Guardians" goes back to the six, not the top
+ await page.goto(site+'/?gallery=approved'+lab+'/skywatcher')
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
+ await page.getByRole('button',{name:'Apply as a Skywatcher ↑'}).click()
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
+ assert.equal(await el('.sp-apply .sp-chips input:checked').count(),1)
+ assert.ok(await el('.sp-apply').getByLabel(/Evaluate gameplay and player experience/).isChecked())
+ await page.getByRole('link',{name:'← All six Guardians'}).click()
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-guardians')
+ assert.equal(await el('.sp-detail').count(),0)
+ await el('.sp-card a').nth(2).click()
+ await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
+ assert.match(await el('#sp-guardian').innerText(),/Starsmith/)
+ console.log('PASS',width,'Guardian page: apply picks the path, back to the six Guardians, open another')
  await page.goto(site+'/?gallery=approved'+lab)
+ await page.reload() // a fresh page: nothing picked
  await el('.sp-open').first().waitFor()
  await shot('Lab')
  // Join comes first: the pitch and the start of the form are in the first screen, before any scrolling.
@@ -84,8 +105,8 @@ for(const width of [1366,390,320]){
  assert.match(await el('.sp-hook').innerText(),/Gamers:[\s\S]*Devs:/)
  assert.equal(await el('.sp-card').count(),6)
  assert.equal(await el('.sp-preview').count(),0)
- await el('.sp-card button').first().click()
- await el('.sp-card button').last().click()
+ await el('.sp-message:not(.sp-apply) .sp-chips input').first().check()
+ await el('.sp-message:not(.sp-apply) .sp-chips input').last().check()
  await el('#sp-device').selectOption('Android')
  const draft=el('#sp-draft')
  assert.equal(await draft.inputValue(),'Hey! I’d like to join the COZMC Playtest Lab. I’m up for trying new games and hunting bugs. I play on Android.')
@@ -128,7 +149,7 @@ for(const width of [1366,390,320]){
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'sp-discord')
  assert.equal(posts.length,0)
  await apply.getByLabel('Discord username').fill('sam_plays')
- await el('.sp-card button').last().click()
+ await apply.getByLabel(/Find bugs and technical issues/).check()
  assert.equal(await apply.locator('.sp-chips input:checked').count(),2)
  await apply.getByLabel('Anything else? (optional)').fill('I love roguelikes.')
  await shot('Apply','.sp-apply')

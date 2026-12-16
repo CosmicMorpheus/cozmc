@@ -65,8 +65,11 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
   const route = parseSixPaths(hash)
   const form = useInterest()
   const [showExample, setShowExample] = useState(false)
-  const focusId = route?.guardian ? 'sp-guardian' : 'sp-heading'
+  // Coming back from one Guardian's page lands on the six Guardians, not the top of the Lab.
+  const was = useRef<string | undefined>(undefined)
+  const focusId = route?.guardian ? 'sp-guardian' : was.current ? 'sp-guardians' : 'sp-heading'
   useEffect(() => {
+    was.current = route?.guardian?.id
     const frame = requestAnimationFrame(() => {
       if (focusId === 'sp-heading') document.getElementById(focusId)?.focus({ preventScroll: true })
       else jump(focusId)
@@ -103,22 +106,22 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
     {guardian && <section className="sp-detail" key={guardian.id} style={theme(guardian)} aria-labelledby="sp-guardian">
       <div><Portrait p={guardian} /></div>
       <div>
-        <a href={labHref}>← All six paths</a>
+        <a href={labHref}>← All six Guardians</a>
         <h2 id="sp-guardian" tabIndex={-1}>{guardian.name}</h2>
         <p className="sp-live">Free to join</p>
         <GuardianInfo guardian={guardian} />
           <div className="sp-actions">
-            <button type="button" className="sp-primary" aria-pressed={form.ids.includes(guardian.id)}
-              onClick={() => form.toggle(guardian.id)}>{form.ids.includes(guardian.id) ? '✓ Picked' : '+ Pick this path'}</button>
-            <button type="button" onClick={() => jump('sp-apply')}>Apply ↑</button>
-            <a href={artworkUrl(guardian.art)}>View full artwork →</a>
+            <button type="button" className="sp-primary" onClick={() => {
+              if (!form.ids.includes(guardian.id)) form.toggle(guardian.id)
+              jump('sp-apply')
+            }}>Apply as a {guardian.title} ↑</button>
           </div>
       </div>
     </section>}
     <section aria-label="The six Guardians">
       <div className="sp-row">
-        <h2>Meet the six Guardians</h2>
-        <span role="status">{form.ids.length ? form.ids.length + ' selected' : 'Pick as many as you like'}</span>
+        <h2 id="sp-guardians" tabIndex={-1}>Meet the six Guardians</h2>
+        <span>Choose one to read more</span>
       </div>
       <div className="sp-grid">{paths.map(p =>
         <div className="sp-card" key={p.id} style={theme(p)}>
@@ -130,9 +133,6 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
             <h3>{p.name} <span aria-hidden="true">→</span></h3>
             <span className="sp-task">{p.task}</span>
           </a>
-          <button type="button" aria-pressed={form.ids.includes(p.id)}
-            aria-label={'Pick ' + p.name} onClick={() => form.toggle(p.id)}>
-            {form.ids.includes(p.id) ? '✓ Picked' : '+ Pick this path'}</button>
         </div>
       )}</div>
       <p><a href={artworkUrl(galleryHref)}>See the artwork in the Gallery →</a></p>

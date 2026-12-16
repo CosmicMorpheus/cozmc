@@ -2,7 +2,7 @@
    a picture with loading and missing states, and the enlarged view of one artwork. */
 import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '../components/Pixel'
-import { GuardianInfo, GalleryPathLink } from '../six-paths/Guardian'
+import { GalleryPathLink } from '../six-paths/Guardian'
 import { findPath } from '../six-paths/paths'
 import { isHttpsUrl } from './model'
 import type { GalleryArtwork, GalleryCollection, GalleryImage } from './types'
@@ -30,10 +30,7 @@ export function Enlarged({ art, collection, position, total, go }: { art: Galler
         <p className="kicker">{collection.name}</p>
         {/* focused when the view opens, so screen readers start at the title */}
         <h2 id="gal-view-title" className="gal-view__title" tabIndex={-1} data-autofocus>{art.title}</h2>
-        {guardian ? <>
-          <GalleryPathLink guardian={guardian} />
-          <GuardianInfo guardian={guardian} />
-        </> : art.description && <p className="gal-view__desc">{art.description}</p>}
+        {guardian ? <GalleryPathLink guardian={guardian} /> : art.description && <p className="gal-view__desc">{art.description}</p>}
         {(art.asaId != null || (art.explorerUrl && isHttpsUrl(art.explorerUrl))) && (
           <dl className="gal-view__facts">
             {art.asaId != null && <div><dt>ASA ID</dt><dd>{art.asaId}</dd></div>}

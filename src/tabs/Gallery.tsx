@@ -174,7 +174,7 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
       <CollectionNav collections={collections} current={collection.id} />
       <Head title={collection.name}>
         <p>{collection.description}</p>
-        {collection.id === 'six-paths' && <a className="link" href={labHref}>Explore the Playtest Lab →</a>}
+        {collection.id === 'six-paths' && <a className="link" href={labHref}>Join the Playtest Lab →</a>}
         {link && <p className="gal__link"><a className="link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || 'Visit the collection'} ↗<span className="sr-only"> (opens in a new tab)</span></a></p>}
       </Head>
 
@@ -195,11 +195,10 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
               <button type="button" className="gal-tile" data-artwork={a.id} onClick={() => open(a.id)} aria-haspopup="dialog" aria-label={`${a.title}: open larger view`}>
                 <Picture image={path ? { ...a.image, src: path.thumb } : a.image} className="gal-tile__img" />
                 <span className="gal-tile__title" aria-hidden="true">{a.title}</span>
+                {path && <span className="sp-tile-link" aria-hidden="true" style={{ color: path.color }}>
+                  <strong>{path.number} / {path.principle}</strong>
+                </span>}
               </button>
-              {path && <a href={path.lab} className="sp-tile-link" style={{ color: path.color }}>
-                <strong>{path.number} / {path.principle}</strong>
-                <span>{path.task} →</span>
-              </a>}
             </li>
           )})}
         </ul>
