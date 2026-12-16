@@ -169,8 +169,7 @@ export const paths: readonly Guardian[] = [
       noExperienceTitle: 'Every Developer Starts Somewhere',
       noExperience: 'Whether you’re a solo developer, a small independent studio, or an aspiring game creator, there’s a place for you to connect, learn, and build.',
       closing: 'Create with purpose. Build with discipline. Grow through collaboration.',
-      // The owner's text was cut off after "Joining is": finish it once they send the rest.
-      disclaimer: 'Playtesting services, promotional opportunities, member benefits, and cosmetics are subject to development, availability, and eligibility.',
+      disclaimer: 'Playtesting services, promotional opportunities, member benefits, and cosmetics are subject to development, availability, and eligibility. Joining is not guaranteed.',
     },
   }),
   path('keeper', {
