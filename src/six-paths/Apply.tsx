@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { paths, steps, walletHelp } from './paths'
+import { paths } from './paths'
 import type { useInterest } from './Interest'
 
 /** Netlify Forms registers this form from public/__forms.html, which must list the same field names. */
@@ -37,14 +37,8 @@ export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>,
     }
   }
 
-  return <section className="sp-message sp-apply" aria-labelledby="sp-apply">
-    <div>
-      <span className="sp-label">Join the Lab</span>
-      <h2 id="sp-apply" tabIndex={-1}>Apply to the Lab</h2>
-      <ol>{steps.map(s => <li key={s}>{s}</li>)}</ol>
-      <p>{walletHelp}</p>
-      <p>Prefer Discord? <button type="button" className="sp-link" onClick={() => { const el = document.getElementById('sp-share'); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'start' }) }}>Draft a message ↓</button></p>
-    </div>
+  return <section className="sp-apply" aria-labelledby="sp-apply">
+    <h2 id="sp-apply" tabIndex={-1}>Apply to the Lab</h2>
     <div>
       {state === 'sent' ? <p ref={done} tabIndex={-1} role="status" className="sp-sent">
         Thanks! We’ll be in touch. Come say hi in <a href={discord} target="_blank" rel="noopener noreferrer">Discord</a>.

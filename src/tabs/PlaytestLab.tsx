@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Interest, useInterest } from '../six-paths/Interest'
 import { Apply } from '../six-paths/Apply'
-import { galleryHref, invitation, labHref, notice, parseSixPaths, paths, stage, status, type Guardian } from '../six-paths/paths'
+import { galleryHref, invitation, labHref, notice, parseSixPaths, paths, reward, stage, status, type Guardian } from '../six-paths/paths'
 import { GuardianInfo, theme } from '../six-paths/Guardian'
 import { approvedOnly, GALLERY_DEMO } from '../gallery/source'
 
@@ -79,26 +79,27 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
     ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
     new URLSearchParams(window.location.search).get('lounge') === 'preview'
   return <article className="sp-root">
-    <header className="sp-intro">
-      <div className="sp-top">
-        <span className="sp-label">Arcade / Playtest Lab</span>
-        <span className="sp-live">{status}</span>
+    <section className="sp-join" aria-labelledby="sp-heading">
+      <header className="sp-intro">
+        <div className="sp-top">
+          <span className="sp-label">Arcade / Playtest Lab</span>
+          <span className="sp-live">{status}</span>
+        </div>
+        <h1 id="sp-heading" tabIndex={-1}>{invitation}</h1>
+        <ul className="sp-hook">
+          <li><strong>Gamers:</strong> play new indie games early and help make them better.</li>
+          <li><strong>Devs:</strong> get real players to try your game and tell you what to fix.</li>
+        </ul>
+        <p className="sp-stage">{stage}</p>
+      </header>
+      <Apply form={form} discord={discord} />
+      <div className="sp-more">
+        <p>{reward}</p>
+        <p>Prefer Discord? <button type="button" className="sp-link" onClick={() => jump('sp-share')}>Draft a message ↓</button></p>
       </div>
-      <h1 id="sp-heading" tabIndex={-1}>{invitation}</h1>
-      <ul className="sp-hook">
-        <li><strong>Gamers:</strong> play new indie games early and help make them better.</li>
-        <li><strong>Devs:</strong> get real players to try your game and tell you what to fix.</li>
-      </ul>
-      <div className="sp-actions">
-        <button type="button" className="sp-primary" onClick={() => jump('sp-apply')}>Apply to test games ↓</button>
-        <button type="button" className="sp-primary" onClick={() => {
-          if (!form.ids.includes('starsmith')) form.toggle('starsmith')
-          jump('sp-apply')
-        }}>Get my game tested ↓</button>
-      </div>
-      <p className="sp-small">{stage}</p>
-      {missing && <p role="status">That path wasn’t found. Choose a Guardian below.</p>}
-    </header>
+    </section>
+    <span className="sp-label sp-explore">Explore the Lab</span>
+    {missing && <p role="status">That path wasn’t found. Choose a Guardian below.</p>}
     {guardian && <section className="sp-detail" key={guardian.id} style={theme(guardian)} aria-labelledby="sp-guardian">
       <div><Portrait p={guardian} /></div>
       <div>
@@ -110,12 +111,11 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
           <div className="sp-actions">
             <button type="button" className="sp-primary" aria-pressed={form.ids.includes(guardian.id)}
               onClick={() => form.toggle(guardian.id)}>{form.ids.includes(guardian.id) ? '✓ Picked' : '+ Pick this path'}</button>
-            <button type="button" onClick={() => jump('sp-apply')}>Apply ↓</button>
+            <button type="button" onClick={() => jump('sp-apply')}>Apply ↑</button>
             <a href={artworkUrl(guardian.art)}>View full artwork →</a>
           </div>
       </div>
     </section>}
-    <Apply form={form} discord={discord} />
     <section aria-label="The six Guardians">
       <div className="sp-row">
         <h2>Meet the six Guardians</h2>

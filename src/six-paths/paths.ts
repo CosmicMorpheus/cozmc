@@ -11,13 +11,8 @@ export const status = 'Applications open'
 export const invitation = 'Six Guardians. Six ways to help a game grow.'
 export const stage = 'Free to join. No wallet or crypto needed to apply.'
 export const notice = 'Member perks and cosmetics are plans, not promises. Applying doesn’t guarantee a spot.'
-/** What happens after someone applies. Copy only: nothing here mints, checks a wallet or opens a channel. */
-export const steps = [
-  'Apply here or in Discord.',
-  'If you’re accepted, you get a free Guardian NFT for your path.',
-  'Your Guardian opens the Lab’s private Discord channels.',
-] as const
-export const walletHelp = 'You don’t need a wallet to apply. If you’re accepted, we’ll help you set one up.'
+/** What an accepted member gets. Copy only: nothing on the site mints, checks a wallet or opens a channel. */
+export const reward = 'Get accepted and you get a free Guardian NFT. It unlocks the Lab’s private Discord channels, and we’ll help you set up a wallet for it.'
 
 /** The artworks' own metadata, unchanged: the names in it (The Wanderer and so on) are the artworks' original names. */
 const originals = { wanderer, observer, builder, keeper, lightbearer, ascendant }

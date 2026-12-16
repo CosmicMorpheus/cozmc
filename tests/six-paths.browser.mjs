@@ -73,11 +73,11 @@ for(const width of [1366,390,320]){
  await page.goto(site+'/?gallery=approved'+lab)
  await el('.sp-open').first().waitFor()
  await shot('Lab')
- // The hook: both pitches and both buttons fit in the first screen, before any scrolling.
- for(const name of ['Apply to test games ↓','Get my game tested ↓']){
-   const box=await page.getByRole('button',{name}).boundingBox()
-   assert.ok(box.y+box.height<=page.viewportSize().height,name+' below the fold at '+width+': '+JSON.stringify(box))
- }
+ // Join comes first: the pitch and the start of the form are in the first screen, before any scrolling.
+ const fold=page.viewportSize().height
+ const first=width>500?'#sp-name':'#sp-apply'
+ assert.ok((await el(first).boundingBox()).y<fold,first+' below the fold at '+width)
+ assert.ok(await el('.sp-join').evaluate(j=>j.compareDocumentPosition(document.querySelector('.sp-grid'))&Node.DOCUMENT_POSITION_FOLLOWING))
  assert.match(await el('.sp-hook').innerText(),/Gamers:[\s\S]*Devs:/)
  assert.equal(await el('.sp-card').count(),6)
  assert.equal(await el('.sp-preview').count(),0)
@@ -117,8 +117,7 @@ for(const width of [1366,390,320]){
  })
  const apply=el('.sp-apply')
  assert.equal(await apply.locator('input[name=bot-field]').isVisible(),false)
- await page.getByRole('button',{name:'Get my game tested ↓'}).click()
- await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
+ await apply.getByLabel(/Get feedback on your game/).check()
  assert.deepEqual(await apply.locator('.sp-chips input:checked').evaluateAll(i=>i.map(x=>x.parentElement.querySelector('small').textContent)),['Starsmith'])
  await apply.getByLabel('Name',{exact:true}).fill('Sam')
  await apply.getByRole('button',{name:'Send application'}).click()

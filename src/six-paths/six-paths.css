@@ -161,7 +161,6 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-root .sp-apply textarea { min-height: 6rem; margin-top: 0 }
 .sp-root .sp-apply input[aria-invalid=true] { border-color: #ff9a8a }
 .sp-root .sp-apply fieldset { margin: 10px 0 0 }
-.sp-apply ol { padding-left: 1.4em; margin: 12px 0 }
 .sp-root .sp-error { color: #ffb4a6; min-height: 1.5em; margin: 0 }
 .sp-root .sp-sent { color: #fff; font-size: 1.15rem; padding: 14px; border: 1px solid var(--sp-mint); border-radius: 6px }
 .sp-root .sp-sent:focus-visible { outline-offset: 2px }
@@ -171,3 +170,19 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-roles { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px }
 .sp-root .sp-roles small { display: block; color: var(--sp-muted); font-size: .85rem; font-weight: 400 }
 .sp-roles label { font-weight: 500; padding-block: 4px }
+
+/* Join first: the pitch beside the form. Everything after is Explore. */
+.sp-join { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: clamp(20px,4vw,48px); align-items: start; margin-bottom: 3rem }
+.sp-root .sp-join .sp-intro { margin: 0 }
+.sp-root .sp-join h1 { font-size: clamp(2.1rem, 4.2vw, 3.6rem) }
+.sp-apply { padding: clamp(16px, 3vw, 28px); background: var(--sp-surface); border: 1px solid var(--sp-mint); border-radius: 12px; min-width: 0 }
+.sp-root .sp-apply h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); margin-bottom: 8px }
+.sp-root .sp-explore { display: block; padding-top: 1.6rem; margin-bottom: 1rem; border-top: 1px solid var(--sp-line) }
+.sp-join { grid-template-rows: auto 1fr }
+.sp-join > .sp-apply { grid-column: 2; grid-row: 1 / span 2 }
+.sp-more { display: grid; gap: 10px; align-self: start }
+.sp-root .sp-more p { color: #e8edf4 }
+@media (max-width: 880px) {
+  .sp-join { grid-template-columns: minmax(0,1fr); grid-template-rows: none; gap: 20px }
+  .sp-join > .sp-apply { grid-column: auto; grid-row: auto }
+}
