@@ -9,7 +9,7 @@ export const labHref = '#/arcade/playtest-lab'
 export const galleryHref = '#/community/gallery/six-paths'
 export const status = 'Applications open'
 export const invitation = 'Six Guardians. Six ways to help a game grow.'
-export const stage = 'It’s free to join. You don’t need a wallet, crypto or an NFT to apply. Apply here or say hi in Discord.'
+export const stage = 'Free to join. No wallet or crypto needed to apply.'
 export const notice = 'Member perks and cosmetics are plans, not promises. Applying doesn’t guarantee a spot.'
 /** What happens after someone applies. Copy only: nothing here mints, checks a wallet or opens a channel. */
 export const steps = [

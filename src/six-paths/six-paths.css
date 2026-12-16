@@ -165,3 +165,9 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-root .sp-error { color: #ffb4a6; min-height: 1.5em; margin: 0 }
 .sp-root .sp-sent { color: #fff; font-size: 1.15rem; padding: 14px; border: 1px solid var(--sp-mint); border-radius: 6px }
 .sp-root .sp-sent:focus-visible { outline-offset: 2px }
+.sp-hook { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px }
+.sp-root .sp-hook li { font-size: 1.15rem; color: #e8edf4 }
+.sp-root button.sp-link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--sp-mint); text-decoration: underline; text-underline-offset: 4px; font-weight: 600 }
+.sp-roles { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px }
+.sp-root .sp-roles small { display: block; color: var(--sp-muted); font-size: .85rem; font-weight: 400 }
+.sp-roles label { font-weight: 500; padding-block: 4px }

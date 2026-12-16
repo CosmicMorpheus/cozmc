@@ -85,13 +85,18 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
         <span className="sp-live">{status}</span>
       </div>
       <h1 id="sp-heading" tabIndex={-1}>{invitation}</h1>
-      <p>Play unfinished indie games, find bugs and help devs make their games better. Pick how you want to help, then apply below or say hi in Discord.</p>
-      <p className="sp-stage">{stage}</p>
+      <ul className="sp-hook">
+        <li><strong>Gamers:</strong> play new indie games early and help make them better.</li>
+        <li><strong>Devs:</strong> get real players to try your game and tell you what to fix.</li>
+      </ul>
       <div className="sp-actions">
-          <button type="button" className="sp-primary" onClick={() => jump('sp-apply')}>Apply now ↓</button>
-          <button type="button" onClick={() => jump('sp-share')}>Use Discord instead ↓</button>
-          <a href={artworkUrl(galleryHref)}>Visit the Gallery →</a>
+        <button type="button" className="sp-primary" onClick={() => jump('sp-apply')}>Apply to test games ↓</button>
+        <button type="button" className="sp-primary" onClick={() => {
+          if (!form.ids.includes('starsmith')) form.toggle('starsmith')
+          jump('sp-apply')
+        }}>Get my game tested ↓</button>
       </div>
+      <p className="sp-small">{stage}</p>
       {missing && <p role="status">That path wasn’t found. Choose a Guardian below.</p>}
     </header>
     {guardian && <section className="sp-detail" key={guardian.id} style={theme(guardian)} aria-labelledby="sp-guardian">
@@ -110,9 +115,10 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
           </div>
       </div>
     </section>}
+    <Apply form={form} discord={discord} />
     <section aria-label="The six Guardians">
       <div className="sp-row">
-        <h2>How would you like to help?</h2>
+        <h2>Meet the six Guardians</h2>
         <span role="status">{form.ids.length ? form.ids.length + ' selected' : 'Pick as many as you like'}</span>
       </div>
       <div className="sp-grid">{paths.map(p =>
@@ -130,8 +136,8 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
             {form.ids.includes(p.id) ? '✓ Picked' : '+ Pick this path'}</button>
         </div>
       )}</div>
+      <p><a href={artworkUrl(galleryHref)}>See the artwork in the Gallery →</a></p>
     </section>
-    <Apply form={form} discord={discord} />
     <Interest form={form} discord={discord} />
     <PilotNotes />
     <p className="sp-small">{notice}</p>

@@ -73,6 +73,12 @@ for(const width of [1366,390,320]){
  await page.goto(site+'/?gallery=approved'+lab)
  await el('.sp-open').first().waitFor()
  await shot('Lab')
+ // The hook: both pitches and both buttons fit in the first screen, before any scrolling.
+ for(const name of ['Apply to test games ↓','Get my game tested ↓']){
+   const box=await page.getByRole('button',{name}).boundingBox()
+   assert.ok(box.y+box.height<=page.viewportSize().height,name+' below the fold at '+width+': '+JSON.stringify(box))
+ }
+ assert.match(await el('.sp-hook').innerText(),/Gamers:[\s\S]*Devs:/)
  assert.equal(await el('.sp-card').count(),6)
  assert.equal(await el('.sp-preview').count(),0)
  await el('.sp-card button').first().click()
@@ -111,8 +117,9 @@ for(const width of [1366,390,320]){
  })
  const apply=el('.sp-apply')
  assert.equal(await apply.locator('input[name=bot-field]').isVisible(),false)
- await page.getByRole('button',{name:'Apply now ↓'}).click()
+ await page.getByRole('button',{name:'Get my game tested ↓'}).click()
  await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
+ assert.deepEqual(await apply.locator('.sp-chips input:checked').evaluateAll(i=>i.map(x=>x.parentElement.querySelector('small').textContent)),['Starsmith'])
  await apply.getByLabel('Name',{exact:true}).fill('Sam')
  await apply.getByRole('button',{name:'Send application'}).click()
  await apply.getByText('Add your Discord username or your email').waitFor()
@@ -120,7 +127,7 @@ for(const width of [1366,390,320]){
  assert.equal(posts.length,0)
  await apply.getByLabel('Discord username').fill('sam_plays')
  await el('.sp-card button').last().click()
- assert.equal(await apply.locator('.sp-chips input:checked').count(),1)
+ assert.equal(await apply.locator('.sp-chips input:checked').count(),2)
  await apply.getByLabel('Anything else? (optional)').fill('I love roguelikes.')
  await shot('Apply','.sp-apply')
  reply=500
@@ -133,7 +140,7 @@ for(const width of [1366,390,320]){
  assert.ok((await apply.locator('.sp-sent a').getAttribute('href')).startsWith('https://discord.gg/'))
  assert.equal(posts.length,2)
  assert.deepEqual(posts[1],{'form-name':'lab-application',subject:'New Playtest Lab application','bot-field':'',
-   name:'Sam',discord:'sam_plays',email:'',roles:'Glitchbreaker',note:'I love roguelikes.'})
+   name:'Sam',discord:'sam_plays',email:'',roles:'Starsmith, Glitchbreaker',note:'I love roguelikes.'})
  await shot('Applied','.sp-apply')
  console.log('PASS',width,'application form: contact check, faked failure and success, fields sent')
  await ctx.close()

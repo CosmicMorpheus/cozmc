@@ -43,6 +43,7 @@ export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>,
       <h2 id="sp-apply" tabIndex={-1}>Apply to the Lab</h2>
       <ol>{steps.map(s => <li key={s}>{s}</li>)}</ol>
       <p>{walletHelp}</p>
+      <p>Prefer Discord? <button type="button" className="sp-link" onClick={() => { const el = document.getElementById('sp-share'); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'start' }) }}>Draft a message ↓</button></p>
     </div>
     <div>
       {state === 'sent' ? <p ref={done} tabIndex={-1} role="status" className="sp-sent">
@@ -64,14 +65,14 @@ export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>,
           {missing ? 'Add your Discord username or your email so we can reach you.' : 'We need one of these to reach you.'}</p>
         <fieldset>
           <legend>Paths you’re into</legend>
-          <div className="sp-chips">{paths.map(p =>
+          <div className="sp-chips sp-roles">{paths.map(p =>
             <label key={p.id}><input type="checkbox" checked={form.ids.includes(p.id)}
-              onChange={() => form.toggle(p.id)} /> {p.title}</label>
+              onChange={() => form.toggle(p.id)} /> <span>{p.task} <small>{p.title}</small></span></label>
           )}</div>
           <input type="hidden" name="roles" value={roles} />
         </fieldset>
         <label htmlFor="sp-note">Anything else? (optional)</label>
-        <textarea id="sp-note" name="note" rows={3} maxLength={1000}
+        <textarea id="sp-note" name="note" rows={3} maxLength={1000} placeholder="Making a game? Tell us about it."
           onKeyDown={e => e.stopPropagation()} onKeyUp={e => e.stopPropagation()} />
         <p className="sp-small">Only the COZMC team reads applications. Applying doesn’t guarantee a spot. Want yours deleted? Just ask us in Discord.</p>
         <div className="sp-actions">
