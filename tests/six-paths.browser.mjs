@@ -182,6 +182,13 @@ for(const width of [1366,390,320]){
  await apply.getByLabel('One thing you want to learn from testers').fill('Is the opening fun?')
  await apply.getByLabel(/Find bugs and technical issues/).check()
  await apply.getByLabel('Anything else? (optional)').fill('I love roguelikes.')
+ // applicants must say they're 18 or older
+ await apply.getByRole('button',{name:'Request a playtest'}).click()
+ await apply.getByText('You need to be 18 or older to join the Lab.').waitFor()
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('name')),'adult')
+ assert.equal(posts.length,0)
+ await apply.getByLabel('I’m 18 or older').check()
+ assert.equal(await apply.getByText('You need to be 18 or older').count(),0)
  await shot('Apply','.sp-apply')
  reply=500
  await apply.getByRole('button',{name:'Request a playtest'}).click()
@@ -196,7 +203,7 @@ for(const width of [1366,390,320]){
  assert.deepEqual(posts[1],{'form-name':'lab-application',subject:'New Playtest Lab application','bot-field':'',
    name:'Sam',discord:'sam_plays',email:'',interest:'Get my game tested',
    game:'Lantern Ferry',platforms:'',stage:'Prototype',link:'',goal:'Is the opening fun?',
-   roles:'Glitchbreaker',note:'I love roguelikes.'})
+   roles:'Glitchbreaker',note:'I love roguelikes.',adult:'Yes'})
  await shot('Applied','.sp-apply')
  console.log('PASS',width,'application form: contact check, faked failure and success, fields sent')
  await ctx.close()

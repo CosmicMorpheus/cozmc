@@ -41,7 +41,7 @@ function PilotNotes() {
   return <section className="sp-notes" aria-label="How the Lab works">
     <h2>How a playtest works</h2>
     <p>A dev brings a game and a testing goal. A small group of testers plays it and shares what they enjoyed, what confused them and what broke. We turn that into a short report the dev can act on. When there’s a fix, we test it again.</p>
-    <p><strong>Only download builds the COZMC team posts in the Lab channels.</strong> Ignore files sent by DM. We’ll never ask for passwords, seed phrases or a wallet connection to test a game.</p>
+    <p><strong>Only download builds the COZMC team posts in the Lab channels.</strong> Ignore files sent by DM. We’ll never ask for passwords, seed phrases or a wallet connection to test a game. A session is only recorded if you agree to it that time, and you can say no.</p>
     <details><summary>What does a dev get back?</summary>
       <p><strong>Made-up example · Lantern Ferry</strong>, a prototype on Android. Can players leave the dock without help, and is the opening fun?</p>
       <ul>
@@ -61,7 +61,7 @@ function PilotNotes() {
     <details><summary>What happens next?</summary>
       <ol>
         <li><strong>Now</strong> — Recruiting founding members.</li>
-        <li>Find a first developer and a small group of testers, and give them their Discord roles.</li>
+        <li>Find a first developer for a free pilot and a small group of testers, and give them their Discord roles.</li>
         <li>Run the first playtest and share a report.</li>
         <li>Improve the process and do it again.</li>
         <li>Later — Guardian NFTs, cosmetics and member benefits.</li>

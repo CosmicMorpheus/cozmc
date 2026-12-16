@@ -10,10 +10,11 @@ const stop = { onKeyDown: (e: { stopPropagation(): void }) => e.stopPropagation(
 
 export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>, discord: string }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
-  const [problem, setProblem] = useState<'' | 'name' | 'contact'>('')
+  const [problem, setProblem] = useState<'' | 'name' | 'contact' | 'age'>('')
   const [plays, setPlays] = useState<string[]>([])
   const nameField = useRef<HTMLInputElement>(null)
   const contact = useRef<HTMLInputElement>(null)
+  const ageBox = useRef<HTMLInputElement>(null)
   const done = useRef<HTMLParagraphElement>(null)
   const roles = paths.filter(p => form.ids.includes(p.id)).map(p => p.title).join(', ')
   const tester = form.want.includes('test')
@@ -33,6 +34,11 @@ export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>,
     if (!text('discord') && !text('email')) {
       setProblem('contact')
       contact.current?.focus()
+      return
+    }
+    if (data.get('adult') !== 'Yes') {
+      setProblem('age')
+      ageBox.current?.focus()
       return
     }
     setProblem('')
@@ -123,7 +129,11 @@ export function Apply({ form, discord }: { form: ReturnType<typeof useInterest>,
         </fieldset>
         <label htmlFor="sp-note">Anything else? (optional)</label>
         <textarea id="sp-note" name="note" rows={3} maxLength={1000} placeholder="No files, passwords or private links, please." {...stop} />
-        <p className="sp-small">Only the COZMC team reads applications, to review them and contact you. Applying doesn’t guarantee acceptance or a testing assignment. Want yours deleted? Just ask us in Discord.</p>
+        <label className="sp-option"><input type="checkbox" name="adult" value="Yes" ref={ageBox} required
+          aria-invalid={problem === 'age' || undefined} aria-describedby={problem === 'age' ? 'sp-age-error' : undefined}
+          onChange={() => setProblem('')} /> I’m 18 or older</label>
+        {problem === 'age' && <p id="sp-age-error" className="sp-error">You need to be 18 or older to join the Lab.</p>}
+        <p className="sp-small">Only the COZMC team reads applications, to review them and contact you. We keep yours until you ask us to delete it: open a ticket in our Discord. Applying doesn’t guarantee acceptance or a testing assignment.</p>
         <div className="sp-actions">
           <button type="submit" className="sp-primary" disabled={state === 'sending'}>
             {state === 'sending' ? 'Sending…' : label}</button>

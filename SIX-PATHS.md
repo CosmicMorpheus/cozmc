@@ -4,18 +4,25 @@ The Lab is recruiting its founding members. Everything public on the site is cop
 
 | Real now (once released) | Planned, not live | Blocked on the owner |
 |---|---|---|
-| Guardian pages and Gallery art | Free Guardian NFTs for accepted members | Privacy contact and how long applications are kept |
+| Guardian pages and Gallery art | Free Guardian NFTs for accepted members | The email address for deletion requests |
 | Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Creating the Lab's private channels and the role that opens them |
-| Manual review of applications, and Discord roles given by hand to accepted members | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests and handles deletion |
-| | | What a Guardian means after it's sold or transferred |
+| Manual review of applications, and Discord roles given by hand to accepted members | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests, gives and removes roles, and handles deletion |
 
-Access decision (owner, 16 Dec 2026): the team gives accepted members a Discord role by hand, so playtests can start before any NFT exists. Guardian NFTs come later. Whether an NFT ever replaces the hand-given role is not decided.
+Owner decisions, 16 Dec 2026:
+
+- **Access:** the team gives accepted members a Discord role by hand, so playtests can start before any NFT exists. Guardian NFTs come later. Whether an NFT ever replaces the hand-given role is not decided.
+- **After a sale or transfer:** Lab membership stays with the person who earned it. A buyer gets the art, not a place in the Lab.
+- **First developer:** a free, limited pilot. Any paid service is decided later, with its own terms.
+- **Rewards:** recognition only during the pilot. No tokens, payments or COZMC rewards; any such idea needs separate owner and legal review.
+- **Age:** 18 and over. The form has a required "I’m 18 or older" box.
+- **Keeping applications:** until the person asks for deletion, by Discord ticket or email (the email address is still to be chosen).
+- **Recording:** a session is recorded only if the tester agrees that time, and they can say no.
 
 The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
 
 ## Applications (Netlify Forms)
 
-The "Apply to the Lab" form (src/six-paths/Apply.tsx) posts to Netlify Forms. It asks for a name, a Discord username or an email (one is required; both are trimmed), what brings them here (test games, get my game tested, support the community, not sure yet), and optionally their Guardian paths and a note. Testers are asked what they play on; developers are asked for the game's name, platforms, stage, a public page and one testing goal, and told not to send files, private links or passwords. The Lab's two buttons and each Guardian's Apply button tick the matching interest (and path). The submit button reads "Request a playtest", "Apply to join the Lab" or "Send application". A failed send keeps every answer and links to Discord.
+The "Apply to the Lab" form (src/six-paths/Apply.tsx) posts to Netlify Forms. It asks for a name, a Discord username or an email (one is required; both are trimmed), what brings them here (test games, get my game tested, support the community, not sure yet), optionally their Guardian paths and a note, and a required "I’m 18 or older" box. Testers are asked what they play on; developers are asked for the game's name, platforms, stage, a public page and one testing goal, and told not to send files, private links or passwords. The Lab's two buttons and each Guardian's Apply button tick the matching interest (and path). The submit button reads "Request a playtest", "Apply to join the Lab" or "Send application". A failed send keeps every answer and links to Discord.
 
 Netlify finds the form in public/__forms.html at deploy time, so keep that file's field names the same as the component's. Before it works on a site, switch on form detection in that Netlify project (Forms > Enable form detection) and redeploy, then send one authorized test application, check it arrived in the Forms dashboard and delete it. Anywhere but cozmc.live and cozmc.us, the Lab shows "Test environment — submissions are for testing only."
 
