@@ -13,7 +13,8 @@ export function LabInvitation() {
 }
 
 export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
-  return <div className="sp-info" style={theme(p)}>
+  const b = p.brief
+  if (!b) return <div className="sp-info" style={theme(p)}>
     <div className="sp-label">{p.number} / {p.principle} · {p.motif}</div>
     <p className="sp-story">{p.story}</p>
     <dl>
@@ -21,6 +22,23 @@ export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
       <dt>Member perk (planned)</dt><dd>{p.perk}</dd>
       <dt>Future cosmetic</dt><dd>{p.cosmetic}</dd>
     </dl>
+  </div>
+  return <div className="sp-info sp-brief" style={theme(p)}>
+    <div className="sp-label">{p.number} / {p.principle} — {p.motif}</div>
+    <p className="sp-story">{b.intro}</p>
+    <h3>Your Mission</h3>
+    <p>{b.mission}</p>
+    <h3>How You’ll Contribute</h3>
+    <ul>{b.contribute.map(x => <li key={x}>{x}</li>)}</ul>
+    <h3>Member Benefits (Planned)</h3>
+    <ul>{b.benefits.map(x => <li key={x}>{x}</li>)}</ul>
+    <h3>Future Cosmetic</h3>
+    <p>{p.cosmetic}</p>
+    <h3>No Experience Required</h3>
+    <p>{b.noExperience}</p>
+    <p className="sp-closing">{b.closing}</p>
+    <p className="sp-motto">Brick by brick, we build.</p>
+    <p className="sp-small">{b.disclaimer}</p>
   </div>
 }
 

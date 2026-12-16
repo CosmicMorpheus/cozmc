@@ -39,6 +39,17 @@ type Details = {
   perk: string
   cosmetic: string
   phrase: string
+  /** The owner's full write-up for the Guardian's panel. Guardians without one show the short version. */
+  brief?: Brief
+}
+type Brief = {
+  intro: string
+  mission: string
+  contribute: string[]
+  benefits: string[]
+  noExperience: string
+  closing: string
+  disclaimer: string
 }
 
 function path(original: Original, d: Details) {
@@ -65,8 +76,29 @@ export const paths: readonly Guardian[] = [
     alt: 'A hooded Guardian follows a gold star above a winding mountain trail.',
     activity: 'Jump into a new game with no hints. Tell the dev when it clicked, or where you got lost.',
     perk: 'An early draw for two spots in a ten-player test. The other eight stay open to everyone.',
-    cosmetic: 'A gold guiding star on your player card.',
+    cosmetic: 'A gold Guiding Star on your COZMC player card, representing your role in helping creators find their direction.',
     phrase: 'trying new games',
+    brief: {
+      intro: 'Every great journey begins with a single step. The Starrunner ventures into unexplored worlds, helping creators discover what works, what inspires, and where their games can become something greater.',
+      mission: 'Discover and play games in development. Share your honest experiences with developers, helping them create games that players genuinely enjoy.',
+      contribute: [
+        'Discover and play unreleased indie games.',
+        'Provide feedback on gameplay, enjoyment, and replayability.',
+        'Evaluate difficulty, controls, tutorials, and progression.',
+        'Identify frustrating or confusing experiences.',
+        'Share ideas that could improve the game.',
+      ],
+      benefits: [
+        'Opportunities to participate in early-access playtests.',
+        'Direct interaction with independent game developers.',
+        'Opportunities to influence games before their official release.',
+        'Recognition for meaningful contributions to the gaming community.',
+        'Potential rewards for completing eligible playtests.',
+      ],
+      noExperience: 'You don’t need to be a professional game tester. Your perspective as a gamer is valuable.',
+      closing: 'Play with purpose. Share your experience. Help others build something greater.',
+      disclaimer: 'Playtest availability, rewards, member benefits, and cosmetics are subject to development and eligibility. Participation is not guaranteed.',
+    },
   }),
   path('observer', {
     id: 'skywatcher', title: 'Skywatcher',
@@ -75,8 +107,30 @@ export const paths: readonly Guardian[] = [
     alt: 'A silver-armored Guardian watches a drop fall toward ripples on a blue lake.',
     activity: 'Watch someone play (ask first). Spot where they get stuck, then ask what they expected.',
     perk: 'Pick a question for players at the end of a test, and see a short summary of the answers.',
-    cosmetic: 'Cyan ripples around your profile portrait.',
+    cosmetic: 'Cyan ripples surrounding your COZMC profile portrait, symbolizing the lasting impact of awareness and understanding.',
     phrase: 'watching people play',
+    brief: {
+      intro: 'Every action creates a ripple. The Skywatcher observes with patience and curiosity, discovering the little details that shape a player’s experience.',
+      mission: 'Help game developers understand their games through the eyes of their players. Look beyond the gameplay itself to discover what makes an experience intuitive, engaging, and memorable.',
+      contribute: [
+        'Evaluate menus, navigation, controls, and tutorials.',
+        'Identify confusing mechanics and frustrating experiences.',
+        'Assess accessibility and ease of use.',
+        'Observe player behavior during playtests, with their permission.',
+        'Identify what keeps players engaged and what causes them to lose interest.',
+        'Provide constructive feedback and recommendations to developers.',
+      ],
+      benefits: [
+        'Opportunities to participate in structured player experience testing.',
+        'Collaboration with independent game developers.',
+        'Develop skills in user experience research and game design.',
+        'Recognition for valuable insights and contributions.',
+        'Potential rewards for completing eligible playtests.',
+      ],
+      noExperience: 'Curiosity, patience, and attention to detail are all you need to get started.',
+      closing: 'Observe with intention. Understand before judging. Help create better experiences.',
+      disclaimer: 'Playtest opportunities, member benefits, rewards, and cosmetics are subject to development and eligibility. Participation is not guaranteed.',
+    },
   }),
   path('builder', {
     id: 'starsmith', title: 'Starsmith',

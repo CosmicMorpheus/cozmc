@@ -58,6 +58,10 @@ for(const width of [1366,390,320]){
    assert.equal(await el('.sp-chips input:checked').count(),0)
    assert.equal(await el('.sp-detail a').last().getAttribute('href'),gallery+'/'+id)
    assert.match(await el('#sp-guardian').innerText(),new RegExp(id.replace('-',' '),'i'))
+   // Guardians with the owner's full write-up; the others keep the short panel for now
+   const full=['starrunner','skywatcher'].includes(id)
+   assert.equal(await el('.sp-detail .sp-brief').count(),full?1:0)
+   if(full) assert.match(await el('.sp-detail').innerText(),/Your Mission[\s\S]*How You’ll Contribute[\s\S]*Member Benefits \(Planned\)[\s\S]*Participation is not guaranteed\./i)
    if(id==='skywatcher'){
      await page.reload()
      await el('#sp-guardian').waitFor()
