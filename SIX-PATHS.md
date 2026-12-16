@@ -17,6 +17,7 @@ Owner decisions, 16 Dec 2026:
 - **Age:** 18 and over. The form has a required "I’m 18 or older" box.
 - **Keeping applications:** until the person asks for deletion, by Discord ticket or email (the email address is still to be chosen).
 - **Recording:** a session is recorded only if the tester agrees that time, and they can say no.
+- **NFT Pal:** the owner is setting it up for holder roles only: a COZMC holder role (ASA 3739851986) now, and Guardian holder roles once Guardians are minted. These are badges. They never open the Lab's private channels, which only the hand-given Lab Member role opens.
 
 The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
 
