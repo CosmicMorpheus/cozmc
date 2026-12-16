@@ -21,13 +21,13 @@ import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
+import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
 const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
 const Companion = lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
-import './six-paths/six-paths.css'
 const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
 const Leaderboard = lazy(() => import('./tabs/Leaderboard').then(m => ({ default: m.Leaderboard })))

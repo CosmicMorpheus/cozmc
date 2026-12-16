@@ -44,7 +44,7 @@ export const paths: readonly Guardian[] = [
     color: '#ffd478', task: 'Try the first five minutes',
     alt: 'A hooded Guardian follows a gold star above a winding mountain trail.',
     activity: 'Play for five minutes without hints. Tell the developer when the goal clicked or where you lost the trail.',
-    perk: 'You could enter a 24-hour draw for up to two early places in a ten-player test. At least eight places stay public, plus any unused early places.',
+    perk: 'You could enter a 24-hour draw for one of two early places in a ten-player test. At least eight places stay public, and any early place left unused goes back to everyone.',
     cosmetic: 'A gold guiding star on your player card.',
     phrase: 'try the first five minutes as a Wanderer',
   }),

@@ -15,6 +15,20 @@ const examples: Partial<Record<Scenario, PathId[]>> = {
   shared: [], wanderer: ['wanderer'], builder: ['builder'], both: ['wanderer', 'builder'],
   all: paths.map(p => p.id),
 }
+/** What a visitor could do next when the Lounge stays closed: one specific step for each state. */
+const closed: Partial<Record<Scenario, string>> = {
+  signedOut: 'Sign in with Discord to check for a Guardian role.',
+  nonmember: 'Join the official COZMC Discord and verify your Guardian there, then sign in again.',
+  wrong: 'That role is in a different Discord server. Only roles in the official COZMC server count.',
+  reaction: 'An interest reaction shows interest, not ownership. Verify your Guardian in Discord first.',
+  balance: 'Holding COZMC tokens doesn’t show ownership of a Guardian. Verify your Guardian in Discord first.',
+  expired: 'Your session has expired. Sign in with Discord again.',
+  missing: 'No Guardian role was found. Verify your Guardian in Discord, then retry.',
+  revoked: 'Your Guardian role was removed, so access has closed. If you still hold the Guardian, verify again in Discord.',
+  transfer: 'The former holder keeps their contribution credit and rank. The new holder cannot reuse a benefit in the same pilot.',
+  stale: 'The last ownership check is too old. Retry once Discord shows a fresh check.',
+  unavailable: 'Verification is unavailable right now. Retry later.',
+}
 export default function LoungePreview() {
   const [state, setState] = useState<Scenario>('signedOut')
   const [choice, setChoice] = useState<PathId | ''>('')
@@ -36,9 +50,7 @@ export default function LoungePreview() {
       {Object.entries(cases).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
     </select>
     <div aria-live="polite">
-      {!eligible ? <p>Lounge closed. {state === 'transfer' ?
-        'The former holder keeps their contribution credit and rank. The new holder cannot reuse a benefit in the same pilot.' :
-        'A fresh ownership check in the correct server is required. Retry when verification is available.'} The public Lab stays open.</p> :
+      {!eligible ? <p>Lounge closed. {closed[state]} The public Lab stays open.</p> :
         <>
           <h3>Shared notice · Fictional Lantern Ferry rehearsal</h3>
           <p>We’re comparing the dock before and after a change to the Board button.</p>

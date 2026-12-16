@@ -51,7 +51,7 @@ import type { GalleryArtwork, GalleryCollection, GalleryContent } from './types'
 export const COLLECTIONS: GalleryCollection[] = [
   {
     id: 'six-paths', name: 'The Six Paths',
-    description: 'Six Guardians on Algorand. Six ways to help an indie game grow. Playtest Lab · ' + status + '. ' + stage,
+    description: 'Six Guardians, a planned collection on Algorand. Six ways to help an indie game grow. Playtest Lab · ' + status + '. ' + stage,
     cover: { src: paths[0].thumb, alt: paths[0].alt },
     visible: true, order: 2,
   },

@@ -21,8 +21,10 @@ for(const width of [1366,390,320]){
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.testCopy=text}}}))
  const el=q=>page.locator(q)
  async function shot(name,selector){
-   await page.evaluate(async()=>{await Promise.all(Array.from(document.querySelectorAll('main img')).map(i=>i.decode().catch(()=>{})))})
    if(name==='Observer') await el('.gal-view__img.is-ready').waitFor()
+   // every image, including the enlarged view outside <main>: decoded, and past the gallery's opacity fade-in
+   await page.evaluate(async()=>{await Promise.all(Array.from(document.querySelectorAll('img')).map(i=>i.decode().catch(()=>{})))})
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.gal-pic.is-ready img')).every(i=>getComputedStyle(i).opacity==='1'))
    const dimensions=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth])
    assert.ok(dimensions[0]<=width+1, name+' horizontal overflow '+dimensions)
    if(!out)return

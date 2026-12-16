@@ -22,7 +22,7 @@ Change the phase, copy, mappings and perks in src/six-paths/paths.ts. Replace ar
 
 ## Checks before review
 
-Run npm test and npm run build. Check existing Gallery tests, approved and demo content, production asset exclusions, Arcade games, Cozmling and the disconnected wallet flow without signing anything. Test desktop, 390px and 320px. Test keyboard focus on direct and return links, Back, refresh, alt text, reduced motion, sticky music controls, two paths and device, edited text, copy success and denial, manual copy, reset, and no posting. Rehearse signed out, nonmember, wrong server, interest-only, balance-only, single path, multiple paths, collection-only, expired, revoked, transferred, stale and unavailable states. A mock cannot establish live authorization.
+Run npm test and npm run build. Then, from the repository root with Playwright available: `node tests/six-paths.browser.mjs` (reads `dist/`, no server; `SHOTS=<folder outside public/>` saves screenshots), and with `npx vite --host 127.0.0.1 --port 5288` running, `node tests/six-paths-lounge.browser.mjs` for the fictional Lounge states. Check existing Gallery tests, approved and demo content, production asset exclusions, Arcade games, Cozmling and the disconnected wallet flow without signing anything. Test desktop, 390px and 320px. Test keyboard focus on direct and return links, Back, refresh, alt text, reduced motion, sticky music controls, two paths and device, edited text, copy success and denial, manual copy, reset, and no posting. Rehearse signed out, nonmember, wrong server, interest-only, balance-only, single path, multiple paths, collection-only, expired, revoked, transferred, stale and unavailable states. A mock cannot establish live authorization.
 
 ## Request for Bex
 
