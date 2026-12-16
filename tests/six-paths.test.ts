@@ -29,7 +29,8 @@ test('all approved paths share one identity and correctly mapped images', () => 
     // the story uses the site's name, never the original one
     assert.ok(p.story.includes(p.title),p.story)
     assert.ok(!p.story.includes(p.artworkName.slice(4)),p.story)
-    assert.ok(p.proposed && p.alt && p.story && p.activity && p.perk && p.cosmetic)
+    assert.ok(p.proposed && p.alt && p.story && p.perk && p.cosmetic)
+    assert.ok(p.brief.intro.includes(p.title) && p.brief.contribute.length && p.brief.benefits.length && p.brief.disclaimer)
     for (const src of [p.src,p.thumb]) assert.ok(existsSync('public'+src),src)
     assert.equal(p.lab,labHref+'/'+p.id)
     assert.equal(p.art,galleryHref+'/'+p.id)

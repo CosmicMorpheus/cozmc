@@ -35,12 +35,11 @@ type Details = {
   task: string
   /** One line under the task in the application form's path list. */
   about: string
-  activity: string
   perk: string
   cosmetic: string
   phrase: string
-  /** The owner's full write-up for the Guardian's panel. Guardians without one show the short version. */
-  brief?: Brief
+  /** The owner's full write-up for the Guardian's panel. */
+  brief: Brief
 }
 type Brief = {
   intro: string
@@ -79,7 +78,6 @@ export const paths: readonly Guardian[] = [
     color: '#ffd478', task: 'Play games before they officially launch',
     about: 'Discover upcoming games and provide feedback on gameplay, enjoyment, difficulty, and replayability.',
     alt: 'A hooded Guardian follows a gold star above a winding mountain trail.',
-    activity: 'Jump into a new game with no hints. Tell the dev when it clicked, or where you got lost.',
     perk: 'An early draw for two spots in a ten-player test. The other eight stay open to everyone.',
     cosmetic: 'A gold Guiding Star on your COZMC player card, representing your role in helping creators find their direction.',
     phrase: 'trying new games',
@@ -110,7 +108,6 @@ export const paths: readonly Guardian[] = [
     color: '#75e6ff', task: 'Evaluate gameplay and player experience',
     about: 'Help developers understand first impressions, tutorials, controls, accessibility, and overall player experience.',
     alt: 'A silver-armored Guardian watches a drop fall toward ripples on a blue lake.',
-    activity: 'Watch someone play (ask first). Spot where they get stuck, then ask what they expected.',
     perk: 'Pick a question for players at the end of a test, and see a short summary of the answers.',
     cosmetic: 'Cyan ripples surrounding your COZMC profile portrait, symbolizing the lasting impact of awareness and understanding.',
     phrase: 'watching people play',
@@ -142,7 +139,6 @@ export const paths: readonly Guardian[] = [
     color: '#ffa376', task: 'Get your game playtested',
     about: 'Connect with a community of gamers to uncover bugs, gather constructive feedback, and improve your game before launch.',
     alt: 'A Guardian lays a glowing fireclay brick beneath a half-built arch.',
-    activity: 'Making a game? Tell us what you want to find out, and we’ll set up a test. Don’t post game files in chat.',
     perk: 'A 15-minute chat with the host to plan your test.',
     cosmetic: 'An ember brick border surrounding your COZMC profile portrait, representing the discipline, patience, and dedication required to build something meaningful.',
     phrase: 'getting feedback on my own game',
@@ -182,7 +178,6 @@ export const paths: readonly Guardian[] = [
     color: '#acf78b', task: 'Support and mentor fellow playtesters',
     about: 'Help new testers develop their skills, provide meaningful feedback, and participate in testing events.',
     alt: 'A leafy Guardian turns a small seedling on one shoulder toward the forest light.',
-    activity: 'Help a new tester get set up, then let them play. Ask what would have made it easier.',
     perk: 'A short practice run with a newcomer before a real test.',
     cosmetic: 'A green seedling surrounding your COZMC profile portrait, representing growth, mentorship, and the potential we nurture in others.',
     phrase: 'helping new testers',
@@ -217,7 +212,6 @@ export const paths: readonly Guardian[] = [
     color: '#fff2ed', task: 'Discover and connect with indie developers',
     about: 'Build relationships with game developers and introduce new games to the COZMC community.',
     alt: 'A white-cloaked Guardian holds a glowing lotus above an open palm.',
-    activity: 'Know an indie dev? Ask if they’d like testers, then introduce them to us.',
     perk: 'Put forward a dev for a spotlight post in our Discord.',
     cosmetic: 'A luminous white lotus on your COZMC nameplate, representing kindness, opportunity, and the light we share with others.',
     phrase: 'bringing in indie devs',
@@ -252,10 +246,34 @@ export const paths: readonly Guardian[] = [
     color: '#d6a6ff', task: 'Find bugs and technical issues',
     about: 'Identify glitches, performance issues, exploits, and unexpected behavior through structured game testing.',
     alt: 'A violet-armored Guardian stands among floating peaks under an eclipsed moon.',
-    activity: 'Find the steps that make a bug happen. Once it’s fixed, try the same steps again.',
     perk: 'Pick a fix and watch the host show it before and after.',
-    cosmetic: 'A violet eclipse behind your player name.',
+    cosmetic: 'A violet eclipse behind your COZMC player name, representing perseverance, self-mastery, and the pursuit of continuous improvement.',
     phrase: 'hunting bugs',
+    brief: {
+      intro: 'Every challenge presents an opportunity to improve. The Glitchbreaker approaches the unknown with patience, persistence, and curiosity, understanding that mastery is achieved through continuous learning.',
+      mission: 'Help game developers identify technical issues, uncover unexpected behavior, and improve the quality, stability, and reliability of their games.',
+      contribute: [
+        'Discover and document bugs, glitches, and crashes.',
+        'Identify performance and stability issues.',
+        'Test game mechanics and unexpected player interactions.',
+        'Evaluate compatibility across supported devices and hardware.',
+        'Provide detailed bug reports, screenshots, and recordings.',
+        'Reproduce reported issues to help developers identify their causes.',
+        'Retest updates and verify whether reported issues have been resolved.',
+      ],
+      benefits: [
+        'Opportunities to participate in technical game testing.',
+        'Collaboration with independent game developers.',
+        'Develop professional quality assurance and bug-reporting skills.',
+        'Gain practical experience in the game development process.',
+        'Recognition for verified discoveries and meaningful contributions.',
+        'Potential rewards for completing eligible testing assignments.',
+      ],
+      noExperienceTitle: 'Turn Your Curiosity Into a Skill',
+      noExperience: 'No programming or professional testing experience is required to get started. Attention to detail, patience, and a willingness to learn are your greatest tools.',
+      closing: 'Challenge the expected. Discover the unexpected. Master your craft.',
+      disclaimer: 'Testing opportunities, member benefits, rewards, and cosmetics are subject to development, availability, and eligibility.',
+    },
   }),
 ]
 

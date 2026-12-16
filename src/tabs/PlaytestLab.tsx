@@ -107,7 +107,6 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
         <h2 id="sp-guardian" tabIndex={-1}>{guardian.name}</h2>
         <p className="sp-live">Free to join</p>
         <GuardianInfo guardian={guardian} />
-          {!guardian.brief && <p className="sp-small">{notice}</p>}
           <div className="sp-actions">
             <button type="button" className="sp-primary" aria-pressed={form.ids.includes(guardian.id)}
               onClick={() => form.toggle(guardian.id)}>{form.ids.includes(guardian.id) ? '✓ Picked' : '+ Pick this path'}</button>

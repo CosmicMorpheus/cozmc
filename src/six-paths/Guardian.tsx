@@ -14,15 +14,6 @@ export function LabInvitation() {
 
 export function GuardianInfo({ guardian: p }: { guardian: Guardian }) {
   const b = p.brief
-  if (!b) return <div className="sp-info" style={theme(p)}>
-    <div className="sp-label">{p.number} / {p.principle} · {p.motif}</div>
-    <p className="sp-story">{p.story}</p>
-    <dl>
-      <dt>What you’d do</dt><dd>{p.activity}</dd>
-      <dt>Member perk (planned)</dt><dd>{p.perk}</dd>
-      <dt>Future cosmetic</dt><dd>{p.cosmetic}</dd>
-    </dl>
-  </div>
   return <div className="sp-info sp-brief" style={theme(p)}>
     <div className="sp-label">{p.number} / {p.principle} — {p.motif}</div>
     <p className="sp-story">{b.intro}</p>
