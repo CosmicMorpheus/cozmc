@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Modal } from '../components/ui'
 import { Icon } from '../components/Pixel'
+import { findPath, labHref } from '../six-paths/paths'
 import { Enlarged, Picture } from '../gallery/parts'
 import { artworkIdFromHash, galleryHref, galleryView, isHttpsUrl } from '../gallery/model'
 import { approvedOnly, GALLERY_DEMO, useGalleryContent } from '../gallery/source'
@@ -26,7 +27,7 @@ export function Gallery({ collection: collectionId }: { collection: string | nul
   if (!view) return <p className="state state--load" role="status"><span className="blink">▮</span> Loading the gallery…</p>
 
   return (
-    <article className="gal">
+    <article className={collection?.id === 'six-paths' ? 'gal gal--six' : 'gal'}>
       {/* GALLERY_DEMO is false in production, so these notices aren't even in that build */}
       {GALLERY_DEMO && (demo ? <DemoNotice /> : approvedOnly() && <ApprovedOnlyNotice />)}
       {!collectionId ? <Overview collections={view.collections} count={id => view.artworkOf(id).length} />
@@ -173,6 +174,7 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
       <CollectionNav collections={collections} current={collection.id} />
       <Head title={collection.name}>
         <p>{collection.description}</p>
+        {collection.id === 'six-paths' && <a className="link" href={labHref}>Join the Playtest Lab →</a>}
         {link && <p className="gal__link"><a className="link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || 'Visit the collection'} ↗<span className="sr-only"> (opens in a new tab)</span></a></p>}
       </Head>
 
@@ -186,14 +188,19 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
         </div>
       ) : (
         <ul className="gal-grid" aria-label={`Artwork in ${collection.name}`}>
-          {artwork.map(a => (
+          {artwork.map(a => {
+            const path = collection.id === 'six-paths' ? findPath(a.id) : undefined
+            return (
             <li key={a.id}>
               <button type="button" className="gal-tile" data-artwork={a.id} onClick={() => open(a.id)} aria-haspopup="dialog" aria-label={`${a.title}: open larger view`}>
-                <Picture image={a.image} className="gal-tile__img" />
+                <Picture image={path ? { ...a.image, src: path.thumb } : a.image} className="gal-tile__img" />
                 <span className="gal-tile__title" aria-hidden="true">{a.title}</span>
+                {path && <span className="sp-tile-link" aria-hidden="true" style={{ color: path.color }}>
+                  <strong>{path.number} / {path.principle}</strong>
+                </span>}
               </button>
             </li>
-          ))}
+          )})}
         </ul>
       )}
 

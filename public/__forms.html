@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>COZMC forms</title>
+</head>
+<body>
+  <!-- Netlify Forms reads this at deploy time. The Lab page sends the same fields: keep the names in step with src/six-paths/Apply.tsx. -->
+  <form name="lab-application" data-netlify="true" netlify-honeypot="bot-field" hidden>
+    <input type="hidden" name="form-name" value="lab-application">
+    <input type="hidden" name="subject" value="New Playtest Lab application">
+    <input name="bot-field">
+    <input name="name" type="text">
+    <input name="discord" type="text">
+    <input name="email" type="email">
+    <input name="interest" type="text">
+    <input name="devices" type="text">
+    <input name="game" type="text">
+    <input name="platforms" type="text">
+    <input name="stage" type="text">
+    <input name="link" type="url">
+    <input name="goal" type="text">
+    <input name="roles" type="text">
+    <textarea name="note"></textarea>
+    <input name="adult" type="checkbox" value="Yes">
+  </form>
+</body>
+</html>

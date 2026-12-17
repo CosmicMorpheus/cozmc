@@ -141,7 +141,7 @@ export function HowToPlay() {
         <ol className="htp__steps">
           <li><b>Join the Discord.</b> Say hi; no wallet needed.</li>
           <li><b>Tell us what’s fun and what feels off.</b> A game that’s too hard, a button you couldn’t find, an idea for the next cabinet: all of it helps.</li>
-          <li><b>Raise your hand for the Playtest Lab.</b> <span className="htp__pill htp__pill--soon">Upcoming</span> Players try indie games that are still in development and give the developers useful feedback. Tell us in the Discord you’re interested.</li>
+          <li><b><a className="link" href="#/arcade/playtest-lab">Explore the Playtest Lab.</a></b> Help test indie games for free. Apply on the site or say hi in Discord. No wallet needed.</li>
         </ol>
       </section>
 

@@ -1,0 +1,14 @@
+{
+  "name": "COZMC 001 - The Wanderer",
+  "description": "The Wanderer can see only a few turns of the trail. The star gives him enough light to take the next step.",
+  "image": "COZMC-001-The-Wanderer.png",
+  "image_integrity": "sha256-qS/F/333taRJwF8dNNU9QsI53NKiSWQ34Wf/AoHQ/I0=",
+  "image_mimetype": "image/png",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "The Wanderer",
+    "Path": "Purpose",
+    "Accent": "Gold",
+    "Motif": "Guiding star"
+  }
+}

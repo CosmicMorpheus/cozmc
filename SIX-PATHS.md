@@ -1,0 +1,73 @@
+# COZMC Playtest Lab and The Six Paths
+
+The Lab is recruiting its founding members. Everything public on the site is copy and a form: no account connection, bot, booking, vote, mint, wallet prompt or reward exists. Bex review is pending. North Star's review (16 Dec 2026) shaped the opening, the form and the wording of planned features.
+
+| Real now (once released) | Planned, not live | Blocked on the owner |
+|---|---|---|
+| Guardian pages and Gallery art | Free Guardian NFTs for accepted members | The email address for deletion requests |
+| Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Creating the Lab's private channels and the role that opens them |
+| Manual review of applications, and Discord roles given by hand to accepted members | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests, gives and removes roles, and handles deletion |
+
+Owner decisions, 16 Dec 2026:
+
+- **Access:** the team gives accepted members a Discord role by hand, so playtests can start before any NFT exists. Guardian NFTs come later. Whether an NFT ever replaces the hand-given role is not decided.
+- **After a sale or transfer:** Lab membership stays with the person who earned it. A buyer gets the art, not a place in the Lab.
+- **First developer:** a free, limited pilot. Any paid service is decided later, with its own terms.
+- **Rewards:** recognition only during the pilot. No tokens, payments or COZMC rewards; any such idea needs separate owner and legal review.
+- **Age:** 18 and over. The form has a required "I’m 18 or older" box.
+- **Keeping applications:** until the person asks for deletion, by Discord ticket or email (the email address is still to be chosen).
+- **Recording:** a session is recorded only if the tester agrees that time, and they can say no.
+- **NFT Pal:** the owner is setting it up for holder roles only: a COZMC holder role (ASA 3739851986) now, and Guardian holder roles once Guardians are minted. These are badges. They never open the Lab's private channels, which only the hand-given Lab Member role opens.
+
+The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
+
+## Applications (Netlify Forms)
+
+The "Apply to the Lab" form (src/six-paths/Apply.tsx) posts to Netlify Forms. It asks for a name, a Discord username or an email (one is required; both are trimmed), what brings them here (test games, get my game tested, support the community, not sure yet), optionally their Guardian paths and a note, and a required "I’m 18 or older" box. Testers are asked what they play on; developers are asked for the game's name, platforms, stage, a public page and one testing goal, and told not to send files, private links or passwords. The Lab's two buttons and each Guardian's Apply button tick the matching interest (and path). The submit button reads "Request a playtest", "Apply to join the Lab" or "Send application". A failed send keeps every answer and links to Discord.
+
+Netlify finds the form in public/__forms.html at deploy time, so keep that file's field names the same as the component's. Before it works on a site, switch on form detection in that Netlify project (Forms > Enable form detection) and redeploy, then send one authorized test application, check it arrived in the Forms dashboard and delete it. Anywhere but cozmc.live and cozmc.us, the Lab shows "Test environment — submissions are for testing only."
+
+## Local review
+
+Use the Vite dev server on loopback. Open /?gallery=approved#/community/gallery/six-paths or /?gallery=approved#/arcade/playtest-lab. Add /skywatcher to either hash to review a direct link. Use /?gallery=approved&lounge=preview#/arcade/playtest-lab and the simulation button at the end of the Lab for the fictional member examples. No private controls run in a normal build.
+
+## Maintenance
+
+The main app uses its existing Gallery view, hash router, Arcade menu, footer, search and Discord invite. src/gallery/content.ts maps the shared Guardian data into the approved-content lists. Preserve COZMC Originals and the other collections. The Lab's public page lives in src/tabs/PlaytestLab.tsx. The editable message and simulated Lounge live in src/six-paths/.
+
+Change the phase, copy, mappings and perks in src/six-paths/paths.ts.
+
+### How the Lab and the Gallery link
+
+- The Gallery is for the art. Each tile opens its picture. The enlarged view shows the Guardian’s opening line and one button, "Join as a …", to that Guardian’s page in the Lab. The collection’s header links to the Lab once.
+- The Lab is for reading and applying. A Guardian’s page has a one-line summary and "Apply as a …" near the top, the full write-up, and Apply again at the end (it ticks that path and interest in the form and goes to it) and "← All six Guardians", which returns to the six cards rather than the top of the page. The portrait enlarges in place, so the Guardian's page doesn't send people back to the Gallery. One link under the cards leads to the Gallery.
+- Back in the browser returns to where you came from: Lab to Gallery picture, Guardian's page to the six.
+
+### Guardian names
+
+The site calls the Guardians Starrunner (001), Skywatcher (002), Starsmith (003), Nebula Warden (004), Beaconcaller (005) and Glitchbreaker (006), chosen by the owner on 16 Dec 2026. Their slugs in links are the same names (`nebula-warden`). The artworks' metadata keeps their original names (The Wanderer, The Observer, The Builder, The Keeper, The Lightbearer, The Ascendant): the site shows each story with the new name in place of the old one. Each Guardian's path word stays as in its metadata: Purpose, Presence, Discipline, Nature, Goodness and Self-Mastery (owner's decision, 16 Dec 2026). Before minting, issue metadata with the new names; the image integrity values describe the pictures, not the names, so they stay valid. To rename again, change `slugs` and each path's `id` and `title` in paths.ts, then the tests in tests/six-paths*. Replace art only from approved originals. Copy complete metadata unchanged, verify the original PNG against image_integrity, then regenerate the WebPs. The integrity value describes the original PNG. Do not change it to match a web copy. Never publish planning files or source archives from public/.
+
+## Before activating the Guardian Lounge
+
+- Confirm with NFT Pal that individual approved Algorand assets can map to distinct roles, multiple paths can coexist and transfer or unlinking removes obsolete roles. Ask about duplicate Discord accounts, timing, outage behavior and a supported fresh ownership check. No bot endpoint or API is assumed.
+- Record the official COZMC server ID and an approved asset ID list and dedicated Discord role ID for each of Starrunner, Skywatcher, Starsmith, Nebula Warden, Beaconcaller and Glitchbreaker. All IDs remain unconfirmed. Keep public interest reactions, staff roles and token balances separate. Any current path role could open the shared notice and only its own perks. A collection role alone could show the shared notice only.
+- Plan server-side Discord OAuth2 authorization code sign-in with validated state and minimum scopes including guilds.members.read. Keep tokens and credentials on the server. Use secure session cookies, logout and current membership checks in the configured server on every protected request. Exclude private content and files from public pages, scripts and offline caches.
+- Set a freshness limit and test revocation. Close private access with helpful retry text when checks expire or fail, keeping the public Lab available. Require fresh supported wallet-bound proof for limited requests. Do not enable claims until person, wallet and asset deduplication work. Roles alone cannot enforce those limits. Transfers must not recycle a used claim within a pilot. Credit stays with the original contributor.
+- Get owner decisions on editions, capacity, hosts and backup, consent, transfer timing, fallback when unverified, and whether each proposed perk is deliverable. In the first rehearsal, offer all places publicly. In later verified pilots cap early places at two of ten and return unused places. One title, request and seat per eligible person and wallet per pilot. At most one advisory vote per person and wallet per applicable round. A full set adds a cosmetic only.
+
+## Ideas for later (owner decision)
+
+- **Owner's long-term goal (16 Dec 2026): Lab membership requires holding at least 1,000,000 COZMC and a Guardian NFT from one of the six paths.** Not built, not on the site, no date. NFT Pal could check both once Guardians are minted. Before switching it on:
+  - Change the site, the README and Notion, which say joining is free and needs no wallet or crypto.
+  - Decide what happens to existing members who don't hold both: keep them (grandfathered) or remove them.
+  - Reconcile it with "membership stays with the person after a sale": with an NFT requirement, selling the Guardian would mean losing access.
+  - Get legal advice on requiring a token purchase for access, and keep any wording about COZMC free of price or return claims.
+  - Check enough testers hold 1M COZMC, or the Lab may have no one to test games.
+
+## Checks before review
+
+Run npm test and npm run build. Then, from the repository root with Playwright available: `node tests/six-paths.browser.mjs` (reads `dist/`, no server; `SHOTS=<folder outside public/>` saves screenshots), and with `npx vite --host 127.0.0.1 --port 5288` running, `node tests/six-paths-lounge.browser.mjs` for the fictional Lounge states. Check existing Gallery tests, approved and demo content, production asset exclusions, Arcade games, Cozmling and the disconnected wallet flow without signing anything. Test desktop, 390px and 320px. Test keyboard focus on direct and return links, Back, refresh, alt text, reduced motion, sticky music controls, two paths and device, edited text, copy success and denial, manual copy, reset, and no posting. Test the application form with a faked submission only: the contact check, success, failure and the honeypot. Rehearse signed out, nonmember, wrong server, interest-only, balance-only, single path, multiple paths, collection-only, expired, revoked, transferred, stale and unavailable states. A mock cannot establish live authorization.
+
+## Request for Bex
+
+Before reading this walkthrough, open a portrait. What can you do today? What do you expect as a collector? Which benefit is weakest, which feels useful, and what would a developer get back? Please record public-page feedback separately from Lounge feedback in the supplied review worksheet. Include the route, device, impact, suggested change and priority. No wallet connection or Discord post is needed.

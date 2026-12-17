@@ -5,6 +5,7 @@ import type { ArcadeGame, GameHandle, GameHud, TouchButton } from '../arcade/typ
 import { plausible } from '../arcade/types'
 import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
+import { LabInvitation } from '../six-paths/Guardian'
 import { gameBoard } from '../lib/boards'
 import { buildScoreGroup, signAndSend } from '../lib/chain'
 import { friendlyError } from '../lib/errors'
@@ -90,6 +91,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
         {streak > 0 && <p className="daily-strip__streak"><b>{streak}</b> day streak</p>}
       </section>
       {dailyLive() ? <DailyStrip /> : <><DailyStrip /><GiveawayStrip /></>}
+      <LabInvitation />
       <div className="cabinets">
         {GAMES.map(g => {
           const top = gameBoard(g, scores.data ?? [])[0]

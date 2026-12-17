@@ -45,9 +45,16 @@
        order: 1,
      },
 */
+import { paths, stage, status } from '../six-paths/paths'
 import type { GalleryArtwork, GalleryCollection, GalleryContent } from './types'
 
 export const COLLECTIONS: GalleryCollection[] = [
+  {
+    id: 'six-paths', name: 'The Six Paths',
+    description: 'Six Guardians, a planned collection on Algorand. Each one is a way to help an indie game grow. Guardian NFTs are planned as a free way to recognize accepted Playtest Lab members; they aren’t live yet. Playtest Lab · ' + status + '. ' + stage,
+    cover: { src: paths[0].thumb, alt: paths[0].alt },
+    visible: true, order: 2,
+  },
   {
     id: 'cozmc-originals',
     name: 'COZMC Originals',
@@ -59,6 +66,10 @@ export const COLLECTIONS: GalleryCollection[] = [
 ]
 
 export const ARTWORK: GalleryArtwork[] = [
+  ...paths.map(p => ({
+    id: p.id, collection: 'six-paths', title: p.name, description: p.story,
+    image: { src: p.src, alt: p.alt }, visible: true, order: Number(p.number),
+  })),
   {
     id: 'cozmc-og',
     collection: 'cozmc-originals',
