@@ -154,7 +154,7 @@
   .sl-account > .panel > p { align-items: flex-start }
   .sl-account > .panel > p > .btn { width: 100% }
   .sl-arcadebar .sl-games { gap: 6px }
-  .sl-arcadebar .sl-game { padding-inline: 4px; font-size: 10px; letter-spacing: 0 }
+  .sl-arcadebar .sl-game { padding-inline: 4px; font-size: 12px; letter-spacing: 0 }
 }
 
 @media (prefers-reduced-motion: reduce) {

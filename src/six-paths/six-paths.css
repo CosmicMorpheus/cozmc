@@ -23,7 +23,7 @@
 .sp-top, .sp-row { justify-content: space-between; width: 100%; gap: 8px }
 .sp-row { margin-bottom: 20px; color: var(--sp-muted); font-size: .94rem }
 .sp-row h2 { color: #f5f5ef }
-.sp-label, .sp-live, .sp-root .sp-live { color: var(--sp-accent); font: 700 .82rem/1.4 var(--pixel); letter-spacing: .09em; text-transform: uppercase }
+.sp-label, .sp-live, .sp-root .sp-live { color: var(--sp-accent); font: 700 14px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase }
 .sp-root .sp-live { color: var(--sp-mint); letter-spacing: .05em }
 .sp-live::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: .6em; background: currentColor; transform: rotate(45deg) }
 .sp-root button, .sp-root .sp-button, .sp-root .sp-primary, .sp-bridge .sp-primary {
@@ -101,7 +101,7 @@
 }
 
 .sp-tile-link { display: grid; gap: 4px; padding: 12px 2px; text-decoration: none; min-height: 44px }
-.sp-tile-link strong { font: 700 12px var(--pixel); letter-spacing: .05em }
+.sp-tile-link strong { font: 700 13px var(--label); letter-spacing: .06em }
 .sp-tile-link span { color: var(--text) }
 .sp-tile-link:hover span { text-decoration: underline }
 .sp-bridge { margin: 0; gap: 6px; font-size: 14px; color: var(--sp-muted) }
@@ -119,7 +119,7 @@
 .sp-root .sp-detail .sp-live { display: inline-block }
 @media (max-width:640px) {
   .subnav[aria-label="Arcade pages"] .subnav__links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:calc(100% + 8px); padding:4px; mask-image:none; -webkit-mask-image:none }
-  .subnav[aria-label="Arcade pages"] .subnav__links a { justify-content:center; gap:5px; font-size:10px; padding:0 4px; height:44px }
+  .subnav[aria-label="Arcade pages"] .subnav__links a { justify-content:center; gap:5px; font-size: 12px; padding:0 4px; height:44px }
   .sp-root .sp-row { align-items:flex-start }
 }
 
@@ -150,7 +150,7 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
   .gal--six .gal-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 10px }
   .gal--six .gal-tile__title { font-size: 1rem; padding: 10px 7px 4px }
   .gal--six .sp-tile-link { padding: 2px 7px 12px }
-  .gal--six .sp-tile-link strong { font-size: 10px }
+  .gal--six .sp-tile-link strong { font-size: 12px }
   .gal--six .sp-tile-link span { font-size: .9rem }
 }
 
@@ -195,7 +195,7 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-brief li, .sp-root .sp-brief li { font-size: .97rem; color: var(--sp-muted) }
 .sp-brief li::marker { color: var(--sp-accent) }
 .sp-brief .sp-closing, .sp-root .sp-brief .sp-closing { margin-top: 18px; color: #fff; font-weight: 600 }
-.sp-brief .sp-motto, .sp-root .sp-brief .sp-motto { margin: 6px 0 12px; color: var(--sp-accent); font: 700 .85rem/1.4 var(--pixel); letter-spacing: .09em; text-transform: uppercase }
+.sp-brief .sp-motto, .sp-root .sp-brief .sp-motto { margin: 6px 0 12px; color: var(--sp-accent); font: 700 14px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase }
 .sp-brief h3 ~ p + p:not(.sp-closing,.sp-motto,.sp-small), .sp-root .sp-brief h3 ~ p + p:not(.sp-closing,.sp-motto,.sp-small) { margin-top: 10px }
 
 /* The Lab's opening: For Gamers / For Game Developers, two buttons, the motto */
@@ -203,9 +203,9 @@ body:has(.sp-root, .gal--six) .mp.is-open { position: static; width: fit-content
 .sp-for > div { padding: 12px 14px; border-left: 3px solid var(--sp-mint); background: #070b10b8 }
 .sp-root .sp-for h2 { font-size: 1.1rem; letter-spacing: normal; margin-bottom: 4px; color: #fff }
 .sp-root .sp-for p { font-size: .97rem }
-.sp-intro .sp-motto, .sp-root .sp-intro .sp-motto { color: var(--sp-mint); font: 700 .85rem/1.4 var(--pixel); letter-spacing: .09em; text-transform: uppercase }
+.sp-intro .sp-motto, .sp-root .sp-intro .sp-motto { color: var(--sp-mint); font: 700 14px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase }
 @media (max-width: 1100px) { .sp-for { grid-template-columns: minmax(0,1fr) } }
-.sp-root .sp-test-banner { margin: 0 0 18px; padding: 8px 12px; border: 1px dashed #ffd478; color: #ffd478; font: 700 .8rem/1.4 var(--pixel); letter-spacing: .06em; text-transform: uppercase }
+.sp-root .sp-test-banner { margin: 0 0 18px; padding: 8px 12px; border: 1px dashed #ffd478; color: #ffd478; font: 700 14px/1.4 var(--label); letter-spacing: .06em; text-transform: uppercase }
 .sp-root .sp-summary { color: #fff; font-size: 1.1rem; margin: 6px 0 10px }
 .sp-dev { display: grid; gap: 6px }
 .sp-notes ul { padding-left: 1.2em; display: grid; gap: 6px }

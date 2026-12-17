@@ -223,14 +223,14 @@
   text-align: center;
 }
 
-.sl__side .sl-stats dt { font-size: 9px }
+.sl__side .sl-stats dt { font-size: 12px }
 .sl__side .sl-stats dd { color: #fff3e1; font: 500 18px/1.25 var(--mono) }
 
 .sl__side .sl-save__line { color: #c1e8aa }
 .sl__side .sl-save--problem .sl-save__line,
 .sl__side .sl-save--visit .sl-save__line { color: var(--sl-detail-gold) }
 .sl__side .sl-save__actions { gap: 8px }
-.sl__side .sl-save__actions .btn--sm { font-size: 10px }
+.sl__side .sl-save__actions .btn--sm { font-size: 12px }
 .sl__side .sl-save__plan { border-color: var(--sl-detail-line); border-radius: 10px; color: var(--sl-detail-copy) }
 
 /* Four stats in a row while their labels fit ("Playtime" is the longest); two by two on the narrowest phones. */
