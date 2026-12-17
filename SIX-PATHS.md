@@ -19,6 +19,11 @@ Owner decisions, 16 Dec 2026:
 - **Recording:** a session is recorded only if the tester agrees that time, and they can say no.
 - **NFT Pal:** the owner is setting it up for holder roles only: a COZMC holder role (ASA 3739851986) now, and Guardian holder roles once Guardians are minted. These are badges. They never open the Lab's private channels, which only the hand-given Lab Member role opens.
 
+Owner decisions, 17 Dec 2026:
+
+- **Guardian Lounge:** a separate, holder-only space. Any one of the six verified Guardian roles opens it. The Lab Member role, the COZMC holder role, interest reactions and staff titles never open it, and a Guardian role never opens the Lab's private channels. After a sale, Lounge access and holder perks follow the NFT; Lab membership stays with the person.
+- **Test seats:** every seat in a test needs the Lab Member role, including the Starrunner early draw, which is open only to verified Starrunners who are also Lab Members. Holding a Guardian never gets someone a seat on its own. Holders who aren't Lab Members can still use the perks that need no seat (Skywatcher, Starsmith, Beaconcaller, Glitchbreaker).
+
 The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
 
 ## Applications (Netlify Forms)
@@ -53,7 +58,7 @@ The site calls the Guardians Starrunner (001), Skywatcher (002), Starsmith (003)
 - Record the official COZMC server ID and an approved asset ID list and dedicated Discord role ID for each of Starrunner, Skywatcher, Starsmith, Nebula Warden, Beaconcaller and Glitchbreaker. All IDs remain unconfirmed. Keep public interest reactions, staff roles and token balances separate. Any current path role could open the shared notice and only its own perks. A collection role alone could show the shared notice only.
 - Plan server-side Discord OAuth2 authorization code sign-in with validated state and minimum scopes including guilds.members.read. Keep tokens and credentials on the server. Use secure session cookies, logout and current membership checks in the configured server on every protected request. Exclude private content and files from public pages, scripts and offline caches.
 - Set a freshness limit and test revocation. Close private access with helpful retry text when checks expire or fail, keeping the public Lab available. Require fresh supported wallet-bound proof for limited requests. Do not enable claims until person, wallet and asset deduplication work. Roles alone cannot enforce those limits. Transfers must not recycle a used claim within a pilot. Credit stays with the original contributor.
-- Get owner decisions on editions, capacity, hosts and backup, consent, transfer timing, fallback when unverified, and whether each proposed perk is deliverable. In the first rehearsal, offer all places publicly. In later verified pilots cap early places at two of ten and return unused places. One title, request and seat per eligible person and wallet per pilot. At most one advisory vote per person and wallet per applicable round. A full set adds a cosmetic only.
+- Get owner decisions on editions, capacity, hosts and backup, consent, transfer timing, fallback when unverified, and whether each proposed perk is deliverable. In the first rehearsal, offer all places publicly. In later verified pilots cap early places at two of ten, for verified Starrunners who are also Lab Members, and return unused places to the round open to all Lab Members. One title, request and seat per eligible person and wallet per pilot. At most one advisory vote per person and wallet per applicable round. A full set adds a cosmetic only.
 
 ## Ideas for later (owner decision)
 
