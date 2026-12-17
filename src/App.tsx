@@ -176,6 +176,7 @@ export function App() {
   const go = useCallback((t: TabId, sub?: string) => { location.hash = `#/${t}${sub ? `/${sub}` : ''}` }, [])
   const openBurn = useCallback(() => setBurnOpen(true), [])
   const shortcut = SHORTCUTS.find(x => x.tab === route.tab && x.sub === route.sub)
+  const onBonfire = shortcut?.sub === 'bonfire'
   useEffect(() => { if (import.meta.env.DEV && location.search.includes('legend')) setBurnOpen(true) }, [])
 
   // the browser tab says where you are
