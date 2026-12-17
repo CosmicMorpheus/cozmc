@@ -24,7 +24,7 @@
 .sl-fine { color: var(--dim); font-size: 13px; line-height: 1.5; margin-top: 12px; text-wrap: pretty }
 .sl-fine--flush { margin-top: 0 }
 .sl-devnote { padding: 10px 12px; border: 1px dashed #5a4410; background: #120d03; color: var(--mist); font-size: 13px; line-height: 1.6; text-wrap: pretty }
-.sl-devnote .link { font-size: 11px; text-decoration: underline; text-underline-offset: 3px }
+.sl-devnote .link { font-size: 13px; text-decoration: underline; text-underline-offset: 3px }
 .sl-quarantine { max-width: 720px }
 
 /* ---------- who it is, under its own sky ---------- */
@@ -39,11 +39,11 @@
 .sl-hero h1:focus-visible { outline: 2px solid var(--phos); outline-offset: 4px }
 .sl-adopt section > h2:focus { outline: none }
 .sl-hero__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px }
-.sl-id { display: contents; font: 700 11px/1 var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--nebula) }
+.sl-id { display: contents; font: 700 13px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula) }
 .sl-id > span { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 1px solid var(--sl-id-line); background: rgba(3, 14, 18, .9) }
 .sl-id > .sl-id__sign { color: var(--nebula-ink); border-color: var(--nebula) }
 .sl-id > .sl-id__born { color: var(--mist); border-color: var(--line-3); background: rgba(0, 0, 0, .78) }
-.sl-chip { position: absolute; right: clamp(12px, 2vw, 20px); top: clamp(12px, 2vw, 20px); display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 1px solid var(--phos-deep); background: rgba(0, 0, 0, .8); color: var(--phos); font: 700 10px/1 var(--pixel); text-transform: uppercase; letter-spacing: .05em }
+.sl-chip { position: absolute; right: clamp(12px, 2vw, 20px); top: clamp(12px, 2vw, 20px); display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 1px solid var(--phos-deep); background: rgba(0, 0, 0, .8); color: var(--phos); font: 700 12px/1 var(--label); text-transform: uppercase; letter-spacing: .06em }
 .sl-chip--visit, .sl-chip--problem { border-color: #6b4f12; color: var(--ember) }
 
 /* ---------- the page: the scene and its controls on the left, panels on the right; one column on a phone ---------- */
@@ -62,13 +62,13 @@
 .sl__screen { position: relative; border: 2px solid var(--line-3); background: #000; box-shadow: 8px 8px 0 #101010, 0 0 54px -18px var(--o1); transition: border-color .4s }
 .sl__screen.is-night { border-color: #232a42 }
 .sl__screen canvas { width: 100%; height: auto; aspect-ratio: 3 / 2; cursor: pointer; touch-action: manipulation }
-.sl__say { position: absolute; z-index: 4; left: 10px; top: 10px; max-width: calc(100% - 20px); padding: 7px 11px; background: rgba(0,0,0,.84); border: 1px solid var(--line-3); font: 700 11px/1.4 var(--pixel); color: var(--text); pointer-events: none }
+.sl__say { position: absolute; z-index: 4; left: 10px; top: 10px; max-width: calc(100% - 20px); padding: 7px 11px; background: rgba(0,0,0,.84); border: 1px solid var(--line-3); font: 700 13px/1.4 var(--label); color: var(--text); pointer-events: none; letter-spacing: .06em }
 .sl__say:empty { display: none }
 
 .sl-scene { position: relative; aspect-ratio: 3 / 2; overflow: hidden; isolation: isolate; background: #070a14; --floor: 11%; --at: 46% }
 .sl-scene__room { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .8s }
 .sl-scene.is-night .sl-scene__room { filter: brightness(.4) saturate(.7) }
-.sl-scene__note { position: absolute; z-index: 3; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 7px; background: rgba(0,0,0,.72); border: 1px dashed var(--line-3); font: 700 9px/1.3 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--mist) }
+.sl-scene__note { position: absolute; z-index: 3; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 7px; background: rgba(0,0,0,.72); border: 1px dashed var(--line-3); font: 700 12px/1.3 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
 
 .sl-who { position: absolute; z-index: 1; left: var(--at); bottom: var(--floor); translate: -50% 0; display: block; transform-origin: 50% 100%; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: sl-breathe 4.6s ease-in-out infinite; transition: filter .8s }
 .sl-who::before { content: ""; position: absolute; z-index: -1; left: 8%; right: 8%; bottom: -3.5%; height: 9%; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent) }
@@ -94,7 +94,7 @@
 .sl-egg[data-crack="1"] i:nth-child(1), .sl-egg[data-crack="2"] i:nth-child(-n+2), .sl-egg[data-crack="3"] i { height: 36% }
 .sl-egg--sm { left: 50%; bottom: 9%; width: 40%; box-shadow: 0 0 0 2px #0b0b12, 0 0 12px 1px var(--o1), inset -4px -5px 0 rgba(0,0,0,.2) }
 
-.sl-zzz { position: absolute; z-index: 2; left: calc(var(--at) + 9%); bottom: calc(var(--floor) + var(--tall, 50%) - 6%); font: 700 clamp(12px, 2.2vw, 18px) var(--pixel); color: #cfe3ff; pointer-events: none }
+.sl-zzz { position: absolute; z-index: 2; left: calc(var(--at) + 9%); bottom: calc(var(--floor) + var(--tall, 50%) - 6%); font: 700 16px var(--pixel); color: #cfe3ff; pointer-events: none }
 .sl-zzz b { position: absolute; left: 0; bottom: 0; opacity: 0; animation: sl-z 3s linear infinite }
 .sl-zzz b:nth-child(2) { animation-delay: 1s }
 .sl-zzz b:nth-child(3) { animation-delay: 2s }
@@ -125,7 +125,7 @@
 .sl-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px }
 .sl-meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon label value" "bar bar bar"; align-items: center; gap: 8px; padding: 9px 10px 10px; border: 1px solid var(--line-2); background: rgba(0, 0, 0, .55) }
 .sl-meter__icon { grid-area: icon; display: grid; place-items: center; width: 18px }
-.sl-meter__label { grid-area: label; font: 700 11px var(--pixel); text-transform: uppercase; color: var(--text) }
+.sl-meter__label { grid-area: label; font: 700 13px var(--label); text-transform: uppercase; color: var(--text); letter-spacing: .06em }
 .sl-meter__value { grid-area: value; font: 700 12px var(--mono); color: var(--sl-coral); text-align: right; font-variant-numeric: tabular-nums }
 .sl-meter__bar { grid-area: bar; display: block; height: 10px; background: #26262c; overflow: hidden }
 .sl-meter__bar i { display: block; height: 100%; background: var(--sl-coral); transition: width .5s var(--out) }
@@ -137,7 +137,7 @@
 /* ---------- what you can do: four big buttons under the scene ---------- */
 .sl-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
 .sl-feed { position: relative; display: grid; min-width: 0 }
-.sl-act { --sh: var(--phos-deep); display: grid; justify-items: center; align-content: center; gap: 9px; min-width: 0; min-height: 80px; padding: 10px 4px; border: 2px solid var(--phos); background: linear-gradient(180deg, #0e1c0b, #060b05); color: var(--text); font: 700 12px/1 var(--pixel); text-transform: uppercase; letter-spacing: .04em; box-shadow: 4px 4px 0 var(--sh), 0 0 24px -10px var(--phos); transition: transform .08s, box-shadow .08s, background-color .2s }
+.sl-act { --sh: var(--phos-deep); display: grid; justify-items: center; align-content: center; gap: 9px; min-width: 0; min-height: 80px; padding: 10px 4px; border: 2px solid var(--phos); background: linear-gradient(180deg, #0e1c0b, #060b05); color: var(--text); font: 700 13px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; box-shadow: 4px 4px 0 var(--sh), 0 0 24px -10px var(--phos); transition: transform .08s, box-shadow .08s, background-color .2s }
 .sl-act svg { flex: none }
 .sl-act:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--sh), 0 0 28px -8px var(--phos); background: linear-gradient(180deg, #152c11, #081007) }
 .sl-act:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--sh) }
@@ -151,7 +151,7 @@
 .sl-menu button + button { border-top: 1px solid var(--line) }
 .sl-menu button:hover, .sl-menu button:focus-visible { background: var(--bg-3) }
 .sl-menu button:focus-visible { outline-offset: -3px }
-.sl-menu small { color: var(--dim); font: 700 10px var(--pixel); text-transform: uppercase }
+.sl-menu small { color: var(--dim); font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .06em }
 
 /* ---------- the panels ---------- */
 .sl-print { border-color: var(--sl-id-line); background: linear-gradient(160deg, var(--sl-id-bg), var(--bg-1) 58%); box-shadow: 0 0 30px -16px var(--nebula) }
@@ -160,18 +160,18 @@
 /* the sign, in a dark disc with a ring of light in the element's colours */
 .sl-medal { flex: none; display: grid; place-items: center; width: 82px; aspect-ratio: 1; margin: 8px; border-radius: 50%; background: #000; color: var(--o1); box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 0 4px var(--o1), 0 0 24px 6px var(--o1), 0 0 54px 6px var(--o2) }
 .sl-facts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px }
-.sl-facts dt { font: 700 10px var(--pixel); text-transform: uppercase; color: var(--dim) }
+.sl-facts dt { font: 700 12px var(--label); text-transform: uppercase; color: var(--dim); letter-spacing: .06em }
 .sl-facts dd { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere }
 .sl-pglyph { display: inline-block; min-width: 1.4em; font: 400 15px/1 var(--sl-sym); color: var(--nebula); text-align: center }
-.sl-print .panel__head .link { font-size: 11px }
+.sl-print .panel__head .link { font-size: 13px }
 .sl-inlink { color: var(--nebula); text-decoration: underline; text-underline-offset: 3px }
 .sl-today { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-2); color: var(--mist); font-size: 14px; line-height: 1.45; text-wrap: pretty }
-.sl-today__k { font: 700 10px/1 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula) }
+.sl-today__k { font: 700 12px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula) }
 .sl-skyask { display: grid; gap: 10px; justify-items: start; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-2) }
 .sl-skyask p { color: var(--mist); font-size: 14px; line-height: 1.5; text-wrap: pretty }
 
 .sl-journey { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-bottom: 4px }
-.sl-journey li { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; text-align: center; font: 700 9px/1.25 var(--pixel); text-transform: uppercase; color: var(--dim) }
+.sl-journey li { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; text-align: center; font: 700 12px/1.25 var(--label); text-transform: uppercase; color: var(--dim); letter-spacing: .06em }
 .sl-journey li::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px; background: var(--line-3) }
 .sl-journey li:first-child::before { display: none }
 .sl-journey li.is-done::before, .sl-journey li.is-now::before { background: var(--phos-deep) }
@@ -182,11 +182,11 @@
 .sl-journey li.is-now .sl-journey__dot { border-color: var(--phos); color: var(--phos); box-shadow: 0 0 14px -2px var(--phos) }
 .sl-journey__name { padding-inline: 2px; overflow-wrap: anywhere }
 .sl-grow__row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-top: 16px; color: var(--mist); font-size: 14px }
-.sl-grow__row b { color: var(--phos); font: 700 13px var(--pixel); text-transform: uppercase }
+.sl-grow__row b { color: var(--phos); font: 700 14px var(--label); text-transform: uppercase; letter-spacing: .06em }
 .sl-bar { height: 12px; margin-top: 10px; background: var(--bg-3); border: 1px solid var(--line-2) }
 .sl-bar i { display: block; height: 100%; background: var(--phos) }
 .sl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line) }
-.sl-stats dt { font: 700 10px var(--pixel); text-transform: uppercase; color: var(--dim) }
+.sl-stats dt { font: 700 12px var(--label); text-transform: uppercase; color: var(--dim); letter-spacing: .06em }
 .sl-stats dd { font: 700 1.35rem/1.2 var(--sans); font-variant-numeric: tabular-nums }
 
 .sl-memories { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 18px; align-items: start }
@@ -197,9 +197,9 @@
 .sl-memories__list { list-style: none; margin-top: 8px }
 .sl-memories__list li { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px dashed var(--line-2); font-size: 14.5px }
 .sl-memories__list time { flex: none; color: var(--dim); font: 500 11.5px var(--mono); white-space: nowrap }
-.sl-memories .link { display: inline-block; margin-top: 10px; font-size: 11px }
+.sl-memories .link { display: inline-block; margin-top: 10px; font-size: 13px }
 
-.sl-save__line { display: flex; align-items: baseline; gap: 8px; font: 700 12px/1.45 var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--phos) }
+.sl-save__line { display: flex; align-items: baseline; gap: 8px; font: 700 13px/1.45 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--phos) }
 .sl-save--problem .sl-save__line, .sl-save--visit .sl-save__line { color: var(--ember); font: 600 15px/1.45 var(--sans); text-transform: none; letter-spacing: 0; text-wrap: pretty }
 .sl-save__tick { flex: none }
 .sl-save .sl-fine { margin-top: 8px }
@@ -215,14 +215,14 @@
 .sl-arcadebar h2 { font: 800 1.55rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase }
 .sl-arcadebar p { margin-top: 5px; color: var(--mist); font-size: 14px; line-height: 1.45; text-wrap: pretty }
 .sl-games { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
-.sl-game { --g: var(--sl-coral); display: grid; place-items: center; min-height: 58px; padding: 8px 6px; border: 2px solid var(--g); background: #090909; color: var(--text); text-align: center; text-decoration: none; font: 700 11px/1.3 var(--pixel); text-transform: uppercase; box-shadow: 0 0 20px -9px var(--g); transition: transform .1s, background-color .2s }
+.sl-game { --g: var(--sl-coral); display: grid; place-items: center; min-height: 58px; padding: 8px 6px; border: 2px solid var(--g); background: #090909; color: var(--text); text-align: center; text-decoration: none; font: 700 13px/1.3 var(--label); text-transform: uppercase; box-shadow: 0 0 20px -9px var(--g); transition: transform .1s, background-color .2s; letter-spacing: .06em }
 .sl-game--brick-by-brick { --g: var(--gold) }
 .sl-game--moonshot { --g: var(--cyan) }                   /* the arcade's own colour for this game */
 .sl-game--stardust-run { --g: var(--violet, #b87dff) }
 .sl-game:hover { transform: translateY(-2px); background: #151515 }
 
 .sl-switch { display: grid; gap: 10px; margin-top: 30px }
-.sl-switch h2 { font: 700 12px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--mist) }
+.sl-switch h2 { font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
 .sl-switch .chip { height: auto; min-height: 38px; padding: 6px 14px; font: 600 14.5px var(--sans); text-transform: none; color: var(--text) }
 .sl-switch .chip.on { color: #000 }
 .sl-switch__kind { font-weight: 400; opacity: .78 }
@@ -230,9 +230,9 @@
 /* ---------- wardrobe, and the same choices at adoption ---------- */
 .sl-wardrobe { display: grid; gap: 18px }
 .sl-looks, .sl-skins, .sl-homes { border: 0; min-width: 0 }
-.sl-looks legend, .sl-skins legend, .sl-homes legend, .sl-field label { display: block; margin-bottom: 9px; font: 700 11px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--mist) }
+.sl-looks legend, .sl-skins legend, .sl-homes legend, .sl-field label { display: block; margin-bottom: 9px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
 .sl-looks__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 420px }
-.sl-look { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; padding: 12px 8px; border: 2px solid var(--line-2); background: var(--bg-2); cursor: pointer; font: 700 12px var(--pixel); text-transform: uppercase; color: var(--mist); transition: border-color .15s, color .15s }
+.sl-look { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; padding: 12px 8px; border: 2px solid var(--line-2); background: var(--bg-2); cursor: pointer; font: 700 13px var(--label); text-transform: uppercase; color: var(--mist); transition: border-color .15s, color .15s; letter-spacing: .06em }
 .sl-look input, .sl-skin input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
 .sl-look:hover { border-color: var(--line-3); color: var(--text) }
 .sl-look.is-on { border-color: var(--phos); background: #8dff6a10; color: var(--text) }
@@ -261,10 +261,10 @@
 .sl-banner > .sl-sky { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; max-width: none }
 .sl-banner::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(1,2,6,.8) 0, rgba(1,2,6,.4) 44%, rgba(1,2,6,0) 66%) }
 .sl-banner__text { display: grid; align-content: start; gap: 8px; padding: clamp(12px, 3vw, 22px); max-width: 100% }
-.sl-banner__k { font: 700 11px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula); text-shadow: 1px 1px 0 #000 }
+.sl-banner__k { font: 700 13px/1.4 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula); text-shadow: 1px 1px 0 #000 }
 .sl-banner__sign { display: flex; align-items: center; gap: 10px; font: 800 clamp(2rem, 7vw, 3.2rem)/.9 var(--sans); font-stretch: 70%; text-transform: uppercase; color: var(--text); text-shadow: 0 3px 0 #000 }
 .sl-banner__sign .sl-glyph { color: var(--o1); filter: drop-shadow(0 0 6px var(--o1)) }
-.sl-banner__more { display: flex; flex-wrap: wrap; gap: 6px; font: 700 10px/1 var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--nebula) }
+.sl-banner__more { display: flex; flex-wrap: wrap; gap: 6px; font: 700 12px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula) }
 .sl-banner__more > span { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 8px; border: 1px solid var(--sl-id-line); background: rgba(3, 14, 18, .9) }
 .sl-adopt section { display: grid; gap: 16px }
 .sl-adopt section > h2 { font: 800 clamp(1.6rem, 4.4vw, 2.1rem)/1 var(--sans); font-stretch: 70%; letter-spacing: 0; text-transform: uppercase; color: var(--text) }
@@ -272,7 +272,7 @@
 .sl-adopt section > p b { color: var(--text) }
 .sl-adopt section > p.state--err { color: #ff8a7a; margin-top: 0 }
 .sl-adopt section > p.sl-fine { color: var(--dim); margin-top: 0 }
-.sl-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; font: 700 11px var(--pixel); text-transform: uppercase; color: var(--dim) }
+.sl-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; font: 700 13px var(--label); text-transform: uppercase; color: var(--dim); letter-spacing: .06em }
 .sl-steps li { display: inline-flex; align-items: center; gap: 8px }
 .sl-steps li span { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--line-3) }
 .sl-steps li.is-on { color: var(--text) }
@@ -281,7 +281,7 @@
 .sl-steps li.is-done span { border-color: var(--phos-deep); background: var(--phos-deep); color: #fff }
 .sl-adopt section > p.sl-hint { min-height: 1.6em }
 .sl-adopt section > p.sl-hint b { color: var(--nebula) }
-.sl-adopt section > p.sl-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 12px; border: 1px solid var(--sl-id-line); background: var(--sl-id-bg); font: 700 11px/1.5 var(--pixel); text-transform: uppercase; letter-spacing: .03em; color: var(--nebula); overflow-wrap: anywhere }
+.sl-adopt section > p.sl-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 12px; border: 1px solid var(--sl-id-line); background: var(--sl-id-bg); font: 700 13px/1.5 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula); overflow-wrap: anywhere }
 .sl-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 4px }
 
 /* ---------- the Cosmic Vortex: a living sky behind a page (components/CosmicVortex.tsx) ----------
@@ -324,7 +324,7 @@
   .sl-meters { grid-template-columns: minmax(0, 1fr); gap: 7px }
   .sl-meter { grid-template-columns: 18px 66px minmax(0, 1fr) 40px; grid-template-areas: "icon label bar value"; padding: 8px 10px }
   .sl-actions { gap: 8px }
-  .sl-act { min-height: 72px; font-size: 11px; letter-spacing: 0; box-shadow: 3px 3px 0 var(--sh), 0 0 20px -10px var(--phos) }
+  .sl-act { min-height: 72px; font-size: 13px; letter-spacing: 0; box-shadow: 3px 3px 0 var(--sh), 0 0 20px -10px var(--phos) }
   .sl-eggacts { grid-template-columns: minmax(0, 1fr) auto }
   .sl-eggacts .btn--ghost { grid-column: 1 / -1 }
   .sl-print__row { gap: 16px }
@@ -353,13 +353,13 @@
 .sl-story.panel::before, .sl-cs.panel::before { border-color: var(--nebula) }
 .sl-story .kicker, .sl-cs .kicker { color: var(--nebula); margin-bottom: 8px }
 .sl-story__head h2, .sl-cs h2 { font: 800 clamp(1.35rem, 2.6vw, 1.75rem)/1.05 var(--sans); font-stretch: 75%; text-transform: uppercase; letter-spacing: -.005em; color: var(--text); text-wrap: balance }
-.sl-story__theme, .sl-cs__theme { margin-top: 8px; font: 700 11px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula-ink) }
+.sl-story__theme, .sl-cs__theme { margin-top: 8px; font: 700 13px/1.4 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula-ink) }
 .sl-story__note { margin-top: 12px; padding: 9px 12px; border: 1px dashed var(--sl-coral-deep); background: rgba(21, 9, 8, .9); color: var(--mist); font-size: 14px; line-height: 1.5 }
 .sl-story__influence { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--sl-id-line); background: rgba(0, 191, 254, .05) }
 .sl-story__influence b { color: var(--nebula-ink); font-weight: 600 }
 .sl-story__influence .sl-inlink { display: inline-block; margin-top: 8px; font-size: 13.5px }
 .sl-story__why { margin-top: 6px; color: var(--mist); font-size: 14px; line-height: 1.5; text-wrap: pretty }
-.sl-story__label, .sl-cs__label { display: inline-block; margin-right: 6px; font: 700 10px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula) }
+.sl-story__label, .sl-cs__label { display: inline-block; margin-right: 6px; font: 700 12px/1.4 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula) }
 .sl-story__body, .sl-cs__body { margin-top: 14px }
 .sl-story__body p, .sl-cs__body p { margin-top: 10px; color: var(--text); font-size: 15.5px; line-height: 1.62; text-wrap: pretty }
 .sl-story__body p:first-child, .sl-cs__body p:first-child { margin-top: 0 }
@@ -375,9 +375,9 @@
 .sl-story__voice, .sl-cs__voice { color: var(--nebula-ink); font-style: italic }
 /* a choice story: one scene at a time, every choice on screen */
 .sl-cs__choices { margin: 16px 0 0; padding: 0; border: 0; display: grid; gap: 8px; min-width: 0 }
-.sl-cs__choices legend { padding: 0; margin-bottom: 4px; font: 700 11px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula) }
+.sl-cs__choices legend { padding: 0; margin-bottom: 4px; font: 700 13px/1.4 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula) }
 .sl-cs__choice { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; width: 100%; padding: 11px 12px; border: 1px solid var(--sl-id-line); background: rgba(0, 191, 254, .04); color: var(--text); font: inherit; font-size: 15px; line-height: 1.45; text-align: left; cursor: pointer }
-.sl-cs__choice b { min-width: 1.6em; padding: 1px 0; border: 1px solid var(--nebula); color: var(--nebula); font: 700 11px/1.5 var(--pixel); text-align: center }
+.sl-cs__choice b { min-width: 1.6em; padding: 1px 0; border: 1px solid var(--nebula); color: var(--nebula); font: 700 13px/1.5 var(--label); text-align: center; letter-spacing: .06em }
 .sl-cs__choice:hover { border-color: var(--nebula); background: rgba(0, 191, 254, .09) }
 .sl-cs__choice:focus-visible { outline: 2px solid var(--nebula); outline-offset: 2px }
 .sl-cs__kept { margin-top: 12px; color: var(--phos); font-size: 14px }
@@ -390,28 +390,28 @@
 .sl-sm.is-test .kicker { color: var(--ember) }
 .sl-sm h2 { font: 800 clamp(1.35rem, 2.6vw, 1.75rem)/1.05 var(--sans); font-stretch: 75%; text-transform: uppercase; letter-spacing: -.005em; color: var(--text); text-wrap: balance }
 .sl-sm h2:focus { outline: none }
-.sl-sm__visit { margin-top: 8px; font: 700 11px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--nebula-ink) }
+.sl-sm__visit { margin-top: 8px; font: 700 13px/1.4 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--nebula-ink) }
 .sl-sm__ending { margin-top: 6px; font-size: 14px; color: var(--story-lilac, var(--nebula-ink)) }
 .sl-sm__pic { display: block; width: 100%; max-width: 100%; height: auto; margin-top: 14px; border: 1px solid var(--sl-id-line); image-rendering: pixelated }
 .sl-sm__test { margin-top: 16px; padding: 12px 14px; border: 1px dashed #5a4410; background: rgba(40, 28, 4, .35) }
-.sl-sm__testhead { font: 700 10.5px/1.4 var(--pixel); text-transform: uppercase; letter-spacing: .05em; color: var(--ember) }
+.sl-sm__testhead { font: 700 12px/1.4 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--ember) }
 .sl-sm__day { margin-top: 8px; color: var(--text); font-size: 15px }
 .sl-sm__test .chips { margin-bottom: 0 }
 
 /* ---------- where it was born (adoption): three options, a search, a surprise, and the place shown ---------- */
 .sl-bp { margin-top: 18px; padding-top: 16px; border: 0; border-top: 1px dashed var(--line-2); min-width: 0 }
-.sl-bp legend { padding: 0; margin-bottom: 6px; font: 700 13px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--text) }
+.sl-bp legend { padding: 0; margin-bottom: 6px; font: 700 14px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--text) }
 .sl-bp__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px }
 .sl-bp__option { position: relative; display: grid; gap: 4px; align-content: start; padding: 12px; border: 2px solid var(--line-2); background: var(--bg-2); cursor: pointer; transition: border-color .15s }
 .sl-bp__option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
 .sl-bp__option:hover { border-color: var(--line-3) }
 .sl-bp__option.is-on { border-color: var(--nebula); background: rgba(0, 191, 254, .07) }
 .sl-bp__option:focus-within { outline: 2px solid var(--nebula); outline-offset: 3px }
-.sl-bp__name { font: 700 12px/1.3 var(--pixel); text-transform: uppercase; letter-spacing: .03em; color: var(--text) }
+.sl-bp__name { font: 700 13px/1.3 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--text) }
 .sl-bp__option.is-on .sl-bp__name { color: var(--nebula-ink) }
 .sl-bp__note { color: var(--dim); font-size: 13px; line-height: 1.35 }
 .sl-bp__search { display: grid; gap: 6px; margin-top: 14px }
-.sl-bp__search label { font: 700 11px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--mist) }
+.sl-bp__search label { font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
 .sl-bp__search input { width: 100%; max-width: 420px; min-height: 42px; padding: 0 12px; border: 2px solid var(--line-3); background: #05070d; color: var(--text); font: 500 15px var(--sans) }
 .sl-bp__search input:focus { outline: 2px solid var(--nebula); outline-offset: 2px }
 .sl-bp__results { list-style: none; display: grid; gap: 2px; max-width: 520px }
@@ -427,13 +427,13 @@
 
 /* adoption steps: all three on one row on a phone */
 @media (max-width: 480px) {
-  .sl-steps { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; font-size: 9px }
+  .sl-steps { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; font-size: 12px }
   .sl-steps li { gap: 6px }
 }
 
 /* sharing a card: the panel's own heading style, a clear marker, and comfortable options */
 .sl-share { margin-top: 16px }
-.sl-share > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; font: 700 13px var(--pixel); text-transform: uppercase; letter-spacing: .04em; color: var(--text) }
+.sl-share > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; font: 700 14px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--text) }
 .sl-share > summary::-webkit-details-marker { display: none }
 .sl-share > summary::before { content: "▸"; color: var(--phos) }
 .sl-share[open] > summary::before { content: "▾" }
