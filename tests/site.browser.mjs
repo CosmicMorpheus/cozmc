@@ -86,8 +86,13 @@ try {
   await go('home')
   const order = await page.evaluate(() => [...document.querySelectorAll('main .hero, main .gw-strip')].map(e => e.classList.contains('hero') ? 'intro' : 'strip'))
   assert.equal(order[0], 'intro', `the introduction comes first (${order.join(', ')})`)
-  for (const name of ['Play free', 'Meet the Cozmlings', 'Join the community']) {
+  // two buttons in the welcome; Haystack and Discord as a quiet line of links under them
+  assert.equal(await page.locator('.hero__actions').locator('a, button').count(), 2, 'the hero has exactly two buttons')
+  for (const name of ['Play free', 'Meet the Cozmlings']) {
     assert.equal(await page.locator('.hero__actions').getByText(name, { exact: false }).count(), 1, `the hero offers "${name}"`)
+  }
+  for (const name of ['Get COZMC on Haystack', 'Join the Discord']) {
+    assert.equal(await page.locator('.hero__links').getByText(name, { exact: false }).count(), 1, `the hero links to "${name}"`)
   }
 
   // The wallet picker: the general wording from the header, Cozmling sign-in from the Grove (when it's built in)
