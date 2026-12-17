@@ -113,6 +113,17 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .top:has(.site-menu__panel) { z-index: 95 }   /* keep the open menu above the music buttons */
 .site-menu__toggle { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 88px; height: 44px; padding: 0 12px; border: 1px solid #64665f; background: var(--bg-2); color: var(--text); font: 700 13px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; transition: border-color .15s, background-color .15s }
 .site-menu__toggle svg { color: var(--phos); flex: none }
+.site-menu__ico-find { display: none }
+/* Wide screens show every section as a tab, so the menu button becomes a search button on the right */
+@media (min-width: 1201px) {
+  .top__in > .logo, .top__in > .tabs { order: 0 }
+  .top__in > .site-menu { order: 1 }
+  .top__in > :not(.logo, .tabs, .site-menu) { order: 2 }
+  .site-menu__toggle { min-width: 44px; width: 44px; padding: 0 }
+  .site-menu__toggle > span, .site-menu__ico-list { display: none }
+  .site-menu__ico-find { display: block }
+  .top__in .site-menu__panel { left: auto; right: var(--gutter) }
+}
 .site-menu__toggle:hover, .site-menu__toggle[aria-expanded="true"] { background: var(--phos-ink); border-color: var(--phos) }
 .site-menu__panel { position: absolute; top: calc(100% + 8px); left: var(--gutter); width: min(600px, calc(100% - var(--gutter) * 2)); max-height: calc(100dvh - 146px); overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--phos-deep) var(--bg-2); background: var(--bg-1); border: 1px solid #62675d; border-top: 3px solid var(--phos); box-shadow: 0 20px 60px #000c, 0 0 0 5px #0008; padding: 14px 18px 0 }
 .site-menu__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px }
@@ -957,7 +968,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .social__link:hover,.social__link:focus-visible { border-color: var(--phos); color: var(--phos) }
 .social__link--discord { background: var(--discord); border-color: var(--discord); color: #fff }
 .social__link--discord:hover,.social__link--discord:focus-visible { background: #6b77ff; border-color: #fff; color: #fff }
-.tabs__tab--arcade { color: var(--phos) }
+.tabs__tab--arcade svg { color: var(--phos) }   /* one colour for every tab's name; the icons keep each section's colour */
 .paths { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-bottom: clamp(40px,6vw,64px) }
 .path { position: relative; display: grid; align-content: start; gap: 8px; padding: 22px; background: var(--bg-1); border: 2px solid var(--line-2); text-decoration: none; box-shadow: 5px 5px #0c0c0c; transition: border-color .15s,transform .08s }
 .path:hover,.path:focus-visible { transform: translate(-1px,-1px); border-color: var(--c) }
@@ -1140,7 +1151,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 @media (max-width: 560px) { .gw__stats dd { font-size: 19px } .gw-strip__go { display: none } }
 
 /* ============ Cozmling (companion) ============ */
-.tabs__tab--cz { color: #ff8ad8 }
+.tabs__tab--cz svg { color: #ff8ad8 }
 .cz { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 22px; align-items: start }
 .cz__screen { position: relative; border: 2px solid var(--line-3); background: #000; box-shadow: 8px 8px 0 #141414; transition: border-color .4s }
 .cz__screen.is-night { border-color: #232a42 }
@@ -1264,7 +1275,6 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .kicker--fire { color: var(--fire) }
 .bf__flame { animation: flicker .5s steps(2) infinite }   /* the same flicker as the burn strip; reduced motion stills it */
 .bf__visit { display: inline-block; padding-block: 6px; color: var(--ember) }
-.tabs__tab--fire { color: var(--fire) }
 .tabs__tab--fire[aria-current="page"] { color: #ff8a1f }
 .tabs__tab--fire[aria-current="page"]::after { background: var(--fire); box-shadow: 0 0 12px rgba(255, 90, 31, .5) }
 .site-menu__link--fire .site-menu__icon { color: var(--fire) }

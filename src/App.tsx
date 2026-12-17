@@ -96,7 +96,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
   return (
     <nav className="subnav" aria-label={`${TABS.find(t => t.id === tab)?.label} pages`}>
       <div className="subnav__links">
-        {items.filter(s => !(s.id === 'giveaway' && dailyLive())).map(s => (
+        {items.filter(s => s.id !== 'bonfire' && !(s.id === 'giveaway' && dailyLive())).map(s => (
           <a key={s.id} href={`#/${tab}${s.id ? `/${s.id}` : ''}`} className={s.id === 'giveaway' || s.id === 'prizes' ? 'is-gold' : undefined} aria-current={active === s.id ? 'page' : undefined}>
             <Icon name={s.icon} size={11} /><span>{s.label}</span>
           </a>
@@ -243,7 +243,8 @@ export function App() {
 
       <main id="main" className="wrap main" ref={main} tabIndex={-1}>
         <Suspense fallback={<p className="state state--load tab-loading"><span className="blink">▮</span> Loading…</p>}>
-        <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />
+        {/* the Bonfire is a section of its own in the header, so it has no Community sub-tabs */}
+        {!onBonfire && <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />}
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
         {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />

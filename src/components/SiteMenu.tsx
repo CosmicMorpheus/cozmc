@@ -58,6 +58,18 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
     if (restoreFocus) toggleRef.current?.focus()
   }
 
+  // "/" opens the search from anywhere, as on most sites, unless the visitor is typing or playing
+  useEffect(() => {
+    const onSlash = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || open) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable]') || document.querySelector('.cabinet')) return
+      event.preventDefault(); setOpen(true)
+    }
+    document.addEventListener('keydown', onSlash)
+    return () => document.removeEventListener('keydown', onSlash)
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     inputRef.current?.focus({ preventScroll: true })
@@ -94,8 +106,11 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
       // A disclosure stays in the normal tab order; leaving it dismisses it.
       if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close()
     }}>
-      <button ref={toggleRef} className="site-menu__toggle" type="button" aria-label={open ? 'Close menu and site search' : 'Open menu and site search'} aria-expanded={open} aria-controls="site-menu-panel" onClick={() => open ? close() : setOpen(true)}>
-        {open ? <XIcon size={22} aria-hidden="true" /> : <ListIcon size={22} aria-hidden="true" />}
+      <button ref={toggleRef} className="site-menu__toggle" type="button" aria-label={open ? 'Close menu and site search' : 'Open menu and site search'} aria-expanded={open} aria-controls="site-menu-panel" title="Search COZMC (press /)" onClick={() => open ? close() : setOpen(true)}>
+        {open ? <XIcon size={22} aria-hidden="true" /> : <>
+          <ListIcon className="site-menu__ico-list" size={22} aria-hidden="true" />
+          <MagnifyingGlassIcon className="site-menu__ico-find" size={20} aria-hidden="true" />
+        </>}
         <span>Menu</span>
       </button>
       {open && (
