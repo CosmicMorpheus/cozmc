@@ -898,12 +898,19 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
   .logo { margin-right: auto }
   .tabs { display: none }
 }
-@media (max-width: 1560px) {     /* Discord and X stay in the footer and the menu; this keeps Connect on screen at laptop widths */
+@media (min-width: 1441px) { .top__in { max-width: 1680px } }   /* room for all eight tabs on big screens */
+@media (max-width: 1800px) {     /* Discord and X stay in the footer and the menu; this keeps Connect on screen */
   .top .top__social { display: none }
 }
-@media (min-width: 1201px) and (max-width: 1440px) {     /* the tabs just fit beside Connect (or a connected wallet) */
+@media (min-width: 1201px) and (max-width: 1600px) {     /* the tabs just fit beside Connect (or a connected wallet) */
   .top__in { gap: 10px }
-  .tabs__tab { padding: 0 6px; gap: 5px; letter-spacing: 0 }
+  .tabs__tab { padding: 0 7px; gap: 5px; letter-spacing: .02em }
+  .tabs__tab[aria-current="page"]::after { left: 7px; right: 7px }
+}
+@media (min-width: 1201px) and (max-width: 1440px) {     /* tighter still: the words alone, without their icons */
+  .tabs__tab { padding: 0 6px; letter-spacing: 0 }
+  .tabs__tab[aria-current="page"]::after { left: 6px; right: 6px }
+  .tabs__tab > svg, .tabs__tab > .tabs__emoji { display: none }
 }
 @media (max-width: 600px) {
   .logo img { height: 30px }
@@ -1279,6 +1286,12 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .tabs__tab--fire[aria-current="page"]::after { background: var(--fire); box-shadow: 0 0 12px rgba(255, 90, 31, .5) }
 .site-menu__link--fire .site-menu__icon { color: var(--fire) }
 .tabs__emoji { flex: none; font-size: 14px; line-height: 1 }
+.tabs__tab--lab { color: var(--cyan) }
+.tabs__tab--lab[aria-current="page"] { color: #8cf0ff }
+.tabs__tab--lab[aria-current="page"]::after { background: var(--cyan); box-shadow: 0 0 12px rgba(89, 230, 255, .5) }
+.tabs__tab--gallery { color: var(--violet) }
+.tabs__tab--gallery[aria-current="page"] { color: #c79bff }
+.tabs__tab--gallery[aria-current="page"]::after { background: var(--violet); box-shadow: 0 0 12px rgba(176, 107, 255, .5) }
 .site-menu__emoji { display: block; width: 18px; font-size: 17px; line-height: 18px; text-align: center }
 @media (max-width: 860px) { .bf--home { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 560px) { .bf__actions .btn { flex: 1 1 100% } }   /* full-width, easy to tap */

@@ -57,6 +57,14 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'about', label: 'About', icon: 'about' },
 ]
 
+/* Pages with their own tab in the header as well as their place in a section, each right after the tab named:
+   one click from every page. While on one, its own tab is lit, not the section's. */
+const SHORTCUTS: { after: TabId; tab: TabId; sub: string; label: string; icon?: IconName; emoji?: string; className: string }[] = [
+  { after: 'arcade', tab: 'arcade', sub: 'playtest-lab', label: 'Playtest Lab', icon: 'lab', className: 'tabs__tab--lab' },
+  { after: 'community', tab: 'community', sub: 'bonfire', label: 'The Bonfire', emoji: '🔥', className: 'tabs__tab--fire' },
+  { after: 'community', tab: 'community', sub: 'gallery', label: 'Gallery', icon: 'gallery', className: 'tabs__tab--gallery' },
+]
+
 /* Arcade and Community each hold a few pages under one tab. '' is the section's front page. */
 type Section = { id: string; label: string; icon: IconName }
 const SECTIONS: Partial<Record<TabId, Section[]>> = {
@@ -167,7 +175,7 @@ export function App() {
   }, [])
   const go = useCallback((t: TabId, sub?: string) => { location.hash = `#/${t}${sub ? `/${sub}` : ''}` }, [])
   const openBurn = useCallback(() => setBurnOpen(true), [])
-  const onBonfire = route.tab === 'community' && route.sub === 'bonfire'
+  const shortcut = SHORTCUTS.find(x => x.tab === route.tab && x.sub === route.sub)
   useEffect(() => { if (import.meta.env.DEV && location.search.includes('legend')) setBurnOpen(true) }, [])
 
   // the browser tab says where you are
@@ -220,15 +228,14 @@ export function App() {
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
             {TABS.map(t => (
               <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}`} aria-current={route.tab === t.id && !onBonfire ? 'page' : undefined}>
+                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
                 </a>
-                {/* the Bonfire gets its own tab, one click from every page */}
-                {t.id === 'community' && (
-                  <a href="#/community/bonfire" className="tabs__tab tabs__tab--fire" aria-current={onBonfire ? 'page' : undefined}>
-                    <span className="tabs__emoji" aria-hidden="true">🔥</span><span>The Bonfire</span>
+                {SHORTCUTS.filter(x => x.after === t.id).map(x => (
+                  <a key={x.sub} href={`#/${x.tab}/${x.sub}`} className={`tabs__tab ${x.className}`} aria-current={shortcut === x ? 'page' : undefined}>
+                    {x.emoji ? <span className="tabs__emoji" aria-hidden="true">{x.emoji}</span> : x.icon && <Icon name={x.icon} size={13} />}<span>{x.label}</span>
                   </a>
-                )}
+                ))}
               </Fragment>
             ))}
           </nav>
