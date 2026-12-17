@@ -1,5 +1,21 @@
 # COZMC (cozmc.live, formerly cozmc.us)
 
+## Start of every session
+
+Before editing, check and say:
+
+1. **Repo:** `git remote get-url origin` is `CosmicMorpheus/cozmc`. The Netlify project `cozmc` (letter o) and the repo `C0ZMC/COZMC-Community-Philosophy` are a different product: never deploy this code there.
+2. **Branch and changes:** `git status -sb`, then `git fetch origin main` and `git rev-list --left-right --count origin/main...HEAD`. Name the branch, how far it is from `main`, and anything uncommitted or unpushed.
+3. **Where it goes:** deploy only with the founder's go-ahead.
+
+   | Target | Netlify project | Address |
+   |---|---|---|
+   | Live | c0zmc | https://cozmc.live (cozmc.us forwards) |
+   | Six Paths test | cozmc-six-paths-preview | https://cozmc-six-paths-preview.netlify.app |
+   | Starprints test (TestNet, own database) | cozmc-preview | https://cozmc-preview.netlify.app |
+
+4. **New branches** say what they do: `feature/guardian-gallery`, `fix/lab-confirmation`, `docs/<topic>`. Leave existing branch names as they are.
+
 ## Deploying to cozmc.live
 
 cozmc.live (and the old address cozmc.us) is the Netlify project **c0zmc** (site id `e7ab8d5b-45c4-4182-8bcf-efc3ed4e3609`). It is deployed by uploading the code, not from GitHub, so **whatever folder you upload replaces the whole live site**, functions included. A deploy from an out-of-date copy silently undoes work that is already live (this happened on 30 Nov 2026: an old copy removed the Pera quantum-account fix for two days).
@@ -10,6 +26,7 @@ Before every deploy:
 2. **Upload a standalone clone, not a git worktree.** A worktree's `.git` is a file pointing outside the folder, and Netlify's build fails with "not a git repository". Use `git clone -b main <repo> <new folder>` and deploy from that folder.
 3. **Check what is live first.** If the current production deploy is newer than the last commit on `main`, someone uploaded code that may not be in git. Find out what it contains before replacing it.
 4. **Never drag and drop `dist`.** That skips the Netlify Functions, including the wallet sign-in server.
+5. **Name the commit in the deploy.** Netlify does not record which commit an upload came from, so give the deploy a title with it (for example `netlify deploy --prod --message "main 9e5311b"`) where the tool allows, and report the deploy ID and commit.
 
 After every deploy, run:
 

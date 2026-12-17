@@ -38,10 +38,10 @@ npm run preview   # serve that build locally, exactly as it would go live
 npm test          # the tests: Cozmling care, the v2 save system, the prize wallet phrase
 ```
 
-**Trying a branch before merging it** (for example `TestVersion`). This runs on your computer only; nothing goes live:
+**Trying a branch before merging it** (put the branch's name in place of `<branch>`). This runs on your computer only; nothing goes live:
 
 ```bash
-git clone -b TestVersion https://github.com/CosmicMorpheus/cozmc.git cozmc-test
+git clone -b <branch> https://github.com/CosmicMorpheus/cozmc.git cozmc-test
 cd cozmc-test
 npm install
 npm run dev
@@ -55,10 +55,7 @@ Open http://localhost:5173. To try a wallet on your phone, run `npm run dev -- -
 
 **Don't drag and drop `dist`.** It leaves out the Netlify Functions (wallet sign-in, accounts, star readings), so they stop working. To undo a deploy, click an older deploy in the **Deploys** tab and choose **Publish deploy**.
 
-**Best way (auto-deploy from GitHub)**
-1. Put this folder in a GitHub repo; the `.gitignore` already leaves out `node_modules` and `dist`.
-2. In Netlify go to **Site configuration → Build & deploy → Link repository** and pick the repo.
-3. `netlify.toml` sets everything: build `npm run build`, publish `dist`, Node 22. From then on, every push to `main` redeploys the site. Other branches, like `TestVersion`, never touch the live site.
+**How it is deployed:** the live site (Netlify project c0zmc) is deployed by uploading a clean clone of `main`, not from GitHub. `netlify.toml` sets the build (`npm run build`, publish `dist`, Node 22). The steps, the test sites and the checks are in `CLAUDE.md`.
 
 **After the first deploy**, set these in `src/config.ts` and redeploy:
 - `SOCIAL`: your X, Discord and Telegram links (empty ones show "coming soon").
