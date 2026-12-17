@@ -154,7 +154,12 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     setStep('start')
     let current = mint ?? await mintStarprint(wallet, id, { publicName: includeName ? companion.name : null }, new AbortController().signal)
     setMint(current)
-    if (current.status === 'awaiting_fee' && current.fee) current = await claim(remembered(id) ?? await payFee(current.fee))
+    // already paid (on this device, or the server found the payment on chain): finish with that payment
+    const paid = current.status === 'awaiting_fee' ? remembered(id) ?? current.feeFound : null
+    if (paid) current = await claim(paid)
+    // nothing known here: ask the server once more, which looks for a payment from another device, before paying
+    else if (mint && current.status === 'awaiting_fee') { current = await mintStarprint(wallet, id, {}, new AbortController().signal); setMint(current) }
+    if (current.status === 'awaiting_fee' && current.fee) current = await claim(await payFee(current.fee))
     if (current.status === 'confirmed' && current.assetId) await receive(current.assetId)
   })
 
@@ -192,9 +197,10 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
           {net === 'testnet'
             ? <p className="sl-fine">A rehearsal for the MainNet launch: mint {companion.name} as a one-of-one Algorand <strong>TestNet</strong> asset. TestNet assets have no value.</p>
             : <p className="sl-fine">Mint {companion.name} as a one-of-one Algorand asset that you hold in your wallet.</p>}
-          {net === 'testnet'
+          {mint?.feeFound && <p className="sl-fine" role="status">Your mint fee is already paid, so you won’t be charged again.</p>}
+          {!mint?.feeFound && (net === 'testnet'
             ? <p className="sl-fine">Mint fee: <strong>{fee} TestNet ALGO</strong> plus a 0.001 network fee, the same {fee} as on MainNet. Set your wallet to TestNet first; TestNet ALGO is free from the <a className="link" href={TESTNET_FAUCET} target="_blank" rel="noreferrer">TestNet faucet</a>.</p>
-            : <p className="sl-fine">Mint fee: <strong>{fee} ALGO</strong>, which buys COZMC and burns it, plus about 0.006 ALGO in network fees.</p>}
+            : <p className="sl-fine">Mint fee: <strong>{fee} ALGO</strong>, which buys COZMC and burns it, plus about 0.006 ALGO in network fees.</p>)}
           <p className="sl-fine">Public on the asset: a serial number and its Star Chart’s Sun sign, element and archetype. Never its birthplace, birthday, story or anything else about you.</p>
           {mint === null && (
             <div className="sl-share__opts">
@@ -202,7 +208,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
             </div>
           )}
           <p><button type="button" className="btn btn--phos" disabled={busy} onClick={() => void startMint()}>
-            {step ? labels[step as keyof typeof labels] : mint?.status === 'awaiting_fee' ? `Pay ${fee} ${T}ALGO and mint` : `Mint for ${fee} ${T}ALGO`}
+            {step ? labels[step as keyof typeof labels] : mint?.feeFound ? 'Finish minting (already paid)' : mint?.status === 'awaiting_fee' ? `Pay ${fee} ${T}ALGO and mint` : `Mint for ${fee} ${T}ALGO`}
           </button></p>
         </>
       )}

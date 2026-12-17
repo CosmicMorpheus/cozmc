@@ -94,6 +94,8 @@ export type StarprintMint = {
   companionId: string; serial: number; status: 'awaiting_fee' | 'queued' | 'submitted' | 'confirmed'
   assetId: number | null; txid: string | null; explorer: string | null; publicName: string | null
   fee?: StarprintFee; feeTxid: string | null
+  /** awaiting its fee, but the server found a payment for it on chain (paid on another device) */
+  feeFound?: string
   delivery: { status: 'awaiting_optin' | 'sending' | 'delivered'; txid: string | null } | null
 }
 export type StarprintMintInfo = { network: 'testnet' | 'mainnet'; issuer: string; balanceAlgo: number | null; dailyCap: number; feeMicro?: number; paused?: boolean; mints: StarprintMint[] }

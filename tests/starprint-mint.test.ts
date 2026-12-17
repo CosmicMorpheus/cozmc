@@ -102,9 +102,12 @@ function fakeNode({ lose = 0, dropAnswer = 0, balance = 25_000_000 } = {}) {
     indexer: {
       lookupTransactionByID: () => ({ do: async () => { throw new Error('not found') } }),
       searchForTransactions: () => {
-        let who = '', at = 0
-        const q = { address: (a: string) => { who = a; return q }, round: (r: number) => { at = r; return q }, do: async () => ({
-          transactions: [...pool.values()].filter(t => t.confirmedRound === at && String(t.txn.sender) === who).map(t => ({
+        let who = '', at = 0, type = '', prefix = ''
+        const q = { address: (a: string) => { who = a; return q }, round: (r: number) => { at = r; return q }, addressRole: () => q,
+          txType: (x: string) => { type = x; return q }, notePrefix: (b: Uint8Array) => { prefix = Buffer.from(b).toString(); return q }, do: async () => ({
+          transactions: [...pool.values()].filter(t => t.confirmedRound && (!at || t.confirmedRound === at) && String(t.txn.sender) === who
+            && (!type || t.txn.type === type) && Buffer.from(t.txn.note ?? []).toString().startsWith(prefix)).map(t => ({
+            id: t.txn.txID(), confirmedRound: BigInt(t.confirmedRound), note: t.txn.note,
             txType: t.txn.type, sender: String(t.txn.sender), group: t.txn.group,
             assetTransferTransaction: t.txn.assetTransfer ? { assetId: t.txn.assetTransfer.assetIndex, receiver: String(t.txn.assetTransfer.receiver), amount: t.txn.assetTransfer.amount } : undefined,
           })) }) }
@@ -222,6 +225,26 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     await s6.mint(payerAddr, seventh)
     await assert.rejects(s6.mint(payerAddr, seventh, { feeTxid: good }), /fee_invalid/)
     assert.equal(n6.created.length, 1)
+
+    // 6b. paid on one device, finishing on another: the server finds the payment on chain by its note, so the
+    // player is never asked to pay twice; a payment that doesn't pass the checks is never picked up
+    const s6b = createMintService({ db, origin, algod: n6, indexer: n6.indexer, dailyCap: 100 })
+    const otherDevice = await companion(payerAddr, 'hatched')
+    const askB = await s6b.mint(payerAddr, otherDevice)
+    assert.equal(askB.status, 'awaiting_fee')
+    assert.equal(askB.feeFound, undefined, 'nothing paid yet')
+    await pay(9_999, askB.fee.note); n6.advance(3)                                   // too little: never counts
+    assert.equal((await s6b.mint(payerAddr, otherDevice)).status, 'awaiting_fee')
+    const paidElsewhere = await pay(10_000, askB.fee.note)
+    assert.equal((await s6b.mint(payerAddr, otherDevice)).status, 'awaiting_fee', 'not confirmed yet: still waiting')
+    n6.advance(3)
+    const listed = (await s6b.list(payerAddr)).mints.find((m: any) => m.companionId === otherDevice)
+    assert.deepEqual([listed.status, listed.feeFound], ['awaiting_fee', paidElsewhere], 'the other device sees the payment, and list changes nothing')
+    const before = n6.created.length
+    const finished = await s6b.mint(payerAddr, otherDevice)                                // no feeTxid: the other device doesn't know it
+    assert.equal(finished.status, 'confirmed'); assert.equal(finished.feeTxid, paidElsewhere)
+    assert.equal(n6.created.length, before + 1, 'one asset, one payment')
+    assert.equal((await s6b.mint(payerAddr, otherDevice)).assetId, finished.assetId, 'asking again changes nothing')
 
     // 7. delivery: only after the player opts in, exactly once, and the issuer no longer holds it
     const optIn = async (who: algosdk.Account, asset: number) => {

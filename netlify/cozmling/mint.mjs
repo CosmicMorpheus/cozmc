@@ -13,7 +13,8 @@
      player chose to include it. Never its birthplace, birthday, care, story or anything about the player.
    - The player pays a mint fee first (FEE_MICRO: 0.01 ALGO, Mark's price). On TestNet it's a payment of
      0.01 TestNet ALGO to the issuer, with the note cozmc:starprint:v1:fee:<mintRef>, checked on chain
-     before anything is minted; each payment pays for one mint. On MainNet the same 0.01 ALGO will buy
+     before anything is minted; each payment pays for one mint. A player who paid on another device isn't asked
+     again: the server finds the payment on chain by its note (findFee). On MainNet the same 0.01 ALGO will buy
      COZMC on the Pact pool and burn it in the Bonfire, like a score; that part isn't built or switched on here.
    - The fee on MainNet: the same group as posting a score. 0.01 ALGO paid to the Pact Vault with the fee note,
      swapped for COZMC, and the COZMC sent to the Bonfire in the same group. The server checks all of that.
@@ -158,6 +159,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     explorer: row.asset_id == null ? null : net.explorer(row.asset_id), publicName: row.public_name,
     ...(row.status === 'awaiting_fee' ? { fee: { network: net.network, receiver: mainnet ? VAULT_ADDRESS : issuerAddress, burnsCozmc: mainnet, amountMicro: feeMicro, note: feeNote(row.mint_ref) } } : {}),
     feeTxid: row.fee_txid ?? null,
+    ...(row.status === 'awaiting_fee' && row.found_fee ? { feeFound: row.found_fee } : {}),
     delivery: row.status !== 'confirmed' ? null : { status: row.delivery_status ?? 'awaiting_optin', txid: row.delivery_txid ?? null },
   })
   let issuerAddress = null
@@ -165,7 +167,10 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   async function list(wallet) {
     await issuer()
     const { rows } = await db.query('SELECT * FROM starprint_mints WHERE network = $1 AND wallet_address = $2 ORDER BY serial', [net.network, wallet])
-    return { network: net.network, mints: await Promise.all(rows.map(async r => view(r.status === 'submitted' ? await settle(r) : r))) }
+    // awaiting its fee: has the player already paid it, perhaps on another device? Then the page finishes the mint
+    // with that payment instead of asking for a second one
+    const look = async r => r.status === 'submitted' ? settle(r) : r.status === 'awaiting_fee' ? { ...r, found_fee: await findFee(r, issuerAddress) } : r
+    return { network: net.network, mints: await Promise.all(rows.map(async r => view(await look(r)))) }
   }
 
   /** Has this transaction confirmed? From the node while it remembers it, otherwise from the indexer. */
@@ -209,6 +214,23 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       && t.amount >= feeMicro && note === feeNote(row.mint_ref)
     if (!paid || !mainnet) return paid
     return burnedInGroup(t, row.wallet_address)
+  }
+
+  /** The fee for this mint, found on chain by its note, for a player who paid on another device (or whose page
+      lost the payment's id): the first confirmed payment from this wallet with this mint's note that passes every
+      check feePaid makes. null if there's none yet, or the indexer didn't answer. Only reads. */
+  async function findFee(row, receiver) {
+    let page
+    try {
+      page = await indexer.searchForTransactions().address(row.wallet_address).addressRole('sender').txType('pay')
+        .notePrefix(new TextEncoder().encode(feeNote(row.mint_ref))).do()
+    } catch { return null }
+    for (const x of page?.transactions ?? []) {
+      const id = x?.id
+      if (typeof id !== 'string' || !x.confirmedRound) continue
+      if (await feePaid(id, row, receiver)) return id
+    }
+    return null
   }
 
   /** MainNet: the fee's group also sent COZMC from the player to the Bonfire. */
@@ -275,7 +297,9 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     })
 
     if (row.status === 'awaiting_fee') {
-      if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) return view(row)
+      // no payment named: it may already be on chain (paid on another device), found by this mint's note
+      if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address)
+      if (!feeTxid) return view(row)
       const paid = await feePaid(feeTxid, row, address)
       if (paid === null) throw new CozmlingRequestError('fee_pending', 409)
       if (!paid) throw new CozmlingRequestError('fee_invalid', 402)
