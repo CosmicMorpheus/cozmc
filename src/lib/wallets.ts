@@ -1,9 +1,10 @@
-import { NetworkConfigBuilder, NetworkId, WalletManager } from '@txnlab/use-wallet-react'
+import { NetworkConfigBuilder, NetworkId, WalletManager, decodeEmptySignature, getSignatureType, type State } from '@txnlab/use-wallet-react'
 import { pera } from '@perawallet/use-wallet-pera'   // Pera's own adapter: knows its quantum (Falcon) accounts
 import { defly } from '@txnlab/use-wallet-defly'
 import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'
 import { ALGOD } from '../config'
+import { envelopeOf, setQuantum } from './pq'
 
 export const manager = new WalletManager({
   // chainId 416001 pins Pera to MainNet, the only network the site uses (Pera's recommendation for sign-in)
@@ -11,6 +12,25 @@ export const manager = new WalletManager({
   networks: new NetworkConfigBuilder().mainnet({ algod: { baseServer: ALGOD, port: '', token: '' } }).build(),
   defaultNetwork: NetworkId.MAINNET,
 })
+
+/* Pera's adapter asks Pera for each account's empty signature right after connecting. Its shape says whether
+   the account signs with ed25519 or, for Pera's Quantum Accounts, Falcon-1024. Algorand charges a Falcon-signed
+   transaction 2 extra minimum fees (0.003 ALGO in all), so note which is which (see pq.ts). */
+function noteAccountTypes(state: State) {
+  for (const wallet of Object.values(state.wallets)) {
+    for (const account of wallet?.accounts ?? []) {
+      const type = getSignatureType(account.emptySignature)
+      if (type === 'pqsig') {
+        // keep the Falcon key too, so fees can be checked against the network before signing
+        let fields: ReturnType<typeof decodeEmptySignature> | undefined
+        try { fields = decodeEmptySignature(account.emptySignature!) } catch { /* the type alone still sets the fee */ }
+        setQuantum(account.address, true, fields?.pqsig ? envelopeOf(fields.pqsig, fields.sgnr) : undefined)
+      } else if (type === 'sig' || type === 'msig') setQuantum(account.address, false)
+    }
+  }
+}
+manager.subscribe(noteAccountTypes)
+noteAccountTypes(manager.store.state)
 
 /* Pera's first connect is slow: after the click it downloads its SDK, then fetches its bridge
    config (uncached, 1–2 s from Pera's server), and only then shows the QR. Both start here as

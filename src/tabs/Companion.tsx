@@ -6,6 +6,7 @@ import { CH, CW, homeThumb, THUMB_H, THUMB_W } from '../companion/scene'
 import { adopt, ageText, claimFor, clamp, clearGuest, growth, cleanName, FOODS, feed, fromNote, guestKept, HOMES, load, loadGuest, mood, pat, play, restore, save, saveGuest, settle, stageOf, toggleSleep, toNote, utcDay, type HomeId, type Outcome, type Pet } from '../companion/care'
 import { buildPetTxn, fetchPetNote, signSendConfirm } from '../lib/chain'
 import { friendlyError } from '../lib/errors'
+import { feeText } from '../lib/pq'
 import { useChain } from '../lib/data'
 import { checkinDays, weekOf, weekStart } from '../lib/giveaway'
 import { Icon, PixelArt } from '../components/Pixel'
@@ -15,10 +16,13 @@ import { EXPLORER_TX, GIVEAWAY } from '../config'
 
 const NAMES: Record<Form, string[]> = { boy: ['Zib', 'Blip', 'Orbit', 'Comet', 'Kip', 'Zorp', 'Rigel', 'Bolt'], girl: ['Nova', 'Luna', 'Zuzu', 'Vega', 'Lyra', 'Mira', 'Pixie', 'Stella'] }
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-const errText = (e: unknown) => friendlyError(e, { cancelled: 'Signature cancelled. Nothing was saved.', lowAlgo: 'This wallet needs a little ALGO for the 0.001 ALGO network fee.' })
+const errText = (e: unknown) => friendlyError(e, { cancelled: 'Signature cancelled. Nothing was saved.', lowAlgo: 'This wallet needs a little ALGO for the network fee.' })
 type Busy = '' | 'sign' | 'send'
 
 /** A Cozmling starts as a guest in this browser, no wallet needed. Connect a wallet to save it there, or to bring yours back. */
+/** The network fee for one note from the connected wallet: 0.001 ALGO, or 0.003 for a quantum account. */
+const useNetworkFee = () => feeText(useWallet().activeAddress)
+
 export function Companion() {
   const { activeAddress } = useWallet()
   return activeAddress ? <Owned key={activeAddress} owner={activeAddress} /> : <Guest />
@@ -147,6 +151,7 @@ function Head() {
 
 /* A guest and a wallet Cozmling, side by side: the visitor picks one. Nothing is replaced until they do. */
 function Choose({ mine, guest, busy, onKeepMine, onKeepGuest, onLater }: { mine: Pet; guest: Pet; busy: Busy; onKeepMine: () => void; onKeepGuest: () => void; onLater: () => void }) {
+  const fee = useNetworkFee()
   return (
     <>
       <header className="page-head">
@@ -170,7 +175,7 @@ function Choose({ mine, guest, busy, onKeepMine, onKeepGuest, onLater }: { mine:
           <button className="btn btn--phos" onClick={onKeepGuest} disabled={!!busy}>
             {busy === 'sign' ? 'Approve in your wallet…' : busy === 'send' ? 'Saving to Algorand…' : `Keep ${guest.name}`}
           </button>
-          <p className="cz__fine">{guest.name} is saved to this wallet and replaces {mine.name} there for good. You sign one short note (0.001 ALGO network fee).</p>
+          <p className="cz__fine">{guest.name} is saved to this wallet and replaces {mine.name} there for good. You sign one short note ({fee} ALGO network fee).</p>
         </div>
       </section>
       <p className="cz-pick__later"><button className="btn btn--ghost" onClick={onLater} disabled={!!busy}>Decide later</button> <span className="cz__fine">Both stay as they are, and you’ll be asked again next visit.</span></p>
@@ -184,6 +189,7 @@ interface CheckinProps { days: number[]; busy: Busy; onCheckIn: () => Promise<bo
 interface GuestProps { kept: boolean; onSave: () => void }
 
 function Habitat({ pet, setPet, greeting, onEdit, onStartOver, checkin, onBackup, guest }: { pet: Pet; setPet: (p: Pet) => void; greeting: string; onEdit: () => void; onStartOver: () => void; checkin?: CheckinProps; onBackup?: () => void; guest?: GuestProps }) {
+  const fee = useNetworkFee()
   const canvas = useRef<HTMLCanvasElement>(null)
   const room = useRef<Room | null>(null)
   const live = useRef({ pet, crack: 0 })
@@ -293,7 +299,7 @@ function Habitat({ pet, setPet, greeting, onEdit, onStartOver, checkin, onBackup
                 ? <>{pet.name} lives only in this browser for now. If its data is cleared, or this is a private window that gets closed, {pet.name} goes with it.</>
                 : <>This browser isn’t storing anything, as some private windows don’t, so {pet.name} will only last for this visit.</>}</p>
               <button className="btn btn--phos" onClick={guest.onSave}>Save to a wallet</button>
-              <p className="cz__fine">Saving keeps {pet.name} safe and brings them back on any device. It costs only the 0.001 ALGO network fee. Daily check-ins need a wallet too.</p>
+              <p className="cz__fine">Saving keeps {pet.name} safe and brings them back on any device. It costs only the {fee} ALGO network fee. Daily check-ins need a wallet too.</p>
             </div>
           )}
 
@@ -332,7 +338,7 @@ function Habitat({ pet, setPet, greeting, onEdit, onStartOver, checkin, onBackup
                   ? <>Saved to your wallet, so {pet.name} can always come back, asleep or awake. <a href={EXPLORER_TX(pet.txid)} target="_blank" rel="noopener">See the note ↗</a></>
                   : <>Not saved to your wallet yet.</>}</p>
                 <button className="btn btn--ghost btn--sm" onClick={onBackup} disabled={!!checkin.busy}>{checkin.busy ? 'Saving…' : 'Back up now'}</button>
-                <p className="cz__fine">Each daily check-in backs {pet.name} up too. Backing up signs a short note from your wallet to itself (0.001 ALGO network fee).</p>
+                <p className="cz__fine">Each daily check-in backs {pet.name} up too. Backing up signs a short note from your wallet to itself ({fee} ALGO network fee).</p>
               </>
             )}
           </div>
@@ -362,6 +368,7 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 
 /* This week's check-ins (Monday to Sunday, UTC); while the weekly giveaway ran, they led to a bonus ticket. */
 function CheckIn({ name, days, busy, onCheckIn }: { name: string; days: number[]; busy: Busy; onCheckIn: () => void }) {
+  const fee = useNetworkFee()
   const week = Math.max(1, weekOf()), first = utcDay(weekStart(week)), today = utcDay()
   const need = GIVEAWAY.checkinDays, got = Math.min(days.length, need), done = days.includes(today)
   const weekly = week <= GIVEAWAY.lastWeek            // the bonus ticket ended with the weekly giveaway
@@ -382,7 +389,7 @@ function CheckIn({ name, days, busy, onCheckIn }: { name: string; days: number[]
       <button className="btn btn--gold" disabled={done || !!busy} onClick={onCheckIn}>
         {busy === 'sign' ? 'Approve in your wallet…' : busy === 'send' ? 'Checking in…' : done ? 'Checked in today' : `Check in with ${name}`}
       </button>
-      <p className="cz__fine">Each check-in signs a short note from your wallet to itself (0.001 ALGO network fee) and backs up {name}’s stats there too. Days reset at 00:00 UTC.</p>
+      <p className="cz__fine">Each check-in signs a short note from your wallet to itself ({fee} ALGO network fee) and backs up {name}’s stats there too. Days reset at 00:00 UTC.</p>
     </div>
   )
 }
@@ -427,6 +434,7 @@ function Settings({ name, guest, onStartOver }: { name: string; guest: boolean; 
 
 /* ---------------- adopting (and changing the look later) ---------------- */
 function Adopt({ pet, claim, guest, busy, onDone, onCancel, onConnect }: { pet?: Pet; claim?: Pet | null; guest?: boolean; busy: Busy; onDone: (name: string, look: Look, home: HomeId) => void; onCancel?: () => void; onConnect?: () => void }) {
+  const fee = useNetworkFee()
   const from = pet ?? claim
   const [look, setLook] = useState<Look>(from?.look ?? DEFAULT_LOOK.boy)
   const [name, setName] = useState(from?.name ?? pick(NAMES.boy))
@@ -495,9 +503,9 @@ function Adopt({ pet, claim, guest, busy, onDone, onCancel, onConnect }: { pet?:
           <p className="cz__fine">{guest
             ? pet ? 'Changes are kept in this browser.'
               : 'Adopting is free and needs no wallet. Your Cozmling lives in this browser, and you can save it to a wallet whenever you like.'
-            : pet ? 'Saving signs a new note from your wallet to itself (0.001 ALGO network fee). The newest note is the one that counts.'
-            : claim ? `Saving is free. You sign one short note from your wallet to itself, so ${claim.name} is saved on Algorand and comes back on any device. The only cost is the 0.001 ALGO network fee. Not ready? Disconnect your wallet and ${claim.name} stays here as a guest.`
-            : 'Adopting is free. You sign one short note from your wallet to itself, so your Cozmling is saved on Algorand and comes back on any device. The only cost is the 0.001 ALGO network fee.'}</p>
+            : pet ? `Saving signs a new note from your wallet to itself (${fee} ALGO network fee). The newest note is the one that counts.`
+            : claim ? `Saving is free. You sign one short note from your wallet to itself, so ${claim.name} is saved on Algorand and comes back on any device. The only cost is the ${fee} ALGO network fee. Not ready? Disconnect your wallet and ${claim.name} stays here as a guest.`
+            : `Adopting is free. You sign one short note from your wallet to itself, so your Cozmling is saved on Algorand and comes back on any device. The only cost is the ${fee} ALGO network fee.`}</p>
           {onConnect && <p className="cz__fine">Already have a Cozmling in a wallet? <button type="button" className="cz-set__link" onClick={onConnect}>Connect it to bring yours back</button></p>}
         </form>
       </section>

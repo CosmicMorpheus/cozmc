@@ -13,6 +13,7 @@ import { GAMES } from '../arcade/games'
 import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX, HAYSTACK_INVITE } from '../config'
 import { unlock } from '../lib/profile'
 import { friendlyError } from '../lib/errors'
+import { feeText } from '../lib/pq'
 
 const WISH_MAX = 280
 
@@ -177,7 +178,7 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
 
           <dl className="receipt">
             <div><dt>Sends to</dt><dd><a href={EXPLORER_ACCOUNT(BONFIRE_ADDRESS)} target="_blank" rel="noopener">Bonfire (ARC-54 app {BONFIRE_APP_ID}) · {short(BONFIRE_ADDRESS, 6)} ↗</a></dd></div>
-            <div><dt>Network fee</dt><dd>{optInNote ? '0.003 ALGO (first COZMC burn also opens the Bonfire)' : '0.001 ALGO'}</dd></div>
+            <div><dt>Network fee</dt><dd>{feeText(activeAddress, optInNote ? 2 : 1, optInNote ? 1 : 0)} ALGO{optInNote ? ' (first COZMC burn also opens the Bonfire)' : ''}</dd></div>
             {wishBytes > 0 && <div><dt>On-chain note</dt><dd>{wishBytes + 14} bytes</dd></div>}
           </dl>
 

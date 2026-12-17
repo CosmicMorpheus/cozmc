@@ -23,6 +23,7 @@ It checks https://cozmc.live for the wallet fixes (Pera pinned to MainNet, the C
 
 - Pera uses Pera's own adapter `@perawallet/use-wallet-pera` with `pera({ chainId: 416001 })` in `src/lib/wallets.ts`. Do not go back to `@txnlab/use-wallet-pera`: it predates quantum accounts, and they cannot connect with it. The `@txnlab/use-wallet*` packages must stay at 5.4 or later, all on the same version.
 - `@perawallet/use-wallet-pera` is pinned to the beta `1.1.0-beta.0`, the first version with quantum accounts. Move to the stable `1.1.x` once Pera publishes it.
+- Algorand charges a Falcon-signed transaction 3 minimum fees (0.003 ALGO), not 1. `src/lib/pq.ts` learns which connected accounts are quantum (from the wallet, `src/lib/wallets.ts`, or from a signature) and every player transaction in `src/lib/chain.ts` and the Starprint panel takes its fee from `feeParams`/`fitQuantumFees`. Build new player transactions the same way, or quantum accounts' transactions are rejected. `tests/pq.test.ts` covers it.
 - Cozmling sign-in (ARC-60) supports two schemes: `ed25519` and `falcon-1024-det`. The client sends the account's scheme with the challenge (`src/cozmling/account/walletSession.tsx`). For Falcon, the server (`netlify/cozmling/wallet.mjs`, `wallet-runtime.mjs`) checks that the Falcon key hashes to the account or its auth address, then verifies the signature with `falcon-1024`. `tests/cozmling-wallet.test.mjs` covers both schemes: run it with `node --test tests/cozmling-wallet.test.mjs` (`npm test` does not include it).
 
 ## Moving to cozmc.live
