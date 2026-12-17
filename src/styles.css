@@ -190,7 +190,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero__title { font-size: clamp(3rem, 6.55vw, 5.4rem); margin-top: 18px; text-wrap: balance }
 .hero__actions { gap: 12px 10px }
 .hero__actions .btn { padding-inline: clamp(12px, 1.7vw, 20px) }
-.hero__more { gap: 8px; margin-top: 12px }
+/* under the two buttons: a quiet line of links (buy, Discord) instead of more buttons */
+.hero__links { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; font-size: 15px }
+.hero__links a { display: inline-flex; align-items: center; gap: 7px; color: var(--mist); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 4px; transition: color .15s, text-decoration-color .15s }
+.hero__links a:hover, .hero__links a:focus-visible { color: var(--text); text-decoration-color: var(--phos) }
+.hero__links svg { color: #9aa3ff }
 .hero__lead { color: var(--mist); font-size: clamp(1.02rem, 1.3vw, 1.15rem); max-width: 34rem; margin: 22px 0 28px; text-wrap: pretty }
 .asa { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 12px; margin-top: 26px; padding: 6px 6px 6px 14px; border: 1px solid var(--line-2); background: var(--bg-1); font: 700 11px var(--pixel); color: var(--dim); text-transform: uppercase }
 .asa code { font: 500 14px var(--mono); font-stretch: 87.5%; color: var(--text) }
@@ -1414,7 +1418,14 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
 .newgame-strip:hover, .newgame-strip:focus-visible { border-color: var(--phos) }
 .newgame-strip .gw-strip__icon { background: var(--phos); color: #000; box-shadow: 3px 3px 0 var(--phos-deep); font-size: 20px; line-height: 1 }
 .newgame-strip .gw-strip__text b, .newgame-strip .gw-strip__go { color: var(--phos) }
-.newgame-strip__note { display: block; margin-top: 4px; color: var(--dim); font-size: 13px }
+/* Home: today's prize game and the game out for testing, framed as one panel with two rows */
+.strips { margin: 0 0 clamp(28px, 4vw, 44px); border: 2px solid #3d3218; background: #040404; box-shadow: 4px 4px 0 #0c0c0c }
+.strips > .gw-strip { margin: 0; border: 0; transition: box-shadow .15s }
+.strips > .gw-strip + .gw-strip { border-top: 1px solid var(--line-2) }
+.strips > .gw-strip:hover { box-shadow: inset 4px 0 0 var(--gold) }      /* a bar on the left edge marks the row you're on */
+.strips > .newgame-strip:hover { box-shadow: inset 4px 0 0 var(--phos) }
+.strips > .gw-strip:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px }
+.strips > .newgame-strip:focus-visible { outline-color: var(--phos) }
 .preview-date { position: relative; z-index: 60; padding: 8px 16px; background: #b3122e; color: #fff; text-align: center; font: 700 12px var(--pixel); text-transform: uppercase; letter-spacing: .03em }
 .preview-date a { color: #fff; margin-left: 8px }
 
@@ -1594,7 +1605,7 @@ p, li, dd, figcaption { text-wrap: pretty }
   .share__actions > .btn { flex: 1 1 100%; justify-content: center; text-align: center }
 }
 @media (max-width: 420px) {
-  /* the three ways in run full width with their words centred, so the corner player only ever covers an edge */
+  /* the two ways in run full width with their words centred, so the corner player only ever covers an edge */
   .hero__actions .btn { width: 100%; justify-content: center }
 }
 @media (max-width: 360px) {
@@ -1603,7 +1614,7 @@ p, li, dd, figcaption { text-wrap: pretty }
   .hero__actions .btn svg { display: none }
 }
 
-/* ---------- New-game banner (Home, top): see components/NewGameBanner.tsx ---------- */
+/* ---------- New-game banner (Home, under the welcome): see components/NewGameBanner.tsx ---------- */
 .ngb { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; margin: 0 0 clamp(28px, 4vw, 48px);
   border: 2px solid var(--phos); background: radial-gradient(120% 140% at 100% 0%, #1d0f33 0%, #07060f 60%); box-shadow: 8px 8px 0 var(--phos-deep), 0 0 42px rgba(141,255,106,.16); overflow: hidden }
 .ngb__art { display: block; position: relative; min-height: 100%; overflow: hidden }

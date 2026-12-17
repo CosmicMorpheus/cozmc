@@ -29,10 +29,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
 
   return (
     <>
-      {/* launch banner for the newest game; it removes itself after NEW_GAME.until */}
-      <NewGameBanner />
-
-      {/* who we are and three ways in come first; today's prizes follow in one line */}
+      {/* who we are comes first, always: two clear ways in, then a quiet line of links */}
       <section className="hero">
         <div className="hero__copy">
           <p className="kicker"><span className="dot" /> ASA {ASA_ID} {round && <span className="hide-sm">· Round {fmt(round)}</span>}</p>
@@ -40,26 +37,31 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
           <p className="hero__lead">COZMC is a community on Algorand made up of players, builders, and creators. We start with games and good conversation. What it turns into is something we decide together.</p>
           <div className="row hero__actions">
             <button className="btn btn--phos" onClick={() => go('arcade')}><Icon name="play" size={10} /> Play free</button>
-            <a className="btn btn--gold" href="#/cozmling">Meet the Cozmlings</a>
-            {discord && <a className="btn btn--discord" href={discord.url} target="_blank" rel="noopener"><SocialIcon name="discord" size={16} /> Join the community</a>}
+            <a className="btn btn--ghost" href="#/cozmling">Meet the Cozmlings</a>
           </div>
-          <div className="row hero__more">
-            <a className="btn btn--sm btn--fire" href="#/community/bonfire"><Flame size={12} /> Visit the Bonfire</a>
-            <a className="btn btn--sm btn--ghost btn--zap" href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC ↗</a>
-          </div>
+          <p className="hero__links">
+            <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack <span aria-hidden="true">↗</span></a>
+            {discord && <a href={discord.url} target="_blank" rel="noopener"><SocialIcon name="discord" size={15} /> Join the Discord <span aria-hidden="true">↗</span></a>}
+          </p>
           <div className="asa"><span>ASA ID</span><code>{ASA_ID}</code><CopyBtn text={String(ASA_ID)} what="ASA ID" /></div>
         </div>
         <div className="hero__card"><HoloCard /><p className="hint">Move to tilt · click to flip</p></div>
       </section>
 
-      {live ? <DailyStrip /> : <><DailyStrip /><GiveawayBanner /></>}
+      {/* launch banner for the newest game, under the welcome; it removes itself after NEW_GAME.until */}
+      <NewGameBanner />
 
-      {/* Adrift is out for testing: the newest game, outside the giveaway and the daily prizes */}
-      <a className="gw-strip newgame-strip" href="#/arcade/adrift">
-        <span className="gw-strip__icon" aria-hidden="true">🎮</span>
-        <span className="gw-strip__text"><b>New game in the Arcade!</b> Adrift is now available for testing. Head over to the Arcade, give it a try, and let us know what you think. <span className="newgame-strip__note">This game is not part of the giveaway or the daily prizes.</span></span>
-        <span className="gw-strip__go">Try Adrift →</span>
-      </a>
+      {/* today in the arcade: the prize game and the game out for testing, as one panel of two rows */}
+      <div className="strips" role="group" aria-label="Today in the arcade">
+        <DailyStrip />
+        {/* Adrift is out for testing: outside the daily prizes */}
+        <a className="gw-strip newgame-strip" href="#/arcade/adrift">
+          <span className="gw-strip__icon" aria-hidden="true">🎮</span>
+          <span className="gw-strip__text"><b>New: Adrift, the daily word game.</b> It’s out for testing: give it a try and tell us what you think. <span className="muted">Not part of the daily prizes.</span></span>
+          <span className="gw-strip__go">Try Adrift →</span>
+        </a>
+      </div>
+      {!live && <GiveawayBanner />}
 
 
       {/* the Bonfire: live total, wallets, the goal, and one click to burn or visit. Right under the hero once the

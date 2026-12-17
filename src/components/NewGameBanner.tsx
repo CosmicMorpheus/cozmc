@@ -1,5 +1,5 @@
 /* ============================================================
-   THE NEW-GAME BANNER at the top of Home: Infinity Maze's launch.
+   THE NEW-GAME BANNER on Home, right under the welcome: Infinity Maze's launch.
    It shows until NEW_GAME.until (UTC) and then disappears by itself,
    with no deploy needed. A visitor can close it; that's remembered
    in their browser only.
