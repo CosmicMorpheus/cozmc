@@ -23,6 +23,15 @@ Owner decisions, 17 Dec 2026:
 
 - **Guardian Lounge:** a separate, holder-only space. Any one of the six verified Guardian roles opens it. The Lab Member role, the COZMC holder role, interest reactions and staff titles never open it, and a Guardian role never opens the Lab's private channels. After a sale, Lounge access and holder perks follow the NFT; Lab membership stays with the person.
 - **Test seats:** every seat in a test needs the Lab Member role, including the Starrunner early draw, which is open only to verified Starrunners who are also Lab Members. Holding a Guardian never gets someone a seat on its own. Holders who aren't Lab Members can still use the perks that need no seat (Skywatcher, Starsmith, Beaconcaller, Glitchbreaker).
+- **Guardian assets (proposed, waiting for NFT Pal to confirm it supports this):**
+  - Six Algorand assets, one per Guardian, each with 100 interchangeable editions and 0 decimals (600 units in all). Supply is permanent once created.
+  - Holding one or more units of a Guardian's asset qualifies for its verified role. Members keep every Guardian role they qualify for. One wallet verifies one Discord account at a time. The target for removing a role after the last unit leaves is five minutes; record NFT Pal's actual timing.
+  - No seventh "any Guardian" role: all six verified roles open the same Lounge.
+  - Role order, highest first: owner and administrators; moderators and staff; Lab Member and other hand-managed roles; NFT Pal (Manage Roles only, never Administrator); the six verified Guardian roles; other NFT Pal roles such as the COZMC holder; @everyone.
+  - If NFT Pal can only match individual 1-of-1 NFTs, mint 100 separate 1-of-1s per Guardian instead, after confirming it accepts 100 asset IDs per role.
+  - ARC-3 counts only a total of 1 as a pure NFT, so wallets show these as a balance (for example "1 COZMC001") and some galleries or marketplaces may not list them as NFTs. Check this on the first asset.
+  - Recommended settings: a dedicated COZMC creator wallet as manager, freeze and clawback empty, no royalties.
+  - Order: NFT Pal's answers, then mint the Starrunner alone and test it (granting, a zero balance, keeping one of two units, the last unit leaving, a new owner, unlinking, a duplicate account, Lab Member untouched, two Guardian roles at once; TestNet if NFT Pal supports it), then mint the other five. Mint with the site's Guardian names (see Guardian names below).
 
 The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
 
