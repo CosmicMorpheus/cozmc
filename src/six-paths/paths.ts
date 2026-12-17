@@ -96,7 +96,7 @@ export const paths: readonly Guardian[] = [
     color: '#ffd478', task: 'Play new games and share honest feedback',
     about: 'Discover upcoming games and provide feedback on gameplay, enjoyment, difficulty, and replayability.',
     alt: 'A hooded Guardian follows a gold star above a winding mountain trail.',
-    perk: 'An early draw for two spots in a ten-player test. The other eight stay open to everyone.',
+    perk: 'An early draw for two spots in a ten-player test, for Starrunners who are Lab Members. The other eight stay open to all Lab Members.',
     cosmetic: 'A gold Guiding Star on your COZMC player card, representing your role in helping creators find their direction.',
     phrase: 'trying new games',
     brief: {
