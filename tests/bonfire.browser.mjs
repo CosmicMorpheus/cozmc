@@ -173,6 +173,8 @@ try {
     await p.evaluate(()=>window.total(10000000))
     await p.getByText('Goal reached',{exact:true}).waitFor()
     assert.match(await p.getByRole('meter').innerText(),/100%/)
+    assert.doesNotMatch(await p.locator('.goal--full .goal__txt').innerText(),/Arcade/)
+    assert.equal(await p.getByRole('button',{name:/\bplay\b/i}).count(),0)
     await scan(p,'goal-reached')
     await prepare(p,'0.000001')
     assert.equal(await p.evaluate(()=>window.prepared[0].base),'1')
@@ -313,6 +315,31 @@ try {
     assert.equal(await p.evaluate(()=>window.sharePreview.card.amount),'12,345.678901')
     await p.close()
     check('failed fee lookup, retry, exact receipt and share')
+  }
+  {
+    // A comma entry offers its readings. Nothing is built until the player picks one.
+    const p=await start()
+    await input(p).fill('10,50')
+    assert.deepEqual(await p.locator('.burn__readings button').allInnerTexts(),['10.5 COZMC'])
+    assert.equal(await p.evaluate(()=>window.prepared.length),0)
+    await p.getByRole('button',{name:'10.5 COZMC'}).click()
+    assert.equal(await input(p).inputValue(),'10.50')
+    await reviewBtn(p).click(); await hold(p).waitFor()
+    await p.getByRole('button',{name:/edit burn/i}).click()
+    await input(p).fill('1,500')
+    assert.deepEqual(await p.locator('.burn__readings button').allInnerTexts(),['1.5 COZMC','1,500 COZMC'])
+    await scan(p,'comma-readings-390')
+    await p.getByRole('button',{name:'1,500 COZMC'}).click()
+    await reviewBtn(p).click(); await hold(p).waitFor()
+    await p.getByRole('button',{name:/edit burn/i}).click()
+    await input(p).fill('-1')
+    assert.match(await p.locator('#burn-help').innerText(),/Enter an amount above zero/)
+    const built=await p.evaluate(()=>window.prepared.map(x=>x.base+'n'))
+    console.log('COMMA '+JSON.stringify(built))
+    assert.deepEqual(built,['10500000n','1500000000n'])
+    assert.equal(await p.evaluate(()=>window.signs),0)
+    await p.close()
+    check('comma entries offer readings and build only the one chosen')
   }
   {
     // What the local builder and the wallet received for each typed amount. Balance: 999,999,999.999999.

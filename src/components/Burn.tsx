@@ -5,7 +5,7 @@ import { Flame } from './Pixel'
 import { useMe } from './Wallet'
 import { useChain } from '../lib/data'
 import { buildBurnGroup, signAndSend } from '../lib/chain'
-import { compact, fmt, formatAmount, parseAmount, short, toBase, toWhole } from '../lib/format'
+import { commaReadings, compact, fmt, formatAmount, parseAmount, short, toBase, toWhole } from '../lib/format'
 import { sfx } from '../arcade/sfx'
 import { ShareBtn } from './Share'
 import { burnShare } from '../lib/sharePayloads'
@@ -64,7 +64,7 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
       <p className="goal__head"><span>{done ? 'Goal reached' : 'Community goal'}</span><span>{percent}</span></p>
       {segs}
       <p className="goal__txt">{done
-        ? <><Exact text={exact} /> COZMC burned together. The community earned the next arcade game. Game availability is shown in the Arcade.</>
+        ? <><Exact text={exact} /> COZMC burned together. Goal reached: the community earned the next arcade game. We’ll announce when it’s ready to play.</>
         : <><Exact text={exact} /> of {compact(g)} burned. <b><Exact text={left} /> COZMC remaining.</b> At {compact(g)}, the community {BURN_GOAL.reward}.
             {add > 0 && <b> Proposed burn of <Exact text={formatAmount(toBase(add))} /> COZMC.</b>}</>}</p>
     </div>
@@ -158,9 +158,10 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
   }, [open, activeAddress])
 
   const base = parseAmount(amount)
+  const readings = base == null ? commaReadings(amount) : []
   const available = balance == null ? null : toBase(balance)
   const problem =
-    amount && base == null ? 'Use a period for decimals, up to 6 places. Enter 10.50 or 1000, for example.' :
+    amount && base == null ? (/^\s*-/.test(amount) ? 'Enter an amount above zero.' : 'Use a period for decimals, up to 6 places. Enter 10.50 or 1000, for example.') :
     base != null && base <= 0n ? 'Enter more than zero.' :
     !activeAddress ? null :
     loading ? 'Checking your COZMC balance…' :
@@ -297,6 +298,11 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
                 </div>
                 <div id="burn-help" role="status">
                   {problem && <p className="state state--err">{problem}{available == null && activeAddress && (balanceError ? <> <button type="button" className="link" onClick={refresh}>Try again</button></> : !loading && <> <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack ↗</a></>)}</p>}
+                  {readings.length > 0 && (
+                    <p className="burn__readings">Did you mean:
+                      {readings.map((r, i) => <Fragment key={r}>{i > 0 && ' or '}<button type="button" className="chip" onClick={() => { setAmount(r); inputField.current?.focus() }}><Exact text={formatAmount(parseAmount(r)!)} /> COZMC</button></Fragment>)}
+                    </p>
+                  )}
                   {flow.step === 'form' && flow.error && <p className="state state--err">{flow.error}</p>}
                 </div>
                 <div className="chips">{[1_000, 10_000, 100_000, 1_000_000].map(v => <button key={v} type="button" className="chip" onClick={() => setAmount(String(v))}>{compact(v)}</button>)}</div>
@@ -359,7 +365,7 @@ export function WishFeed({ limit = 6, onBurn }: { limit?: number; onBurn: () => 
     <ul className="wishes">
       {list.map(b => (
         <li key={b.txid}>
-          <p className="wishes__who"><Addr address={b.sender} you={b.sender === activeAddress} /> burned <b>{formatAmount(toBase(b.amount))}</b></p>
+          <p className="wishes__who"><Addr address={b.sender} you={b.sender === activeAddress} /> burned <b>{burnTotalLabel(b.amount)}</b></p>
           {b.wish ? <p className="wishes__wish">“{b.wish}”</p>
             : b.arcade ? <p className="wishes__wish muted">Posted {fmt(b.arcade.score)} in {GAMES.find(x => x.id === b.arcade!.game)?.title ?? 'the arcade'}</p>
             : <p className="wishes__wish muted">No wish, just fire.</p>}

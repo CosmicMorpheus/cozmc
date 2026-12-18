@@ -14,6 +14,17 @@ export function parseAmount(input: string): bigint | null {
   return BigInt(whole.replace(/,/g, '')) * BigInt(UNIT) + BigInt(frac.padEnd(ASA_DECIMALS, '0'))
 }
 
+/** What a comma-only entry could mean, as plain amounts parseAmount accepts. Nothing is chosen for the player:
+    "10,50" offers "10.50"; "1,500" offers "1.500" and "1500"; "1,000,000" offers "1000000". */
+export function commaReadings(input: string): string[] {
+  const s = input.trim()
+  if (!s.includes(',') || s.includes('.')) return []
+  const readings: string[] = []
+  if (/^\d+,\d+$/.test(s)) readings.push(s.replace(',', '.'))                    // a decimal comma
+  if (/^[1-9]\d{0,2}(?:,\d{3})+$/.test(s)) readings.push(s.replace(/,/g, ''))  // thousands separators
+  return readings.filter(r => (parseAmount(r) ?? 0n) > 0n)
+}
+
 /** Reverse toWhole on balances read from the chain. Supply is below 2^53 base units. */
 export const toBase = (whole: number) => BigInt(Math.round(whole * UNIT))
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { burnProgress, burnTotalLabel } from '../src/lib/bonfire'
-import { formatAmount, parseAmount, toBase, toWhole } from '../src/lib/format'
+import { commaReadings, formatAmount, parseAmount, toBase, toWhole } from '../src/lib/format'
 
 test('burn rejects ambiguous amounts instead of deleting their separators', () => {
   for (const s of ['', '   ', '10,50', '0,1', '1,5', '1,000', '1 5', '1_5', '1\u00a05', '1,,000.00', '10,00.2',
@@ -48,4 +48,14 @@ test('the final base unit decides completion, even when compact formatting would
   assert.equal(burnTotalLabel(9999999), '<10M')
   assert.equal(burnTotalLabel(10000000), '10M')
   assert.equal(burnProgress(10000001).exact, '10,000,001')
+})
+
+test('a comma entry offers its readings and never picks one', () => {
+  for (const [s, readings] of [
+    ['10,50', ['10.50']], ['1,5', ['1.5']], ['0,5', ['0.5']], ['1,500', ['1.500', '1500']], ['1,000,000', ['1000000']],
+    ['1,0000000', []], ['0,0', []], [',5', []], ['1.000,50', []], ['1 5', []], ['12,345.678901', []], ['1000', []],
+  ] as const) {
+    assert.deepEqual(commaReadings(s), readings, s)
+    for (const r of readings) assert.notEqual(parseAmount(r), null, r)
+  }
 })
