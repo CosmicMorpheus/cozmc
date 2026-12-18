@@ -547,7 +547,30 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .receipt dd { text-align: right; font-family: var(--mono); font-stretch: 87.5%; font-size: 12px }
 .receipt a { color: var(--mist); text-decoration: none }
 .receipt a:hover { color: var(--ember) }
-.modal__box--burn .btn--hold, .modal__box--burn .btn--phos { margin-top: 6px }
+.modal__box--burn, .modal__box--burn .field input, .burn__fields { min-width: 0 }
+.burn__fields { padding: 0; border: 0; margin: 0 0 16px }
+.modal__box--burn .field__label { flex-wrap: wrap; gap: 4px }
+.modal__box--burn .btn { white-space: normal; height: auto; min-height: 46px; padding: 12px; line-height: 1.25; overflow-wrap: anywhere }
+.modal__box--burn .btn--hold { min-height: 54px; margin-top: 12px }
+.modal__box--burn .receipt { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 16px 0 20px }
+.modal__box--burn .receipt dt { flex-shrink: 0 }
+.modal__box--burn .receipt dd { min-width: 0 }
+.modal__box--burn .receipt a { color: var(--text) }
+.modal__box--burn .receipt a:hover { color: var(--ember) }
+.modal__box--burn .receipt dd, .modal__box--burn .field__label .link, .legend__amt { overflow-wrap: anywhere }
+.modal__box--burn .modal__title { color: var(--text); padding-right: 28px; font-size: clamp(1.25rem, 6vw, 2rem); line-height: 1.1 }
+.modal__box--burn .burn__exact { font-size: 15px; font-weight: 700; color: var(--ember) }
+.modal__box--burn .receipt dt, .modal__box--burn .field__input em, .modal__box--burn .field__label .muted { color: var(--mist) }
+.modal__box--burn .receipt dd { white-space: pre-wrap }
+.modal__box--burn .legend { grid-template-columns: minmax(0, 1fr) }
+.modal__box--burn .legend__title { overflow-wrap: anywhere }
+.modal__box--burn .state--err { margin-top: 6px }
+.modal__box--burn .goal__head { flex-wrap: wrap; gap: 4px }
+@media (max-width: 420px) {
+  .modal__box--burn .receipt div { display: grid; gap: 4px }
+  .modal__box--burn .receipt dd { text-align: left }
+  .modal__box--burn .legend__actions .btn { width: 100% }
+}
 
 /* the reward */
 .modal__box--burn.is-legend { overflow: hidden; border-color: var(--ember); background: radial-gradient(120% 80% at 50% 100%, #3a0f02, #0a0300 60%, #000) }
@@ -560,7 +583,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .legend__amt b { color: var(--ember); font-variant-numeric: tabular-nums }
 .legend__wish { font: 500 14px/1.5 var(--mono); font-stretch: 87.5%; color: var(--text); border: 1px dashed #5a2a10; padding: 12px 14px; max-width: 26rem; overflow-wrap: anywhere }
 .legend__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px }
-.legend__embers { position: absolute; inset: -40px -40px 0; pointer-events: none }
+.legend__embers { position: absolute; inset: -40px -12px 0; pointer-events: none }
 .legend__embers i { position: absolute; bottom: -10px; left: calc(var(--i) * 4.6%); width: 3px; height: 3px; background: var(--ember); box-shadow: 0 0 6px var(--fire);
   animation: ember calc(2.2s + (var(--i) * .07s)) linear infinite; animation-delay: calc(var(--i) * -.23s) }
 .legend__embers i:nth-child(3n) { background: var(--blood) }

@@ -5,13 +5,23 @@ const UNIT = 10 ** ASA_DECIMALS
 /** Base units (micro-COZMC) → whole tokens as a JS number (safe: total supply is 1e15 base units). */
 export const toWhole = (base: number | bigint) => Number(base) / UNIT
 
-/** "1,234.5" style user input → base units. Returns null if invalid. */
+/** A comma alone can be a decimal separator. Never silently turn "10,50" into 1050. */
 export function parseAmount(input: string): bigint | null {
-  const s = input.replace(/[,_\s]/g, '')
-  if (!/^\d+(\.\d+)?$/.test(s)) return null
+  const s = input.trim()
+  if (!/^(?:\d+(?:\.\d+)?|[1-9]\d{0,2}(?:,\d{3})+\.\d+)$/.test(s)) return null
   const [whole, frac = ''] = s.split('.')
   if (frac.length > ASA_DECIMALS) return null
-  return BigInt(whole) * BigInt(UNIT) + BigInt((frac + '0'.repeat(ASA_DECIMALS)).slice(0, ASA_DECIMALS))
+  return BigInt(whole.replace(/,/g, '')) * BigInt(UNIT) + BigInt(frac.padEnd(ASA_DECIMALS, '0'))
+}
+
+/** Reverse toWhole on balances read from the chain. Supply is below 2^53 base units. */
+export const toBase = (whole: number) => BigInt(Math.round(whole * UNIT))
+
+/** Exact, nonnegative COZMC. Never use a rounded abbreviation for a confirmation. */
+export function formatAmount(base: bigint) {
+  const unit = BigInt(UNIT)
+  const digits = (base % unit).toString().padStart(ASA_DECIMALS, '0').replace(/0+$/, '')
+  return (base / unit).toLocaleString('en-US') + (digits ? '.' + digits : '')
 }
 
 export const fmt = (n: number, max = 0) => n.toLocaleString('en-US', { maximumFractionDigits: max })

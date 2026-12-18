@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { burnProgress, burnTotalLabel } from '../src/lib/bonfire'
+import { formatAmount, parseAmount, toBase, toWhole } from '../src/lib/format'
+
+test('burn rejects ambiguous amounts instead of deleting their separators', () => {
+  for (const s of ['', '   ', '10,50', '0,1', '1,5', '1,000', '1 5', '1_5', '1\u00a05', '1,,000.00', '10,00.2',
+    '01,000.9', ',1', '1,2.00', '1.000,00', '-1', '1e3', '.', '1.', '∞', '0.0000001', '12.0000000']) {
+    assert.equal(parseAmount(s), null, s)
+  }
+})
+
+test('valid amounts retain all six decimals and correct grouping', () => {
+  for (const [s, base, display] of [
+    ['0.000001', 1n, '0.000001'], [' 10.50 ', 10_500_000n, '10.5'],
+    ['1000', 1_000_000_000n, '1,000'], ['12,345.678901', 12_345_678_901n, '12,345.678901'],
+    ['12345.678901', 12_345_678_901n, '12,345.678901'], ['1,234,567.000001', 1_234_567_000_001n, '1,234,567.000001'],
+  ] as const) {
+    assert.equal(parseAmount(s), base, s)
+    assert.equal(formatAmount(base), display)
+    assert.equal(parseAmount(String(toWhole(base))), base)
+  }
+})
+
+test('spendable balance and Max round-trip across the entire supply range', () => {
+  const max = 1_000_000_000_000_000n
+  for (const units of [0n, 1n, 9n, 999999n, 1000000n, max - 1n, max]) {
+    assert.equal(toBase(toWhole(units)), units)
+    assert.equal(parseAmount(String(toWhole(units))), units)
+  }
+  for (let i = 1n; i < max; i += 123456789017n) assert.equal(toBase(toWhole(i)), i)
+})
+
+test('the final base unit decides completion, even when compact formatting would round up', () => {
+  for (const [n, left, percent] of [
+    [0, '10,000,000', '0%'], [0.000001, '9,999,999.999999', '<0.1%'],
+    [9852901.015384, '147,098.984616', '98.5%'], [9950000, '50,000', '99.5%'],
+    [9999999, '1', '99.9%'], [9999999.999999, '0.000001', '99.9%'],
+    [10000000, '0', '100%'], [10000001, '0', '100%'],
+  ] as const) {
+    const progress = burnProgress(n)
+    assert.equal(progress.done, left === '0')
+    assert.equal(progress.percent, percent)
+    assert.equal(progress.left, left)
+    if (!progress.done) assert.notEqual(burnTotalLabel(n), '10M')
+  }
+  assert.equal(burnTotalLabel(0.000001), '0.000001')
+  assert.equal(burnTotalLabel(9999999), '<10M')
+  assert.equal(burnTotalLabel(10000000), '10M')
+  assert.equal(burnProgress(10000001).exact, '10,000,001')
+})

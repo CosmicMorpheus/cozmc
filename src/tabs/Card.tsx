@@ -5,6 +5,7 @@ import { useChain } from '../lib/data'
 import { gameBoard } from '../lib/boards'
 import { TIERS, nextTier, tierOf } from '../lib/tiers'
 import { compact, fmt, short } from '../lib/format'
+import { burnTotalLabel } from '../lib/bonfire'
 import { useNfd } from '../lib/nfd'
 import { ACHIEVEMENTS, liveStreak, unlock, useProfile } from '../lib/profile'
 import { playerShare } from '../lib/sharePayloads'
@@ -45,7 +46,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const stats: [string, string][] = [
     ['Holding', activeAddress && balance != null ? compact(balance) : '—'],
     ['Rank', rank ? `#${rank}` : '—'],
-    ['Burned', burned ? compact(burned) : '0'],
+    ['Burned', burnTotalLabel(burned)],
     ['Streak', streak ? `${streak} day${streak === 1 ? '' : 's'}` : '0'],
     ...bests.map(b => [b.game.title, b.best ? compact(b.best) : '—'] as [string, string]),
   ]

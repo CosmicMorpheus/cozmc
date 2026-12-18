@@ -1,10 +1,11 @@
+import { burnTotalLabel } from '../lib/bonfire'
 import { lazy, Suspense } from 'react'
 import { HoloCard } from '../components/HoloCard'
 import { CopyBtn } from '../components/ui'
 import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
 import { useChain } from '../lib/data'
-import { compact, fmt } from '../lib/format'
+import { fmt } from '../lib/format'
 import { GAMES } from '../arcade/games'
 import { ASA_ID, HAYSTACK_INVITE } from '../config'
 import type { TabId } from '../App'
@@ -124,7 +125,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
 
       <section className="scoreboard" aria-label="Live numbers">
         <button onClick={() => go('community', 'holders')}><span className="sb__num">{holders.data ? ranked.length : '…'}</span><span className="sb__lbl">Holders</span></button>
-        <button onClick={() => go('community', 'bonfire')}><span className="sb__num sb__num--fire">{burned.data != null ? compact(burned.data) : '…'}</span><span className="sb__lbl">COZMC burned</span></button>
+        <button onClick={() => go('community', 'bonfire')}><span className="sb__num sb__num--fire">{burned.data != null ? burnTotalLabel(burned.data) : '…'}</span><span className="sb__lbl">COZMC burned</span></button>
         <button onClick={() => go('arcade', 'boards')}><span className="sb__num">{scores.data ? players : '…'}</span><span className="sb__lbl">{players === 1 ? 'Arcade player' : 'Arcade players'}</span></button>
         <button onClick={() => go('arcade', 'boards')}><span className="sb__num">{scores.data ? runs : '…'}</span><span className="sb__lbl">{runs === 1 ? 'Run on-chain' : 'Runs on-chain'}</span></button>
       </section>
