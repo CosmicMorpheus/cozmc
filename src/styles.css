@@ -1290,6 +1290,20 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .tabs__emoji { flex: none; font-size: 14px; line-height: 1 }
 .tabs__tab--lab svg { color: var(--cyan) }          /* like Cozmling and Arcade: the name in the shared colour, the icon in the page's own */
 .tabs__tab--gallery svg { color: var(--violet) }
+/* Community stands out (18 Dec 2026): its name in the wordmark's foil, drifting slowly from side to side, and a soft glow
+   that breathes every 2.4 s; the icon walks through the same colours. A slow shimmer, never a strobe. Everything holds
+   still for reduced motion and while the background is paused (the footer's Pause background button). */
+.tabs__tab--community > span {
+  background: var(--foil) 0 50% / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: foil-drift 5s ease-in-out infinite alternate, foil-glow 2.4s ease-in-out infinite;
+}
+.tabs__tab--community svg { color: #ffd88a; animation: foil-hue 5s ease-in-out infinite alternate }
+.tabs__tab--community[aria-current="page"]::after { background: var(--foil); box-shadow: 0 0 12px rgba(255, 216, 138, .45) }
+@keyframes foil-drift { to { background-position: 100% 50% } }
+@keyframes foil-glow { 0%, 100% { filter: drop-shadow(0 0 1px rgba(255, 216, 138, .25)) } 50% { filter: drop-shadow(0 0 6px rgba(255, 216, 138, .7)) } }
+@keyframes foil-hue { 0% { color: #ff8ad8 } 25% { color: #ffd88a } 50% { color: #8dffb7 } 75% { color: #7fd8ff } 100% { color: #b79bff } }
+@media (prefers-reduced-motion: reduce) { .tabs__tab--community > span, .tabs__tab--community svg { animation: none } }
+html[data-background-paused] .tabs__tab--community > span, html[data-background-paused] .tabs__tab--community svg { animation: none }
 .site-menu__emoji { display: block; width: 18px; font-size: 17px; line-height: 18px; text-align: center }
 @media (max-width: 860px) { .bf--home { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 560px) { .bf__actions .btn { flex: 1 1 100% } }   /* full-width, easy to tap */
