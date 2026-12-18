@@ -25,6 +25,8 @@
 .sp-row h2 { color: #f5f5ef }
 .sp-label, .sp-live, .sp-root .sp-live { color: var(--sp-accent); font: 700 14px/1.4 var(--label); letter-spacing: .09em; text-transform: uppercase }
 .sp-root .sp-live { color: var(--sp-mint); letter-spacing: .05em }
+/* the Lab's logo (kit 1.0, 18 Dec 2026): never narrower than 240px, its smallest size */
+.sp-logo { display: block; width: min(100%, 360px); min-width: 240px; height: auto; margin-block-end: 10px }   /* clear space: a quarter of the flask's height */
 .sp-live::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: .6em; background: currentColor; transform: rotate(45deg) }
 .sp-root button, .sp-root .sp-button, .sp-root .sp-primary, .sp-bridge .sp-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

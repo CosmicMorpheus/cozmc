@@ -70,7 +70,7 @@ type Section = { id: string; label: string; icon: IconName }
 const SECTIONS: Partial<Record<TabId, Section[]>> = {
   arcade: [
     { id: '', label: 'Games', icon: 'arcade' },
-    { id: 'playtest-lab', label: 'Playtest Lab', icon: 'play' },
+    { id: 'playtest-lab', label: 'Playtest Lab', icon: 'lab' },
     { id: 'boards', label: 'Leaderboards', icon: 'leaderboard' },
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start

@@ -33,7 +33,7 @@ export const ICONS = {
   fire: ['....a....', '...aa....', '...aaa...', '..aaaa.a.', '.aaaaaaa.', '.aaa.aaa.', 'aaa...aaa', 'aaa...aaa', '.aaaaaaa.'],
   gift: ['..a...a..', '...a.a...', 'aaaaaaaaa', 'a...a...a', 'aaaaaaaaa', '.a..a..a.', '.a..a..a.', '.a..a..a.', '.aaaaaaa.'],
   gallery: ['aaaaaaaaa', 'a.......a', 'a.....a.a', 'a.......a', 'a...a...a', 'a..aaa..a', 'a.aaaaaaa', 'aaaaaaaaa', '.........'],
-  lab: ['..aaaaa..', '...a.a...', '...a.a...', '...a.a...', '..a...a..', '.a.....a.', 'a.aaaaa.a', 'aaaaaaaaa', '.aaaaaaa.'],
+  lab: ['..aaaaa..', '...a.a...', '...a.a...', '..aa.aa..', '.aaaaaaa.', 'aaa.aaaaa', 'aaa..aaaa', 'aaa.aaaaa', '.aaaaaaa.'],   // the Playtest Lab logo's flask, with its play notch
   lock: ['..aaaaa..', '.a.....a.', '.a.....a.', 'aaaaaaaaa', 'aaaa.aaaa', 'aaa...aaa', 'aaaa.aaaa', 'aaaa.aaaa', 'aaaaaaaaa'],
 } as const
 

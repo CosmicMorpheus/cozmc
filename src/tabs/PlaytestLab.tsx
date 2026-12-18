@@ -95,7 +95,7 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
     <section className="sp-join" aria-labelledby="sp-heading">
       <header className="sp-intro">
         <div className="sp-top">
-          <span className="sp-label">COZMC Playtest Lab</span>
+          <img className="sp-logo" src="/assets/cozmc-playtest-lab-logo.svg" width="1676" height="428" alt="COZMC Playtest Lab" />
           <span className="sp-live">{status}</span>
         </div>
         <h1 id="sp-heading" tabIndex={-1}>{invitation}</h1>
