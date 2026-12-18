@@ -7,23 +7,22 @@ import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
 import { LabInvitation } from '../six-paths/Guardian'
 import { gameBoard } from '../lib/boards'
-import { buildScoreGroup, signAndSend } from '../lib/chain'
-import { friendlyError } from '../lib/errors'
+import { PostScore } from '../arcade/PostScore'
 import { fmt, compact } from '../lib/format'
 import { countdown, dailyNo, msToReset, seedFor, utcDay } from '../lib/daily'
-import { gameEvent, liveStreak, recordRun, runBadges, setSkin as saveSkin, todaysDaily, unlock, useProfile } from '../lib/profile'
+import { gameEvent, liveStreak, recordRun, runBadges, setSkin as saveSkin, todaysDaily, useProfile } from '../lib/profile'
 import { TIERS, tierOf } from '../lib/tiers'
 import { Addr } from '../components/ui'
 import { Icon, TierBadge } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
 import { scoreShare } from '../lib/sharePayloads'
-import { DAILY_PRIZES, EXPLORER_TX, GIVEAWAY, SCORE_FEE_ALGO } from '../config'
+import { DAILY_PRIZES, GIVEAWAY, SCORE_FEE_ALGO } from '../config'
 import { GameThumb } from '../components/GameThumb'
 import { GiveawayStrip } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
 import { AdriftCabinet } from '../adrift/Cabinet'
-import { dailyLive, featuredGame } from '../lib/dailyPrize'
+import { canWin, dailyLive, featuredGame } from '../lib/dailyPrize'
 import { prizeFor, weekOf } from '../lib/giveaway'
 import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
@@ -176,7 +175,6 @@ function SkinPicker({ game, current, tierIdx, onPick, disabled }: { game: Arcade
 }
 
 /* ---------- a playable cabinet ---------- */
-type Post = 'idle' | 'prep' | 'sign' | 'send' | 'done' | 'error'
 
 function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily: boolean; onExit: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -195,13 +193,10 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [result, setResult] = useState<{ score: number; ms: number; day: number | null } | null>(null)
   const [newBest, setNewBest] = useState<'' | 'best' | 'daily'>('')
   const [muted, setMuted] = useState(sfx.muted)
-  const [post, setPost] = useState<Post>('idle')
-  const [postErr, setPostErr] = useState('')
-  const [postTx, setPostTx] = useState('')
-  const [postBurn, setPostBurn] = useState(0)
+  const [postedFor, setPostedFor] = useState<typeof result>(null)   // the run whose post confirmed
   const [cheer, setCheer] = useState<RunOutcome | null>(null)
   const { scores, reload } = useChain()
-  const { activeAddress, algodClient, signTransactions } = useWallet()
+  const { activeAddress } = useWallet()
   const { openConnect, holding } = useMe()
   const owner = useRef(activeAddress)
   owner.current = activeAddress
@@ -239,7 +234,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         runBadges(day != null, rec.streak)
         setNewBest(day != null ? (rec.newDailyBest ? 'daily' : '') : rec.newBest ? 'best' : '')
         if (r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
-        setResult({ ...r, day }); setPhase('over'); setPost('idle'); setPostErr(''); setHud(h => ({ ...h, score: r.score, lives: 0 }))
+        setResult({ ...r, day }); setPhase('over'); setHud(h => ({ ...h, score: r.score, lives: 0 }))
       },
     }, { skin })
     handle.current = h
@@ -278,22 +273,6 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
 
-  async function postScore() {
-    if (!result || !activeAddress) return
-    setPost('prep'); setPostErr('')
-    try {
-      // one signature: 0.1 ALGO buys COZMC on Pact and the same group burns it (see buildScoreGroup)
-      const g = await buildScoreGroup(algodClient, activeAddress, game.id, result.score, result.ms, result.day ?? undefined)
-      setPost('sign')
-      await signAndSend(algodClient, async t => { const r = await signTransactions(t); setPost('send'); return r }, g.txns)
-      setPostTx(g.scoreTxId); setPostBurn(g.burn); setPost('done'); sfx.level(); unlock('posted'); unlock('burner')
-      setTimeout(() => { reload('scores'); reload('burns') }, 2500)
-    } catch (e: any) {
-      setPostErr(friendlyError(e, { cancelled: 'Signature cancelled. Nothing was posted or spent.', lowAlgo: `This wallet needs a little more ALGO: ${SCORE_FEE_ALGO} to burn plus about 0.01 in fees.`, max: 220 }))
-      setPost('error')
-    }
-  }
-
   const rankIfPosted = result ? board.filter(r => r.score > result.score && r.player !== activeAddress).length + 1 : 0
   const ok = result ? plausible(game, result.score, result.ms) : false
   const dayNo = dailyNo(boardDay ?? today)
@@ -302,6 +281,11 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const prizeGame = dailyLive() && featuredGame(today).id === game.id
   const prizeRun = prizeGame && result?.day === today
   const prizeLine = DAILY_PRIZES.prizes.map(fmt).join(' / ')
+  // said in the posting review: free play, a paid post and today's prize are three different things
+  const prizeNote = !dailyLive() ? `It also earns a ticket in this week’s ${compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway.`
+    : !prizeRun ? `Not a prize entry: only today’s Daily run of ${featuredGame(today).title} counts for the daily prizes.`
+    : activeAddress && !canWin(activeAddress) ? 'This account can’t win the daily prizes, so the post goes on the board only.'
+    : `Counts for today’s prize: the top three Daily scores at 00:00 UTC win ${prizeLine} COZMC.`
 
   return (
     <div className={`cabinet${phase === 'play' ? ' is-playing' : ''}`} ref={cab}>
@@ -357,24 +341,18 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
                   <p className="state state--err">That run is outside this game’s limits, so it can’t be posted.</p>
                 ) : !activeAddress ? (
                   <button className="btn btn--phos" onClick={openConnect}>Connect to post score</button>
-                ) : post === 'done' ? (
-                  <p className="state state--ok">Posted. You’re #{rankIfPosted} on {where}, your post burned {fmt(postBurn)} COZMC{dailyLive() ? (prizeRun ? <>, and you’re on <a href="#/arcade/prizes">today’s prize board</a></> : '') : <>, and you have +1 <a href="#/arcade/giveaway">giveaway ticket</a></>}. <a href={EXPLORER_TX(postTx)} target="_blank" rel="noopener">View ↗</a></p>
-                ) : post === 'prep' ? <p className="state state--load"><span className="blink">▮</span> Getting a price from Pact…</p>
-                  : post === 'sign' ? <p className="state state--load"><span className="blink">▮</span> Approve in your wallet…</p>
-                  : post === 'send' ? <p className="state state--load"><span className="blink">▮</span> Buying, burning and posting…</p>
-                  : (
-                    <>
-                      <button className="btn btn--fire" onClick={postScore}>Post score · {SCORE_FEE_ALGO} ALGO</button>
-                      <p className="screen__fine">Would rank #{rankIfPosted} on {where}. Your {SCORE_FEE_ALGO} ALGO buys COZMC on Pact and burns it in the Bonfire, all in one signature.{dailyLive() ? (prizeRun ? <> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</> : '') : <> It also earns you a ticket in this week’s {compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway{weekOf() === GIVEAWAY.lastWeek ? ', the last weekly one (drawn Monday 00:00 UTC)' : ''}.</>}</p>
-                    </>
-                  )}
-                {post === 'error' && <p className="state state--err">{postErr}</p>}
+                ) : (
+                  <PostScore game={game} run={result} rank={rankIfPosted} where={where} prize={prizeNote}
+                    fine={dailyLive() ? (prizeRun ? <> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</> : '') : <> It also earns you a ticket in this week’s {compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway{weekOf() === GIVEAWAY.lastWeek ? ', the last weekly one (drawn Monday 00:00 UTC)' : ''}.</>}
+                    reward={dailyLive() ? (prizeRun ? <>, and you’re on <a href="#/arcade/prizes">today’s prize board</a></> : '') : <>, and you have +1 <a href="#/arcade/giveaway">giveaway ticket</a></>}
+                    onPosted={() => { setPostedFor(result); setTimeout(() => { reload('scores'); reload('burns') }, 2500) }} />
+                )}
                 <div className="row row--center">
                   <button className="btn btn--ghost" onClick={start}>Play again</button>
                   <ShareBtn label="Share score" className="btn btn--ghost" make={() => {
                     const shot = document.createElement('canvas'), src = canvas.current!
                     shot.width = src.width; shot.height = src.height; shot.getContext('2d')!.drawImage(src, 0, 0)
-                    return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank: ok ? rankIfPosted : undefined, verified: post === 'done', shot, daily: result.day != null ? dailyNo(result.day) : undefined })
+                    return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank: ok ? rankIfPosted : undefined, verified: postedFor === result, shot, daily: result.day != null ? dailyNo(result.day) : undefined })
                   }} />
                 </div>
               </div>

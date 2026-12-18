@@ -272,7 +272,9 @@ const hex = (b: Uint8Array) => Array.from(b, x => x.toString(16).padStart(2, '0'
 
 /** Turn a simulator failure into something a player can act on. */
 function explainFailure(msg: string, needAlgo: number) {
-  if (/overspend|below min|balance .* below/i.test(msg)) return `This wallet needs about ${needAlgo.toFixed(2)} ALGO free to post (${SCORE_FEE_ALGO} to burn plus fees).`
+  // an upper estimate, to the microALGO and never rounded down: 0.215 must not read as 0.21
+  const need = (Math.ceil(needAlgo * 1e6 - 1e-6) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
+  if (/overspend|below min|balance .* below/i.test(msg)) return `This wallet needs about ${need} ALGO free to post (${SCORE_FEE_ALGO} to burn plus network fees).`
   if (/frozen/i.test(msg)) return 'COZMC is frozen in this wallet.'
   return `The post wouldn’t go through: ${msg.slice(0, 160)}`
 }

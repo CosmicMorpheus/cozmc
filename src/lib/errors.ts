@@ -9,6 +9,16 @@ const CANCEL = /reject|cancel|closed|denied/i
 
 export const NETWORK_TROUBLE = 'Couldn’t reach the Algorand network just now. Try again in a moment, unless your wallet shows it already went through.'
 
+/** After a group was handed to the network: did the node refuse it, so nothing happened? A timeout or a
+    dropped connection is not a refusal (the group may still confirm), and "already in the ledger" means
+    it went through earlier. */
+export function refusedByNetwork(e: unknown) {
+  const status = (e as { response?: { status?: unknown } })?.response?.status
+  const m = String((e as { message?: unknown })?.message ?? '')
+  if (/already/i.test(m)) return false
+  return (typeof status === 'number' && status >= 400 && status < 500) || /rejected with pool error/i.test(m)
+}
+
 export function friendlyError(e: unknown, say: { cancelled: string; lowAlgo: string; prefix?: string; max?: number }) {
   const m = String((e as { message?: unknown })?.message ?? e)
   if (LOW_ALGO.test(m)) return say.lowAlgo
