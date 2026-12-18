@@ -560,6 +560,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .modal__box--burn .receipt dd, .modal__box--burn .field__label .link, .legend__amt { overflow-wrap: anywhere }
 .modal__box--burn .modal__title { color: var(--text); padding-right: 28px; font-size: clamp(1.25rem, 6vw, 2rem); line-height: 1.1 }
 .modal__box--burn .burn__exact { font-size: 15px; font-weight: 700; color: var(--ember) }
+.exact { overflow-wrap: normal; word-break: normal }   /* wraps only at the <wbr> after a thousands comma */
 .modal__box--burn .receipt dt, .modal__box--burn .field__input em, .modal__box--burn .field__label .muted { color: var(--mist) }
 .modal__box--burn .receipt dd { white-space: pre-wrap }
 .modal__box--burn .legend { grid-template-columns: minmax(0, 1fr) }

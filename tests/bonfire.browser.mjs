@@ -21,7 +21,8 @@ const mock = `
   export const useWallet = () => useContext(Context)
   export const useChain = () => ({ burned: { data: useContext(Context).burned }, holders: {}, reload() {} })
   export const useNfd = () => null, nfdName = () => null
-  export const GAMES = [], prewarmWallets = () => {}, unlock = () => {}, sfx = { tone() {} }
+  export const GAMES = [], prewarmWallets = () => {}, sfx = { tone() {} }
+  export const unlock = id => { window.unlocked.push(id) }
   export const ShareBtn = ({make}) => <button onClick={()=>window.sharePreview = make()}>Preview share</button>
   const wait = kind => window.pause === kind ? new Promise(resolve => window.resume = resolve) : Promise.resolve()
   export async function fetchCozmcBalance(owner) {
@@ -39,6 +40,7 @@ const mock = `
   export async function signAndSend(_, sign, txns) {
     if (txns !== window.group.txns) throw new Error('Wrong group')
     await sign(txns)
+    if (window.refuse) throw Object.assign(new Error('Network request error. Received status 400 (Bad Request): ' + window.refuse), { response: { status: 400 } })
     window.sent++
     await wait('send')
     if (window.noConfirmation) throw new Error('timed out')
@@ -55,17 +57,19 @@ const fixture = `
   import { StrictMode, useState } from 'react'
   import { createRoot } from 'react-dom/client'
   import { Context, signTransactions } from 'bonfire-fixture'
-  import { BurnModal } from './src/components/Burn'
+  import { BurnModal, GoalMeter } from './src/components/Burn'
   import { MeProvider } from './src/components/Wallet'
   window.prepared = []
   window.signs = window.sent = 0
+  window.unlocked = []
   function Fixture() {
     const [activeAddress, account] = useState('DEMO1234567890WALLET')
     const [burned, total] = useState(9999999.999999)
     const [open, show] = useState(true)
-    Object.assign(window, { account, total, show })
+    const [bar, showBar] = useState(false)
+    Object.assign(window, { account, total, show, showBar })
     return <Context.Provider value={{activeAddress, burned, signTransactions, wallets: []}}>
-      <MeProvider><BurnModal open={open} onClose={() => show(false)}/></MeProvider>
+      <MeProvider>{bar && <GoalMeter burned={burned} />}<BurnModal open={open} onClose={() => show(false)}/></MeProvider>
     </Context.Provider>
   }
   createRoot(document.getElementById('root')).render(<StrictMode><Fixture/></StrictMode>)
@@ -154,6 +158,12 @@ try {
     if(width === 320) {
       await p.addStyleTag({content:'.modal__box * { font-size: 200% !important } .modal__box * * {font-size:inherit!important}'})
       await scan(p,'large-text-'+width)
+      const split = await p.evaluate(() => [...document.querySelectorAll('.modal .exact')].flatMap(el => [...el.childNodes]
+        .filter(n => n.nodeType === 3).map(n => { const r = document.createRange(); r.selectNodeContents(n); return [n.textContent, r.getClientRects().length] }))
+        .filter(([, lines]) => lines > 1))
+      assert.deepEqual(split, [], 'an exact amount broke inside a group of digits')
+      await hold(p).scrollIntoViewIfNeeded()
+      if (out) await p.screenshot({path:join(out,'large-text-'+width+'-hold.png'),animations:'disabled'})
     }
     await p.close()
     check('invalid input, Max, exact review, setup and layout at '+width)
@@ -229,19 +239,34 @@ try {
     await p.close()
     check('old balance response cannot replace the new wallet balance')
   }
-  for (const kind of ['cancel','noConfirmation','send']) {
+  for (const kind of ['cancel','noConfirmation','send','refused','alreadyInLedger']) {
     const p=await start()
-    await p.evaluate(k => { if(k==='send') window.pause=k; else window[k]=true },kind)
+    await p.evaluate(k => {
+      if(k==='send') window.pause=k
+      else if(k==='refused') window.refuse='TransactionPool.Remember: transaction DUMMY: overspend'
+      else if(k==='alreadyInLedger') window.refuse='TransactionPool.Remember: transaction already in ledger: DUMMY'
+      else window[k]=true
+    },kind)
     await prepare(p,'12.25')
     await approve(p)
     if(kind==='cancel'){
       await p.getByText(/cancelled the signature/i).waitFor()
       assert.equal(await input(p).inputValue(),'12.25')
       assert.equal(await p.evaluate(()=>window.sent),0)
-    } else if(kind==='noConfirmation'){
+      assert.deepEqual(await p.evaluate(()=>window.unlocked),[])
+    } else if(kind==='noConfirmation' || kind==='alreadyInLedger'){
       await p.getByRole('alert').waitFor()
       assert.equal(await hold(p).count(),0)
       assert.equal(await reviewBtn(p).count(),0)
+      assert.deepEqual(await p.evaluate(()=>window.unlocked),[])
+    } else if(kind==='refused'){
+      await p.getByText(/Not enough ALGO to cover this burn\. Nothing was burned\./).waitFor()
+      assert.equal(await input(p).inputValue(),'12.25')
+      assert.equal(await p.getByRole('alert').count(),0)
+      assert.deepEqual(await p.evaluate(()=>[window.signs,window.sent,window.unlocked.length]),[1,0,0])
+      await p.evaluate(()=>{ window.refuse='' })
+      await reviewBtn(p).click()
+      await hold(p).waitFor()
     } else {
       await p.waitForFunction(()=>!!window.resume)
       await p.keyboard.press('Escape')
@@ -250,6 +275,7 @@ try {
       await p.evaluate(()=>window.resume())
       await input(p).waitFor()
       assert.equal(await p.locator('.legend').count(),0)
+      assert.deepEqual(await p.evaluate(()=>window.unlocked),['burner'])
     }
     await p.close()
     check(kind)
@@ -287,6 +313,61 @@ try {
     assert.equal(await p.evaluate(()=>window.sharePreview.card.amount),'12,345.678901')
     await p.close()
     check('failed fee lookup, retry, exact receipt and share')
+  }
+  {
+    // What the local builder and the wallet received for each typed amount. Balance: 999,999,999.999999.
+    const p=await start()
+    const rows=[]
+    for (const typed of ['', '0', '-1', '1e3', '0.0000001', '12.0000000', '10,50', '1,5', '1 5', '1_5', '1,000', '01,000.9',
+      '0.000001', '12345.678901', '12,345.678901', '999999999.999999', '1000000000']) {
+      await input(p).fill(typed)
+      const before=await p.evaluate(()=>window.prepared.length)
+      const review=!(await reviewBtn(p).isDisabled())
+      const message=(await p.locator('#burn-help').innerText()).trim()
+      if(review){ await reviewBtn(p).click(); await hold(p).waitFor() }
+      const builder=await p.evaluate(n=>window.prepared.slice(n).map(x=>x.base+'n').join(' '),before)
+      rows.push({typed, review, message, builder: builder || 'not called', walletCalls: await p.evaluate(()=>window.signs)})
+      if(review) await p.getByRole('button',{name:/edit burn/i}).click()
+    }
+    console.log('TABLE-A '+JSON.stringify(rows))
+    assert.deepEqual(Object.fromEntries(rows.filter(r=>r.review).map(r=>[r.typed,r.builder])),
+      {'0.000001':'1n','12345.678901':'12345678901n','12,345.678901':'12345678901n','999999999.999999':'999999999999999n'})
+    assert.equal(rows.every(r=>r.walletCalls===0),true)
+    assert.match(rows.at(-1).message,/You only hold 999,999,999\.999999 COZMC/)
+    await prepare(p,'12,345.678901')
+    await approve(p)
+    await p.locator('.legend__amt').waitFor()
+    const wallet=await p.evaluate(()=>({builder:window.prepared.at(-1).base+'n',walletCalls:window.signs,submitted:window.sent,receipt:document.querySelector('.legend__amt').innerText}))
+    console.log('WALLET '+JSON.stringify(wallet))
+    assert.deepEqual([wallet.builder,wallet.walletCalls,wallet.submitted],['12345678901n',1,1])
+    await p.close()
+    check('builder and wallet calls for every typed amount')
+  }
+  for (const [width,height] of [[390,844],[1366,900]]) {
+    // Full meter (dialog) and compact meter (header) agree in text, screen reader value and segments.
+    const p=await start(width,height)
+    await p.evaluate(()=>window.showBar(true))
+    const full=p.locator('.goal--full'), bar=p.locator('.goal:not(.goal--full)')
+    const rows=[]
+    for (const n of [9852901.015384, 9950000, 9999999, 9999999.999999, 10000000, 10000001]) {
+      await p.evaluate(n=>window.total(n),n)
+      await p.waitForFunction(s=>document.querySelector('.goal--full .goal__txt')?.innerText.startsWith(s),n.toLocaleString('en-US',{maximumFractionDigits:6}))
+      rows.push({total:n, head:(await full.locator('.goal__head').innerText()).replace(/\s+/g,' ').toLowerCase(), text:await full.locator('.goal__txt').innerText(),
+        valuetext:await full.getAttribute('aria-valuetext'), bar:(await bar.locator('.goal__txt').innerText()).trim(),
+        barValuetext:await bar.getAttribute('aria-valuetext'), lit:await full.locator('.goal__segs i.on').count()})
+      if (out && (n===9999999.999999 || n===10000000)) await p.screenshot({path:join(out,(n<1e7?'goal-below-':'goal-reached-')+width+'.png'),animations:'disabled'})
+    }
+    console.log('TABLE-B '+width+' '+JSON.stringify(rows))
+    const [snapshot,near,one,last,goal,over]=rows
+    assert.match(snapshot.valuetext,/147,098\.984616 remaining/); assert.equal(snapshot.head,'community goal 98.5%')
+    assert.match(near.valuetext,/50,000 remaining/); assert.equal(near.head,'community goal 99.5%')
+    assert.match(one.valuetext,/ 1 remaining/); assert.match(one.bar,/^<10M/)
+    assert.match(last.valuetext,/0\.000001 remaining/); assert.equal(last.head,'community goal 99.9%'); assert.match(last.bar,/^<10M/); assert.equal(last.lit,29)
+    assert.equal(goal.head,'goal reached 100%'); assert.match(goal.valuetext,/Goal reached/); assert.equal(goal.lit,30); assert.match(goal.bar,/^10M/)
+    assert.match(over.text,/^10,000,001 COZMC burned together/); assert.equal(over.barValuetext,over.valuetext)
+    for (const r of rows) assert.equal(r.barValuetext,r.valuetext)
+    await p.close()
+    check('goal meter boundary at '+width)
   }
   assert.deepEqual(errors,[])
   console.log('PASS', counts, 'No outbound requests or browser errors.')

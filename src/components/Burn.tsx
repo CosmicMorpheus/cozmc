@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { Modal, HoldButton, Addr, Failed } from './ui'
 import { Flame } from './Pixel'
@@ -17,6 +17,20 @@ import { burnProgress, burnTotalLabel } from '../lib/bonfire'
 
 const WISH_MAX = 280
 const REVIEW_MS = 60_000
+
+/** An exact amount. At large text sizes it may wrap after a thousands comma, never inside a group of digits. */
+function Exact({ text }: { text: string }) {
+  const [first, ...groups] = text.split(',')
+  return <span className="exact">{first}{groups.map((g, i) => <Fragment key={i}>,<wbr />{g}</Fragment>)}</span>
+}
+
+/** The node refused the signed group, so nothing was submitted and nothing burned.
+    "Already in the ledger" is not a refusal: an identical group went through before. */
+function refused(e: unknown) {
+  const status = (e as { response?: { status?: unknown } })?.response?.status
+  const message = String((e as { message?: unknown })?.message ?? '')
+  return typeof status === 'number' && status >= 400 && status < 500 && !/already/i.test(message)
+}
 
 /* ---------- the community burn goal: a segmented meter ---------- */
 export function GoalMeter({ burned, add = 0, full = false, loading = false }: { burned: number; add?: number; full?: boolean; loading?: boolean }) {
@@ -50,9 +64,9 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
       <p className="goal__head"><span>{done ? 'Goal reached' : 'Community goal'}</span><span>{percent}</span></p>
       {segs}
       <p className="goal__txt">{done
-        ? <>{exact} COZMC burned together. The community earned the next arcade game. Game availability is shown in the Arcade.</>
-        : <>{exact} of {compact(g)} burned. <b>{left} COZMC remaining.</b> At {compact(g)}, the community {BURN_GOAL.reward}.
-            {add > 0 && <b> Proposed burn of {formatAmount(toBase(add))} COZMC.</b>}</>}</p>
+        ? <><Exact text={exact} /> COZMC burned together. The community earned the next arcade game. Game availability is shown in the Arcade.</>
+        : <><Exact text={exact} /> of {compact(g)} burned. <b><Exact text={left} /> COZMC remaining.</b> At {compact(g)}, the community {BURN_GOAL.reward}.
+            {add > 0 && <b> Proposed burn of <Exact text={formatAmount(toBase(add))} /> COZMC.</b>}</>}</p>
     </div>
   )
 }
@@ -222,20 +236,20 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
       }, g.txns)
       refreshWallet.current()
       setTimeout(() => reload('burns'), 2500)
+      unlock('burner')   // earned by the confirmed burn, even if the dialog was closed while it confirmed
       if (id !== request.current) return
       setFlow({ step: 'done', base: r.base, wish: r.wish, txid: g.txns.length > 1 ? g.burnTxId : txid })
     } catch (e) {
       if (id !== request.current) return
-      if (sent) setFlow({ step: 'unknown', review: r })
-      else edit(friendlyError(e, {
-        cancelled: 'You cancelled the signature. Nothing was burned.', lowAlgo: 'Not enough ALGO to cover this burn.', prefix: 'Could not sign the burn. ',
-      }))
+      if (sent && !refused(e)) setFlow({ step: 'unknown', review: r })
+      else edit(friendlyError(e, sent
+        ? { cancelled: 'The network refused the burn. Nothing was burned.', lowAlgo: 'Not enough ALGO to cover this burn. Nothing was burned.', prefix: 'The network refused the burn. Nothing was burned. ' }
+        : { cancelled: 'You cancelled the signature. Nothing was burned.', lowAlgo: 'Not enough ALGO to cover this burn.', prefix: 'Could not sign the burn. ' }))
       return
     } finally {
       if (sent) setSubmitted(null)
       if (id === request.current) busy.current = false
     }
-    unlock('burner')
     ;[392, 523, 659, 784, 1046].forEach((f, i) => setTimeout(() => sfx.tone(f, 0.14, 'square', 0.05), i * 90))
   }
 
@@ -250,7 +264,7 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
           {review ? (
             <>
               <dl className="receipt">
-                <div><dt>Burn amount</dt><dd className="burn__exact">{exact} COZMC</dd></div>
+                <div><dt>Burn amount</dt><dd className="burn__exact"><Exact text={exact!} /> COZMC</dd></div>
                 <div><dt>From</dt><dd>Algorand MainNet · <span title={review.owner}>{short(review.owner, 6)}</span></dd></div>
                 <div><dt>Sends to</dt><dd><a href={EXPLORER_ACCOUNT(BONFIRE_ADDRESS)} target="_blank" rel="noopener">Bonfire (ARC-54 app {BONFIRE_APP_ID}) · {short(BONFIRE_ADDRESS, 6)} ↗</a></dd></div>
                 <div><dt>Network fee</dt><dd>{fmt(review.group.fees, 6)} ALGO</dd></div>
@@ -261,7 +275,7 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
               {flow.step === 'review' ? (
                 <>
                   <button type="button" className="btn btn--ghost btn--block" onClick={() => edit()}>Edit burn</button>
-                  <HoldButton disabled={!ready} onDone={() => burn(review)}>Hold to burn {exact} COZMC</HoldButton>
+                  <HoldButton disabled={!ready} onDone={() => burn(review)}>Hold to burn <Exact text={exact!} /> COZMC</HoldButton>
                   {problem && <p className="state state--err" role="status">{problem}</p>}
                 </>
               ) : flow.step === 'unknown' ? (
@@ -277,7 +291,7 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
                 <legend className="sr-only">Burn details</legend>
                 <div className="field">
                   <div className="field__label"><label htmlFor="burn-amount">Amount</label>
-                    {activeAddress && available != null && !loading && <button type="button" className="link" onClick={() => setAmount(String(balance))}>Max {formatAmount(available)}</button>}
+                    {activeAddress && available != null && !loading && <button type="button" className="link" onClick={() => setAmount(String(balance))}>Max <Exact text={formatAmount(available)} /></button>}
                   </div>
                   <span className="field__input"><input ref={inputField} id="burn-amount" data-autofocus inputMode="decimal" value={amount} placeholder="0" aria-describedby="burn-help" aria-invalid={amountError} onChange={e => setAmount(e.target.value)} /><em>COZMC</em></span>
                 </div>
@@ -317,7 +331,7 @@ function Legendary({ base, wish, txid, onClose }: { base: bigint; wish: string; 
       <Flame size={64} className="legend__flame" />
       <p className="legend__kicker">Thank you</p>
       <h2 ref={title} tabIndex={-1} id="burn-title" className="legend__title">You’re legendary</h2>
-      <p className="legend__amt"><b>{formatAmount(base)}</b> COZMC went into the fire. Gone for good.</p>
+      <p className="legend__amt"><b><Exact text={formatAmount(base)} /></b> COZMC went into the fire. Gone for good.</p>
       {wish && <blockquote className="legend__wish">“{wish}”</blockquote>}
       <div className="legend__actions">
         <a className="btn btn--ghost" href={EXPLORER_TX(txid)} target="_blank" rel="noopener">View transaction ↗</a>
