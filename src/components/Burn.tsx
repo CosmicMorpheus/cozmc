@@ -4,7 +4,7 @@ import { Modal, HoldButton, Addr, Failed } from './ui'
 import { Flame } from './Pixel'
 import { useMe } from './Wallet'
 import { useChain } from '../lib/data'
-import { buildBurnGroup, signAndSend } from '../lib/chain'
+import { buildBurnGroup, signSendConfirm } from '../lib/chain'
 import { commaReadings, compact, fmt, formatAmount, parseAmount, short, toBase, toWhole } from '../lib/format'
 import { sfx } from '../arcade/sfx'
 import { ShareBtn } from './Share'
@@ -226,15 +226,17 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
     let sent = false
     setFlow({ step: 'sign', review: r })
     try {
-      const txid = await signAndSend(algodClient, async txns => {
+      const { txid } = await signSendConfirm(algodClient, async txns => {
         const signed = await signTransactions(txns)
         if (id !== request.current) throw new Error('Burn review closed.')
         if (signed.length !== txns.length || signed.some(s => !s)) throw new Error('Signature cancelled.')
+        return signed
+      }, g.txns, () => {
+        // every signature is there and the quantum fee check passed: from here the group goes to the network
         sent = true
         setSubmitted(g.burnTxId)
         setFlow({ step: 'send', review: r })
-        return signed
-      }, g.txns)
+      })
       refreshWallet.current()
       setTimeout(() => reload('burns'), 2500)
       unlock('burner')   // earned by the confirmed burn, even if the dialog was closed while it confirmed

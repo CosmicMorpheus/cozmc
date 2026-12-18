@@ -37,14 +37,17 @@ const mock = `
     if (window.offline) throw new Error('failed to fetch')
     return g
   }
-  export async function signAndSend(_, sign, txns) {
+  export async function signSendConfirm(_, sign, txns, onSigned) {
     if (txns !== window.group.txns) throw new Error('Wrong group')
     await sign(txns)
+    // the real one checks the signatures here: a quantum account signing a group built without its fee is stopped unsent
+    if (window.quantumMismatch) throw Object.assign(new Error('Quantum account: each transaction needs a 0.003 ALGO network fee. Nothing was sent. Try again to sign with that fee.'), { name: 'QuantumFeeError' })
+    onSigned?.()
     if (window.refuse) throw Object.assign(new Error('Network request error. Received status 400 (Bad Request): ' + window.refuse), { response: { status: 400 } })
     window.sent++
     await wait('send')
     if (window.noConfirmation) throw new Error('timed out')
-    return 'DUMMY'
+    return { txid: 'DUMMY', round: 1 }
   }
   export async function signTransactions() {
     window.signs++
@@ -241,7 +244,7 @@ try {
     await p.close()
     check('old balance response cannot replace the new wallet balance')
   }
-  for (const kind of ['cancel','noConfirmation','send','refused','alreadyInLedger']) {
+  for (const kind of ['cancel','quantumMismatch','noConfirmation','send','refused','alreadyInLedger']) {
     const p=await start()
     await p.evaluate(k => {
       if(k==='send') window.pause=k
@@ -251,7 +254,13 @@ try {
     },kind)
     await prepare(p,'12.25')
     await approve(p)
-    if(kind==='cancel'){
+    if(kind==='quantumMismatch'){
+      // found after signing but before sending: nothing went out, so no "check the transaction" alert
+      await p.getByText('Could not sign the burn. Quantum account: each transaction needs a 0.003 ALGO network fee. Nothing was sent. Try again to sign with that fee.').waitFor()
+      assert.equal(await p.getByRole('alert').count(),0)
+      assert.equal(await input(p).inputValue(),'12.25')
+      assert.deepEqual(await p.evaluate(()=>[window.signs,window.sent,window.unlocked.length]),[1,0,0])
+    } else if(kind==='cancel'){
       await p.getByText(/cancelled the signature/i).waitFor()
       assert.equal(await input(p).inputValue(),'12.25')
       assert.equal(await p.evaluate(()=>window.sent),0)
