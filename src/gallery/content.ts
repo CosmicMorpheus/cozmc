@@ -83,6 +83,58 @@ export const ARTWORK: GalleryArtwork[] = [
     visible: true,
     order: 1,
   },
+  {
+    id: 'cozmc-og-rise',
+    collection: 'cozmc-originals',
+    title: 'COZMC OG RISE',
+    image: {
+      src: '/gallery/cozmc-originals/cozmc-og-rise.webp',
+      alt: 'A forest warrior raising a clenched fist high, with a bark-carved skull face, glowing electric-blue eyes and a green infinity mark on the forehead. Green energy cracks run across the face and the raised forearm. Root-like dreadlocks with moss fall over a charcoal cloak, worn metal shoulder plates and a chest strap with a bronze compass medallion, against a black background.',
+    },
+    // description: optional; add the approved text when there is one
+    // asaId and explorerUrl: add once it is minted and the ASA ID is verified
+    visible: true,
+    order: 2,
+  },
+  {
+    id: 'cozmc-og-roots',
+    collection: 'cozmc-originals',
+    title: 'COZMC OG ROOTS',
+    image: {
+      src: '/gallery/cozmc-originals/cozmc-og-roots.webp',
+      alt: 'An illustrated forest warrior with arms crossed, a bark-carved skull face, glowing electric-blue eyes and a green infinity mark on the forehead, with green energy lines across the face. Root-like dreadlocks dotted with small yellow flowers fall over a charcoal scarf, dark clothes, bronze shoulder plates and forearm bands, and a strap with a bronze sun medallion.',
+    },
+    // description: optional; add the approved text when there is one
+    // asaId and explorerUrl: add once it is minted and the ASA ID is verified
+    visible: true,
+    order: 3,
+  },
+  {
+    id: 'cozmc-og-shaman',
+    collection: 'cozmc-originals',
+    title: 'COZMC OG SHAMAN',
+    image: {
+      src: '/gallery/cozmc-originals/cozmc-og-shaman.webp',
+      alt: 'An illustrated forest shaman with a bark-carved skull face, glowing electric-blue eyes, a green infinity mark on the forehead and a long white beard, wearing a pointed green wizard hat. One hand holds a twisted wooden staff topped with a green crystal; the other holds a smoking pipe. Root-like dreadlocks dotted with small yellow flowers fall over a green cloak embroidered with golden ferns.',
+    },
+    // description: optional; add the approved text when there is one
+    // asaId and explorerUrl: add once it is minted and the ASA ID is verified
+    visible: true,
+    order: 4,
+  },
+  {
+    id: 'cozmc-og-respect',
+    collection: 'cozmc-originals',
+    title: 'COZMC OG RESPECT',
+    image: {
+      src: '/gallery/cozmc-originals/cozmc-og-respect.webp',
+      alt: 'An illustrated forest warrior raising a clenched fist, with a bark-carved skull face, glowing electric-blue eyes, a green infinity mark on the forehead and green energy lines across the face. Root-like dreadlocks dotted with small yellow flowers fall over a charcoal scarf, a bronze shoulder plate and a strap with a bronze sun medallion.',
+    },
+    // description: optional; add the approved text when there is one
+    // asaId and explorerUrl: add once it is minted and the ASA ID is verified
+    visible: true,
+    order: 5,
+  },
 ]
 
 export const APPROVED_GALLERY: GalleryContent = { collections: COLLECTIONS, artwork: ARTWORK }
