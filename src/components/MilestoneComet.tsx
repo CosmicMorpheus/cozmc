@@ -1,11 +1,11 @@
 /* ============================================================
    THE MILESTONE BANNER: the fire strip at the top of every page while the community celebrates a burn goal it
    reached (BURN_MILESTONES in config.ts: 10M COZMC on Dec 19, 2026, for seven days).
-   Once per visit it plays a five-second scene inside the strip, never bigger than it: the amount burned, a comet
+   Each time the site loads it plays a five-second scene inside the strip, never bigger than it: the amount burned, a comet
    that smashes it, the pieces coming back together as the next goal (BURN_GOAL). Then it holds the banner: the
    celebration on the left, the next goal in the middle (a link to the Bonfire), the Discord invite on the right.
-   With reduced motion, and after the first time in a visit, the banner shows at once; a click or keyboard focus
-   on it skips the scene. Its layers (the numbers, the labels, the comet, the Discord button) all come from
+   Moving between pages doesn't reload the strip, so the scene plays once per load, not on every page. With
+   reduced motion the banner shows at once; a click or keyboard focus on it skips the scene. Its layers (the numbers, the labels, the comet, the Discord button) all come from
    config, so the next milestone plays the same scene: add it to BURN_MILESTONES and move BURN_GOAL on.
    ============================================================ */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -22,9 +22,7 @@ const FROM = { x: 14, y: 12 }
 const CRACKS = ['50,20 45,15 41,17 35,9 29,11 22,4', '50,20 56,14 60,16 66,7 73,10 80,3', '50,20 44,25 39,23 32,31 25,29 17,36',
   '50,20 55,26 61,24 68,32 75,30 84,37', '50,20 47,12 49,6', '50,20 52,29 50,35']
 
-const playedKey = (amount: number) => `cozmc-milestone-scene-${amount}`
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const played = (amount: number) => { try { return sessionStorage.getItem(playedKey(amount)) === '1' } catch { return false } }
 
 /** which way each half of a shattered character flies: along the strip, a little up (the top half) or down, turning */
 const shard = (i: number, half: number) => ({
@@ -62,7 +60,7 @@ function Rock() {
 export function MilestoneComet({ m }: { m: BurnMilestone }) {
   const next = BURN_GOAL.amount
   const [scene, setScene] = useState<'off' | 'wait' | 'on'>(() =>
-    reduceMotion() || played(m.amount) ? 'off' : typeof document !== 'undefined' && document.hidden ? 'wait' : 'on')
+    reduceMotion() ? 'off' : typeof document !== 'undefined' && document.hidden ? 'wait' : 'on')
   const strip = useRef<HTMLDivElement>(null)
 
   // a page opened in the background plays it once it's on screen
@@ -72,13 +70,12 @@ export function MilestoneComet({ m }: { m: BurnMilestone }) {
     document.addEventListener('visibilitychange', show)
     return () => document.removeEventListener('visibilitychange', show)
   }, [scene])
-  // once per visit; the banner stays when the scene ends
+  // every page load plays it; the banner stays when the scene ends
   useEffect(() => {
     if (scene !== 'on') return
-    try { sessionStorage.setItem(playedKey(m.amount), '1') } catch { /* storage off: it may play again on the next page load */ }
     const t = setTimeout(() => setScene('off'), SCENE_MS)
     return () => clearTimeout(t)
-  }, [scene, m.amount])
+  }, [scene])
   // aim before the first frame (and again once the font is in): the old number sits where the new goal will be, the
   // comet flies from the strip's left end into its middle, the pieces sweep back there and the new figure comes out
   useLayoutEffect(() => {
