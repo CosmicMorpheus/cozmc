@@ -15,7 +15,7 @@ Nine branches, merged in this order:
 | 3 | `feature/score-review` | Posting a score shows a review screen with the cost before the wallet opens. |
 | 4 | `fix/accessibility-and-recovery` | Six accessibility fixes from a scan of the live site. When a page fails to load or crashes, a Reload screen appears instead of a blank page. |
 | 5 | `fix/home-copy-and-referral-note` | Home says "Free to play · No wallet needed" and links the Playtest Lab. Every Haystack link says "(referral link)". |
-| 6 | `feature/header-and-first-game` | On a phone, the first game shows without scrolling and every sub-tab fits. Community has a gold icon, and a green underline when it's open, with no animation. |
+| 6 | `feature/header-and-first-game` | On a phone, the games come first. A 390 × 844 screen shows the first game without scrolling; Safari on an iPhone 13 leaves 664 px, enough for its top edge (on the live site it starts 1,146 px down). Every sub-tab fits, with Discord and X. Community has a gold icon, and a green underline when it's open, with no animation. |
 | 7 | `perf/gallery-cover-and-home` | Pages load faster on a phone. Each page fetches only the on-chain data it shows, mostly after the first screen. The background and card videos start once the page has settled. The gallery's first picture loads at once, and phones get a smaller copy. See "Speed" below. |
 | 8 | `fix/browser-tests` | Nothing on the site. One command, `npm run test:browser`, runs every browser test, and the four that failed on `main` pass again. See "How it was tested". |
 | 9 | `fix/security-headers` | Nothing visible. Every page sends security headers: no other site may show COZMC in a frame, and a content policy lists every outside address the pages use. The policy only reports for now and blocks nothing. See "Security headers" below. |
@@ -57,7 +57,8 @@ leaves out each staker's asset lists, which the site never used (the same stakes
 19 Dec 2026).
 
 The flashing Community highlight (`claude/awesome-darwin-ltk99c`, 9dd262b) is not in this release. Item 6 is
-the steady version North Star recommended.
+the steady version North Star recommended, which Markus approved on 19 Dec. Both style the same Community tab,
+so adding the flashing one later means choosing between them.
 
 ## Speed (item 7)
 
@@ -113,8 +114,10 @@ then cancel. If no "report-only" warning appears, rename the header to `Content-
 
 ## Before merging: Markus's decisions
 
-1. **The header (item 6).** North Star asked for a look on a phone before approving it. Without approval,
-   rebuild the release without it (items 1–5 and 7–9, then `main`) and run the tests again.
+1. **The header (item 6).** Approved by Markus on 19 Dec, after comparing iPhone 13 screenshots of the live site
+   and the release, as North Star asked. In Safari on an iPhone 13 the first game now starts 620 px down, so its
+   top edge shows on the first screen. Showing all of it there would mean moving more, such as the Arcade intro,
+   which this release doesn't do.
 2. **What happens at 10M.** Answered on 19 Dec, when the community passed 10M: the live banner sends everyone to
    Discord for what's next. Community › Token says 10M unlocked the next arcade game and "We'll announce when it's
    ready to play."
