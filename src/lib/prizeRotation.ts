@@ -23,6 +23,22 @@ export function prizeRotationAt(day: number, schedule: PrizeRotationSchedule): P
   return active
 }
 
+/** The UTC day number on which a rotation starts. */
+export const rotationStartDay = (rotation: PrizeRotation) => dayOf(rotation.start)
+
+/**
+ * The next dated change to the rotation after `day`, if one is scheduled. The
+ * Prizes page announces it until it starts, as the rules promise.
+ */
+export function nextRotationUpdate(day: number, schedule: PrizeRotationSchedule): PrizeRotation | undefined {
+  let next: PrizeRotation | undefined
+  for (const update of schedule.rotationUpdates ?? []) {
+    const start = dayOf(update.start)
+    if (start > day && (!next || start < dayOf(next.start))) next = update
+  }
+  return next
+}
+
 export function prizeGameId(day: number, schedule: PrizeRotationSchedule): string {
   const active = prizeRotationAt(day, schedule)
   const rotation = active.rotation, start = dayOf(active.start)
