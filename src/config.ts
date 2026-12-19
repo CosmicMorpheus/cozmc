@@ -134,6 +134,11 @@ export const DAILY_PRIZES = {
     // Draft launch date: adjust before release if needed. Starts at 00:00 UTC;
     // retain this entry after launch so historical winners keep their game.
     { start: '2026-12-04', rotation: ['stardust-run', 'moon-bounce', 'moonshot', 'brick-by-brick'] },
+    // Reaper Relics joins the prize games at 00:00 UTC on Monday 21 Dec 2026. It takes the
+    // first day and the others keep their order, so Infinity Maze (the prize game on Sunday
+    // 20 Dec) comes round last and no game comes back sooner than it did before.
+    // The Prizes page announces this entry until it starts. Retain it after launch.
+    { start: '2026-12-21', rotation: ['reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run'] },
   ],
   payer: 'KVKJDMESHWEVEVG2YWIL3DGP7KRKFR2FML4RFRSHYDJ5CE62PV4KOEFZYY',   // the prize wallet; pays the prizes and can't win
   /** Wallets that can't win: team wallets, and anyone disqualified for cheating. */

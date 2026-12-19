@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAILY_PRIZES } from '../src/config'
-import { prizeGameId, type PrizeRotation, type PrizeRotationSchedule } from '../src/lib/prizeRotation'
+import { nextRotationUpdate, prizeGameId, prizeRotationAt, type PrizeRotationSchedule } from '../src/lib/prizeRotation'
 import { GAMES } from '../src/arcade/games'
 import { featuredGame, standings, winners } from '../src/lib/dailyPrize'
 import { joinScoresAndBurns } from '../src/lib/boards'
@@ -48,32 +48,54 @@ test('the existing top-three prize amounts remain unchanged', () => {
   assert.deepEqual(DAILY_PRIZES.prizes, [5_000, 3_000, 1_000])
 })
 
-/* ---------- Reaper Relics: a future five-game rotation (fixture only; no launch day is approved) ---------- */
+/* ---------- Reaper Relics joins the prize games: Monday 21 Dec 2026, 00:00 UTC ---------- */
 
-const FIXTURE_START = '2027-02-01'   // stands in for the approved date; see RELEASE-REAPER-RELICS.md
-const RELEASE_ROTATION = ['reapers-relics', 'stardust-run', 'moon-bounce', 'moonshot', 'brick-by-brick']
-const withRelease: PrizeRotationSchedule = { ...DAILY_PRIZES, rotationUpdates: [...DAILY_PRIZES.rotationUpdates, { start: FIXTURE_START, rotation: RELEASE_ROTATION }] }
+const RELICS_START = '2026-12-21'
+const RELICS_ROTATION = ['reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run']
+const relicsDay = dayOf(RELICS_START)
+/** The schedule as it was before Reaper Relics was added, to prove no earlier day moves. */
+const before: PrizeRotationSchedule = { ...DAILY_PRIZES, rotationUpdates: DAILY_PRIZES.rotationUpdates.filter(u => u.start !== RELICS_START) }
 
-test('production keeps the current rotation until a Reaper Relics launch day is approved', () => {
-  assert.equal(DAILY_PRIZES.rotationUpdates.length, 1)
-  assert.ok(![DAILY_PRIZES.rotation, ...DAILY_PRIZES.rotationUpdates.map(u => u.rotation)].some(r => r.includes('reapers-relics')))
+test('Reaper Relics joins at 00:00 UTC on Monday 21 Dec 2026, after every earlier rotation', () => {
+  assert.equal(new Date(relicsDay * 86_400_000).getUTCDay(), 1, 'a Monday')
+  assert.deepEqual(DAILY_PRIZES.rotationUpdates.map(u => u.start), ['2026-12-04', RELICS_START], 'the earlier entry stays, in date order')
+  assert.deepEqual([...DAILY_PRIZES.rotationUpdates.at(-1)!.rotation], RELICS_ROTATION)
+  assert.equal(before.rotationUpdates!.length, 1)
 })
 
-test('the proposed five-game rotation holds every cabinet exactly once', () => {
-  assert.deepEqual([...RELEASE_ROTATION].sort(), GAMES.map(g => g.id).sort())
+test('the five-game rotation holds every cabinet exactly once', () => {
+  assert.deepEqual([...RELICS_ROTATION].sort(), GAMES.map(g => g.id).sort())
 })
 
-test('a dated five-game update changes no earlier prize day, then cycles from Reaper Relics', () => {
-  const release = dayOf(FIXTURE_START)
-  for (let day = originalStart - 365; day < release; day++) assert.equal(prizeGameId(day, withRelease), prizeGameId(day, DAILY_PRIZES), `UTC day ${day}`)
-  assert.equal(prizeGameId(release - 1, withRelease), prizeGameId(release - 1, DAILY_PRIZES), 'the day before is untouched')
-  for (let offset = 0; offset < 10; offset++) assert.equal(prizeGameId(release + offset, withRelease), RELEASE_ROTATION[offset % 5], `two full cycles, day ${offset}`)
+test('adding Reaper Relics changes no earlier prize day, then cycles from Reaper Relics', () => {
+  for (let day = originalStart - 365; day < relicsDay; day++) assert.equal(prizeGameId(day, DAILY_PRIZES), prizeGameId(day, before), `UTC day ${day}`)
+  for (let offset = 0; offset < 15; offset++) assert.equal(prizeGameId(relicsDay + offset, DAILY_PRIZES), RELICS_ROTATION[offset % 5], `three full cycles, day ${offset}`)
+  // the days around the change, as the Prizes page shows them
+  const on = (date: string) => featuredGame(dayOf(date)).id
+  assert.deepEqual(['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'].map(on),
+    ['brick-by-brick', 'stardust-run', 'reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run', 'reapers-relics'])
+})
+
+test('across the change no game comes round again sooner than it did before', () => {
+  const last = new Map<string, number>()
+  for (let day = launch; day < relicsDay + 30; day++) {
+    const id = prizeGameId(day, DAILY_PRIZES)
+    if (last.has(id)) assert.ok(day - last.get(id)! >= 4, `${id} again after ${day - last.get(id)!} days, on UTC day ${day}`)
+    last.set(id, day)
+  }
+})
+
+test('the Prizes page announces the change until it starts, then the rules list the new rotation', () => {
+  assert.equal(nextRotationUpdate(dayOf('2026-12-19'), DAILY_PRIZES)?.start, RELICS_START)
+  assert.equal(nextRotationUpdate(relicsDay - 1, DAILY_PRIZES)?.start, RELICS_START, 'still on Sunday')
+  assert.equal(nextRotationUpdate(relicsDay, DAILY_PRIZES), undefined, 'gone at 00:00 UTC on the day')
+  assert.equal(nextRotationUpdate(launch - 1, DAILY_PRIZES)?.start, '2026-12-04', 'the earliest change to come is the one announced')
+  assert.deepEqual([...prizeRotationAt(relicsDay - 1, DAILY_PRIZES).rotation], ['stardust-run', 'moon-bounce', 'moonshot', 'brick-by-brick'])
+  assert.deepEqual([...prizeRotationAt(relicsDay, DAILY_PRIZES).rotation], RELICS_ROTATION)
 })
 
 test('standings on a Reaper Relics prize day count only valid paid Daily runs on that game', () => {
-  const updates = DAILY_PRIZES.rotationUpdates as unknown as PrizeRotation[]
-  updates.push({ start: FIXTURE_START, rotation: RELEASE_ROTATION })
-  const day = dayOf(FIXTURE_START), t0 = day * 86_400
+  const day = relicsDay, t0 = day * 86_400
   const W = (n: number) => `WALLET${n}`.padEnd(58, 'Q')
   const RELICS_MAX = GAMES.find(g => g.id === 'reapers-relics')!.maxScore
   let n = 0
@@ -88,7 +110,7 @@ test('standings on a Reaper Relics prize day count only valid paid Daily runs on
     run(DAILY_PRIZES.payer, 5100),                           // the prize wallet can't win
     run(W(7), 4900),                                         // voided below
     run(W(8), RELICS_MAX + 1),                               // above the best possible score
-    run(W(9), 4300, { day: day - 1, time: t0 - 60 }),        // yesterday's run
+    run(W(9), 4300, { day: day - 1, time: t0 - 60 }),        // Sunday's run, on Infinity Maze's day
     run(W(10), 3000, { time: t0 + 86_400 + 5 * 60 }),        // posted at 00:05 the next day for this day (the grace window)
     run(W(11), 3100, { day: day + 1, time: t0 + 86_400 + 20 * 60 }),  // tomorrow's Daily
   ]
@@ -102,9 +124,10 @@ test('standings on a Reaper Relics prize day count only valid paid Daily runs on
       [W(1), 4600, 5000], [W(2), 4450, 3000], [W(3), 4450, 1000], [W(10), 3000, 0],
     ])
     assert.deepEqual(winners(day, scores).map(s => [s.rank, s.player, s.prize]), [[1, W(1), 5000], [2, W(2), 3000], [3, W(3), 1000]], 'the payout job pays these three')
-    assert.equal(featuredGame(day + 1).id, 'stardust-run', 'the next day features the next game, so its runs wait for their own day')
+    assert.equal(featuredGame(day - 1).id, 'stardust-run', 'Sunday stays Infinity Maze, so a Reaper Relics run posted then wins nothing')
+    assert.deepEqual(standings(day - 1, scores), [])
+    assert.equal(featuredGame(day + 1).id, 'moon-bounce', 'the next day features the next game, so its runs wait for their own day')
   } finally {
-    updates.pop(); delete DAILY_PRIZES.voidScores[voided]
+    delete DAILY_PRIZES.voidScores[voided]
   }
-  assert.equal(DAILY_PRIZES.rotationUpdates.length, 1, 'the fixture is removed again')
 })

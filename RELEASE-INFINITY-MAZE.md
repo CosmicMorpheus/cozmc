@@ -21,7 +21,7 @@ Infinity Maze (`stardust-run`) changes from a three-minute maze to the level cli
 
 ## The switch day
 
-`MAZE_LEVELS_FROM` is **2026-12-19** (00:00 UTC): the founder chose to put the new game live on 19 Dec 2026, a Brick by Brick prize day, before 00:00 UTC so that the next Infinity Maze prize day (20 Dec) is played entirely on the new rules. Its prize days are every fourth day from 4 Dec 2026 (16, 20, 24, 28 Dec, 1 Jan…).
+`MAZE_LEVELS_FROM` is **2026-12-19** (00:00 UTC): the founder chose to put the new game live on 19 Dec 2026, a Brick by Brick prize day, before 00:00 UTC so that the next Infinity Maze prize day (20 Dec) is played entirely on the new rules. Its prize days were every fourth day from 4 Dec 2026 (… 16 and 20 Dec). From 21 Dec, when Reaper Relics joins the prize rotation (`RELEASE-REAPER-RELICS.md`), they are every fifth day: 25 and 30 Dec, 4 Jan…
 
 Old-game scores posted earlier on 19 Dec are judged by the new limits, which are looser, so none of them is lost. Any later change of rules should again fall on a day that is not an Infinity Maze prize day, announced ahead.
 

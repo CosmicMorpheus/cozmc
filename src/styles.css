@@ -1474,6 +1474,9 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
 .dp-win { font: 700 12px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }
 .dp-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
 .dp-hero .gw__prize { margin-bottom: 0 }
+/* a dated change to the prize games, announced above the hero until it starts: the icon sits by the headline */
+.dp-change { align-items: flex-start; margin-top: 0 }
+.dp-change .gw-strip__icon { margin-top: 2px }
 .dp-steps { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px }
 .dp-steps li { display: grid; gap: 6px; align-content: start; padding: 14px 16px; background: var(--bg-1); border: 1px solid var(--line-2) }
 .dp-steps b { font: 700 13px var(--label); text-transform: uppercase; color: var(--gold); letter-spacing: .06em }
