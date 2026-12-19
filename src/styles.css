@@ -62,18 +62,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: 4px 4px 0 var(--sh) }
 .btn--sm { height: 36px; padding: 0 14px; font-size: 13px; box-shadow: 3px 3px 0 var(--sh) }
 .btn--block { width: 100% }
+/* Button colours have one meaning each, the same on every page: green is the page's main action, orange burns COZMC
+   (or can't be undone), gold is for prizes. Everything else is outlined (ghost); partner links (Discord, Haystack,
+   Pact) are outlined too, with the partner's colour in the border, the icon and the shadow (.btn--discord below). */
 .btn--phos { background: var(--phos); color: #000; --sh: var(--phos-deep) }
 .btn--fire { background: var(--flame); color: #1a0500; --sh: var(--fire-deep) }
 .btn--ghost { background: var(--bg-1); color: var(--text); border-color: var(--line-3); --sh: #1b1b1b }
 .btn--ghost:hover { border-color: var(--phos) }
 .btn--ghost.is-done { border-color: var(--phos); color: var(--phos) }
 /* Home's "Get COZMC": a soft electric-blue pulse in the site's cyan (reduced motion leaves it steady blue) */
-.btn--zap { color: var(--cyan); border-color: #2fb4d6; --sh: #0e5563; animation: zap 2.4s ease-in-out infinite }
-.btn--zap:hover, .btn--zap:focus-visible { border-color: var(--cyan); color: #c9f7ff }
-@keyframes zap {
-  0%, 100% { border-color: #2fb4d6; box-shadow: 4px 4px 0 var(--sh), 0 0 0 rgba(89, 230, 255, 0); text-shadow: none }
-  50% { border-color: var(--cyan); box-shadow: 4px 4px 0 var(--sh), 0 0 16px rgba(89, 230, 255, .5); text-shadow: 0 0 8px rgba(89, 230, 255, .7) }
-}
 .btn--hold { width: 100%; height: 54px; overflow: hidden; isolation: isolate; font-size: 14px }
 .btn--hold__fill { position: absolute; inset: 0; z-index: -1; background: #fff; transform-origin: 0 50%; transform: scaleX(var(--hold, 0)); mix-blend-mode: overlay; opacity: .7 }
 .btn--hold__label { position: relative }
@@ -1017,8 +1014,11 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
    About manifesto / join, arcade game-idea box
    ============================================================ */
 :root { --discord: #5865f2; --discord-deep: #2b3290; --hay: #f2c45c }
-.btn--discord { background: var(--discord); color: #fff; --sh: var(--discord-deep) }
-.btn--hay { background: var(--hay); color: #1a1200; --sh: #6b4f12 }
+.btn--discord, .btn--hay, .btn--pact { background: var(--bg-1); color: var(--text); border-color: var(--brand); --sh: var(--brand-deep) }
+.btn--discord svg, .btn--hay svg, .btn--pact svg { color: var(--brand) }
+.btn--discord:hover, .btn--discord:focus-visible, .btn--hay:hover, .btn--hay:focus-visible, .btn--pact:hover, .btn--pact:focus-visible { background: color-mix(in srgb, var(--brand) 18%, var(--bg-1)) }
+.btn--discord { --brand: #7983ff; --brand-deep: var(--discord-deep) }
+.btn--hay { --brand: var(--hay); --brand-deep: #6b4f12 }
 .btn--sm img { width: 18px; height: 18px }
 .social { display: flex; gap: 6px }
 .social__link { display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid var(--line-3); background: var(--bg-1); color: var(--text); box-shadow: 3px 3px #1b1b1b; transition: color .15s,border-color .15s,background-color .15s }
@@ -1110,7 +1110,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
    holder breakdowns for COZMC in LP and farms
    ============================================================ */
 :root { --pact: #00bfff; --pact-deep: #005f80 }
-.btn--pact { background: var(--pact); color: #00131a; --sh: var(--pact-deep) }
+.btn--pact { --brand: var(--pact); --brand-deep: var(--pact-deep) }
 .ecosystem { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-bottom: 18px; align-items: start }
 .pactp { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; align-items: start; padding: clamp(18px, 2.4vw, 26px); border: 1px solid #0b3a4d; background: linear-gradient(160deg, #03121a, var(--bg-1) 60%) }
 .pactp::before { content: ""; position: absolute; left: -1px; top: -1px; width: 12px; height: 12px; border-left: 2px solid var(--pact); border-top: 2px solid var(--pact) }
