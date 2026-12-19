@@ -1,7 +1,8 @@
 /* The Cozmling v2 save system in a real browser: IndexedDB, reloads, two tabs, a browser that
    stores nothing. Nothing here touches Algorand: every outside request is refused.
 
-   It needs Playwright (not one of the site's dependencies) and a dev server with v2 switched on:
+   Runs with the others in npm run test:browser, which starts the server. On its own it needs a dev
+   server with v2 switched on:
      VITE_COZMLING_V2=1 npm run dev -- --port 5198
      SITE=http://localhost:5198 node tests/cozmling-store.mjs [folder for screenshots]
    Set PW_CHROMIUM to a Chromium binary if Playwright's own isn't installed.                      */

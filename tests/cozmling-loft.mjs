@@ -3,8 +3,8 @@
    inside the new page, a browser that stores nothing, two tabs, and a 360 px phone.
    Nothing here touches Algorand or any wallet: every outside request is refused.
 
-   It needs Playwright (not one of the site's dependencies) and a dev server with v2 and its
-   preview tools switched on:
+   Runs with the others in npm run test:browser, which starts the server. On its own it needs a dev
+   server with v2 and its preview tools switched on:
      VITE_COZMLING_V2=1 VITE_COZMLING_DEV=1 npm run dev -- --port 5198
      SITE=http://localhost:5198 node tests/cozmling-loft.mjs [folder for screenshots]
    Set PW_CHROMIUM to a Chromium binary if Playwright's own isn't installed.                      */

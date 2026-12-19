@@ -36,7 +36,10 @@ npm run dev       # http://localhost:5173
 npm run build     # production build in dist/
 npm run preview   # serve that build locally, exactly as it would go live
 npm test          # the tests: Cozmling care, the v2 save system, the prize wallet phrase
+npm run test:browser   # every browser test, in real Chrome (about ten minutes)
 ```
+
+**Browser tests.** `npm run test:browser` runs every browser test in `tests/`, each against what it needs (its own page, the production build, the gallery demonstration, or a dev server), starting and stopping the servers itself. `npm run test:browser -- loft gallery` runs only the tests whose file name contains one of those words, and `-- --list` shows what would run. On a new computer, install the browser once first: `npx playwright install chromium`. A new browser test goes in the list at the top of `scripts/test-browser.mjs`; until it does, the run stops and says so.
 
 **Trying a branch before merging it** (put the branch's name in place of `<branch>`). This runs on your computer only; nothing goes live:
 
@@ -225,7 +228,7 @@ The Cozmling is being rebuilt in `src/cozmling/`: zodiac "Starprint" adventurers
 - **Stories.** A daily story, a starter choice story (the bridge), and Story Mode: stories told over several visits, whose choices carry forward in saved game state, with a preview-only test save to advance the story day. How they work: `src/cozmling/celestial/README.md`.
 - **A sky of its own (the Celestial Life Engine).** Each Cozmling's birth chart is read from real astronomy the moment its egg hatches: its chosen birthday, at the hatch minute, over the fictional Origin Observatory on Mauna Kea. It is saved for good and shown in the Star Loft and at `#/cozmling/sky`. First-version Cozmlings are only read if their player asks. How it works, what is tested and what comes next: `src/cozmling/celestial/README.md`.
 - **Never pay out on companion data.** Everything about a companion is written by the player's own browser and can be forged. It must never decide prizes, tickets, token amounts or leaderboard places.
-- **Tests.** `npm test` includes the save-system tests (`tests/cozmling-migration.test.ts`), built on real-shape first-version saves in `tests/fixtures/`. `tests/cozmling-store.mjs` checks the same things in a real browser (it needs Playwright; the instructions are at the top of the file). `tests/cozmling-adventurer.test.ts` covers Starprints, adoption and care for adventurers. `tests/cozmling-loft.mjs` walks the new page in a real browser: adopt, hatch, care and reload with no wallet; the keyboard alone; reduced motion; art that fails to load; a first-version Cozmling in the new page; a browser that stores nothing; two tabs; a 360 px phone. `tests/journey.mjs` is the check that the site is unchanged with the switch off.
+- **Tests.** `npm test` includes the save-system tests (`tests/cozmling-migration.test.ts`), built on real-shape first-version saves in `tests/fixtures/`. `tests/cozmling-store.mjs` checks the same things in a real browser (`npm run test:browser` runs it with the others; to run it alone, the instructions are at the top of the file). `tests/cozmling-adventurer.test.ts` covers Starprints, adoption and care for adventurers. `tests/cozmling-loft.mjs` walks the new page in a real browser: adopt, hatch, care and reload with no wallet; the keyboard alone; reduced motion; art that fails to load; a first-version Cozmling in the new page; a browser that stores nothing; two tabs; a 360 px phone. `tests/journey.mjs` is the check that the site is unchanged with the switch off.
 
 ## Wallet-backed Cozmlings (preview only)
 

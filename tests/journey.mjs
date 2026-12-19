@@ -2,7 +2,7 @@
    Nothing here touches Algorand: every outside request is answered by this script, and the
    "wallet" is a throwaway key made for the run.
 
-   It needs Playwright, which is not one of the site's dependencies. With the dev server running:
+   Runs with the others in npm run test:browser, which starts the dev server. On its own:
      npm run dev -- --port 5199
      SITE=http://localhost:5199 node tests/journey.mjs [folder for screenshots]            */
 import { createRequire } from 'node:module'
