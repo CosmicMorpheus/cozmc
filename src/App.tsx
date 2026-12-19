@@ -22,6 +22,7 @@ import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
 import { Recovery } from './components/Recovery'
+import { SLINGSHOT_LIVE } from './slingshot/config'
 import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
@@ -38,6 +39,7 @@ const Giveaway = lazy(() => import('./tabs/Giveaway').then(m => ({ default: m.Gi
 const Prizes = lazy(() => import('./tabs/Prizes').then(m => ({ default: m.Prizes })))
 const HowToPlay = lazy(() => import('./tabs/HowToPlay').then(m => ({ default: m.HowToPlay })))
 const Adrift = lazy(() => import('./tabs/Adrift').then(m => ({ default: m.Adrift })))
+const Slingshot = lazy(() => import('./slingshot/Slingshot').then(m => ({ default: m.Slingshot })))
 const Philosophy = lazy(() => import('./tabs/Philosophy').then(m => ({ default: m.Philosophy })))
 const Bonfire = lazy(() => import('./tabs/Bonfire').then(m => ({ default: m.Bonfire })))
 const Gallery = lazy(() => import('./tabs/Gallery').then(m => ({ default: m.Gallery })))
@@ -71,6 +73,7 @@ type Section = { id: string; label: string; icon: IconName }
 const SECTIONS: Partial<Record<TabId, Section[]>> = {
   arcade: [
     { id: '', label: 'Games', icon: 'arcade' },
+    { id: 'slingshot', label: 'Slingshot', icon: 'slingshot' },     // the house game: in the menus only once its contract is open (SLINGSHOT_APP_ID)
     { id: 'playtest-lab', label: 'Playtest Lab', icon: 'lab' },
     { id: 'boards', label: 'Leaderboards', icon: 'leaderboard' },
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
@@ -105,7 +108,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
   return (
     <nav className="subnav" aria-label={`${TABS.find(t => t.id === tab)?.label} pages`}>
       <div className="subnav__links">
-        {items.filter(s => s.id !== 'bonfire' && !(s.id === 'giveaway' && dailyLive())).map(s => (
+        {items.filter(s => s.id !== 'bonfire' && !(s.id === 'giveaway' && dailyLive()) && !(s.id === 'slingshot' && !SLINGSHOT_LIVE)).map(s => (
           <a key={s.id} href={`#/${tab}${s.id ? `/${s.id}` : ''}`} className={s.id === 'giveaway' || s.id === 'prizes' ? 'is-gold' : undefined} aria-current={active === s.id ? 'page' : undefined}>
             <Icon name={s.icon} size={11} /><span>{s.label}</span>
           </a>
@@ -117,7 +120,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ...(SLINGSHOT_LIVE ? [['arcade/slingshot', 'Slingshot'] as [string, string]] : []), ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
@@ -158,7 +161,7 @@ export function App() {
   const [backgroundPaused, setBackgroundPaused] = useState(() => {
     try { return localStorage.getItem(BACKGROUND_MOTION) === 'paused' } catch { return false }
   })
-  const playingGame = route.tab === 'arcade' && (route.sub === 'adrift' || GAMES.some(game => game.id === route.sub))
+  const playingGame = route.tab === 'arcade' && (route.sub === 'adrift' || route.sub === 'slingshot' || GAMES.some(game => game.id === route.sub))
   // pages with a background of their own (the Star Chart's nebula) follow the same Pause background choice
   useEffect(() => { document.documentElement.toggleAttribute('data-background-paused', backgroundPaused) }, [backgroundPaused])
   const main = useRef<HTMLElement>(null)
@@ -269,6 +272,7 @@ export function App() {
           : route.sub === 'playtest-lab' ? <PlaytestLab hash={location.hash} discord={SOCIAL.discord} />
           : route.sub === 'how-to-play' ? <HowToPlay />
           : route.sub === 'adrift' ? <Adrift mode={route.extra === 'run' ? 'run' : 'daily'} />
+          : route.sub === 'slingshot' ? <Slingshot />
           : route.sub === 'card' ? <Card go={go} />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />
         )}

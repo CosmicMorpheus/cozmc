@@ -1,0 +1,32 @@
+# A throwaway Algorand network for Slingshot's contract tests and local play: one algod in dev mode
+# (a block per transaction) with KMD, on ports of its own so it never touches an AlgoKit LocalNet.
+#   start:  docker compose -f contracts/slingshot/localnet/docker-compose.yml up --detach --wait
+#   stop and wipe:  docker compose -f contracts/slingshot/localnet/docker-compose.yml down
+name: "slingshot_localnet"
+
+services:
+  algod:
+    container_name: "slingshot_localnet_algod"
+    image: algorand/algod:latest
+    ports:
+      - 4011:8080
+      - 4012:7833
+    environment:
+      START_KMD: 1
+      KMD_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      ADMIN_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      GOSSIP_PORT: 10000
+    init: true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    volumes:
+      - type: bind
+        source: ./algod_config.json
+        target: /etc/algorand/config.json
+      - type: bind
+        source: ./algod_network_template.json
+        target: /etc/algorand/template.json

@@ -2,3 +2,5 @@ node_modules
 dist
 .netlify
 .env*.local
+contracts/slingshot/localnet/.state.json
+contracts/slingshot/localnet/.rig

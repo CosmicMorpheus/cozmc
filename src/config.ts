@@ -33,6 +33,12 @@ export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFM
 export const BONFIRE_APP_ID = 1257620981
 export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY'
 
+// ---- Slingshot (the house game: contracts/slingshot, SLINGSHOT.md) ----
+/** The Slingshot house app on MainNet. 0 = not opened yet: the page stays out of the menus and says so if visited. */
+export const SLINGSHOT_APP_ID = 0
+/** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
+export const RANDOMNESS_BEACON_APP_ID = 1615566206
+
 // ---- network ----
 export const ALGOD = 'https://mainnet-api.algonode.cloud'
 export const INDEXER = 'https://mainnet-idx.algonode.cloud'

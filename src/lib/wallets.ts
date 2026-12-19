@@ -5,10 +5,13 @@ import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'
 import { ALGOD } from '../config'
 import { envelopeOf, setQuantum } from './pq'
+import { SLINGSHOT_LOCAL } from '../slingshot/config'
+import { localTestWallet } from '../slingshot/devWallet'
 
 export const manager = new WalletManager({
   // chainId 416001 pins Pera to MainNet, the only network the site uses (Pera's recommendation for sign-in)
-  wallets: [pera({ chainId: 416001 }), defly(), lute({ siteName: 'COZMC' }), exodus()],
+  // (SLINGSHOT_LOCAL is only ever set by `npm run slingshot:local`, for playing Slingshot on a local test network)
+  wallets: [pera({ chainId: 416001 }), defly(), lute({ siteName: 'COZMC' }), exodus(), ...(SLINGSHOT_LOCAL ? [localTestWallet()] : [])],
   networks: new NetworkConfigBuilder().mainnet({ algod: { baseServer: ALGOD, port: '', token: '' } }).build(),
   defaultNetwork: NetworkId.MAINNET,
 })

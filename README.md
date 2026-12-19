@@ -13,6 +13,7 @@ Five tabs: **Home · Cozmling · Arcade · Community · About**. Arcade and Comm
 | **Home** | | The holographic card hero, the **Cozmling spotlight** (your Cozmling live in its room, or an invite to adopt one), the three paths, the arcade shelf, live numbers, the giveaway strip and the community section |
 | **Cozmling** | | The companion game: adopt a little alien, boy or girl, free and with no wallet. Feed it, play, pat it, put it to bed; it grows from a Star Egg to a Guardian. It starts as a **guest Cozmling** kept in the visitor's browser only; **Save to a wallet** stores it as a 0-ALGO note (`cozmc:pet:v1:`), so it comes back on any device (see below). Its home is the **Star Loft**, a painted room with animated stars, lanterns and a jellyfish tank, or the Moon Base or Cosmic Grove |
 | **Arcade** | Games | Game cabinets: **Moon Bounce** (stomp aliens on a moon trampoline, chain for combos; inspired by Sunflat's PapiTrampoline) **Brick by Brick** (a falling-block puzzle: stack, clear lines, don't top out) and **Moonshot** (a Kitten Cannon-style launch game: lock the angle, lock the power, fire the astronaut across the moon; fuel cans and pads boost you, black holes swallow you unless you skim them for a slingshot, octos grab you). Free to play with no wallet. Each game has **Free play** and the **Daily Challenge**. Connect a wallet to post your run on-chain and to unlock tier skins |
+| | Slingshot | The house game, **switched off until its contract is deployed**: stake COZMC on how close to skim a black hole (2×, 5×, 10× or 100×), decided by Algorand's randomness beacon, with a free launch a day from a faucet. See [SLINGSHOT.md](SLINGSHOT.md) |
 | | Leaderboards | One board per game (each wallet's best run), switchable between all-time and today's Daily, plus **Top Burners** |
 | | Giveaway | The weekly giveaway (see below) |
 | | Your card | Your holographic player card: tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Below it, all 30 badges (one is a secret) |
@@ -275,6 +276,10 @@ Painted rooms are images with animation drawn on top.
 ## Add a quote
 
 Append `{ t, a, src?, y? }` to `WISDOM` in `src/data/quotes.ts` (y = year, negative for BC; leave src/y off for proverbs). The daily order reshuffles automatically. Please only add lines with a real source; a lot of famous quotes online are fakes.
+
+## Slingshot (the house game)
+
+Arcade › Slingshot is a betting game played with COZMC against a smart contract that holds the bankroll. It is off until `SLINGSHOT_APP_ID` in `src/config.ts` is set: until then it is in no menu and signs nothing. The rules, how the contract was checked, how to open it, and how to play it on your own computer are in [SLINGSHOT.md](SLINGSHOT.md).
 
 ## Add a game
 

@@ -12,7 +12,11 @@
     "test": "tsx --test tests/*.test.ts",
     "check:live": "node scripts/check-live.mjs",
     "test:move": "node scripts/test-move.mjs",
-    "test:browser": "node scripts/test-browser.mjs"
+    "test:browser": "node scripts/test-browser.mjs",
+    "slingshot:build": "node scripts/slingshot/build.mjs",
+    "slingshot:test": "tsx --test tests/slingshot-contract.localnet.ts",
+    "slingshot:local": "tsx scripts/slingshot/play-local.ts",
+    "slingshot:deploy": "tsx scripts/slingshot/deploy.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

@@ -22,6 +22,7 @@ import { GameThumb } from '../components/GameThumb'
 import { GiveawayStrip } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
 import { AdriftCabinet } from '../adrift/Cabinet'
+import { SlingshotCabinet } from '../slingshot/FloorCard'
 import { canWin, dailyLive, featuredGame } from '../lib/dailyPrize'
 import { prizeFor, weekOf } from '../lib/giveaway'
 import { SocialIcon, socialLinks } from '../components/Community'
@@ -116,6 +117,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
           )
         })}
         <AdriftCabinet />
+        <SlingshotCabinet />
       </div>
       <div className="arcade-after">
         <section className="daily-strip" aria-label="Daily Challenge">
