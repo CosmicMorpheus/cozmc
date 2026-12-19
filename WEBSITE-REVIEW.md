@@ -5,7 +5,7 @@ It answers North Star's website review of 18 Dec 2026. Merging, deploying and th
 
 ## What's in it
 
-Eight branches, merged in this order:
+Nine branches, merged in this order:
 
 | # | Branch | What a visitor notices |
 |---|---|---|
@@ -17,6 +17,7 @@ Eight branches, merged in this order:
 | 6 | `feature/header-and-first-game` | On a phone, the first game shows without scrolling and every sub-tab fits. Community has a gold icon, and a green underline when it's open, with no animation. |
 | 7 | `perf/gallery-cover-and-home` | Pages load faster on a phone. Each page fetches only the on-chain data it shows, mostly after the first screen. The background and card videos start once the page has settled. The gallery's first picture loads at once, and phones get a smaller copy. See "Speed" below. |
 | 8 | `fix/browser-tests` | Nothing on the site. One command, `npm run test:browser`, runs every browser test, and the four that failed on `main` pass again. See "How it was tested". |
+| 9 | `fix/security-headers` | Nothing visible. Every page sends security headers: no other site may show COZMC in a frame, and a content policy lists every outside address the pages use. The policy only reports for now and blocks nothing. See "Security headers" below. |
 
 Two conflicts, both between 1 and 5, are resolved in the merge commit of 5:
 
@@ -29,6 +30,9 @@ chain data also gains item 7's two new hooks.
 
 Item 8 merges without conflicts. Its merge commit adds this release's four new browser tests (`bonfire`,
 `post-score`, `recovery`, `first-visit`) to the list in `scripts/test-browser.mjs`.
+
+Item 9 conflicts only in that list, where its `headers` test sits next to `recovery` and `first-visit`. The merge
+keeps all three.
 
 ## Not changed
 
@@ -72,6 +76,32 @@ still pictures show until then); on a phone, Home's card picture appears just af
 ticker and Home's numbers fill in a moment later; a page that needs data nothing else has loaded yet (Prizes, for
 example) shows its loading state for a moment the first time.
 
+## Security headers (item 9)
+
+`netlify.toml` sends these on every page and file. No site code changes.
+
+- `X-Frame-Options: DENY`: no other site may show COZMC inside a frame (click-jacking). The site puts none of its
+  own pages in frames, and the move from cozmc.us uses none.
+- `X-Content-Type-Options: nosniff`: browsers use the file type Netlify sends instead of guessing.
+- `Referrer-Policy: strict-origin-when-cross-origin`: other sites see only `https://cozmc.live/`, never the page or
+  its query, such as a one-time `?cozmc-move=` code. Browsers mostly do this already; the header makes it certain.
+- `Content-Security-Policy-Report-Only`: every outside address the pages load from: chain data (algonode), NFD
+  names, Pact, YouTube for the music, Google Fonts, and Pera's and Defly's pop-ups and bridges. **Report-only:**
+  browsers block nothing and only warn in the console.
+- `/manifest.webmanifest` is sent as `application/manifest+json` (Netlify sent `application/octet-stream`).
+
+The tests enforce the policy, so anything it would block fails a test first. `tests/headers.browser.mjs` covers
+every page, the music and each wallet's pop-up on a computer and a phone, the offline service worker, and another
+site's frame being refused. `tests/move-e2e.mjs` covers the whole move from cozmc.us. Both read the headers with
+Netlify's own parser (`@netlify/headers-parser` 10.1.1, an exact dev dependency). `npm run check:live` now also
+checks that the headers are live, so an upload from an older copy can't drop them unnoticed.
+
+Only real wallets can show two things: which bridge servers Pera's and Defly's pop-ups pick at run time (the tests
+use stand-ins on Pera's and Defly's own domains, which the policy allows), and the real YouTube player. While the
+policy only reports, neither can break anything. To enforce it later, open the live site with the browser console
+showing. Connect Pera, Defly, Lute and Exodus, play music, and open a Starprint up to the wallet's confirmation,
+then cancel. If no "report-only" warning appears, rename the header to `Content-Security-Policy`.
+
 ## Before merging: Markus's decisions
 
 1. **The header (item 6).** North Star asked for a look on a phone before approving it. Without approval,
@@ -90,12 +120,13 @@ On 19 Dec 2026, on this branch's exact files:
 
 - `npm run build` passes.
 - `npm test`: 297 tests, 289 pass, 0 fail, 8 skipped (the skipped ones need PostgreSQL).
-- `npm run test:browser`: 18 of 18 runs pass. That is every browser test, in Chromium. Nothing reaches a real wallet
+- `npm run test:browser`: 19 of 19 runs pass. That is every browser test, in Chromium. Nothing reaches a real wallet
   or the chain: each test refuses outside addresses or answers them itself, except Google Fonts, which some
   layout checks load. They cover the gallery on the live build and on its demonstration content,
   the Cozmling pages, Story Mode and the star chart, the wallet sign-in screens, the Bonfire, score posting, the
   recovery screen, a first visit, Six Paths and its lounge, the site-wide keyboard checks, music, the Grove's
-  Discord link, the Starprint panel, and the move from cozmc.us (`npm run test:move`).
+  Discord link, the Starprint panel, the security headers (item 9), and the move from cozmc.us
+  (`npm run test:move`), which now runs under the headers too.
 - Accessibility, with axe-core 4.14 and the WCAG 2.2 AA rules: 16 pages on desktop and phone, no violations.
 
 Playwright 1.63.0 and axe-core 4.14.1 are exact dev dependencies (item 8). `npm run test:browser` starts what each
@@ -118,6 +149,6 @@ Follow "Deploying to cozmc.live" in `CLAUDE.md`:
    1ac9624, run the tests above again after the merge.
 2. Deploy `main` from a fresh clone, naming the commit:
    `netlify deploy --prod --message "main <commit>"`. Never upload `dist` alone.
-3. Run `npm run check:live`.
+3. Run `npm run check:live`. With item 9 it also checks the security headers.
 4. To roll back, republish the deploy that was live before. On 19 Dec that was `6b25809bb25bf0bf0d1b4315`
    (main 1ac9624).
