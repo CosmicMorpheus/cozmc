@@ -260,7 +260,9 @@ await scenario('the star chart sits on the nebula alone: no swirl, nothing block
   await page.waitForTimeout(800)
   const n = await nebula(page)
   assert.deepEqual(n, { parent: 'BODY', position: 'fixed', z: '-1', events: 'none', hidden: 'true', fills: true, video: true, still: false, vortex: 0 }, JSON.stringify(n))
-  // the wheel is on top, takes clicks, and its centre is dark whatever the nebula is doing behind it
+  // the wheel is on top, takes clicks, and its centre is dark whatever the nebula is doing behind it. (The star reading
+  // sits above the chart, so on a 900 px screen the wheel's centre starts below the fold: it is brought on screen first.)
+  await page.locator('.sk-wheel').scrollIntoViewIfNeeded()
   const w = await page.evaluate(() => { const r = document.querySelector('.sk-wheel').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
   assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.sk-wheel'), w))
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.sk-w-bg')).fill), 'none', 'the wheel has its own dark disc')
@@ -647,14 +649,15 @@ await scenario('the bridge: all three first choices on screen, each route to a s
   const id = (await mine(page)).companionId
   await page.locator('.sl-story h2').waitFor({ timeout: 15000 })
   const card = page.locator('.sl-cs')
-  assert.match(await card.innerText(), /A STORY FOR ORBI · DRAFT[\s\S]*THE BRIDGE AFTER THE RAIN[\s\S]*ABOUT 3 MINUTES/i)
+  assert.match(await card.innerText(), /A STORY FOR ORBI[\s\S]*THE BRIDGE AFTER THE RAIN[\s\S]*ABOUT 3 MINUTES/i)
+  assert.doesNotMatch(await card.innerText(), /draft/i, 'approved (Dec 2, 2026): no draft label')
   const fetches = []
   page.on('request', r => { if (['fetch', 'xhr'].includes(r.resourceType())) fetches.push(r.url()) })
   await button(page, 'Begin').click()
   await page.locator('.sl-cs[data-scene="S0"]').waitFor()
   const s0 = await bridgeScene(page)
-  assert.deepEqual(s0.choices, ['A Look closely at what happened.', 'B Ask a friend to help make a new plan.', 'C Rest together and return later.'])
-  assert.equal(s0.prompt, 'What would you like to do first?')
+  assert.deepEqual(s0.choices, ['A Look closely at what happened.', 'B Ask Pip to help make a new plan.', 'C Rest together and come back later.'])
+  assert.equal(s0.prompt, 'What would Orbi like to do first?')
   assert.equal(s0.voice, 'It misses the bridge the way it misses a familiar voice.', 'the Keeper’s opening (a Taurus)')
   assert.match(s0.text[0], /^Yesterday, Orbi built a small bridge/)
   // every choice is on screen together, within the card, on a phone
@@ -669,12 +672,12 @@ await scenario('the bridge: all three first choices on screen, each route to a s
   await card.locator('[data-choice="C"]').click()
   await page.locator('.sl-cs[data-scene="S1C"]').waitFor()
   const s1c = await bridgeScene(page)
-  assert.deepEqual(s1c.choices, ['C1 Return later and make a plan together.', 'C2 Leave a safe-path note for visitors and stop for today.'])
+  assert.deepEqual(s1c.choices, ['C1 Come back later and make a plan together.', 'C2 Leave a safe-path note for visitors and stop for today.'])
   assert.equal(s1c.voice, 'The quiet settles around it like a favorite blanket.', 'its own line for resting')
   await card.locator('[data-choice="C2"]').click()
   await page.locator('.sl-cs[data-scene="E4"]').waitFor()
   await page.locator('.sl-cs__kept', { hasText: 'Kept in Orbi’s memories.' }).waitFor()
-  assert.match(await card.innerText(), /ENOUGH FOR TODAY[\s\S]*TODAY’S COSMIC INVITATION\s+If you need a pause, let yourself take one\. You can come back later\.[\s\S]*COZMC REFLECTION\s+Rest and care can belong to the same day\./i)
+  assert.match(await card.innerText(), /ENOUGH FOR TODAY[\s\S]*TODAY’S COSMIC INVITATION\s+A pause is allowed\. The stream will still be there\.[\s\S]*COZMC REFLECTION\s+Rest belongs to the day too\./i)
   await card.screenshot({ path: SHOTS ? `${SHOTS}/bridge-ending-390.png` : '/dev/null' }).catch(() => {})
   const runs = () => page.evaluate(id => window.__cozmling.events(id).then(es => es.filter(e => e.type === 'choice-story').map(e => ({ eventId: e.eventId, ...e.data }))), id)
   const [first] = await runs()
@@ -688,7 +691,7 @@ await scenario('the bridge: all three first choices on screen, each route to a s
   await button(page, 'Read it again').click()
   await card.locator('[data-choice="A"]').click(); await card.locator('[data-choice="A1"]').click()
   await page.locator('.sl-cs[data-scene="E1"]').waitFor()
-  assert.match((await bridgeScene(page)).text[0], /^You spread the sketch on a flat rock/, 'the ending says how you got there')
+  assert.match((await bridgeScene(page)).text[0], /^Orbi spreads the sketch on a flat rock/, 'the ending says how you got there')
   await page.locator('.sl-cs__kept', { hasText: 'Kept' }).waitFor()
   const both = await runs()
   assert.equal(both.length, 2); assert.equal(both.find(r => r.eventId !== first.eventId).replayOf, first.eventId)
@@ -772,28 +775,56 @@ const pickStory = async (page, choice) => { await page.locator(`.sl-sm [data-cho
 const testBox = page => page.getByRole('group', { name: 'Story test save (preview only)' })
 /** Advance the test save one story day: from its box at the top of the card or, `here`, from under what followed a choice. */
 const advance = async (page, here = false) => { const before = await page.locator('.sl-sm').getAttribute('data-day'); await (here ? page.locator('.sl-sm__next') : testBox(page)).getByRole('button', { name: 'Advance one story day', exact: true }).click(); await smWait(page, b => document.querySelector('.sl-sm')?.dataset.day !== b && document.querySelector('.sl-sm')?.dataset.visit !== undefined, before) }
+/** The First Familiar Thing (approved Nov 30, 2026) opens before the Starflower for every Sprout and older. In the test
+    save: its three visits, a story day each, by `picks`, then the story day after. Returns each visit as it was shown. */
+const FIRST_FAMILIAR = ['room-beside-the-log', 'what-the-light-finds', 'a-place-to-know']
+const FIRST_FAMILIAR_ENDINGS = { window: 'The Same Small Window', 'mossy-corner': 'Mossy Corner', company: 'Comfortable Company' }
+const sceneShown = (page, scene) => smWait(page, s => { const el = document.querySelector('.sl-sm'); return el?.dataset.visit === 'scene' && el.dataset.scene === s }, scene)
+async function firstFamiliar(page, picks = ['pebbles', 'view', 'window']) {
+  const shown = []
+  for (const [i, scene] of FIRST_FAMILIAR.entries()) {
+    await sceneShown(page, scene)
+    const x = await sm(page)
+    assert.equal(x.title, 'The First Familiar Thing'); assert.equal(x.choices.length, 3, `${scene}: three choices`)
+    shown.push(x)
+    await pickStory(page, picks[i])
+    if (i === 2) assert.match(await page.locator('.sl-sm').innerText(), new RegExp(`Ending: ${FIRST_FAMILIAR_ENDINGS[picks[2]]}[\\s\\S]*The end of The First Familiar Thing\\.`))
+    await advance(page)
+  }
+  return shown
+}
 /** The story's first line (its kicker) is on the screen, in the top half: what follows a tap is read from its start. */
 const storyInView = async (page, what) => { const [y, h] = await page.evaluate(() => [Math.round(document.querySelector('.sl-sm .kicker').getBoundingClientRect().top), innerHeight]); assert.ok(y >= 0 && y <= h / 2, `${what}: the story's first line is at ${y}px of ${h}px`) }
 
-await scenario('Story Mode, test save: Ask for help, advance one story day, and the lantern is by the same stone; reloads and double taps apply nothing twice; reset leaves the real save as it was', async () => {
+await scenario('Story Mode, test save: the opening story, then Ask for help, advance one story day, and the lantern is by the same stone; reloads and double taps apply nothing twice; reset leaves the real save as it was', async () => {
   const p = await profile({ viewport: PHONE, timezoneId: 'America/New_York' })
   await p.ctx.clock.setFixedTime(new Date('2026-11-13T17:00:00Z'))
   const page = await hatched(p, '2026-05-05')
+  // once it has hatched, the day's first visit is counted (a save of its own): the real save is read after that
+  await page.waitForFunction(() => window.__cozmling.getState().companions[0]?.progress.counters.visitDay != null)
   const c = await mine(page), id = c.companionId
   await page.locator('.sl-sm').waitFor({ timeout: 15000 })
   let x = await sm(page)
-  assert.deepEqual([x.visit, x.test], ['waiting', false]); assert.match(x.text + (await page.locator('.sl-sm').innerText()), /When Orbi becomes a Cadet, a new story begins/)
+  // a new Sprout's first story opens at once, in its real save
+  assert.deepEqual([x.visit, x.scene, x.test, x.title], ['scene', 'room-beside-the-log', false, 'The First Familiar Thing'])
   const realEvents = JSON.stringify(await page.evaluate(id => window.__cozmling.events(id), id)), realCozmling = JSON.stringify(c)
-  // a separate test save, at Cadet for this story only
-  assert.match(await page.locator('.sl-sm').innerText(), /To try it now, start a test story save below\./)
-  // starting a test save begins the story straight away, at the stage it needs (Cadet), with the date and Advance at the top
-  const box = page.getByRole('group', { name: 'Story test save (preview only)' })
+  // starting a separate test save begins the story straight away, at the Cozmling's own stage, with the date and Advance at the top
+  const box = testBox(page)
   await box.getByRole('button', { name: 'Start a test story save' }).click()
-  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
-  assert.equal(await box.getByRole('button', { name: 'Cadet', exact: true }).getAttribute('aria-pressed'), 'true')
+  await smWait(page, () => document.querySelector('.sl-sm.is-test')?.dataset.scene === 'room-beside-the-log')
+  assert.equal(await box.getByRole('button', { name: 'Its own (Sprout)', exact: true }).getAttribute('aria-pressed'), 'true')
   assert.ok(await page.evaluate(() => document.querySelector('.sl-sm__test').compareDocumentPosition(document.querySelector('.sl-sm h2')) & Node.DOCUMENT_POSITION_FOLLOWING), 'the test controls come before the story')
   x = await sm(page)
   assert.match(x.kicker, /^Story Mode · Friday, November 13 · test save$/); assert.match(x.testDay, /Simulated story day: Friday, November 13 \(run 1\)/)
+  // its three visits, a story day each; then the Starflower waits for a Cadet, and one tap starts it as one, in the test save only
+  await firstFamiliar(page)
+  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.visit === 'waiting')
+  assert.match(await page.locator('.sl-sm').innerText(), /When Orbi becomes a Cadet, a new story begins/)
+  await button(page, 'Start it as a Cadet (test save only)').click()
+  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
+  assert.equal(await box.getByRole('button', { name: 'Cadet', exact: true }).getAttribute('aria-pressed'), 'true')
+  x = await sm(page)
+  assert.match(x.kicker, /^Story Mode · Monday, November 16 · test save$/); assert.match(x.testDay, /Simulated story day: Monday, November 16 \(run 1\)/)
   assert.deepEqual(x.labels, ['Stay a while.', 'Ask for help.', 'Rest for now.']); assert.deepEqual([x.flower, x.lantern], ['fading', 'none'])
   assert.equal(x.voice[0], 'Something new stands out, like a fleck of gold in familiar stone.', 'its own voice (a Taurus, the Keeper)')
   // all three choices on screen together
@@ -803,7 +834,7 @@ await scenario('Story Mode, test save: Ask for help, advance one story day, and 
   await shot(page, 'story-mode-visit1-390')
   await pickStory(page, 'ask')
   x = await sm(page)
-  assert.match(x.text, /“A starflower by the mossy stone\? I can bring a lantern,” says the lamplighter, “but not until my route is done\./)
+  assert.match(x.text, /“A starflower by the mossy stone\? I can bring a lantern,” says Alder, “but not until my route is done\./)
   // on a phone, what followed is read from its first line, and the next story day is offered right under it
   await storyInView(page, 'after the choice')
   assert.match(await page.locator('.sl-sm').innerText(), /In the test save, see what happens next:/)
@@ -816,9 +847,9 @@ await scenario('Story Mode, test save: Ask for help, advance one story day, and 
   await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'lantern')
   await storyInView(page, 'after advancing from under what followed')
   x = await sm(page)
-  assert.match(x.testDay, /Saturday, November 14/); assert.deepEqual([x.flower, x.lantern], ['curled', 'stone'])
+  assert.match(x.testDay, /Tuesday, November 17/); assert.deepEqual([x.flower, x.lantern], ['curled', 'stone'])
   assert.deepEqual(await page.evaluate(() => window.__early), [], 'the scene waited for the day to catch up')
-  assert.match(x.text, /Beside the same stone stands a small brass lantern, its glass still warm\. The lamplighter kept the promise, once the route was done\./)
+  assert.match(x.text, /Beside the same stone stands a small brass lantern, its glass still warm\. Alder kept the promise, once the route was done\./)
   assert.match(x.text, /“Where did that lantern come from\?”/)
   await shot(page, 'story-mode-lantern-390')
   // reload: the same day, the same scene, nothing kept twice
@@ -833,17 +864,17 @@ await scenario('Story Mode, test save: Ask for help, advance one story day, and 
   await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'return')
   await page.waitForTimeout(300)
   x = await sm(page)
-  assert.match(x.testDay, /Sunday, November 15/, 'one day, not two')
-  assert.match(x.text, /“When I came with the lantern, the petals were already curled,” they say\. “I think the frost got here first\. I can’t be sure\.”/)
+  assert.match(x.testDay, /Wednesday, November 18/, 'one day, not two')
+  assert.match(x.text, /“When I came with the lantern, the petals were already curled,” Alder says\. “I think the frost got here first\. I can’t be sure\.”/)
   assert.deepEqual(x.choices, ['leave', 'back'])
   await pickStory(page, 'leave')
   assert.equal((await sm(page)).lantern, 'path')
-  // reset: a new run from today; the real save is exactly as it was
+  // reset: a new run from today, its story from the start; the real save is exactly as it was
   await button(page, 'Reset test story').click()
-  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
+  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'room-beside-the-log')
   assert.match((await sm(page)).testDay, /Friday, November 13 \(run 2\)/)
   await button(page, 'Back to the real save').click()
-  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.visit === 'waiting')
+  await smWait(page, () => { const el = document.querySelector('.sl-sm'); return !!el && !el.classList.contains('is-test') && el.dataset.scene === 'room-beside-the-log' })
   assert.equal(JSON.stringify(await page.evaluate(id => window.__cozmling.events(id), id)), realEvents, 'the real save’s story is untouched')
   assert.equal(JSON.stringify(await mine(page)), realCozmling, 'and so is the Cozmling')
   assert.deepEqual(await smEvents(page, id), [])
@@ -857,6 +888,8 @@ await scenario('Story Mode, every branch on the screen: Stay a while (shared lat
   const page = await hatched(p, '2026-11-05')
   await page.locator('.sl-sm').waitFor({ timeout: 15000 })
   await testSaveAt(page)
+  // the opening story comes first, at any stage (here by its other routes); the Starflower follows for a Cadet
+  await firstFamiliar(page, ['tune', 'name', 'mossy-corner'])
   await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
   // at its own stage (a Sprout) the story waits, and one tap starts it as a Cadet in the test save
   await page.getByRole('group', { name: 'Story test save (preview only)' }).getByRole('button', { name: /^Its own/ }).click()
@@ -869,16 +902,17 @@ await scenario('Story Mode, every branch on the screen: Stay a while (shared lat
   await page.reload(); await page.waitForFunction(ready); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.visit === 'today')
   assert.match(await page.locator('.sl-sm').innerText(), /you chose: Stay a while\./i, 'kept across a reload')
   await advance(page); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'share')
-  assert.match((await sm(page)).text, /“I didn’t see you all evening,” it says\. “What happened here\?”/)
+  assert.match((await sm(page)).text, /“I didn’t see you all evening,” Pip says\. “What happened here\?”/)
   await pickStory(page, 'show')
   await advance(page); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'sketch')
   let x = await sm(page)
-  assert.match(x.text, /In its sketch, the petals fold toward the warm side of the stone[\s\S]*Its friend adds the stream and the moss/); assert.equal(x.flower, 'seeds')
+  assert.match(x.text, /In its sketch, the petals fold toward the warm side of the stone[\s\S]*Pip adds the stream and the moss/); assert.equal(x.flower, 'seeds')
   await pickStory(page, 'keep')
   assert.match(await page.locator('.sl-sm').innerText(), /The end of The Fading Starflower\./)
   await advance(page); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.visit === 'quiet')
-  // Rest for now, after a reset, with a story day skipped
-  await button(page, 'Reset test story').click(); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
+  // Rest for now, after a reset (the opening story again first, by its third routes), with a story day skipped
+  await button(page, 'Reset test story').click(); await firstFamiliar(page, ['drawing', 'listen', 'company'])
+  await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
   await pickStory(page, 'rest')
   await advance(page); await advance(page)
   await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'walk')
@@ -887,14 +921,14 @@ await scenario('Story Mode, every branch on the screen: Stay a while (shared lat
   assert.match(x.text, /“Shall we walk back together, like we said\?”/); assert.equal(x.labels[0], 'Walk back together, the long way round.')
   await pickStory(page, 'walk')
   await advance(page); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'next')
-  assert.match((await sm(page)).text, /On the way back, its friend asks, “Where should we go next time\?”/)
+  assert.match((await sm(page)).text, /On the way back, Pip asks, “Where should we go next time\?”/)
   await pickStory(page, 'moon')
   assert.deepEqual(await sticksOut(page), [])
   assert.deepEqual(p.errors, [])
   await p.ctx.close()
 })
 
-await scenario('Story Mode in a regular save on real days: a first-version Cadet asks for help, comes back three days later, finds the lantern, and it is kept once and remembered', async () => {
+await scenario('Story Mode in a regular save on real days: a first-version Cadet reads the opening story a visit a day, then asks for help in the Starflower, comes back three days later, finds the lantern, and it is kept once and remembered', async () => {
   const cadet = fx('wallet-cadet')
   const p = await profile({ seed: [[cadet.storageKey, cadet.raw]], viewport: DESK, timezoneId: 'America/New_York' })
   await p.ctx.clock.setFixedTime(new Date('2026-11-13T17:00:00Z'))
@@ -902,21 +936,34 @@ await scenario('Story Mode in a regular save on real days: a first-version Cadet
   await page.locator('.sl-sm').waitFor({ timeout: 15000 })
   const id = (await mine(page)).companionId
   let x = await sm(page)
-  assert.deepEqual([x.scene, x.test], ['find', false]); assert.match(x.kicker, /^Story Mode · Friday, November 13$/)
+  assert.deepEqual([x.scene, x.test], ['room-beside-the-log', false]); assert.match(x.kicker, /^Story Mode · Friday, November 13$/)
+  // The First Familiar Thing first, one visit a real day: November 13, 14 and 15
+  const visits = [['2026-11-13', 'pebbles'], ['2026-11-14', 'view'], ['2026-11-15', 'window']]
+  for (const [i, [day, pick]] of visits.entries()) {
+    if (i) { await p.ctx.clock.setFixedTime(new Date(`${day}T17:00:00Z`)); await page.reload(); await page.waitForFunction(ready) }
+    await sceneShown(page, FIRST_FAMILIAR[i])
+    await pickStory(page, pick)
+  }
+  await smWait(page, () => /The First Familiar Thing: Show Alder the view through the trees\./.test(document.querySelector('.sl-memories__list')?.textContent ?? ''))
+  // the next day the Starflower begins (a Cadet has reached its stage)
+  await p.ctx.clock.setFixedTime(new Date('2026-11-16T17:00:00Z')); await page.reload(); await page.waitForFunction(ready)
+  await sceneShown(page, 'find')
+  x = await sm(page)
+  assert.deepEqual([x.scene, x.test, x.title], ['find', false, 'The Fading Starflower']); assert.match(x.kicker, /^Story Mode · Monday, November 16$/)
   await pickStory(page, 'ask')
-  assert.deepEqual(await smEvents(page, id), [`sm:${id}:main:starflower:find`])
+  assert.deepEqual((await smEvents(page, id)).sort(), [...FIRST_FAMILIAR.map(scene => `sm:${id}:main:first-familiar-thing:${scene}`), `sm:${id}:main:starflower:find`].sort())
   await smWait(page, () => /The Fading Starflower: Ask for help\./.test(document.querySelector('.sl-memories__list')?.textContent ?? ''))
   // three days later (two story days skipped)
-  await p.ctx.clock.setFixedTime(new Date('2026-11-16T17:00:00Z'))
+  await p.ctx.clock.setFixedTime(new Date('2026-11-19T17:00:00Z'))
   // opened from a direct link to Story Mode: the page opens at its card
   await page.evaluate(() => { location.hash = '#/cozmling/story' }); await page.reload(); await page.waitForFunction(ready)
   await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'lantern')
   await page.waitForFunction(() => Math.abs(document.querySelector('.sl-sm').getBoundingClientRect().top) < 120, null, { timeout: 5000 })
   x = await sm(page)
   assert.match(x.text, /^It has been three days since \S+ was last by the mossy stone\. The starflower has closed for the season\./)
-  assert.match(x.text, /Beside the same stone stands a small brass lantern\. The lamplighter kept the promise/); assert.equal(x.lantern, 'stone')
+  assert.match(x.text, /Beside the same stone stands a small brass lantern\. Alder kept the promise/); assert.equal(x.lantern, 'stone')
   await page.reload(); await page.waitForFunction(ready); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'lantern')
-  assert.deepEqual((await smEvents(page, id)).sort(), [`sm:${id}:main:starflower:find`, `sm:${id}:main:starflower:keep-lantern`].sort(), 'the promise kept once, however often the page is opened')
+  assert.deepEqual((await smEvents(page, id)).filter(e => e.includes(':starflower:')).sort(), [`sm:${id}:main:starflower:find`, `sm:${id}:main:starflower:keep-lantern`].sort(), 'the promise kept once, however often the page is opened')
   assert.match(await page.locator('.sl-memories__list').innerText(), /The lamplighter left a lantern by the mossy stone, after the route\./)
   assert.equal(await page.getByRole('button', { name: 'Advance one story day' }).count(), 0, 'no test day in the regular save')
   assert.deepEqual(p.errors, [])
@@ -931,13 +978,16 @@ await scenario('Story Mode across Starprints: two signs on the same day, at the 
     const page = await hatched(p, birthday)
     await page.locator('.sl-sm').waitFor({ timeout: 15000 })
     await testSaveAt(page)
+    const opening = await firstFamiliar(page)
     await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'find')
     const v1 = await sm(page)
     await pickStory(page, 'ask'); await advance(page); await smWait(page, () => document.querySelector('.sl-sm')?.dataset.scene === 'lantern')
-    seen.push({ v1, v2: await sm(page) })
+    seen.push({ opening, v1, v2: await sm(page) })
     await p.ctx.close()
   }
   const plain = x => ({ scene: x.scene, text: x.text, choices: x.choices, flower: x.flower, lantern: x.lantern })
+  assert.deepEqual(seen[0].opening.map(plain), seen[1].opening.map(plain), 'the same opening story')
+  assert.notDeepEqual(seen[0].opening[1].voice, seen[1].opening[1].voice, 'told in their own voices')
   assert.deepEqual(plain(seen[0].v1), plain(seen[1].v1)); assert.deepEqual(plain(seen[0].v2), plain(seen[1].v2))
   assert.notDeepEqual(seen[0].v1.voice, seen[1].v1.voice); assert.notDeepEqual(seen[0].v2.voice, seen[1].v2.voice)
 })

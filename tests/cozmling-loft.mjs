@@ -196,8 +196,8 @@ await scenario('the keyboard alone can adopt, hatch and look after a Cozmling', 
   assert.match(await focus(), /h2#sl-s2/)                                                            // the new step starts at its heading
   await key('Tab'); await key('ArrowRight')                                                          // the look: radios, moved with the arrows
   assert.equal(await page.getByRole('radio', { name: 'Look B' }).isChecked(), true)
-  await key('Tab'); await key('ArrowRight')                                                          // the skin colour
-  assert.equal(await page.getByRole('radio', { name: 'Lilac' }).isChecked(), true)
+  await key('Tab'); await key('ArrowRight')                                                          // the skin colour: the next round the wheel
+  assert.equal(await page.getByRole('radio', { name: 'Sky' }).isChecked(), true)
   await key('Tab'); assert.match(await focus(), /button:Back/); await key('Tab'); await key('Enter')
   assert.match(await focus(), /h2#sl-s3/)
   await key('Tab'); await page.keyboard.type('Kip')
@@ -222,7 +222,7 @@ await scenario('the keyboard alone can adopt, hatch and look after a Cozmling', 
   if (process.env.DEBUG) { await page.waitForTimeout(500); console.log(await focus(), await page.locator('.sl__say').innerText(), JSON.stringify((await mine(page)).care)) }
   await button(page, 'Wake up').waitFor()
   const c = await mine(page)
-  assert.equal(c.name, 'Kip'); assert.equal(c.appearance.appearanceOption, 'b'); assert.equal(c.appearance.skin, 'lilac'); assert.equal(c.hatch.status, 'hatched')
+  assert.equal(c.name, 'Kip'); assert.equal(c.appearance.appearanceOption, 'b'); assert.equal(c.appearance.skin, 'sky'); assert.equal(c.hatch.status, 'hatched')
   assert.deepEqual({ fed: c.progress.counters.fed, played: c.progress.counters.played, pets: c.progress.counters.pets }, { fed: 1, played: 1, pets: 1 }); assert.ok(c.care.asleepAt)
   // the buttons the keyboard lands on can be seen to have it
   await page.getByRole('button', { name: 'Wake up', exact: true }).focus(); await key('Shift+Tab')
