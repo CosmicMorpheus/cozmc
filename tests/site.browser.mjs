@@ -2,7 +2,8 @@
      npm run dev -- --port 5199        (or vite preview of a build)
      SITE=http://localhost:5199 node tests/site.browser.mjs
    Covers: games never take keys typed into the site search (and only take keys during a run), Reaper Relics'
-   keyboard play with its hint and pause bar, the skip link stays on the current page, focus lands on a new
+   keyboard play with its tray, undo, hint, shuffle and pause bar, its wide screen on a computer and its tall one
+   on a phone, the skip link stays on the current page, focus lands on a new
    page after navigation, Home leads with the introduction,
    the wallet picker explains Cozmling sign-in when opened from the Grove, and the Arcade states the cost of
    posting a score, and the header fits beside Connect at every desktop width. Outside requests are blocked;
@@ -72,24 +73,32 @@ try {
   await go('arcade/reapers-relics')
   const relicsStatus = page.locator('.relics-bar__status')
   const relicsButton = name => page.locator('.relics-bar').getByRole('button', { name })
-  assert.match(await relicsStatus.textContent(), /^Pick two matching relics/, 'relics: the tip shows before a run')
+  assert.match(await relicsStatus.textContent(), /^Tap free relics into the tray\./, 'relics: the rule shows before a run')
+  const screen = await page.locator('.cabinet .screen').boundingBox()
+  assert.ok(Math.abs(screen.width / screen.height - 4 / 3) < .02 && screen.width > 800, `relics: a computer gets the wide screen, as big as the other cabinets (${Math.round(screen.width)} × ${Math.round(screen.height)})`)
   await page.locator('.cabinet').getByRole('button', { name: 'Start', exact: true }).click()
   await page.waitForTimeout(400)
   await page.evaluate(() => document.activeElement?.blur?.())
   assert.equal(await relicsButton(/^Undo/).isDisabled(), true, 'relics: nothing to undo yet')
   await page.keyboard.press('ArrowRight')            // the first arrow only shows the cursor, on the top stones
   await page.waitForTimeout(150)
-  assert.match(await relicsStatus.textContent(), /^[A-Z][\w ]+, open\.$/, 'relics: the cursor names its relic')
+  assert.match(await relicsStatus.textContent(), /^[A-Z][\w ]+, free\.$/, 'relics: the cursor names its relic')
   await page.keyboard.press('Enter')
-  await page.waitForTimeout(150)
-  assert.match(await relicsStatus.textContent(), / selected\. Find its twin\.$/, 'relics: Enter picks the relic')
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(150)
-  assert.equal(await relicsStatus.textContent(), 'Selection cleared.', 'relics: Escape drops it')
+  await page.waitForTimeout(250)
+  assert.match(await relicsStatus.textContent(), / to the tray\. 3 spaces left\.$/, 'relics: Enter sends the relic to the tray')
+  assert.equal(await relicsButton(/^Undo/).isDisabled(), false, 'relics: the tap can be undone')
+  await page.keyboard.press('u')
+  await page.waitForTimeout(250)
+  assert.match(await relicsStatus.textContent(), /^Undone: the .+ is back on the board\. 2 undos left\.$/, 'relics: U takes it back')
+  assert.match(await relicsButton(/^Undo/).textContent(), /2 left/, 'relics: the Undo button counts down')
   await page.keyboard.press('h')
-  await page.waitForTimeout(150)
-  assert.match(await relicsStatus.textContent(), /^Hint: the two .+ relics marked with cyan corners\. 2 hints left\.$/, 'relics: H shows a hint')
+  await page.waitForTimeout(250)
+  assert.match(await relicsStatus.textContent(), /^Hint: .+\. 2 hints left\.$/, 'relics: H shows a hint')
   assert.match(await relicsButton(/^Hint/).textContent(), /2 left/, 'relics: the Hint button counts down')
+  await page.keyboard.press('s')
+  await page.waitForTimeout(250)
+  assert.equal(await relicsStatus.textContent(), 'Shuffled: the relics on the board traded faces. 1 shuffle left.', 'relics: S shuffles')
+  assert.match(await relicsButton(/^Shuffle/).textContent(), /1 left/, 'relics: the Shuffle button counts down')
   await relicsButton(/^Pause/).click()
   await page.waitForTimeout(150)
   assert.equal(await relicsStatus.textContent(), 'Paused. The board stays covered until you resume.', 'relics: Pause covers the board')
@@ -98,6 +107,20 @@ try {
   await page.waitForTimeout(150)
   assert.equal(await relicsStatus.textContent(), 'Back to the relics.', 'relics: P resumes')
   assert.equal(await relicsButton(/^Pause/).getAttribute('aria-pressed'), 'false', 'relics: the button shows Pause again')
+  {
+    // a phone held upright: the tall board fills the width, and the tray, the board and the buttons fit on one screen
+    const phone = await browser.newContext({ viewport: { width: 393, height: 727 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+    await phone.route(u => !u.href.startsWith(SITE) && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname), route => route.abort())
+    const p = await phone.newPage()
+    p.on('pageerror', e => errors.push(e.message))
+    await p.goto(`${SITE}/#/arcade/reapers-relics`); await p.waitForTimeout(1200)
+    await p.locator('.cabinet').getByRole('button', { name: 'Start', exact: true }).click()
+    await p.waitForTimeout(500)
+    const s = await p.locator('.cabinet .screen').boundingBox(), bar = await p.locator('.relics-bar__buttons').boundingBox()
+    assert.ok(s.height > s.width && s.width >= 380, `relics: a phone gets the tall screen, edge to edge (${Math.round(s.width)} × ${Math.round(s.height)})`)
+    assert.ok(bar.y + bar.height <= 727, `relics: the buttons fit on the phone's screen (bottom at ${Math.round(bar.y + bar.height)})`)
+    await phone.close()
+  }
 
   // Skip to content: focus moves into the page, the address doesn't change (a fresh load, as a visitor arrives)
   await go('community/wisdom')

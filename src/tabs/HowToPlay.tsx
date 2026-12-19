@@ -62,8 +62,8 @@ export function HowToPlay() {
           </dl>
           <a className="btn btn--phos btn--block" href={`#/arcade/${STARTER.id}`}><Icon name="play" size={11} /> Play {STARTER.title} free</a>
         </div>
-        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase), <b>Reaper Relics</b> (match pairs of relic stones) and <b>Adrift</b>, the daily word game. All free.</p>
-        <p className="htp__more"><b>Reaper Relics: The Eclipse Gate.</b> Tap two matching relics that have nothing on top and a free left or right side. Each pair scores 100 and lights a stone on the path; clearing all 24 adds 1,000 and a speed bonus of up to 1,800 (it runs out at three minutes). Each hint costs 100 and each undo 50, up to 800 in all. Pausing covers the board, so it never buys thinking time.</p>
+        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase), <b>Reaper Relics</b> (match relic stones in a tray) and <b>Adrift</b>, the daily word game. All free.</p>
+        <p className="htp__more"><b>Reaper Relics: The Eclipse Gate.</b> Tap a relic with nothing on top and a free left or right side, and it flies to the tray. Two of a kind in the tray clear and light a stone on the path; four stones without a twin fill the tray and end the run. Each pair scores 100, and quick pairs in a row add a chain bonus of up to 50 each. Clearing all 24 adds 1,000 and a speed bonus of up to 1,800 (it runs out at three minutes). You get 2 shuffles and 3 hints at 100 each, and 3 undos at 50 each. Pausing covers the board, so it never buys thinking time.</p>
       </section>
 
       {/* 2 ─────────────────────────────────────────────────────────────── */}

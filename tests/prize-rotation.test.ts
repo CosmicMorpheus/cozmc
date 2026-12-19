@@ -75,6 +75,7 @@ test('standings on a Reaper Relics prize day count only valid paid Daily runs on
   updates.push({ start: FIXTURE_START, rotation: RELEASE_ROTATION })
   const day = dayOf(FIXTURE_START), t0 = day * 86_400
   const W = (n: number) => `WALLET${n}`.padEnd(58, 'Q')
+  const RELICS_MAX = GAMES.find(g => g.id === 'reapers-relics')!.maxScore
   let n = 0
   const run = (player: string, score: number, o: Partial<ScoreTx> = {}): ScoreTx =>
     ({ txid: `T${++n}`, player, game: 'reapers-relics', score, ms: 60_000, round: 1000 + n, time: t0 + n * 60, day, group: `G${n}`, legacy: false, ...o })
@@ -86,7 +87,7 @@ test('standings on a Reaper Relics prize day count only valid paid Daily runs on
     run(W(6), 4800, { group: 'NO-BURN' }),                   // its burn never landed
     run(DAILY_PRIZES.payer, 5100),                           // the prize wallet can't win
     run(W(7), 4900),                                         // voided below
-    run(W(8), 5144),                                         // above the best possible score
+    run(W(8), RELICS_MAX + 1),                               // above the best possible score
     run(W(9), 4300, { day: day - 1, time: t0 - 60 }),        // yesterday's run
     run(W(10), 3000, { time: t0 + 86_400 + 5 * 60 }),        // posted at 00:05 the next day for this day (the grace window)
     run(W(11), 3100, { day: day + 1, time: t0 + 86_400 + 20 * 60 }),  // tomorrow's Daily

@@ -36,12 +36,12 @@ From that day the prize game cycles Reaper Relics → Infinity Maze → Moon Bou
 
 For the Prizes page, as a short note above the rules:
 
-> **New prize game from [Weekday, Month D] at 00:00 UTC: Reaper Relics.** Match the relic stones and open the Eclipse Gate. From that day the prize game rotates Reaper Relics → Infinity Maze → Moon Bounce → Moonshot → Brick by Brick. Prizes and rules stay the same: 5,000 / 3,000 / 1,000 COZMC for the top three Daily Challenge scores posted that day.
+> **New prize game from [Weekday, Month D] at 00:00 UTC: Reaper Relics.** Send the relic stones to the tray, match them and open the Eclipse Gate. From that day the prize game rotates Reaper Relics → Infinity Maze → Moon Bounce → Moonshot → Brick by Brick. Prizes and rules stay the same: 5,000 / 3,000 / 1,000 COZMC for the top three Daily Challenge scores posted that day.
 
 For Discord:
 
 > 🗝️ **New prize game: Reaper Relics: The Eclipse Gate**
-> From **[Weekday, Month D] at 00:00 UTC**, Reaper Relics joins the daily prizes. Match pairs of relic stones, raise the stone path across the eclipse lake and open the gate. Faster clears score more; hints and undos cost a little.
+> From **[Weekday, Month D] at 00:00 UTC**, Reaper Relics joins the daily prizes. Tap free relic stones into the tray, match them before it fills, raise the stone path across the eclipse lake and open the gate. Quick pairs build chains and faster clears score more; shuffles, hints and undos cost a little.
 > New rotation: Reaper Relics → Infinity Maze → Moon Bounce → Moonshot → Brick by Brick, one game a day.
 > Same prizes: 5,000 / 3,000 / 1,000 COZMC for the top three Daily Challenge runs, posted the same day.
 > Play free now: https://cozmc.live/#/arcade/reapers-relics
@@ -55,6 +55,6 @@ For Discord:
 
 ## Good to know
 
-- **The scores can't prove a whole run.** Like the other games, the leaderboard keeps only scores that are possible for the game (at most 5,143, and no faster than 900 points a second), but it can't check that a run was really played. The daily review before payout is still the safeguard.
+- **The scores can't prove a whole run.** Like the other games, the leaderboard keeps only scores that are possible for the game (at most 6,194, and no faster than 1,100 points a second), but it can't check that a run was really played. The daily review before payout is still the safeguard.
 - **The new-game banner** on Home advertised Infinity Maze until 14 Dec and is now hidden. To use it for Reaper Relics, point `NEW_GAME` in `src/components/NewGameBanner.tsx` at `reapers-relics` (title, cover `/assets/reapers-relics/cover.webp`, a new `until` date and a new lead line). That is a separate choice; nothing has been changed there.
 - **The hidden relic** (a dedication that shows when the last pair taken is the two Infinity stones) is part of the game and changes nothing in the score. It is described in the README.

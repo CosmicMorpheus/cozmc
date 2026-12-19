@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { GAMES } from '../arcade/games'
-import type { ArcadeGame, GameHandle, GameHud, TouchButton } from '../arcade/types'
+import type { ArcadeGame, GameHandle, GameHud, GameSize, TouchButton } from '../arcade/types'
 import { plausible } from '../arcade/types'
 import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
@@ -29,7 +29,7 @@ import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
 import { notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
-import { relicsMessage } from '../arcade/games/reapersRelics'
+import { relicsMessage, relicsTools } from '../arcade/games/reapersRelics'
 import { SECRET } from '../arcade/games/reapersRelicsArt'
 import relicsPortrait from '../arcade/games/art/relics-secret.webp'
 
@@ -193,12 +193,13 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [gamePaused, setGamePaused] = useState(false)
   const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
   const relics = game.id === 'reapers-relics'
-  const [relicsStatus, setRelicsStatus] = useState('Pick two matching relics with nothing on top and a free left or right side.')
-  const [relicsHints, setRelicsHints] = useState(3)
-  const [relicsCanUndo, setRelicsCanUndo] = useState(false)
-  const [relicsLive, setRelicsLive] = useState(false)   // false again during the short win celebration
+  const [relicsStatus, setRelicsStatus] = useState(RELICS_RULES)
+  const [relicsKit, setRelicsKit] = useState(RELICS_KIT)
+  const [relicsLive, setRelicsLive] = useState(false)   // false again during the closing moment of a run
   const [relicsSecret, setRelicsSecret] = useState(false)   // the hidden relic was found: its dedication shows under the board
-  const relicsScore = useRef({ pairs: 0, clear: 0, speed: 0, help: 0, secret: false })
+  const relicsScore = useRef(RELICS_SCORE)
+  // a game with more than one shape (Reaper Relics: tall on a phone held upright, wide elsewhere) follows the window
+  const [size, setSize] = useState<GameSize>(() => game.sizeFor?.({ width: innerWidth, height: innerHeight }) ?? { width: game.width, height: game.height })
   const overAt = useRef(0)
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
   const [mode, setModeState] = useState<'free' | 'daily'>(startDaily ? 'daily' : 'free')
@@ -237,10 +238,10 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       onEvent(type, v) {
         if (type === 'pause') { setGamePaused(!!v); return }
         if (type === 'relics-status') { setRelicsStatus(relicsMessage(v)); return }
-        if (type === 'relics-hints') { setRelicsHints(v); return }
-        if (type === 'relics-undo') { setRelicsCanUndo(!!v); return }
+        if (type === 'relics-tools') { setRelicsKit(relicsTools(v)); return }
         if (type === 'relics-live') { setRelicsLive(!!v); return }
-        if (type === 'relics-pairs' || type === 'relics-clear' || type === 'relics-speed' || type === 'relics-help') { relicsScore.current = { ...relicsScore.current, [type.slice(7)]: v }; return }
+        if (type === 'relics-pairs' || type === 'relics-chain' || type === 'relics-clear' || type === 'relics-speed' || type === 'relics-help') { relicsScore.current = { ...relicsScore.current, [type.slice(7)]: v }; return }
+        if (type === 'relics-lost') { relicsScore.current = { ...relicsScore.current, lost: !!v }; return }
         if (type === 'relics-secret') { relicsScore.current = { ...relicsScore.current, secret: !!v }; setRelicsSecret(!!v); return }
         if (type === 'supernova-time') { setPowerSeconds(v); return }
         if (type === 'supernova') { setPowerMessage('Supernova activated! Chase the voidlings for bonus points.'); return }
@@ -258,13 +259,19 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         if (r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
         setResult({ ...r, day }); setPhase('over'); setPost('idle'); setPostErr(''); setHud(h => ({ ...h, score: r.score, lives: 0 }))
       },
-    }, { skin })
+    }, { skin, size })
     handle.current = h
     document.fonts.load('700 8px Silkscreen').then(() => { if (handle.current === h) h.setSkin?.(skin) }, () => {})   // repaint the idle screen in the pixel font
     return () => h.destroy()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game])
   useEffect(() => { handle.current?.setSkin?.(skin) }, [skin])
+  useEffect(() => {
+    if (!game.sizeFor) return
+    const fit = () => { const n = game.sizeFor!({ width: innerWidth, height: innerHeight }); setSize(s => s.width === n.width && s.height === n.height ? s : n) }
+    addEventListener('resize', fit); return () => removeEventListener('resize', fit)
+  }, [game])
+  useEffect(() => { handle.current?.setSize?.(size) }, [size])
 
   // the game fills the screen: open with the cabinet at the top, and bring the whole play area into view on start
   useEffect(() => { cab.current?.scrollIntoView({ block: 'start' }) }, [])
@@ -281,8 +288,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     const day = utcDay()
     runDay.current = mode === 'daily' ? day : null
     setPowerSeconds(0); setPowerMessage('Collect a gold infinity orb to turn the chase.')
-    setGamePaused(false); setRelicsCanUndo(false); setRelicsHints(3)
-    relicsScore.current = { pairs: 0, clear: 0, speed: 0, help: 0, secret: false }; setRelicsSecret(false)
+    setGamePaused(false); setRelicsKit(RELICS_KIT)
+    relicsScore.current = RELICS_SCORE; setRelicsSecret(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
     handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
   }
@@ -344,7 +351,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       </div>
 
       <div className="cabinet__grid">
-        <div className={`cabinet__play${relics ? ' cabinet__play--relics' : ''}`} ref={playArea} style={{ ['--ar' as string]: game.width / game.height }}>
+        <div className={`cabinet__play${relics ? ' cabinet__play--relics' : ''}`} ref={playArea} data-shape={size.width < size.height ? 'tall' : 'wide'} style={{ ['--ar' as string]: size.width / size.height }}>
           <div className="hud" aria-live="off">
             <span>Score <b>{String(hud.score).padStart(6, '0')}</b></span>
             {lives > 0 && <span className="hud__lives" role="img" aria-label={`${hud.lives} of ${lives} lives`}>{Array.from({ length: lives }, (_, i) => <span key={i} className={i < hud.lives ? 'on' : ''}><Icon name="heart" size={12} /></span>)}</span>}
@@ -367,9 +374,9 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </div>
             )}
             {phase === 'over' && result && (
-              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--win' : ''}`}>
+              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}${relics && !relicsScore.current.lost ? ' screen__overlay--win' : ''}`}>
                 {result.day != null && <p className="screen__tag">Daily #{dailyNo(result.day)}</p>}
-                <p className="screen__big">{relics ? 'All relics found!' : 'Game over'}</p>
+                <p className="screen__big">{relics ? (relicsScore.current.lost ? 'The tray is full' : 'All relics found!') : 'Game over'}</p>
                 <p className="screen__score">{fmt(result.score)}{newBest && <span className="screen__new">{newBest === 'daily' ? 'Today’s best' : 'New best'}</span>}</p>
                 {relics && <RelicsBreakdown {...relicsScore.current} total={result.score} />}
                 {!ok ? (
@@ -403,18 +410,20 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
           </div>
           {game.touch && <TouchPad buttons={game.touch} />}
           {relics && <div className="relics-bar">
-            <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? 'Pick two matching relics with nothing on top and a free left or right side.' : relicsStatus}</p>
-            {relicsSecret && phase !== 'ready' && <RelicsDedication />}
+            <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? RELICS_RULES : relicsStatus}</p>
             <div className="relics-bar__buttons">
-              <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play' || gamePaused || relicsHints === 0} onClick={() => handle.current?.command?.('hint')}>
-                Hint <span>{relicsHints} left · −100</span></button>
-              <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play' || gamePaused || !relicsCanUndo} onClick={() => handle.current?.command?.('undo')}>
-                Undo <span>−50</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play' || gamePaused || relicsKit.shuffles === 0} onClick={() => handle.current?.command?.('shuffle')}>
+                Shuffle <span>{relicsKit.shuffles} left · −100</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play' || gamePaused || relicsKit.hints === 0} onClick={() => handle.current?.command?.('hint')}>
+                Hint <span>{relicsKit.hints} left · −100</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play' || gamePaused || !relicsKit.canUndo} onClick={() => handle.current?.command?.('undo')}>
+                Undo <span>{relicsKit.undos} left · −50</span></button>
               <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>
                 {gamePaused ? 'Resume' : 'Pause'} <span>P key</span></button>
               <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play'} onClick={start}>
                 Restart <span>{mode === 'daily' ? 'same board' : 'new deal'}</span></button>
             </div>
+            {relicsSecret && phase !== 'ready' && <RelicsDedication />}
           </div>}
         </div>
 
@@ -435,15 +444,21 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   )
 }
 
-/* ---------- Reaper Relics: how the score was made, and the hidden relic ---------- */
-function RelicsBreakdown({ pairs, clear, speed, help, secret, total }: { pairs: number; clear: number; speed: number; help: number; secret: boolean; total: number }) {
+/* ---------- Reaper Relics: the rules line, how the score was made, and the hidden relic ---------- */
+const RELICS_RULES = 'Tap free relics into the tray. Two of a kind clear; a full tray ends the run.'
+const RELICS_KIT = { shuffles: 2, hints: 3, undos: 3, canUndo: false }
+const RELICS_SCORE = { pairs: 0, chain: 0, clear: 0, speed: 0, help: 0, lost: false, secret: false }
+
+function RelicsBreakdown({ pairs, chain, clear, speed, help, lost, secret, total }: typeof RELICS_SCORE & { total: number }) {
+  const found = pairs / 100
   return (
     <>
       <dl className="relics-score" aria-label="Score breakdown">
-        <div><dt>24 pairs</dt><dd>{fmt(pairs)}</dd></div>
-        <div><dt>Board clear</dt><dd>{fmt(clear)}</dd></div>
-        <div><dt>Speed bonus</dt><dd>{fmt(speed)}</dd></div>
-        <div><dt>Hints and undos</dt><dd>{help ? `−${fmt(help)}` : '0'}</dd></div>
+        <div><dt>{found} {found === 1 ? 'pair' : 'pairs'}</dt><dd>{fmt(pairs)}</dd></div>
+        <div><dt>Chains</dt><dd>{fmt(chain)}</dd></div>
+        {!lost && <div><dt>Board clear</dt><dd>{fmt(clear)}</dd></div>}
+        {!lost && <div><dt>Speed bonus</dt><dd>{fmt(speed)}</dd></div>}
+        <div><dt>Shuffles, hints, undos</dt><dd>{help ? `−${fmt(help)}` : '0'}</dd></div>
         <div className="relics-score__total"><dt>Total</dt><dd>{fmt(total)}</dd></div>
       </dl>
       {secret && <p className="relics-secret"><img src={relicsPortrait} alt="" width={56} height={56} /><span><b>{SECRET.title}</b> {SECRET.line}</span></p>}
