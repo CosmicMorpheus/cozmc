@@ -7,7 +7,7 @@ import { MusicButton } from './components/Music'
 import { Ticker } from './components/Ticker'
 import { Unlocks } from './components/Unlocks'
 import { InstallButton } from './components/Install'
-import { CommunityButtons, PactButton, Social } from './components/Community'
+import { CommunityButtons, HaystackLink, PactButton, Social } from './components/Community'
 import { Motto } from './components/Motto'
 import { GiveawayChip } from './components/GiveawayStrip'
 import { DailyChip } from './components/DailyPrize'
@@ -15,7 +15,7 @@ import { dailyLive } from './lib/dailyPrize'
 import { previewAsOf, previewLabel } from './lib/previewDate'
 import { SiteMenu } from './components/SiteMenu'
 import { Home } from './tabs/Home'
-import { ASA_ID, HAYSTACK_INVITE, SOCIAL } from './config'
+import { ASA_ID, SOCIAL } from './config'
 import { GAMES } from './arcade/games'
 import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
@@ -291,7 +291,7 @@ export function App() {
           {SOCIAL.x && <p className="foot__markus"><a className="link" href={SOCIAL.x} target="_blank" rel="noopener">Connect with Markus on X ↗</a></p>}
           <div className="row row--center">
             <CommunityButtons size="sm" />
-            <a className="btn btn--ghost btn--sm" href={HAYSTACK_INVITE} target="_blank" rel="noopener"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</a>
+            <HaystackLink className="btn btn--ghost btn--sm"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</HaystackLink>
             <PactButton />
           </div>
           <nav className="foot__nav" aria-label="Footer">

@@ -6,7 +6,8 @@ import { compact, fmt, pct } from '../lib/format'
 import { Addr, Failed, Loading } from '../components/ui'
 import { TierBadge } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
-import { ASA_TOTAL, HAYSTACK_INVITE } from '../config'
+import { ASA_TOTAL } from '../config'
+import { HaystackLink } from '../components/Community'
 
 export function Holders() {
   const { holders, burned, reload } = useChain()
@@ -51,7 +52,7 @@ export function Holders() {
               </div>
             </>
           ) : (
-            <p className="me-card__none">This wallet holds no COZMC yet. <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get some on Haystack ↗</a> and you’ll start as Stardust.</p>
+            <p className="me-card__none">This wallet holds no COZMC yet. <HaystackLink>Get some on Haystack ↗</HaystackLink> and you’ll start as Stardust.</p>
           )}
         </section>
       ) : (

@@ -12,7 +12,8 @@ import { useHoloTilt } from '../components/HoloCard'
 import { Medal, PixelArt } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
-import { ASA_ID, HAYSTACK_INVITE } from '../config'
+import { ASA_ID } from '../config'
+import { HaystackLink } from '../components/Community'
 import type { TabId } from '../App'
 
 /** How loud the foil is, Stardust → Black Hole. */
@@ -106,7 +107,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
                   <p className="xp__txt">{fmt(nt.min - balance)} more to <b style={{ color: nt.color }}>{nt.name}</b>: brighter foil and the {nt.name} skin in every game.</p>
                 </div>
               ) : <p className="small">Top of the ladder. The whole cosmos is yours.</p>}
-              {balance === 0 && <p className="small"><a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack ↗</a></p>}
+              {balance === 0 && <p className="small"><HaystackLink>Get COZMC on Haystack ↗</HaystackLink></p>}
             </div>
           )}
 

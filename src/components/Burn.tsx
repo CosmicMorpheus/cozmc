@@ -10,7 +10,8 @@ import { sfx } from '../arcade/sfx'
 import { ShareBtn } from './Share'
 import { burnShare } from '../lib/sharePayloads'
 import { GAMES } from '../arcade/games'
-import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX, HAYSTACK_INVITE } from '../config'
+import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX } from '../config'
+import { HaystackLink } from './Community'
 import { unlock } from '../lib/profile'
 import { friendlyError } from '../lib/errors'
 import { feeText } from '../lib/pq'
@@ -182,7 +183,7 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
             {wishBytes > 0 && <div><dt>On-chain note</dt><dd>{wishBytes + 14} bytes</dd></div>}
           </dl>
 
-          {problem && <p className="state state--err">{problem}{balance == null && activeAddress && (balanceError ? <> <button type="button" className="link" onClick={refresh}>Try again</button></> : !loading && <> <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack ↗</a></>)}</p>}
+          {problem && <p className="state state--err">{problem}{balance == null && activeAddress && (balanceError ? <> <button type="button" className="link" onClick={refresh}>Try again</button></> : !loading && <> <HaystackLink>Get COZMC on Haystack ↗</HaystackLink></>)}</p>}
           {step === 'error' && <p className="state state--err">{err}</p>}
 
           {!activeAddress ? (

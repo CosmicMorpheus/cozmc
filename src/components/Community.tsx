@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CopyBtn } from './ui'
 import { useChain } from '../lib/data'
 import type { PactFarm } from '../lib/chain'
@@ -42,6 +43,16 @@ export function CommunityButtons({ size }: { size?: 'sm' }) {
         </a>
       ))}
     </>
+  )
+}
+
+/** A link to Haystack. Every one uses COZMC's invite, which earns the community Haystack's referral rewards, so it
+    says so right beside the link. (HaystackPanel explains the invite in its own words and doesn't need this.) */
+export function HaystackLink({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className="ref-link">
+      <a className={className} href={HAYSTACK_INVITE} target="_blank" rel="noopener">{children}</a> <span className="ref-note">(referral link)</span>
+    </span>
   )
 }
 
