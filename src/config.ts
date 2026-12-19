@@ -58,7 +58,7 @@ export const BURN_GOAL: { amount: number; reward?: string } = { amount: 25_000_0
  */
 export const BURN_MILESTONES: { amount: number; reached: string; unlocked?: string; note?: string; celebrateUntil?: string }[] = [
   // the Bonfire passed 10M with an 88,000 COZMC burn at 12:52 UTC on 19 Dec 2026 (verified on-chain); launched the same day
-  { amount: 10_000_000, reached: '2026-12-19T12:52:00Z', unlocked: 'the next arcade game', note: 'We’ll announce when it’s ready to play.',
+  { amount: 10_000_000, reached: '2026-12-19T12:52:00Z', unlocked: 'the next arcade game', note: 'It’s Reaper Relics: The Eclipse Gate, now in the Arcade.',
     celebrateUntil: '2026-12-27T00:00:00Z' },
 ]
 
