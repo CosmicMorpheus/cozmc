@@ -44,9 +44,9 @@ export function Prizes() {
           <Clock to={live ? dayEnd(today) : PRIZE_START_DAY * DAY_MS} label={live ? 'Today’s competition ends in' : 'The daily prizes start in'} />
           <p className="gw__draw">{live ? <>Board closes at <b>00:00 UTC</b>. {mine ? <>You’re <b>#{mine.rank}</b> with {fmt(mine.score)}.</> : activeAddress ? 'Post a run to get on the board.' : ''}</> : <>It replaces the weekly 100K giveaway, whose <a href="#/arcade/giveaway">final draw</a> is at the same moment.</>}</p>
         </div>
-        <a className="dpb__game" href={playHref(game.id)} aria-label={`Play ${game.title}`}>
+        <a className="dpb__game" href={playHref(game.id)}>
           <GameThumb game={game} />
-          <span className="dpb__tag">{live ? 'Today’s prize game' : 'First prize game'}</span>
+          <span className="dpb__tag">{live ? 'Today’s prize game' : 'First prize game'}</span>{' '/* the link reads “Today’s prize game Moonshot”; both labels sit on the picture, so it takes no room */}
           <span className="dpb__title">{game.title}</span>
         </a>
         <div className="gw__actions">

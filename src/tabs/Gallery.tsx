@@ -192,9 +192,12 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
             const path = collection.id === 'six-paths' ? findPath(a.id) : undefined
             return (
             <li key={a.id}>
-              <button type="button" className="gal-tile" data-artwork={a.id} onClick={() => open(a.id)} aria-haspopup="dialog" aria-label={`${a.title}: open larger view`}>
+              <button type="button" className="gal-tile" data-artwork={a.id} onClick={() => open(a.id)} aria-haspopup="dialog" aria-label={`${a.title}${path ? `, ${path.number} / ${path.principle}` : ''}: open larger view`}>
                 <Picture image={path ? { ...a.image, src: path.thumb } : a.image} className="gal-tile__img" />
                 <span className="gal-tile__title" aria-hidden="true">{a.title}</span>
+                {/* a space between the title and the number, so text tools read “The Starrunner 001”, not “Starrunner001”
+                    (the tile is a grid, so it takes no room) */}
+                {path && ' '}
                 {path && <span className="sp-tile-link" aria-hidden="true" style={{ color: path.color }}>
                   <strong>{path.number} / {path.principle}</strong>
                 </span>}

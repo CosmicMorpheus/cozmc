@@ -8,6 +8,7 @@ import { ToastProvider } from './components/ui'
 import { MeProvider } from './components/Wallet'
 import { ShareProvider } from './components/Share'
 import { manager } from './lib/wallets'
+import { Recovery } from './components/Recovery'
 import './styles.css'
 
 // installable + offline arcade (production only: a dev service worker would cache Vite's modules)
@@ -18,6 +19,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <Recovery area="site" whole>
     <WalletProvider manager={manager}>
       <ChainDataProvider>
         <ToastProvider>
@@ -29,5 +31,6 @@ createRoot(document.getElementById('root')!).render(
         </ToastProvider>
       </ChainDataProvider>
     </WalletProvider>
+    </Recovery>
   </StrictMode>,
 )

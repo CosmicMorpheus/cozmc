@@ -175,6 +175,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .page-head { margin-bottom: clamp(24px, 4vw, 40px); max-width: 46rem }
 .page-head h1, .hero__title { font: 800 clamp(2.6rem, 6vw, 4.6rem)/.88 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: -.01em }
 .page-head p { color: var(--mist); margin-top: 14px; font-size: 1.05rem; text-wrap: pretty }
+/* a page that failed to draw (components/Recovery.tsx) */
+.recovery { max-width: 40rem; margin: clamp(24px, 6vw, 64px) auto; padding: clamp(20px, 4vw, 32px); background: var(--bg-1); border: 2px solid var(--line-3); box-shadow: 6px 6px 0 #000 }
+.recovery h1 { font: 800 clamp(1.8rem, 5vw, 2.6rem)/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
+.recovery p { color: var(--mist); margin: 12px 0 18px; text-wrap: pretty }
+.recovery .small { margin: 16px 0 0 }
+.recovery--whole { margin-inline: 16px }
+@media (min-width: 720px) { .recovery--whole { margin-inline: auto } }
 .sub-h { font: 800 clamp(1.7rem, 3.2vw, 2.4rem)/.95 var(--sans); font-stretch: 70%; text-transform: uppercase; margin: clamp(56px, 8vw, 88px) 0 20px }
 .kicker { display: inline-flex; align-items: center; gap: 10px; font: 700 13px var(--label); color: var(--phos); text-transform: uppercase; letter-spacing: .06em }
 .dot { width: 8px; height: 8px; background: var(--phos); box-shadow: 0 0 10px var(--phos); animation: blink 1.6s steps(1) infinite }
@@ -747,6 +754,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---------- player card ---------- */
 .pcard-wrap { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start }
 .pcard-stage { display: grid; gap: 12px; justify-items: center }
+.pcard-stage .holo { cursor: pointer }
 .pcard { aspect-ratio: 5 / 7 }
 .pcard__face { display: block; color: var(--text); background: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.4px) 0 0 / 4cqw 4cqw, radial-gradient(120% 80% at 50% 25%, color-mix(in srgb, var(--tc) 20%, #000), #000 72%) }
 .pcard__face::before { content: ""; position: absolute; inset: 3.4%; border: 2px solid var(--tc); box-shadow: inset 0 0 0 4px #000, inset 0 0 0 5px color-mix(in srgb, var(--tc) 38%, transparent); pointer-events: none }
@@ -986,7 +994,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .path h2 { font: 800 1.7rem/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
 .path p { color: var(--mist); font-size: 15px }
 .path__go { margin-top: 6px; font: 700 13px var(--label); text-transform: uppercase; color: var(--c); letter-spacing: .06em }
-.path--join .path__go { color: #9aa3ff }
+.path--join .path__n, .path--join .path__go { color: #9aa3ff }   /* Discord blurple is 4.4:1 on the card; this tint is 8.7:1 */
 .shelf { margin-bottom: clamp(40px,6vw,64px) }
 .shelf__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 20px }
 .shelf__head .sub-h { margin: 0 }

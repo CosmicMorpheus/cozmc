@@ -478,7 +478,7 @@ function Adopt({ pet, claim, guest, busy, onDone, onCancel, onConnect }: { pet?:
             <span>Name</span>
             <span className="cz-form__namerow">
               <input value={name} maxLength={14} onChange={e => { setName(cleanName(e.target.value)); setTyped(true) }} autoComplete="off" spellCheck={false} />
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setName(pick(NAMES[look.form])); setTyped(false) }} aria-label="Suggest a name">Shuffle</button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setName(pick(NAMES[look.form])); setTyped(false) }} aria-label="Shuffle: suggest a name">Shuffle</button>
             </span>
           </label>
           <Swatches label="Body" colors={BODIES} value={look.body} onPick={i => set('body', i)} />
