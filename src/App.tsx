@@ -230,7 +230,7 @@ export function App() {
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
             {TABS.map(t => (
               <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
+                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
                 </a>
                 {SHORTCUTS.filter(x => x.after === t.id).map(x => (

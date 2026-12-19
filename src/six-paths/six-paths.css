@@ -120,8 +120,6 @@
 .sp-root .sp-detail #sp-guardian { outline: 0 }
 .sp-root .sp-detail .sp-live { display: inline-block }
 @media (max-width:640px) {
-  .subnav[aria-label="Arcade pages"] .subnav__links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:calc(100% + 8px); padding:4px; mask-image:none; -webkit-mask-image:none }
-  .subnav[aria-label="Arcade pages"] .subnav__links a { justify-content:center; gap:5px; font-size: 12px; padding:0 4px; height:44px }
   .sp-root .sp-row { align-items:flex-start }
 }
 
