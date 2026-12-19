@@ -15,12 +15,13 @@ test('10M was reached on Dec 19, 2026, and 25M (in total, a milestone with no pr
   assert.equal(lastMilestone(), BURN_MILESTONES.at(-1))
 })
 
-test('the celebration runs from the moment of the milestone until celebrateUntil, then stops by itself', () => {
+test('the banner runs from the moment of the milestone for the seven days after launch (19 Dec), then stops by itself', () => {
   const ten = BURN_MILESTONES[0]
   assert.equal(celebrating(Date.parse('2026-12-19T12:51:59Z')), null, 'not before it happened')
   assert.equal(celebrating(Date.parse('2026-12-19T12:52:00Z')), ten)
-  assert.equal(celebrating(Date.parse('2027-01-08T23:59:59Z')), ten)
-  assert.equal(celebrating(Date.parse('2027-01-09T00:00:00Z')), null, 'gone at celebrateUntil')
+  assert.equal(celebrating(Date.parse('2026-12-26T23:59:59Z')), ten, 'through Dec 26 (UTC)')
+  assert.equal(celebrating(Date.parse('2026-12-27T00:00:00Z')), null, 'gone at celebrateUntil')
+  assert.ok(Date.parse(ten.celebrateUntil!) - Date.parse('2026-12-20T00:00:00Z') === 7 * 86_400_000, 'seven whole days after launch day')
 })
 
 test('with two milestones on, the newer one is celebrated; one without celebrateUntil never is', () => {

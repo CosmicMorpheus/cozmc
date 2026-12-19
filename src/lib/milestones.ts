@@ -5,7 +5,7 @@ import { BURN_MILESTONES } from '../config'
 export type BurnMilestone = (typeof BURN_MILESTONES)[number]
 
 /** The newest milestone whose celebration is on at `now` (from the moment it was reached until `celebrateUntil`),
-    or null: then the announcement, the fire strip's cheer and the ticker's line are all gone. */
+    or null: then the comet banner and the ticker's line are gone, and the usual fire strip is back. */
 export function celebrating(now = Date.now(), milestones: readonly BurnMilestone[] = BURN_MILESTONES): BurnMilestone | null {
   for (let i = milestones.length - 1; i >= 0; i--) {
     const m = milestones[i]

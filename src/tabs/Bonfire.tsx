@@ -1,7 +1,6 @@
 import { useWallet } from '@txnlab/use-wallet-react'
 import { useChain } from '../lib/data'
 import { BonfireStats, WishFeed } from '../components/Burn'
-import { BurnMilestoneBanner } from '../components/BurnMilestone'
 import { burnerBoard } from '../lib/boards'
 import { compact } from '../lib/format'
 import { Addr, Failed, Loading } from '../components/ui'
@@ -18,8 +17,6 @@ export function Bonfire({ onBurn }: { onBurn: () => void }) {
         <h1>The Bonfire</h1>
         <p>COZMC sent to the Bonfire is gone for good. Every burn can carry a wish, and every one is written on Algorand. Each score posted in the arcade feeds it too.</p>
       </header>
-
-      <BurnMilestoneBanner onBurn={onBurn} where="bonfire" />
 
       <section className="bf" aria-label="Burned so far">
         <BonfireStats onBurn={onBurn} />

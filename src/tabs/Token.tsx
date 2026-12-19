@@ -73,7 +73,7 @@ export function Token() {
               The community burned {compact(m.amount)} COZMC in the Bonfire.{m.unlocked && <> It unlocked {m.unlocked}.</>}{m.note && <> {m.note}</>}
             </Step>
           ))}
-          <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title={BURN_GOAL.reward ? 'Community burn goal' : 'Next burn milestone'}>
+          <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title={BURN_GOAL.reward ? 'Community burn goal' : 'Next burn goal'}>
             {compact(BURN_GOAL.amount)} COZMC burned together{BURN_GOAL.reward && <> {BURN_GOAL.reward}</>}.{burned.data != null && <> {compact(burned.data)} burned so far.</>}
           </Step>
           <Step status={live ? 'Ended' : 'Final week'} when={`${date(weekStart(1))} to ${date(finalDrawAt())}`} title="Weekly giveaway">

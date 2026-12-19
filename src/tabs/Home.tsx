@@ -11,7 +11,6 @@ import type { TabId } from '../App'
 import { GiveawayBanner } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
 import { NewGameBanner } from '../components/NewGameBanner'
-import { BurnMilestoneBanner } from '../components/BurnMilestone'
 import { dailyLive } from '../lib/dailyPrize'
 import { GameThumb } from '../components/GameThumb'
 import { CommunityButtons, HaystackPanel, PactPanel, SocialIcon, socialLinks } from '../components/Community'
@@ -48,9 +47,6 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
         </div>
         <div className="hero__card"><HoloCard /><p className="hint">Move to tilt · click to flip</p></div>
       </section>
-
-      {/* a burn goal the community just reached, under the welcome; it removes itself after its celebrateUntil */}
-      <BurnMilestoneBanner onBurn={onBurn} where="home" />
 
       {/* launch banner for the newest game, under the welcome; it removes itself after NEW_GAME.until */}
       <NewGameBanner />
