@@ -8,6 +8,7 @@ import { ago, fmt } from '../lib/format'
 import { burnTotalLabel } from '../lib/bonfire'
 import { Addr } from './ui'
 import { Flame, Icon } from './Pixel'
+import { useCelebration } from '../lib/milestones'
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /* The live wire under the header: burns, posted runs and new holders, newest first. */
@@ -19,7 +20,7 @@ export function Ticker() {
   // the ticker is on every page but never the point of it: its data loads once the first screen has
   const { burns, scores, holders, round } = useChainWhenSettled('burns', 'scores', 'holders', 'round')
 
-  const items = useMemo(() => {
+  const activity = useMemo(() => {
     const out: Item[] = []
     const now = Date.now() / 1000
     for (const b of burns.data ?? []) if (!b.arcade) out.push({   // arcade burns ride along on their score's line
@@ -44,6 +45,12 @@ export function Ticker() {
     }
     return out.sort((a, b) => b.round - a.round).slice(0, 24)
   }, [burns.data, scores.data, holders.data, round != null])   // eslint-disable-line react-hooks/exhaustive-deps
+  // a burn goal just reached leads the wire while it's celebrated (BURN_MILESTONES in config.ts)
+  const party = useCelebration()
+  const items = party ? [{
+    key: `m${party.amount}`, round: Infinity, time: Date.parse(party.reached) / 1000,
+    node: <span className="ticker__milestone"><Flame size={11} /> <b className="fire">{fmt(party.amount)} COZMC</b> burned together · the community did it</span>,
+  }, ...activity] : activity
 
   // While the first activity loads, the strip keeps its place (empty), so the page doesn't jump down when it arrives.
   // With too little activity once loaded, there's no strip at all.

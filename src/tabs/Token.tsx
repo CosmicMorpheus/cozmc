@@ -3,10 +3,11 @@ import type { ReactNode } from 'react'
 import { useChain } from '../lib/data'
 import { compact, fmt } from '../lib/format'
 import { CopyBtn, Failed, Loading } from '../components/ui'
-import { ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, CREATOR, DAILY_PRIZES, EXPLORER_ACCOUNT, GIVEAWAY, KNOWN_ACCOUNTS, SCORE_FEE_ALGO } from '../config'
+import { ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, BURN_MILESTONES, CREATOR, DAILY_PRIZES, EXPLORER_ACCOUNT, GIVEAWAY, KNOWN_ACCOUNTS, SCORE_FEE_ALGO } from '../config'
 import { dailyLive, PRIZE_START_DAY, PRIZE_TOTAL } from '../lib/dailyPrize'
 import { finalDrawAt, weekStart } from '../lib/giveaway'
 import { DAY_MS } from '../lib/daily'
+import { reachedOn } from '../lib/milestones'
 
 /* Community › Token: the published facts about COZMC, read live from Algorand wherever possible.
    Only what's known: the asset's own settings, where the supply sits right now, the official
@@ -68,8 +69,13 @@ export function Token() {
           <Step status="Done" title="Launched on Haystack">COZMC launched on Haystack.</Step>
           <Step status="Done" title="Bonding complete">COZMC now has an ALGO/COZMC liquidity pool on Pact.</Step>
           <Step status="Live" title="Every posted score burns COZMC">Posting an arcade score costs {SCORE_FEE_ALGO} ALGO. In the same transaction it buys COZMC on Pact and burns it in the Bonfire.</Step>
-          <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title="Community burn goal">
-            {compact(BURN_GOAL.amount)} COZMC burned together {BURN_GOAL.reward}.{burned.data != null && <> {burnTotalLabel(burned.data)} burned so far.</>}
+          {BURN_MILESTONES.map(m => (
+            <Step key={m.amount} status="Reached" when={reachedOn(m, 'short')} title={`${compact(m.amount)} burned together`}>
+              The community burned {compact(m.amount)} COZMC in the Bonfire.{m.unlocked && <> It unlocked {m.unlocked}.</>}{m.note && <> {m.note}</>}
+            </Step>
+          ))}
+          <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title={BURN_GOAL.reward ? 'Community burn goal' : 'Next burn goal'}>
+            {compact(BURN_GOAL.amount)} COZMC burned together{BURN_GOAL.reward && <> {BURN_GOAL.reward}</>}.{burned.data != null && <> {burnTotalLabel(burned.data)} burned so far.</>}
           </Step>
           <Step status={live ? 'Ended' : 'Final week'} when={`${date(weekStart(1))} to ${date(finalDrawAt())}`} title="Weekly giveaway">
             {compact(GIVEAWAY.prize)} COZMC a week for {GIVEAWAY.lastWeek} weeks, drawn on-chain every Monday at 00:00 UTC and sent by the team. <a href="#/arcade/giveaway">Draws and winners</a>

@@ -13,6 +13,8 @@ import { GAMES } from '../arcade/games'
 import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX } from '../config'
 import { HaystackLink } from './Community'
 import { unlock } from '../lib/profile'
+import { lastMilestone, reachedOn, useCelebration } from '../lib/milestones'
+import { MilestoneComet } from './MilestoneComet'
 import { friendlyError } from '../lib/errors'
 import { burnProgress, burnTotalLabel } from '../lib/bonfire'
 
@@ -34,7 +36,7 @@ function refused(e: unknown) {
 }
 
 /* ---------- the community burn goal: a segmented meter ---------- */
-export function GoalMeter({ burned, add = 0, full = false, loading = false }: { burned: number; add?: number; full?: boolean; loading?: boolean }) {
+export function GoalMeter({ burned, add = 0, full = false, loading = false, history = true }: { burned: number; add?: number; full?: boolean; loading?: boolean; history?: boolean }) {
   const g = BURN_GOAL.amount, SEG = full ? 30 : 14
   // Preview the proposed burn separately. Keep a gap until the final unit is confirmed.
   const segments = (total: number) => total >= g ? SEG : Math.min(total / g * SEG, SEG - 0.5)
@@ -43,6 +45,8 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
   const fill = (i: number) => (i === 0 && burned > 0 ? Math.max(0.12, lit(now, 0)) : lit(now, i))
   const { done, exact, left, percent } = burnProgress(burned)
   const description = done ? exact + ' COZMC burned. Goal reached.' : exact + ' COZMC burned. ' + left + ' remaining.'
+  // a goal with a reward is a "community goal"; one without promises nothing and is just the "next goal"
+  const reward = BURN_GOAL.reward, prev = lastMilestone()
   const segs = (
     <span className="goal__segs" aria-hidden="true">
       {Array.from({ length: SEG }, (_, i) => <i key={i} className={fill(i) >= 1 ? 'on' : ''} style={{ ['--f' as string]: fill(i), ['--a' as string]: Math.max(fill(i), lit(next, i)) }} />)}
@@ -62,11 +66,13 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
   )
   return (
     <div className={`goal goal--full${done ? ' is-done' : ''}`} role="meter" aria-valuemin={0} aria-valuemax={g} aria-valuenow={Math.min(burned, g)} aria-label="Community burn goal" aria-valuetext={description}>
-      <p className="goal__head"><span>{done ? 'Goal reached' : 'Community goal'}</span><span>{percent}</span></p>
+      <p className="goal__head"><span>{done ? 'Goal reached' : reward ? 'Community goal' : 'Next goal'}</span><span>{percent}</span></p>
       {segs}
       <p className="goal__txt">{done
-        ? <><Exact text={exact} /> COZMC burned together. Goal reached: the community earned the next arcade game. We’ll announce when it’s ready to play.</>
-        : <><Exact text={exact} /> of {compact(g)} burned. <b><Exact text={left} /> COZMC remaining.</b> At {compact(g)}, the community {BURN_GOAL.reward}.
+        ? <><Exact text={exact} /> COZMC burned together.{reward && <> The community {reward.replace(/^unlocks/, 'unlocked')}.</>}</>
+        : <><Exact text={exact} /> of {compact(g)} burned. <b><Exact text={left} /> COZMC remaining.</b>{reward
+            ? <> At {compact(g)}, the community {reward}.</>
+            : history && prev && <> The community passed {compact(prev.amount)} on {reachedOn(prev, 'short')}.</>}
             {add > 0 && <b> Proposed burn of <Exact text={formatAmount(toBase(add))} /> COZMC.</b>}</>}</p>
     </div>
   )
@@ -101,6 +107,8 @@ export function BurnBar({ onBurn }: { onBurn: () => void }) {
   const { burned } = useChain('burned')
   const { burns } = useChainWhenSettled('burns')   // only for the wish count (hidden on phones)
   const count = burns.data?.length ?? 0
+  const party = useCelebration()       // a goal just reached (BURN_MILESTONES in config.ts): the comet banner, for its week
+  if (party) return <MilestoneComet m={party} />
   return (
     <div className="burnbar" role="region" aria-label="Burn COZMC">
       <div className="wrap burnbar__in">

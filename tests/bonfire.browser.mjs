@@ -68,7 +68,7 @@ const fixture = `
   window.unlocked = []
   function Fixture() {
     const [activeAddress, account] = useState('DEMO1234567890WALLET')
-    const [burned, total] = useState(9999999.999999)
+    const [burned, total] = useState(24999999.999999)   // one base unit short of BURN_GOAL (25M since 19 Dec 2026)
     const [open, show] = useState(true)
     const [bar, showBar] = useState(false)
     Object.assign(window, { account, total, show, showBar })
@@ -174,7 +174,7 @@ try {
   }
   {
     const p=await start(320,720)
-    await p.evaluate(()=>window.total(10000000))
+    await p.evaluate(()=>window.total(25000000))
     await p.getByText('Goal reached',{exact:true}).waitFor()
     assert.match(await p.getByRole('meter').innerText(),/100%/)
     assert.doesNotMatch(await p.locator('.goal--full .goal__txt').innerText(),/Arcade/)
@@ -386,22 +386,25 @@ try {
     await p.evaluate(()=>window.showBar(true))
     const full=p.locator('.goal--full'), bar=p.locator('.goal:not(.goal--full)')
     const rows=[]
-    for (const n of [9852901.015384, 9950000, 9999999, 9999999.999999, 10000000, 10000001]) {
+    for (const n of [24852901.015384, 24950000, 24999999, 24999999.999999, 25000000, 25000001]) {
       await p.evaluate(n=>window.total(n),n)
       await p.waitForFunction(s=>document.querySelector('.goal--full .goal__txt')?.innerText.startsWith(s),n.toLocaleString('en-US',{maximumFractionDigits:6}))
       rows.push({total:n, head:(await full.locator('.goal__head').innerText()).replace(/\s+/g,' ').toLowerCase(), text:await full.locator('.goal__txt').innerText(),
         valuetext:await full.getAttribute('aria-valuetext'), bar:(await bar.locator('.goal__txt').innerText()).trim(),
         barValuetext:await bar.getAttribute('aria-valuetext'), lit:await full.locator('.goal__segs i.on').count()})
-      if (out && (n===9999999.999999 || n===10000000)) await p.screenshot({path:join(out,(n<1e7?'goal-below-':'goal-reached-')+width+'.png'),animations:'disabled'})
+      if (out && (n===24999999.999999 || n===25000000)) await p.screenshot({path:join(out,(n<25e6?'goal-below-':'goal-reached-')+width+'.png'),animations:'disabled'})
     }
     console.log('TABLE-B '+width+' '+JSON.stringify(rows))
     const [snapshot,near,one,last,goal,over]=rows
-    assert.match(snapshot.valuetext,/147,098\.984616 remaining/); assert.equal(snapshot.head,'community goal 98.5%')
-    assert.match(near.valuetext,/50,000 remaining/); assert.equal(near.head,'community goal 99.5%')
-    assert.match(one.valuetext,/ 1 remaining/); assert.match(one.bar,/^<10M/)
-    assert.match(last.valuetext,/0\.000001 remaining/); assert.equal(last.head,'community goal 99.9%'); assert.match(last.bar,/^<10M/); assert.equal(last.lit,29)
-    assert.equal(goal.head,'goal reached 100%'); assert.match(goal.valuetext,/Goal reached/); assert.equal(goal.lit,30); assert.match(goal.bar,/^10M/)
-    assert.match(over.text,/^10,000,001 COZMC burned together/); assert.equal(over.barValuetext,over.valuetext)
+    // 25M has no reward (BURN_GOAL in config.ts), so it's the "next goal" and the meter recalls the 10M milestone
+    assert.match(snapshot.valuetext,/147,098\.984616 remaining/); assert.equal(snapshot.head,'next goal 99.4%')
+    assert.match(snapshot.text,/ COZMC remaining\. The community passed 10M on Dec 19, 2026\./)
+    assert.match(near.valuetext,/50,000 remaining/); assert.equal(near.head,'next goal 99.8%')
+    assert.match(one.valuetext,/ 1 remaining/); assert.match(one.bar,/^<25M/)
+    assert.match(last.valuetext,/0\.000001 remaining/); assert.equal(last.head,'next goal 99.9%'); assert.match(last.bar,/^<25M/); assert.equal(last.lit,29)
+    assert.equal(goal.head,'goal reached 100%'); assert.match(goal.valuetext,/Goal reached/); assert.equal(goal.lit,30); assert.match(goal.bar,/^25M/)
+    assert.match(over.text,/^25,000,001 COZMC burned together\.$/); assert.equal(over.barValuetext,over.valuetext)
+    for (const r of rows) assert.doesNotMatch(r.text,/undefined/)
     for (const r of rows) assert.equal(r.barValuetext,r.valuetext)
     await p.close()
     check('goal meter boundary at '+width)

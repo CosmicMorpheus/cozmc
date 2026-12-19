@@ -1736,6 +1736,139 @@ p, li, dd, figcaption { text-wrap: pretty }
 }
 @media (prefers-reduced-motion: reduce) { .ngb__new { animation: none } .ngb__art img { transition: none } }
 
+/* ---- the milestone banner (src/components/MilestoneComet.tsx): the fire strip, for the week a reached goal is celebrated ----
+   A deep starfield. Once per visit a scene plays inside it (the times below, from its start; the component ends it
+   at 5.4s): the old number fades in (0.1s) and holds; a comet flies in from the left (1.0s) and lights the digits
+   up (1.75s on); impact (2.3s): a flash, hairline cracks, a shake; the digits break into glowing pieces (2.48s) that
+   hang and sweep back together (3.65s); NEXT GOAL (3.3s), the new figure out of the pieces (3.5s), an ember around
+   its last character (4.4s); the celebration and the Discord button (4.6s). Then the banner holds, still. */
+.burnbar--comet {
+  background:
+    radial-gradient(1px 1px at 14px 3px, #fffc 99%, transparent), radial-gradient(1px 1px at 61px 33px, #ffe7c299 99%, transparent),
+    radial-gradient(1.4px 1.4px at 104px 45px, #fffc 99%, transparent), radial-gradient(1px 1px at 151px 40px, #cfe1ff88 99%, transparent),
+    radial-gradient(1px 1px at 197px 5px, #fffc 99%, transparent), radial-gradient(1px 1px at 228px 26px, #ffd79a88 99%, transparent),
+    radial-gradient(1px 1px at 37px 24px, #fff6 99%, transparent), radial-gradient(1.4px 1.4px at 129px 3px, #fffb 99%, transparent),
+    radial-gradient(1px 1px at 266px 46px, #fff6 99%, transparent), radial-gradient(1px 1px at 301px 13px, #fff6 99%, transparent),
+    radial-gradient(55% 170% at 50% 135%, rgba(255,90,31,.3), transparent 70%),
+    radial-gradient(28% 140% at 12% -30%, rgba(141,255,106,.1), transparent 70%),
+    radial-gradient(28% 140% at 88% -30%, rgba(150,90,255,.16), transparent 70%),
+    linear-gradient(90deg, #05040b, #0c0817 50%, #05040b);
+  background-size: 240px 48px, 240px 48px, 240px 48px, 240px 48px, 240px 48px, 240px 48px, 337px 48px, 337px 48px, 337px 48px, 337px 48px, 100% 100%, 100% 100%, 100% 100%, 100% 100% }
+/* the banner the scene settles into: the same 48px as the usual strip, so nothing on the page moves */
+.mc { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; height: 48px }
+.mc__left { justify-self: start; display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13px; line-height: 1.2; color: #f3d7c7; text-shadow: 0 0 3px #05040b, 0 0 6px #05040b }
+.mc__left b { font-size: 14px; font-weight: 700; color: var(--ember); text-shadow: 0 0 3px #05040b, 0 0 12px rgba(255,170,40,.45) }
+.mc__goal { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 3px; color: inherit; text-decoration: none }
+.mc__label { font: 700 10px/1 var(--label); letter-spacing: .24em; text-transform: uppercase; color: var(--phos); text-shadow: 0 0 10px rgba(141,255,106,.45); padding-left: .24em }
+.mc__goal:hover .mc__label, .mc__goal:focus-visible .mc__label { text-decoration: underline; text-underline-offset: 3px }
+.mc__new { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; filter: drop-shadow(0 0 10px rgba(255,176,32,.42)) }
+.mc__num { font: 800 30px/.92 var(--sans); font-stretch: 75%; letter-spacing: -.005em; font-variant-numeric: tabular-nums }
+.mc__num--short { display: none }
+.mc__g { position: relative; display: inline-block; background: linear-gradient(180deg, #fffdf0 0%, #ffe79a 38%, #ffc23a 66%, #ff8a1f 100%); -webkit-background-clip: text; background-clip: text; color: transparent }
+.mc__unit { font: 800 15px/1 var(--sans); font-stretch: 75%; letter-spacing: .05em; color: var(--text); text-shadow: 0 0 3px #05040b, 0 0 6px #05040b }
+.mc__discord { justify-self: end; background: #5865f2; color: #fff; --sh: #23287a }
+.mc__discord:hover { background: #6b77f5 }
+.mc__d-mid { display: none }
+/* the ember that traces the new figure's last character */
+.mc__orbit { position: absolute; left: 50%; top: 52%; width: 0; height: 0; opacity: 0; pointer-events: none }
+.mc__orbit i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff6d6; box-shadow: 0 0 5px 2px #ffb020, 0 0 12px 3px rgba(255,90,31,.7); transform: translateY(-.44em) }
+
+/* the scene's own layers, over the banner and clipped to the strip */
+.mc__scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
+.mc__old { position: absolute; left: var(--ix, 50%); top: 0; bottom: 0; width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px }
+.mc__old-num { position: relative; white-space: nowrap; font: 800 28px/1 var(--sans); font-stretch: 75%; letter-spacing: -.005em; font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 2px 0 #3a0f02) drop-shadow(0 0 10px rgba(255,120,30,.35)) }
+.mc__old-cap { white-space: nowrap; font: 700 10px/1 var(--label); letter-spacing: .3em; padding-left: .3em; text-transform: uppercase; color: var(--ember); text-shadow: 0 0 3px #05040b, 0 0 6px #05040b }
+.mc__ch { position: relative; display: inline-block }
+.mc__whole, .mc__shard { display: inline-block; background: linear-gradient(180deg, #fff1c6 0%, #ffc93a 34%, #ff8a1f 64%, #ff3d1f 100%); -webkit-background-clip: text; background-clip: text; color: transparent }
+.mc__shard { position: absolute; left: 0; top: 0; opacity: 0; clip-path: polygon(0 0, 100% 0, 100% 40%, 0 64%) }
+.mc__shard--b { clip-path: polygon(0 64%, 100% 40%, 100% 100%, 0 100%) }
+.mc__ch:nth-child(even) .mc__shard { clip-path: polygon(0 0, 100% 0, 100% 64%, 0 40%) }
+.mc__ch:nth-child(even) .mc__shard--b { clip-path: polygon(0 40%, 100% 64%, 100% 100%, 0 100%) }
+.mc__cracks { position: absolute; left: -6%; top: -25%; width: 112%; max-width: none; height: 150%; overflow: visible; opacity: 0; fill: none; stroke: #fff6d6; stroke-width: 1; stroke-linejoin: bevel; filter: drop-shadow(0 0 2px #ffd27a) }
+.mc__cracks polyline { stroke-dasharray: 100; stroke-dashoffset: 100 }
+.mc__flash { position: absolute; left: var(--ix, 50%); top: var(--iy, 24px); width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0%, #ffe9a8 30%, rgba(255,140,40,.6) 55%, transparent 70%) }
+.mc__comet { position: absolute; left: 0; top: 0; opacity: 0 }
+.mc__trail { position: absolute; right: 0; top: -4px; width: 260px; height: 8px; border-radius: 4px; transform-origin: 100% 50%; transform: rotate(var(--ang, 0rad));
+  background: linear-gradient(90deg, transparent, rgba(255,61,31,.16) 35%, rgba(255,138,31,.55) 75%, rgba(255,236,170,.95)); filter: blur(1.4px) }
+.mc__rock { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; max-width: none; filter: drop-shadow(0 0 1.5px #ffe3a3) drop-shadow(0 0 6px rgba(255,120,30,.9)) }
+.mc__spark { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px #ffe7a6, 0 0 16px 5px rgba(255,140,40,.55) }
+
+.is-playing .mc__old { animation: mc-open .45s cubic-bezier(.2,.8,.2,1) .1s both }
+.is-playing .mc__comet { animation: mc-fly 1.3s cubic-bezier(.5,0,.85,.5) 1s both }
+.is-playing .mc__rock { animation: mc-grow 1.3s linear 1s both }
+.is-playing .mc__trail { animation: mc-tail 1.3s cubic-bezier(.5,0,.8,.6) 1s both }
+.is-playing .mc__spark { animation: mc-spark 1.3s linear 1s both }
+.is-playing .mc__ch { animation: mc-heat .55s ease-in calc(1.75s + var(--i) * 40ms) both }
+.is-playing .mc__flash { animation: mc-flash .55s ease-out 2.3s both }
+.is-playing .mc__cracks polyline { animation: mc-crack .2s ease-out 2.3s both }
+.is-playing .mc__cracks { animation: mc-crack-show .6s linear 2.3s both }
+.is-playing .mc__old-num { animation: mc-shake .3s linear 2.3s both }
+.is-playing .mc__old-cap { animation: mc-out .3s ease-in 2.3s both }
+.is-playing .mc__whole { animation: mc-gone 1ms linear 2.48s both }
+.is-playing .mc__shard { animation: mc-shatter 1.17s linear 2.48s both }
+.is-playing .mc__label { animation: mc-in .35s ease-out 3.3s both }
+.is-playing .mc__g { animation: mc-land .6s cubic-bezier(.2,.8,.2,1) calc(3.5s + var(--i) * 30ms) both }
+.is-playing .mc__unit { animation: mc-in .4s ease-out 3.9s both }
+.is-playing .mc__orbit { animation: mc-orbit .7s linear 4.4s both }
+.is-playing .mc__left { animation: mc-from-left .5s ease-out 4.6s both }
+.is-playing .mc__discord { animation: mc-from-right .5s ease-out 4.7s both }
+@keyframes mc-open { from { opacity: 0; transform: scale(.92); filter: blur(3px) } to { opacity: 1; transform: none; filter: none } }
+@keyframes mc-fly { 0% { opacity: 0; transform: translate(14px, 12px) } 8% { opacity: 1 } 99% { opacity: 1; transform: translate(var(--ix, 50vw), var(--iy, 24px)) } 100% { opacity: 0; transform: translate(var(--ix, 50vw), var(--iy, 24px)) } }
+@keyframes mc-grow { 0% { transform: scale(.06) } 22% { transform: scale(.14) rotate(10deg) } 72% { transform: scale(1) rotate(100deg) } 100% { transform: scale(1.05) rotate(140deg) } }
+@keyframes mc-tail { from { transform: rotate(var(--ang, 0rad)) scaleX(.05) } to { transform: rotate(var(--ang, 0rad)) scaleX(1) } }
+@keyframes mc-spark { 30% { transform: scale(1.3) } to { transform: scale(.5); opacity: .25 } }
+@keyframes mc-heat { from { filter: none } to { filter: drop-shadow(0 0 1px #fff4cf) drop-shadow(0 0 6px rgba(255,176,32,.95)) } }
+@keyframes mc-flash { 0% { opacity: 0; transform: scale(.2) } 15% { opacity: 1 } 100% { opacity: 0; transform: scale(9) } }
+@keyframes mc-crack { from { stroke-dashoffset: 100 } to { stroke-dashoffset: 0 } }
+@keyframes mc-crack-show { 0% { opacity: 0 } 1%, 35% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes mc-out { to { opacity: 0; filter: blur(3px) } }
+@keyframes mc-shake { 0%, 100% { transform: none } 20% { transform: translate(-2px, 1px) } 40% { transform: translate(2px, -1px) } 60% { transform: translate(-1px, 1px) } 80% { transform: translate(1px, 0) } }
+@keyframes mc-gone { to { opacity: 0 } }
+@keyframes mc-shatter {
+  0% { opacity: 0; transform: none; animation-timing-function: step-end }
+  1% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.15,.85,.35,1) }
+  30% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); animation-timing-function: linear }
+  62% { opacity: 1; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) * 1.1)) rotate(calc(var(--rot) * 1.25)); animation-timing-function: cubic-bezier(.6,0,.8,.4) }
+  100% { opacity: 0; transform: translate(var(--cx, 0px), 0) scale(.3) } }
+@keyframes mc-in { from { opacity: 0; transform: translateY(3px) } to { opacity: 1; transform: none } }
+@keyframes mc-land { from { opacity: 0; transform: translate(var(--cx, 0px), var(--cy, 0px)) scale(.35); filter: blur(3px) brightness(2.2) } 55% { opacity: 1; filter: blur(0) brightness(1.6) } to { opacity: 1; transform: none; filter: none } }
+@keyframes mc-orbit { 0% { opacity: 0; transform: scaleX(.62) rotate(0deg) } 12% { opacity: 1 } 78% { opacity: 1 } 100% { opacity: 0; transform: scaleX(.62) rotate(360deg) } }
+@keyframes mc-from-left { from { visibility: hidden; opacity: 0; transform: translateX(-12px) } to { visibility: visible; opacity: 1; transform: none } }
+@keyframes mc-from-right { from { visibility: hidden; opacity: 0; transform: translateX(12px) } to { visibility: visible; opacity: 1; transform: none } }
+
+/* narrower screens: the goal sits between the two; tablets show 25M and "What's next"; phones the Discord mark */
+@media (max-width: 1000px) { .mc { grid-template-columns: minmax(0, 1fr) auto auto } }
+@media (max-width: 720px) {
+  .mc { gap: 12px }
+  .mc__num--full { display: none }
+  .mc__num--short { display: inline }
+  .mc__d-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+  .mc__d-mid { display: inline }
+}
+@media (max-width: 560px) {
+  .mc { gap: 10px }
+  .mc__left { font-size: 11.5px }
+  .mc__left b { font-size: 12px }
+  .mc__label { font-size: 9px; letter-spacing: .2em; padding-left: .2em }
+  .mc__num { font-size: 24px }
+  .mc__unit { font-size: 13px }
+  .mc__old-num { font-size: 23px }
+  .mc__old-cap { font-size: 9px; letter-spacing: .24em; padding-left: .24em }
+  .mc__d-mid { display: none }
+  .mc__discord { padding: 0 11px; gap: 6px }
+}
+@media (max-width: 374px) { .mc__we-unit { display: none } }     /* "Together we burned 10M." */
+@media (max-width: 340px) { .mc__we { display: none } }
+
+.ticker__milestone { display: inline-flex; align-items: center; gap: 6px; color: var(--text) }
+/* reduced motion: the banner straight away, nothing moves (the component doesn't start the scene either) */
+@media (prefers-reduced-motion: reduce) {
+  .burnbar--comet .mc__scene { display: none }
+  .burnbar--comet.is-playing * { animation: none !important }
+}
+
 /* ---- How to play (src/tabs/HowToPlay.tsx): the beginner's guide, phone first ---- */
 .htp { max-width: 46rem }
 .htp .page-head { margin-bottom: 22px }

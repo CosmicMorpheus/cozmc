@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { burnProgress, burnTotalLabel } from '../src/lib/bonfire'
+import { BURN_GOAL } from '../src/config'
 import { commaReadings, formatAmount, parseAmount, toBase, toWhole } from '../src/lib/format'
 
 test('burn rejects ambiguous amounts instead of deleting their separators', () => {
@@ -32,22 +33,24 @@ test('spendable balance and Max round-trip across the entire supply range', () =
 })
 
 test('the final base unit decides completion, even when compact formatting would round up', () => {
+  // the goal moved on to 25M when the community passed 10M on 19 Dec 2026 (BURN_GOAL in config.ts)
+  assert.equal(BURN_GOAL.amount, 25_000_000)
   for (const [n, left, percent] of [
-    [0, '10,000,000', '0%'], [0.000001, '9,999,999.999999', '<0.1%'],
-    [9852901.015384, '147,098.984616', '98.5%'], [9950000, '50,000', '99.5%'],
-    [9999999, '1', '99.9%'], [9999999.999999, '0.000001', '99.9%'],
-    [10000000, '0', '100%'], [10000001, '0', '100%'],
+    [0, '25,000,000', '0%'], [0.000001, '24,999,999.999999', '<0.1%'],
+    [10000901.015384, '14,999,098.984616', '40%'], [24950000, '50,000', '99.8%'],
+    [24999999, '1', '99.9%'], [24999999.999999, '0.000001', '99.9%'],
+    [25000000, '0', '100%'], [25000001, '0', '100%'],
   ] as const) {
     const progress = burnProgress(n)
     assert.equal(progress.done, left === '0')
     assert.equal(progress.percent, percent)
     assert.equal(progress.left, left)
-    if (!progress.done) assert.notEqual(burnTotalLabel(n), '10M')
+    if (!progress.done) assert.notEqual(burnTotalLabel(n), '25M')
   }
   assert.equal(burnTotalLabel(0.000001), '0.000001')
-  assert.equal(burnTotalLabel(9999999), '<10M')
-  assert.equal(burnTotalLabel(10000000), '10M')
-  assert.equal(burnProgress(10000001).exact, '10,000,001')
+  assert.equal(burnTotalLabel(24999999), '<25M')
+  assert.equal(burnTotalLabel(25000000), '25M')
+  assert.equal(burnProgress(25000001).exact, '25,000,001')
 })
 
 test('a comma entry offers its readings and never picks one', () => {
