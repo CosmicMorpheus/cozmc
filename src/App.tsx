@@ -21,6 +21,7 @@ import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
+import { Recovery } from './components/Recovery'
 import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
@@ -254,6 +255,7 @@ export function App() {
         {/* the Bonfire is a section of its own in the header, so it has no Community sub-tabs */}
         {!onBonfire && <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />}
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
+        <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
         {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
@@ -277,6 +279,7 @@ export function App() {
           : <Holders />
         )}
         {route.tab === 'about' && <About />}
+        </Recovery>
         </div>
         </Suspense>
       </main>

@@ -25,7 +25,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const { holders, burns, scores } = useChain()
   const profile = useProfile()
   const nfd = useNfd(activeAddress)
-  const ref = useRef<HTMLButtonElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const [flipped, setFlipped] = useState(false)
   useHoloTilt(ref)
 
@@ -60,10 +60,10 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
 
       <section className="pcard-wrap">
         <div className="pcard-stage">
-          <button ref={ref} className={`holo pcard${flipped ? ' is-flipped' : ''}${tier.id === 'blackhole' ? ' pcard--bh' : ''}`}
+          {/* the card is read as what it shows; clicking it flips it, and the button below does the same for everyone */}
+          <div ref={ref} id="pcard" className={`holo pcard${flipped ? ' is-flipped' : ''}${tier.id === 'blackhole' ? ' pcard--bh' : ''}`}
             style={{ ['--tc' as string]: tier.color, ['--fk' as string]: FOIL[tierNo] }}
-            onClick={() => setFlipped(f => !f)} aria-pressed={flipped}
-            aria-label={flipped ? 'Your badges. Press to flip back.' : `${name}, ${tier.name} tier. Press to flip and see badges.`}>
+            onClick={() => setFlipped(f => !f)}>
             <span className="holo__tilt"><span className="holo__flip">
               <span className="holo__face holo__front pcard__face">
                 <span className="pcard__top"><span>COZMC</span><span>Player card</span></span>
@@ -87,8 +87,9 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
                 <span className="holo__shine" /><span className="holo__glare" />
               </span>
             </span></span>
-          </button>
-          <p className="hint">Move to tilt · click to flip</p>
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" aria-controls="pcard" aria-pressed={flipped} onClick={() => setFlipped(f => !f)}>Show badges</button>
+          <p className="hint">Move to tilt · click the card to flip</p>
         </div>
 
         <div className="pcard-side">
