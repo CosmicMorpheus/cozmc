@@ -1,6 +1,7 @@
 # Website review fixes: what changed, how it was tested and how to ship it
 
 Branch `release/website-review`. Status on 19 Dec 2026: built and tested; not merged into `main` and not live.
+It already includes everything on `main` up to bafdf13, the 10M comet banner that went live that day.
 It answers North Star's website review of 18 Dec 2026. Merging, deploying and the decisions below belong to Markus.
 
 ## What's in it
@@ -34,10 +35,18 @@ Item 8 merges without conflicts. Its merge commit adds this release's four new b
 Item 9 conflicts only in that list, where its `headers` test sits next to `recovery` and `first-visit`. The merge
 keeps all three.
 
+Then `main` is merged in, up to bafdf13: the 10M comet banner, live since 19 Dec, with the burn goal moved on to
+25M and no reward, so the site calls it the "next goal". Item 1's Bonfire work was written for the 10M goal, so the
+merge joins the two in the goal meter (`src/components/Burn.tsx`). It keeps item 1's exact amounts, "remaining",
+loading state and proposed burn, with main's wording for a goal without a reward: "Next goal" and "The community
+passed 10M on Dec 19, 2026". Item 1's 10M sentence for a reached goal gives way to main's general one. Its "We'll
+announce when it's ready to play" stays in the 10M milestone on Community › Token. The Bonfire tests check the same
+boundaries at 25M.
+
 ## Not changed
 
-Rewards, the 10M goal and what it unlocks, Lab eligibility, NFT status, rates, payout destinations, asset IDs,
-and the signing and payout rules.
+Rewards, the burn goals and what 10M unlocked (as on `main`: 10M reached, 25M next), Lab eligibility, NFT status,
+rates, payout destinations, asset IDs, and the signing and payout rules.
 
 No file changes in the wallet connections for Pera, Lute and Falcon (quantum) accounts (`src/lib/wallets.ts`,
 `src/lib/pq.ts`), the old-address progress transfer (`src/move/`), the service worker or the Netlify
@@ -105,9 +114,10 @@ then cancel. If no "report-only" warning appears, rename the header to `Content-
 ## Before merging: Markus's decisions
 
 1. **The header (item 6).** North Star asked for a look on a phone before approving it. Without approval,
-   rebuild the release without it (items 1–5, 7 and 8) and run the tests again.
-2. **What happens at 10M.** The site already says the community unlocks the next arcade game. Item 1 adds
-   "We'll announce when it's ready to play." Who announces it, and where?
+   rebuild the release without it (items 1–5 and 7–9, then `main`) and run the tests again.
+2. **What happens at 10M.** Answered on 19 Dec, when the community passed 10M: the live banner sends everyone to
+   Discord for what's next. Community › Token says 10M unlocked the next arcade game and "We'll announce when it's
+   ready to play."
 3. **Lab seats.** The form already requires applicants to be 18 or older. Item 2 adds "The host confirms each
    seat." Is that right, and who is the host?
 
@@ -119,7 +129,7 @@ prizes when Markus is away?
 On 19 Dec 2026, on this branch's exact files:
 
 - `npm run build` passes.
-- `npm test`: 297 tests, 289 pass, 0 fail, 8 skipped (the skipped ones need PostgreSQL).
+- `npm test`: 300 tests, 292 pass, 0 fail, 8 skipped (the skipped ones need PostgreSQL).
 - `npm run test:browser`: 19 of 19 runs pass. That is every browser test, in Chromium. Nothing reaches a real wallet
   or the chain: each test refuses outside addresses or answers them itself, except Google Fonts, which some
   layout checks load. They cover the gallery on the live build and on its demonstration content,
@@ -128,6 +138,10 @@ On 19 Dec 2026, on this branch's exact files:
   Discord link, the Starprint panel, the security headers (item 9), and the move from cozmc.us
   (`npm run test:move`), which now runs under the headers too.
 - Accessibility, with axe-core 4.14 and the WCAG 2.2 AA rules: 16 pages on desktop and phone, no violations.
+- The 10M comet banner from `main`, on the built release with item 6's header. It plays once per visit and then
+  holds, and the page below never moves. A click or Tab skips it, reduced motion shows the banner at once, and a
+  background tab waits. It fits from 320 px to 1366 px with no overlap, and axe finds nothing. From 27 Dec 00:00 UTC
+  the usual strip is back at the same height.
 
 Playwright 1.63.0 and axe-core 4.14.1 are exact dev dependencies (item 8). `npm run test:browser` starts what each
 test needs and stops it at the end; `npm run test:browser -- loft` runs only matching tests. On a new computer,
@@ -145,10 +159,10 @@ only.
 
 Follow "Deploying to cozmc.live" in `CLAUDE.md`:
 
-1. After Markus approves, merge `release/website-review` into `main`. If `main` has moved on since
-   1ac9624, run the tests above again after the merge.
+1. After Markus approves, merge `release/website-review` into `main`. The release already includes `main` up to
+   bafdf13. If `main` has moved on since, merge it into the release first and run the tests above again.
 2. Deploy `main` from a fresh clone, naming the commit:
    `netlify deploy --prod --message "main <commit>"`. Never upload `dist` alone.
 3. Run `npm run check:live`. With item 9 it also checks the security headers.
-4. To roll back, republish the deploy that was live before. On 19 Dec that was `6b25809bb25bf0bf0d1b4315`
-   (main 1ac9624).
+4. To roll back, republish the deploy that was live before. Since 19 Dec, 16:58 UTC, that is
+   `6b26b7aa6c036a36ed0d10fc` (main bafdf13, the 10M banner).
