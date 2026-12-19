@@ -1,4 +1,5 @@
-// Run from repository root with Playwright available. No server or external traffic required.
+// Run from repository root after `npm run build` (it reads dist), or with the others: npm run test:browser.
+// No server or external traffic required.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'

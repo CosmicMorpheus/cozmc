@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
     "check:live": "node scripts/check-live.mjs",
-    "test:move": "node scripts/test-move.mjs"
+    "test:move": "node scripts/test-move.mjs",
+    "test:browser": "node scripts/test-browser.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
@@ -36,6 +37,8 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0",
     "tsx": "^4.23.15",
     "typescript": "5.7",
     "vite": "^6.4.4"
