@@ -14,10 +14,12 @@ export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' |
 export interface GameHooks {
   /** call whenever the score/lives change (cheap; the cabinet throttles rendering) */
   onHud(h: GameHud): void
-  /** call once when the run ends */
-  onOver(result: { score: number; ms: number }): void
+  /** call once when the run ends; `detail` is an optional line for the results, e.g. 'Level 4 reached · 3 levels cleared' */
+  onOver(result: { score: number; ms: number; detail?: string }): void
   /** gameplay moments the cabinet turns into achievements, e.g. ('chain', 10) or ('clear', 4) */
   onEvent?(type: string, value: number): void
+  /** a sentence for screen readers about what just changed, e.g. a new level and what is harder */
+  onStatus?(message: string): void
 }
 
 export interface StartOptions {
@@ -52,6 +54,9 @@ export interface ArcadeGame {
   /** scores above this, or faster than maxPerSecond, are left off the board */
   maxScore: number
   maxPerSecond: number
+  /** earlier limits, for scores posted before `until` (unix seconds), oldest first: a change of rules
+   * never changes a past board or prize day */
+  limitsBefore?: { until: number; maxScore: number; maxPerSecond: number }[]
   /** what the HUD calls GameHud.level (default 'Lvl') */
   levelLabel?: string
   /** hearts shown in the HUD (default 3, 0 hides them) */
@@ -65,9 +70,12 @@ export interface ArcadeGame {
   create(canvas: HTMLCanvasElement, hooks: GameHooks, opts?: { skin?: string }): GameHandle
 }
 
-/** Is an on-chain score believable for this game? (Client games can always be spoofed; this filters the obvious.) */
-export const plausible = (g: ArcadeGame, score: number, ms: number) =>
-  score <= g.maxScore && score <= Math.max(500, (ms / 1000) * g.maxPerSecond)
+/** Is an on-chain score believable for this game? (Client games can always be spoofed; this filters the obvious.)
+ * Pass the score's post time (unix seconds) to judge it by the limits of its day. */
+export const plausible = (g: ArcadeGame, score: number, ms: number, time?: number) => {
+  const limits = (time != null && g.limitsBefore?.find(l => time < l.until)) || g
+  return score <= limits.maxScore && score <= Math.max(500, (ms / 1000) * limits.maxPerSecond)
+}
 
 /** The six tier skins both games use, in tier order. */
 export const TIER_SKINS: Skin[] = [

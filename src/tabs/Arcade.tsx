@@ -193,7 +193,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
   const [mode, setModeState] = useState<'free' | 'daily'>(startDaily ? 'daily' : 'free')
   const [phase, setPhase] = useState<'ready' | 'play' | 'over'>('ready')
-  const [result, setResult] = useState<{ score: number; ms: number; day: number | null } | null>(null)
+  const [result, setResult] = useState<{ score: number; ms: number; detail?: string; day: number | null } | null>(null)
   const [newBest, setNewBest] = useState<'' | 'best' | 'daily'>('')
   const [muted, setMuted] = useState(sfx.muted)
   const [postedFor, setPostedFor] = useState<typeof result>(null)   // the run whose post confirmed
@@ -229,6 +229,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         if (type === 'supernova-end') { setPowerMessage('Supernova ended. Dodge the voidlings and find another orb.'); return }
         gameEvent(type, v)
       },
+      onStatus(message) { setPowerMessage(message) },
       onOver(r) {
         setGamePaused(false); setPowerSeconds(0); setPowerMessage('Run complete. Your next orbit is waiting.')
         overAt.current = performance.now()
@@ -291,7 +292,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     : `Counts for today’s prize: the top three Daily scores at 00:00 UTC win ${prizeLine} COZMC.`
 
   return (
-    <div className={`cabinet${phase === 'play' ? ' is-playing' : ''}`} ref={cab}>
+    <div className={`cabinet cabinet--${game.id}${phase === 'play' ? ' is-playing' : ''}`} ref={cab}>
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
         <h1 className="cabinet__title">{game.title}</h1>
@@ -322,7 +323,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
           </div>
           {game.id === 'stardust-run' && <div className={`maze-power${powerSeconds > 0 ? ' is-active' : ''}`}>
             <span className="maze-power__symbol" aria-hidden="true">∞</span>
-            <div><b>{powerSeconds > 0 ? 'Supernova active' : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
+            <div><b>{powerSeconds > 0 ? 'Supernova active' : phase === 'play' ? `Level ${hud.level}` : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
             {powerSeconds > 0 && <strong aria-label={`${powerSeconds} seconds remaining`}>{powerSeconds}s</strong>}
           </div>}
           <div className="screen crt">
@@ -340,6 +341,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
                 {result.day != null && <p className="screen__tag">Daily #{dailyNo(result.day)}</p>}
                 <p className="screen__big">Game over</p>
                 <p className="screen__score">{fmt(result.score)}{newBest && <span className="screen__new">{newBest === 'daily' ? 'Today’s best' : 'New best'}</span>}</p>
+                {result.detail && <p className="screen__detail">{result.detail}</p>}
                 {!ok ? (
                   <p className="state state--err">That run is outside this game’s limits, so it can’t be posted.</p>
                 ) : !activeAddress ? (

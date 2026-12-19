@@ -62,7 +62,7 @@ export function HowToPlay() {
           </dl>
           <a className="btn btn--phos btn--block" href={`#/arcade/${STARTER.id}`}><Icon name="play" size={11} /> Play {STARTER.title} free</a>
         </div>
-        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase) and <b>Adrift</b>, the daily word game. All free.</p>
+        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase that climbs a level at a time until your last life) and <b>Adrift</b>, the daily word game. All free.</p>
       </section>
 
       {/* 2 ─────────────────────────────────────────────────────────────── */}
