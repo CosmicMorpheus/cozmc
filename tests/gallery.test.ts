@@ -2,14 +2,15 @@
    safe, and the enlarged view shows optional fields only when they are set. The demonstration content is checked
    too (it must stay valid and clearly labelled), but it is never part of a production build (see vite.config.ts). */
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { APPROVED_GALLERY } from '../src/gallery/content'
 import { DEMO_GALLERY } from '../src/gallery/demo'
 import { artworkIdFromHash, galleryHref, galleryView, isHttpsUrl, validateGallery } from '../src/gallery/model'
-import { Enlarged } from '../src/gallery/parts'
-import type { GalleryArtwork, GalleryCollection, GalleryContent } from '../src/gallery/types'
+import { Enlarged, Picture, srcSetOf } from '../src/gallery/parts'
+import type { GalleryArtwork, GalleryCollection, GalleryContent, GalleryImage } from '../src/gallery/types'
 
 const img = (name: string) => ({ src: `/gallery/test/${name}.webp`, alt: `Test picture ${name}` })
 const col = (id: string, order: number, visible = true, name = id): GalleryCollection => ({ id, name, description: `About ${id}`, cover: img(id), visible, order })
@@ -90,6 +91,80 @@ test('validation catches the usual mistakes', () => {
     /Artwork "http": explorerUrl must start with https/, /Artwork "http": another artwork has the same id/,
     /Artwork "noalt-art": the image needs alt text/, /Artwork "bad-order": order must be a number/,
   ]) assert.ok(problems.some(p => expected.test(p)), `expected a problem matching ${expected}`)
+})
+
+test('smaller copies: a correct list passes, and the usual mistakes are caught', () => {
+  const copies = { width: 1200, smaller: [{ src: '/gallery/test/a-480.webp', width: 480 }, { src: '/gallery/test/a-960.webp', width: 960 }] }
+  assert.deepEqual(validateGallery({
+    collections: [{ ...col('c', 1), cover: { ...img('c'), ...copies } }],
+    artwork: [art('a', 'c', 1, true, { image: { ...img('a'), ...copies } }), art('b', 'c', 2, true, { image: { ...img('b'), width: 640 } })],
+  }), [])
+
+  const problems = validateGallery({
+    collections: [{ ...col('c', 1), cover: { ...img('c'), smaller: [{ src: '/gallery/test/c-480.webp', width: 480 }] } }],
+    artwork: [
+      art('wide', 'c', 1, true, { image: { ...img('wide'), width: 400, smaller: [{ src: '/gallery/test/wide-480.webp', width: 480 }] } }),
+      art('empty', 'c', 2, true, { image: { ...img('empty'), width: 900, smaller: [] } }),
+      art('badsrc', 'c', 3, true, { image: { ...img('badsrc'), width: 900, smaller: [{ src: 'javascript:alert(1)', width: 480 }] } }),
+      art('frac', 'c', 4, true, { image: { ...img('frac'), width: 900.5 } }),
+    ],
+  })
+  for (const expected of [
+    /Collection "c": the cover image's width must be/, /Artwork "wide": each smaller copy of the image needs a width in pixels below the original's/,
+    /Artwork "empty": the image's smaller copies must be a list/, /Artwork "badsrc": each smaller copy of the image must be/, /Artwork "frac": the image's width must be/,
+  ]) assert.ok(problems.some(p => expected.test(p)), `expected a problem matching ${expected}; got: ${problems.join(' | ')}`)
+})
+
+/** A WebP file's width in pixels, from its header (lossy, lossless or extended). */
+function webpWidth(file: Buffer): number {
+  assert.equal(file.toString('ascii', 0, 4) + file.toString('ascii', 8, 12), 'RIFFWEBP', 'a WebP file')
+  const chunk = file.toString('ascii', 12, 16)
+  if (chunk === 'VP8X') return 1 + file.readUIntLE(24, 3)
+  if (chunk === 'VP8L') return 1 + (file.readUInt32LE(21) & 0x3fff)
+  if (chunk === 'VP8 ') return file.readUInt16LE(26) & 0x3fff
+  throw new Error(`unknown WebP chunk ${chunk}`)
+}
+
+test('every approved picture and smaller copy is in public/, at the width the content says', () => {
+  const images: [string, GalleryImage][] = [
+    ...APPROVED_GALLERY.collections.map(c => [`collection ${c.id}`, c.cover] as [string, GalleryImage]),
+    ...APPROVED_GALLERY.artwork.map(a => [`artwork ${a.id}`, a.image] as [string, GalleryImage]),
+  ]
+  for (const [what, image] of images) {
+    const files = [{ src: image.src, width: image.width }, ...(image.smaller ?? [])]
+    for (const { src, width } of files) {
+      if (!src.startsWith('/')) continue   // an https:// picture is checked by its host
+      const path = new URL(`../public${src}`, import.meta.url)
+      assert.ok(existsSync(path), `${what}: ${src} is missing from public/`)
+      if (width !== undefined && src.endsWith('.webp')) assert.equal(webpWidth(readFileSync(path)), width, `${what}: ${src} is not ${width} pixels wide`)
+    }
+  }
+})
+
+test('pictures: the first loads early, smaller copies only where its shown width is known, the enlarged view shows the original', () => {
+  const image = { ...img('p'), width: 1200, smaller: [{ src: '/gallery/test/p-480.webp', width: 480 }] }
+  assert.equal(srcSetOf(image), '/gallery/test/p-480.webp 480w, /gallery/test/p.webp 1200w')
+  assert.equal(srcSetOf(img('p')), undefined, 'no copies')
+  assert.equal(srcSetOf({ ...img('p'), width: 1200 }), undefined, 'a width alone')
+
+  const pic = (props: { sizes?: string; priority?: boolean; eager?: boolean }) => renderToStaticMarkup(createElement(Picture, { image, className: 'x', ...props }))
+  const first = pic({ sizes: '50vw', priority: true })
+  assert.match(first, /srcSet="\/gallery\/test\/p-480\.webp 480w, \/gallery\/test\/p\.webp 1200w"/i)
+  assert.match(first, /sizes="50vw"/)
+  assert.match(first, /loading="eager"/)
+  assert.match(first, /fetchPriority="high"/i)
+  assert.match(first, /src="\/gallery\/test\/p\.webp"/, 'the original stays the fallback')
+
+  const later = pic({ sizes: '50vw' })
+  assert.match(later, /loading="lazy"/)
+  assert.doesNotMatch(later, /fetchPriority/i)
+
+  const unsized = pic({})
+  assert.doesNotMatch(unsized, /srcSet|sizes=/i, 'without a shown width the browser would assume the whole screen, so no copies')
+
+  const enlarged = renderToStaticMarkup(createElement(Enlarged, { art: art('p', 'c', 1, true, { image }), collection: col('c', 1), position: 0, total: 1, go: () => {} }))
+  assert.match(enlarged, /src="\/gallery\/test\/p\.webp"/)
+  assert.doesNotMatch(enlarged, /srcSet|p-480/i)
 })
 
 test('only https links count as links', () => {

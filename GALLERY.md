@@ -70,7 +70,22 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
 
 ## Everyday changes
 
-- **Edit text or an image:** change `name`, `description`, `title`, `alt` or `src`. To replace a picture, overwrite the file or point `src` at a new one.
+- **Edit text or an image:** change `name`, `description`, `title`, `alt` or `src`. To replace a picture, overwrite the file or point `src` at a new one (and remake its smaller copies, below, or delete them).
+- **Smaller copies (optional, for big pictures):** phones load a picture wider than about 800 pixels much faster from a narrower copy. Save copies 480, 720 and 960 pixels wide as WebP at about 82% quality next to the original (`cozmc-og-480.webp` and so on), then list them with the original's width:
+
+  ```ts
+  image: {
+    src: '/gallery/cozmc-originals/cozmc-og.webp', width: 1439,
+    smaller: [
+      { src: '/gallery/cozmc-originals/cozmc-og-480.webp', width: 480 },
+      { src: '/gallery/cozmc-originals/cozmc-og-720.webp', width: 720 },
+      { src: '/gallery/cozmc-originals/cozmc-og-960.webp', width: 960 },
+    ],
+    alt: '…',
+  },
+  ```
+
+  Covers and the grid then pick the smallest copy that is sharp on each screen; the enlarged view always shows the original. Every copy must be narrower than the original, and `npm test` checks that each one is listed with a width. Copies of a picture narrower than 800 pixels save little, so skip them.
 - **Reorder:** change `order`. Lower numbers come first; equal numbers sort by name or title.
 - **Hide:** set `visible: false`. The item disappears from the page and its direct links show "not available". Hiding a collection hides all its artwork. Hidden entries are still in the site's code and their image files can still be opened by address, so for anything that must stay private, leave it out of the repository.
 - **Remove:** delete the entry and its image files. Keep an id unchanged once it's live, because links use it.
