@@ -5,7 +5,7 @@ It answers North Star's website review of 18 Dec 2026. Merging, deploying and th
 
 ## What's in it
 
-Seven branches, merged in this order:
+Eight branches, merged in this order:
 
 | # | Branch | What a visitor notices |
 |---|---|---|
@@ -16,6 +16,7 @@ Seven branches, merged in this order:
 | 5 | `fix/home-copy-and-referral-note` | Home says "Free to play · No wallet needed" and links the Playtest Lab. Every Haystack link says "(referral link)". |
 | 6 | `feature/header-and-first-game` | On a phone, the first game shows without scrolling and every sub-tab fits. Community has a gold icon, and a green underline when it's open, with no animation. |
 | 7 | `perf/gallery-cover-and-home` | Pages load faster on a phone. Each page fetches only the on-chain data it shows, mostly after the first screen. The background and card videos start once the page has settled. The gallery's first picture loads at once, and phones get a smaller copy. See "Speed" below. |
+| 8 | `fix/browser-tests` | Nothing on the site. One command, `npm run test:browser`, runs every browser test, and the four that failed on `main` pass again. See "How it was tested". |
 
 Two conflicts, both between 1 and 5, are resolved in the merge commit of 5:
 
@@ -25,6 +26,9 @@ Two conflicts, both between 1 and 5, are resolved in the merge commit of 5:
 Five more, between 7 and the earlier items, are resolved in the merge commit of 7, which lists them
 (`Burn.tsx`, `Wallet.tsx`, `Arcade.tsx`, `Gallery.tsx`, `Home.tsx`). The Bonfire browser test's stand-in for the
 chain data also gains item 7's two new hooks.
+
+Item 8 merges without conflicts. Its merge commit adds this release's four new browser tests (`bonfire`,
+`post-score`, `recovery`, `first-visit`) to the list in `scripts/test-browser.mjs`.
 
 ## Not changed
 
@@ -71,7 +75,7 @@ example) shows its loading state for a moment the first time.
 ## Before merging: Markus's decisions
 
 1. **The header (item 6).** North Star asked for a look on a phone before approving it. Without approval,
-   rebuild the release without it (items 1–5 and 7) and run the tests again.
+   rebuild the release without it (items 1–5, 7 and 8) and run the tests again.
 2. **What happens at 10M.** The site already says the community unlocks the next arcade game. Item 1 adds
    "We'll announce when it's ready to play." Who announces it, and where?
 3. **Lab seats.** The form already requires applicants to be 18 or older. Item 2 adds "The host confirms each
@@ -85,21 +89,26 @@ prizes when Markus is away?
 On 19 Dec 2026, on this branch's exact files:
 
 - `npm run build` passes.
-- `npm test`: 297 tests, 289 pass, 0 fail, 8 skipped (they need PostgreSQL).
-- Browser tests in Chromium, with a mocked wallet and every outside address refused except Google Fonts:
-  `bonfire`, `post-score`, `starprint`, `recovery`, `first-visit`, `six-paths`, `site`, `gallery` (production)
-  and `six-paths-lounge` all pass. On item 7's own branch, `gallery` (demonstration content), `music`,
-  `grove-discord` and the move test (`npm run test:move`) pass too.
+- `npm test`: 297 tests, 289 pass, 0 fail, 8 skipped (the skipped ones need PostgreSQL).
+- `npm run test:browser`: 18 of 18 runs pass. That is every browser test, in Chromium. Nothing reaches a real wallet
+  or the chain: each test refuses outside addresses or answers them itself, except Google Fonts, which some
+  layout checks load. They cover the gallery on the live build and on its demonstration content,
+  the Cozmling pages, Story Mode and the star chart, the wallet sign-in screens, the Bonfire, score posting, the
+  recovery screen, a first visit, Six Paths and its lounge, the site-wide keyboard checks, music, the Grove's
+  Discord link, the Starprint panel, and the move from cozmc.us (`npm run test:move`).
 - Accessibility, with axe-core 4.14 and the WCAG 2.2 AA rules: 16 pages on desktop and phone, no violations.
 
-Playwright and axe-core aren't project dependencies yet (plan item 6.1). With them installed, run a test with
-`node tests/<name>.browser.mjs`. The `site`, `gallery` and `six-paths-lounge` tests need a local server: each
-file's first lines say how.
+Playwright 1.63.0 and axe-core 4.14.1 are exact dev dependencies (item 8). `npm run test:browser` starts what each
+test needs and stops it at the end; `npm run test:browser -- loft` runs only matching tests. On a new computer,
+run `npx playwright install chromium` once first. Neither package runs anything when installed, so `npm ci` in
+the daily payout workflow downloads no browser.
 
-Three browser tests already fail on `main` and aren't fixed here: `cozmling-wallet.browser.mjs` can't run, one
-keyboard check in `cozmling-loft.mjs` fails, and `journey.mjs` stops at its start. Since 2 Dec it can't find
-`pera()` in `src/lib/wallets.ts`, which now says `pera({ chainId: 416001 })`, so it can't swap in its test wallet.
-With that pattern loosened in a scratch copy, its 10 scenarios pass on item 7. All three are plan item 6.1.
+Four browser tests failed on `main` because the site had changed on purpose and they hadn't followed:
+`cozmling-wallet` (a blank page since the Starprint mint switch, and no answer for the server's new hatch step),
+`journey` (Pera's MainNet pin of 2 Dec), one keyboard check in `cozmling-loft` (the skin colours reordered round
+the colour wheel on 18 Nov) and six scenarios in `celestial-sky` (the star reading above the chart, the bridge
+story approved, and Story Mode opening with The First Familiar Thing since 30 Nov). Item 8 updates the tests
+only.
 
 ## Shipping it
 
