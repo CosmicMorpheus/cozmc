@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { useChain } from '../lib/data'
+import { useChainWhenSettled } from '../lib/data'
 import { useSettled } from '../lib/settled'
 import { fmt } from '../lib/format'
 import { ASA_ID } from '../config'
@@ -71,7 +71,7 @@ function CardFace() {
 export function HoloCard() {
   const ref = useRef<HTMLButtonElement>(null)
   const [flipped, setFlipped] = useState(false)
-  const { asset } = useChain()
+  const { asset } = useChainWhenSettled('asset')   // only on the card's back
 
   useHoloTilt(ref)
 

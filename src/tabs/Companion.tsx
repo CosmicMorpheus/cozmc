@@ -54,7 +54,7 @@ function Owned({ owner }: { owner: string }) {
   const startingOver = useRef(false)
   const [guest, setGuest] = useState<Pet | null>(loadGuest)   // a guest Cozmling adopted here before this wallet connected
   const [later, setLater] = useState(false)
-  const { pets: notes, reload } = useChain()
+  const { pets: notes, reload } = useChain('pets')
   const [checkedToday, setCheckedToday] = useState<number[]>([])   // check-ins the indexer may not show yet
   const current = useRef(pet)
   current.current = pet

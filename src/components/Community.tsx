@@ -1,5 +1,5 @@
 import { CopyBtn } from './ui'
-import { useChain } from '../lib/data'
+import { useChainWhenSettled } from '../lib/data'
 import type { PactFarm } from '../lib/chain'
 import { compact } from '../lib/format'
 import { HAYSTACK_INVITE, PACT_LP_ASSET, PACT_POOL_APP, PACT_URL, REWARD_COINS, SOCIAL } from '../config'
@@ -126,7 +126,7 @@ export function FarmList({ farms, apr = true }: { farms: PactFarm[]; apr?: boole
     is live when Pact can't be reached: then farms from the backup list that are still within their dates are shown
     with "check Pact". */
 export function PactPanel() {
-  const { farms } = useChain()
+  const { farms } = useChainWhenSettled('farms')   // low on Home and About: after the first screen
   const all = farms.data ?? []
   const known = all.some(f => f.status !== 'unknown')    // false: Pact's API is down and these are the backup list
   const live = all.filter(f => f.status === 'live')

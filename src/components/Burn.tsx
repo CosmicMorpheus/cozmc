@@ -3,7 +3,7 @@ import { useWallet } from '@txnlab/use-wallet-react'
 import { Modal, HoldButton, Addr, Failed } from './ui'
 import { Flame } from './Pixel'
 import { useMe } from './Wallet'
-import { useChain } from '../lib/data'
+import { useChain, useChainWhenSettled } from '../lib/data'
 import { bonfireState, buildBurnGroup, signAndSend } from '../lib/chain'
 import { compact, fmt, parseAmount, short, toWhole } from '../lib/format'
 import { sfx } from '../arcade/sfx'
@@ -58,7 +58,8 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
    Shared by Home and Community › Bonfire so both always show the same live numbers.
    A fragment, so it drops into the .bf grid as before; `children` adds more buttons to the row. */
 export function BonfireStats({ onBurn, children }: { onBurn: () => void; children?: ReactNode }) {
-  const { burned, burns, reload } = useChain()
+  const { burned, reload } = useChain('burned')
+  const { burns } = useChainWhenSettled('burns')   // only for the wallet count; Home shows this below the first screen
   const wallets = burns.data ? new Set(burns.data.map(b => b.sender)).size : null
   const down = burned.data == null && !!burned.error
   return (
@@ -79,7 +80,8 @@ export function BonfireStats({ onBurn, children }: { onBurn: () => void; childre
 
 /* ---------- the strip across the top of every page ---------- */
 export function BurnBar({ onBurn }: { onBurn: () => void }) {
-  const { burned, burns } = useChain()
+  const { burned } = useChain('burned')
+  const { burns } = useChainWhenSettled('burns')   // only for the wish count (hidden on phones)
   const count = burns.data?.length ?? 0
   return (
     <div className="burnbar" role="region" aria-label="Burn COZMC">
@@ -107,7 +109,7 @@ type Step = 'form' | 'sign' | 'send' | 'done' | 'error'
 export function BurnModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const { balance, loading, balanceError, refresh, openConnect } = useMe()
-  const { reload, burned } = useChain()
+  const { reload, burned } = useChain('burned')
   const [amount, setAmount] = useState('')
   const [wish, setWish] = useState('')
   const [step, setStep] = useState<Step>('form')
@@ -221,7 +223,7 @@ function Legendary({ amount, wish, txid, onClose }: { amount: number; wish: stri
 
 /* ---------- wishes feed (used on Home) ---------- */
 export function WishFeed({ limit = 6, onBurn }: { limit?: number; onBurn: () => void }) {
-  const { burns, reload } = useChain()
+  const { burns, reload } = useChain('burns')
   const { activeAddress } = useWallet()
   const list = (burns.data ?? []).slice(0, limit)
   if (burns.loading && !burns.data) return <p className="state state--load"><span className="blink">▮</span> Reading the Bonfire…</p>

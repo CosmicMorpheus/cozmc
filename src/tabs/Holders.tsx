@@ -9,7 +9,7 @@ import { useMe } from '../components/Wallet'
 import { ASA_TOTAL, HAYSTACK_INVITE } from '../config'
 
 export function Holders() {
-  const { holders, burned, reload } = useChain()
+  const { holders, burned, reload } = useChain('holders', 'burned')
   const { activeAddress } = useWallet()
   const { holding: balance, openConnect } = useMe()
   const [all, setAll] = useState(false)

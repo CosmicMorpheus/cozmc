@@ -8,7 +8,7 @@ import { fmt, short } from '../lib/format'
 import { tierOf } from '../lib/tiers'
 import { EXPLORER_ACCOUNT } from '../config'
 import { prewarmWallets } from '../lib/wallets'
-import { useChain } from '../lib/data'
+import { useChainIf } from '../lib/data'
 
 /* ---------- the connected wallet's COZMC, shared app-wide ----------
    balance = spendable COZMC in the wallet (burns, max buttons)
@@ -32,7 +32,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
     fetchCozmcBalance(activeAddress).then(b => setBalance(b), () => { setBalance(null); setBalanceError(true) }).finally(() => setLoading(false))
   }, [activeAddress])
   useEffect(refresh, [refresh])
-  const { holders } = useChain()
+  const { holders } = useChainIf(!!activeAddress, 'holders')   // only a connected wallet's row is read
   const row = activeAddress ? holders.data?.find(h => h.address === activeAddress) : undefined
   const holding = row ? row.amount : balance
   return (

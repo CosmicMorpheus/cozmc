@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { GAMES } from '../arcade/games'
 import { plausible } from '../arcade/types'
-import { useChain } from '../lib/data'
+import { useChainWhenSettled } from '../lib/data'
 import { dailyNo } from '../lib/daily'
 import { tierOf } from '../lib/tiers'
 import { ago, compact, fmt } from '../lib/format'
@@ -15,7 +15,8 @@ const BLOCK_S = 2.8      // approx. Algorand block time, to date opt-ins (the in
 type Item = { key: string; round: number; time: number; node: ReactNode }
 
 export function Ticker() {
-  const { burns, scores, holders, round } = useChain()
+  // the ticker is on every page but never the point of it: its data loads once the first screen has
+  const { burns, scores, holders, round } = useChainWhenSettled('burns', 'scores', 'holders', 'round')
 
   const items = useMemo(() => {
     const out: Item[] = []

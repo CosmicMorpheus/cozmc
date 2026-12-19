@@ -155,7 +155,7 @@ export function HowToPlay() {
 
 /** Third-party rewards on Pact, checked live. Shows only farms Pact itself reports as live; never an APR. */
 function PactRewards() {
-  const { farms } = useChain()
+  const { farms } = useChain('farms')
   // farms.data comes from Pact's API, or from a backup list (status 'unknown') when Pact can't be reached: only trust the API
   const fromPact = farms.data?.some(f => f.status !== 'unknown') ?? false
   const live = fromPact ? (farms.data ?? []).filter(f => f.status === 'live') : []

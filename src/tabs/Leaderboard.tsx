@@ -16,7 +16,7 @@ import { burnShare, scoreShare } from '../lib/sharePayloads'
 export function Leaderboard({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onBurn: () => void }) {
   const [board, setBoard] = useState<string>(GAMES[0].id)
   const [span, setSpan] = useState<'all' | 'today'>('all')
-  const { scores, burns, holders, reload } = useChain()
+  const { scores, burns, holders, reload } = useChain('scores', 'burns', 'holders')
   const { activeAddress } = useWallet()
   const bal = new Map((holders.data ?? []).map(h => [h.address, h.amount]))
   const tier = (a: string) => { const b = bal.get(a); return b ? <TierBadge tier={tierOf(b)} size={14} /> : null }

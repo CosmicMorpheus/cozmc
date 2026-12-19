@@ -74,7 +74,7 @@ function useMinute() {
 
 /* ---------- the arcade floor ---------- */
 function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
-  const { scores } = useChain()
+  const { scores } = useChain('scores')
   const profile = useProfile()
   useMinute()
   const today = utcDay(), streak = liveStreak(profile)
@@ -200,7 +200,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [postTx, setPostTx] = useState('')
   const [postBurn, setPostBurn] = useState(0)
   const [cheer, setCheer] = useState<RunOutcome | null>(null)
-  const { scores, reload } = useChain()
+  const { scores, reload } = useChain('scores')
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const { openConnect, holding } = useMe()
   const owner = useRef(activeAddress)
