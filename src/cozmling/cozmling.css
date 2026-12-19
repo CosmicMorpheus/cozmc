@@ -219,6 +219,7 @@
 .sl-game--brick-by-brick { --g: var(--gold) }
 .sl-game--moonshot { --g: var(--cyan) }                   /* the arcade's own colour for this game */
 .sl-game--stardust-run { --g: var(--violet, #b87dff) }
+.sl-game--reapers-relics { --g: var(--gold, #f2c45c) }
 .sl-game:hover { transform: translateY(-2px); background: #151515 }
 
 .sl-switch { display: grid; gap: 10px; margin-top: 30px }

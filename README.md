@@ -278,6 +278,15 @@ The game uses the existing wallet score posting, Daily Challenge board and top-t
 
 Like the other arcade games, its leaderboard accepts wallet-posted scores with plausibility limits; deterministic gameplay alone does not verify submitted scores or prevent bots.
 
+**Reaper Relics: The Eclipse Gate** (`reapers-relics`) is the COZMC tile-matching cabinet. 48 relic stones lie in three layers on a 6 × 6 grid (32, 12 and 4), with 12 faces made from the arcade's own art (the four Moon Bounce sprites, the comet, moon, planet and star of Moonshot, a Cozmling, the arcade joystick, the Infinity Maze bonfire and the infinity mark). A stone can be taken when nothing lies on it and its left or right side is free; tap two of a kind to take them. Each pair raises one stone of the 24-stone path across the eclipse lake, and the 24th opens the Eclipse Gate.
+
+- **Files.** Rules in `reapersRelicsEngine.ts` (no DOM: deals, blocking, taps, undo, hints, scoring), drawing in `reapersRelicsArt.ts`, the cabinet in `reapersRelics.ts`; the Hint / Undo / Pause / Restart bar and the results breakdown are in `src/tabs/Arcade.tsx`. The lake background (`art/relics-lake.webp`), the little reaper and the hidden relic load only when the game opens, so the payout job can still import the game list in Node.
+- **Deals.** Every deal is built by playing a full board backwards, so it can always be cleared, and starts with at least two open pairs. The Daily Challenge gives every player the same deal from `seedFor('reapers-relics', day)`.
+- **Score.** 100 a pair, 1,000 for clearing the board, a speed bonus of up to 1,800 that loses 1 point every 0.1 s of play (it is gone at 3:00), less 100 per hint (3 per game) and 50 per undo, at most 800 off in all. A clean clear in one minute scores 4,600. Pausing covers the board and stops the clock. `maxScore` is 5,143 and the fastest possible clear takes 5.75 s (a 250 ms lock after each match).
+- **The hidden relic.** If the last pair a player takes is the two Infinity stones, the gate opens on a dedication to the founder's mother (`SECRET` in `reapersRelicsArt.ts`, portrait `art/relics-secret.webp`). It changes nothing in the score.
+- **Prizes.** The game is on the Daily Challenge and leaderboards like the others but is **not yet** in the prize rotation. The ready-to-apply change, release steps and rollback are in `RELEASE-REAPER-RELICS.md`.
+- **Tests.** `tests/reapers-relics.test.ts` (1,000 seeded deals, rules, scoring) and the rotation tests in `tests/prize-rotation.test.ts`.
+
 1. Create `src/arcade/games/yourGame.ts` that exports an `ArcadeGame`. The contract is in `src/arcade/types.ts`, and `moonBounce.ts` and `brickByBrick.ts` are complete examples. A game draws to a canvas and calls `onHud()` and `onOver({ score, ms })`.
 2. Add it to the `GAMES` list in `src/arcade/games/index.ts`.
 

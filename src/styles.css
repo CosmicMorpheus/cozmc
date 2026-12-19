@@ -311,8 +311,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hud b { color: var(--phos); font-size: 15px; margin-left: 6px }
 .hud__lives { display: flex; gap: 4px; color: #3a1010 }
 .hud__lives .on { color: var(--blood) }
-.screen { aspect-ratio: 4/3 }
-.cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * 4 / 3)); margin-inline: auto; scroll-margin-top: 8px }
+.screen { aspect-ratio: var(--ar, 4/3) }
+.cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * var(--ar, 1.3333))); margin-inline: auto; scroll-margin-top: 8px }
 .screen canvas { outline: none }
 .screen__overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.72) }
 .screen__overlay--over { background: rgba(0,0,0,.8) }
@@ -830,7 +830,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* game thumbnails (cover art on a small CRT) */
 .thumb { display: block; border-radius: 6px }
-.thumb canvas { display: block; width: 100%; height: auto }
+.thumb canvas { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover }   /* a square game shows the middle of its cover */
 .thumb--art { position: relative; overflow: hidden }
 .thumb--art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .thumb--xs { width: 64px; flex: none; border-radius: 3px; border: 1px solid var(--line-3) }
@@ -1962,3 +1962,27 @@ p, li, dd, figcaption { text-wrap: pretty }
   .gal-view__info { padding-top: 34px }
   .gal-view__steps { margin-top: 14px }
 }
+
+/* ---------- Reaper Relics ---------- */
+.cab__subtitle { margin: 2px 0 0 !important; font: 700 12px var(--label) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--violet) !important }
+.cabinet__subtitle { display: block; margin-top: 6px; font: 700 13px var(--label); letter-spacing: .16em; color: var(--violet) }
+.relics-bar { margin-top: 12px }
+.relics-bar__status { min-height: 3em; margin: 0 0 10px; padding: 9px 14px; border: 1px solid #4a3a5c; background: linear-gradient(110deg, #150f22, #0b0914); color: var(--text); font-size: 15px; line-height: 1.45 }
+.relics-bar__buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
+.relics-bar__btn { min-height: 54px; display: grid; place-content: center; gap: 2px; padding: 6px 4px; text-align: center; line-height: 1.1 }
+.relics-bar__btn span { font: 500 11.5px var(--sans); color: var(--mist); text-transform: none; letter-spacing: 0 }
+.relics-bar__btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold) }
+@media (max-width: 420px) { .relics-bar__buttons { grid-template-columns: repeat(2, 1fr) } }
+.screen__overlay--win { background: rgba(6,4,13,.95); gap: 10px; overflow-y: auto; align-content: safe center }
+/* the board, its status line and its buttons fit on one screen */
+.cabinet__play--relics { max-width: max(320px, min(100%, calc(100svh - 300px))) }
+.screen__overlay--win .screen__big { color: var(--phos); text-shadow: 0 0 18px rgba(141,255,106,.55) }
+.relics-score { display: grid; gap: 3px; width: min(300px, 100%); margin: 0; font: 600 13.5px var(--sans); color: var(--text) }
+.relics-score div { display: flex; justify-content: space-between; gap: 12px }
+.relics-score dt { color: var(--mist) }
+.relics-score dd { margin: 0; font-variant-numeric: tabular-nums }
+.relics-score__total { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--line-3); color: var(--phos) }
+.relics-score__total dt { color: var(--phos) }
+.relics-secret { display: flex; align-items: center; gap: 10px; max-width: 30rem; margin: 0; padding: 6px 12px 6px 6px; border: 1px solid #ff8ad866; background: #2a1426cc; color: #ffd6ec; font-size: 14px; text-align: left }
+.relics-secret img { flex: none; width: 56px; height: 56px; filter: drop-shadow(0 0 6px #8dff6a88) }
+.relics-secret b { display: block; color: #ffb3d9; font: 700 12px var(--label); letter-spacing: .1em; text-transform: uppercase }

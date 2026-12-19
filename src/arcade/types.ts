@@ -33,6 +33,8 @@ export interface GameHandle {
   setPaused?(paused: boolean): void
   /** switch cosmetic skin live */
   setSkin?(id: string): void
+  /** Optional game commands for on-page buttons, e.g. Reaper Relics' 'hint' and 'undo'. */
+  command?(name: string): void
 }
 
 /** A cosmetic look, unlocked by holder tier (index into TIERS: 0 = Stardust … 5 = Black Hole). */
@@ -42,6 +44,8 @@ export interface ArcadeGame {
   /** stable id — it's written into every on-chain score, never rename it */
   id: string
   title: string
+  /** Optional second line of the title, e.g. a chapter name. */
+  subtitle?: string
   tagline: string
   /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. */
   coverArt?: string

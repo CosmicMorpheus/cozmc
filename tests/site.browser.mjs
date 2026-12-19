@@ -1,8 +1,9 @@
 /* Site-wide keyboard and layout checks in real Chrome, against a running build:
      npm run dev -- --port 5199        (or vite preview of a build)
      SITE=http://localhost:5199 node tests/site.browser.mjs
-   Covers: games never take keys typed into the site search (and only take keys during a run), the skip link
-   stays on the current page, focus lands on a new page after navigation, Home leads with the introduction,
+   Covers: games never take keys typed into the site search (and only take keys during a run), Reaper Relics'
+   keyboard play with its hint and pause bar, the skip link stays on the current page, focus lands on a new
+   page after navigation, Home leads with the introduction,
    the wallet picker explains Cozmling sign-in when opened from the Grove, and the Arcade states the cost of
    posting a score, and the header fits beside Connect at every desktop width. Outside requests are blocked;
    nothing touches Algorand. */
@@ -41,7 +42,7 @@ const active = () => page.evaluate(() => {
 const taken = key => page.evaluate(k => { const e = new KeyboardEvent('keydown', { key: k, cancelable: true, bubbles: true }); document.body.dispatchEvent(e); return e.defaultPrevented }, key)
 
 try {
-  for (const game of ['brick-by-brick', 'moon-bounce', 'moonshot', 'stardust-run']) {
+  for (const game of ['brick-by-brick', 'moon-bounce', 'moonshot', 'stardust-run', 'reapers-relics']) {
     await go(`arcade/${game}`)
     // before a run, the page keeps its keys (Space and the arrows scroll)
     assert.equal(await taken('ArrowDown'), false, `${game}: no run, no keys taken`)
@@ -65,6 +66,38 @@ try {
     assert.equal(await page.locator('#site-search').inputValue(), 'ad', `${game}: typing during a run reaches the search`)
     await page.keyboard.press('Escape')
   }
+
+  // Reaper Relics: the keyboard plays the board, and the bar under it tells the player what happened
+  await go('arcade')                                 // leave the run the loop above started, for a fresh cabinet
+  await go('arcade/reapers-relics')
+  const relicsStatus = page.locator('.relics-bar__status')
+  const relicsButton = name => page.locator('.relics-bar').getByRole('button', { name })
+  assert.match(await relicsStatus.textContent(), /^Pick two matching relics/, 'relics: the tip shows before a run')
+  await page.locator('.cabinet').getByRole('button', { name: 'Start', exact: true }).click()
+  await page.waitForTimeout(400)
+  await page.evaluate(() => document.activeElement?.blur?.())
+  assert.equal(await relicsButton(/^Undo/).isDisabled(), true, 'relics: nothing to undo yet')
+  await page.keyboard.press('ArrowRight')            // the first arrow only shows the cursor, on the top stones
+  await page.waitForTimeout(150)
+  assert.match(await relicsStatus.textContent(), /^[A-Z][\w ]+, open\.$/, 'relics: the cursor names its relic')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(150)
+  assert.match(await relicsStatus.textContent(), / selected\. Find its twin\.$/, 'relics: Enter picks the relic')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(150)
+  assert.equal(await relicsStatus.textContent(), 'Selection cleared.', 'relics: Escape drops it')
+  await page.keyboard.press('h')
+  await page.waitForTimeout(150)
+  assert.match(await relicsStatus.textContent(), /^Hint: the two .+ relics marked with cyan corners\. 2 hints left\.$/, 'relics: H shows a hint')
+  assert.match(await relicsButton(/^Hint/).textContent(), /2 left/, 'relics: the Hint button counts down')
+  await relicsButton(/^Pause/).click()
+  await page.waitForTimeout(150)
+  assert.equal(await relicsStatus.textContent(), 'Paused. The board stays covered until you resume.', 'relics: Pause covers the board')
+  assert.equal(await relicsButton(/^Hint/).isDisabled(), true, 'relics: no hints while paused')
+  await page.keyboard.press('p')
+  await page.waitForTimeout(150)
+  assert.equal(await relicsStatus.textContent(), 'Back to the relics.', 'relics: P resumes')
+  assert.equal(await relicsButton(/^Pause/).getAttribute('aria-pressed'), 'false', 'relics: the button shows Pause again')
 
   // Skip to content: focus moves into the page, the address doesn't change (a fresh load, as a visitor arrives)
   await go('community/wisdom')
