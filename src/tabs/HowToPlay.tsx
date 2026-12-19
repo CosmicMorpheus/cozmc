@@ -91,9 +91,9 @@ export function HowToPlay() {
           <h3 id="htp-fees">Before you sign: what posting costs</h3>
           <ul>
             <li><b>{SCORE_FEE_ALGO} ALGO per post.</b> It buys COZMC on Pact and burns it in the Bonfire in the same step. Burned tokens are gone for good, so this isn’t refundable.</li>
-            <li><b>Network fees of about 0.01 ALGO or less</b> (usually around 0.006).</li>
+            <li><b>Network fees,</b> shown before you sign: usually 0.006 ALGO (0.007 if your wallet doesn’t hold COZMC yet), or 0.012 to 0.015 ALGO from a quantum (Falcon) account. They can be higher when the network is busy.</li>
             <li><b>First time?</b> If your wallet doesn’t hold COZMC yet, the same signature adds it to your wallet and removes it again, and the small 0.1 ALGO deposit that takes comes back to you.</li>
-            <li><b>One signature.</b> Your wallet shows the whole transaction before you approve. Cancel and nothing is posted or spent.</li>
+            <li><b>Review, then one signature.</b> The site shows your account, what becomes public and every cost first; then your wallet shows the whole transaction. Cancel at either step and nothing is posted or spent.</li>
           </ul>
           <p className="htp__note"><Icon name="trophy" size={11} /> Posting puts your run on the board. It doesn’t win anything by itself; see <a href="#/arcade/prizes">Daily prizes</a> for how prizes work.</p>
         </div>
