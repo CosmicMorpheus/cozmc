@@ -2,6 +2,10 @@
 
 Branch `release/website-review`. Status on 19 Dec 2026: built and tested; not merged into `main` and not live.
 It already includes everything on `main` up to bafdf13, the 10M comet banner that went live that day.
+Preview: https://cozmc-gallery-preview.netlify.app, a static build of 2f85008 uploaded on 19 Dec (deploy
+6b26e34ecaf9283a3f8679ac). It reads real chain data, so anything signed there is real. It has no server functions,
+so the Cozmling wallet sign-in and Starprints are switched off there, the Lab form sends nothing, and it can't show
+the security headers (see "Security headers").
 It answers North Star's website review of 18 Dec 2026. Merging, deploying and the decisions below belong to Markus.
 
 ## What's in it
@@ -112,6 +116,11 @@ policy only reports, neither can break anything. To enforce it later, open the l
 showing. Connect Pera, Defly, Lute and Exodus, play music, and open a Starprint up to the wallet's confirmation,
 then cancel. If no "report-only" warning appears, rename the header to `Content-Security-Policy`.
 
+The preview can't show the headers. Its Netlify project ignores changes to the `netlify.toml` it is sent: on
+19 Dec four uploads kept the header rules of its first deploy (11 Dec), and a test redirect and a test header
+never appeared. cozmc.live's project (c0zmc) does pick changes up: the www.cozmc.live redirect, added on 7 Dec,
+works. The first real check is `npm run check:live` right after the release deploys.
+
 ## Before merging: Markus's decisions
 
 1. **The header (item 6).** Approved by Markus on 19 Dec, after comparing iPhone 13 screenshots of the live site
@@ -120,7 +129,9 @@ then cancel. If no "report-only" warning appears, rename the header to `Content-
    which this release doesn't do.
 2. **What happens at 10M.** Answered on 19 Dec, when the community passed 10M: the live banner sends everyone to
    Discord for what's next. Community › Token says 10M unlocked the next arcade game and "We'll announce when it's
-   ready to play."
+   ready to play." Markus confirmed the same day that this game is Reaper Relics, in the works, with more to come.
+   When it launches, the Token line names it, and it joins the daily prize rotation the way Infinity Maze did: a
+   dated rotation update in `src/config.ts`.
 3. **Lab seats.** The form already requires applicants to be 18 or older. Item 2 adds "The host confirms each
    seat." Is that right, and who is the host?
 
