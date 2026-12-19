@@ -1,7 +1,8 @@
 # Website review fixes: what changed, how it was tested and how to ship it
 
 Branch `release/website-review`. Status on 19 Dec 2026: built and tested; not merged into `main` and not live.
-It already includes everything on `main` up to bafdf13, the 10M comet banner that went live that day.
+It already includes everything on `main` up to 584a428, live since 20:01 UTC that day: the 10M comet banner, which
+now plays on every page load, and one meaning per button colour.
 Preview: https://cozmc-gallery-preview.netlify.app, a static build of 2f85008 uploaded on 19 Dec (deploy
 6b26e34ecaf9283a3f8679ac). It reads real chain data, so anything signed there is real. It has no server functions,
 so the Cozmling wallet sign-in and Starprints are switched off there, the Lab form sends nothing, and it can't show
@@ -46,6 +47,11 @@ loading state and proposed burn, with main's wording for a goal without a reward
 passed 10M on Dec 19, 2026". Item 1's 10M sentence for a reached goal gives way to main's general one. Its "We'll
 announce when it's ready to play" stays in the 10M milestone on Community › Token. The Bonfire tests check the same
 boundaries at 25M.
+
+A second merge brings in `main` up to 584a428, live since 19 Dec, 20:01 UTC: the comet scene plays on every page
+load instead of once per visit (4384f1b), and each filled button colour has one meaning, with the Discord, Haystack
+and Pact buttons outlined in their own colour (584a428). It merges without conflicts, and nothing in the release used
+the `.btn--zap` style that 584a428 removes.
 
 ## Not changed
 
@@ -152,8 +158,8 @@ On 19 Dec 2026, on this branch's exact files:
   Discord link, the Starprint panel, the security headers (item 9), and the move from cozmc.us
   (`npm run test:move`), which now runs under the headers too.
 - Accessibility, with axe-core 4.14 and the WCAG 2.2 AA rules: 16 pages on desktop and phone, no violations.
-- The 10M comet banner from `main`, on the built release with item 6's header. It plays once per visit and then
-  holds, and the page below never moves. A click or Tab skips it, reduced motion shows the banner at once, and a
+- The 10M comet banner from `main`, on the built release with item 6's header. It plays each time the site loads,
+  not when moving between pages, and then holds, and the page below never moves. A click or Tab skips it, reduced motion shows the banner at once, and a
   background tab waits. It fits from 320 px to 1366 px with no overlap, and axe finds nothing. From 27 Dec 00:00 UTC
   the usual strip is back at the same height.
 
@@ -174,9 +180,9 @@ only.
 Follow "Deploying to cozmc.live" in `CLAUDE.md`:
 
 1. After Markus approves, merge `release/website-review` into `main`. The release already includes `main` up to
-   bafdf13. If `main` has moved on since, merge it into the release first and run the tests above again.
+   584a428. If `main` has moved on since, merge it into the release first and run the tests above again.
 2. Deploy `main` from a fresh clone, naming the commit:
    `netlify deploy --prod --message "main <commit>"`. Never upload `dist` alone.
 3. Run `npm run check:live`. With item 9 it also checks the security headers.
-4. To roll back, republish the deploy that was live before. Since 19 Dec, 16:58 UTC, that is
-   `6b26b7aa6c036a36ed0d10fc` (main bafdf13, the 10M banner).
+4. To roll back, republish the deploy that was live before. Since 19 Dec, 20:01 UTC, that is
+   `6b26e25ea387213e110dab65` (main 584a428, the button colours).
