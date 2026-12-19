@@ -197,6 +197,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [relicsHints, setRelicsHints] = useState(3)
   const [relicsCanUndo, setRelicsCanUndo] = useState(false)
   const [relicsLive, setRelicsLive] = useState(false)   // false again during the short win celebration
+  const [relicsSecret, setRelicsSecret] = useState(false)   // the hidden relic was found: its dedication shows under the board
   const relicsScore = useRef({ pairs: 0, clear: 0, speed: 0, help: 0, secret: false })
   const overAt = useRef(0)
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
@@ -240,7 +241,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         if (type === 'relics-undo') { setRelicsCanUndo(!!v); return }
         if (type === 'relics-live') { setRelicsLive(!!v); return }
         if (type === 'relics-pairs' || type === 'relics-clear' || type === 'relics-speed' || type === 'relics-help') { relicsScore.current = { ...relicsScore.current, [type.slice(7)]: v }; return }
-        if (type === 'relics-secret') { relicsScore.current = { ...relicsScore.current, secret: !!v }; return }
+        if (type === 'relics-secret') { relicsScore.current = { ...relicsScore.current, secret: !!v }; setRelicsSecret(!!v); return }
         if (type === 'supernova-time') { setPowerSeconds(v); return }
         if (type === 'supernova') { setPowerMessage('Supernova activated! Chase the voidlings for bonus points.'); return }
         if (type === 'supernova-ending') { setPowerMessage('Supernova is fading. Get ready to dodge again.'); return }
@@ -281,7 +282,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     runDay.current = mode === 'daily' ? day : null
     setPowerSeconds(0); setPowerMessage('Collect a gold infinity orb to turn the chase.')
     setGamePaused(false); setRelicsCanUndo(false); setRelicsHints(3)
-    relicsScore.current = { pairs: 0, clear: 0, speed: 0, help: 0, secret: false }
+    relicsScore.current = { pairs: 0, clear: 0, speed: 0, help: 0, secret: false }; setRelicsSecret(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
     handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
   }
@@ -403,6 +404,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
           {game.touch && <TouchPad buttons={game.touch} />}
           {relics && <div className="relics-bar">
             <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? 'Pick two matching relics with nothing on top and a free left or right side.' : relicsStatus}</p>
+            {relicsSecret && phase !== 'ready' && <RelicsDedication />}
             <div className="relics-bar__buttons">
               <button className="btn btn--ghost relics-bar__btn" disabled={!relicsLive || phase !== 'play' || gamePaused || relicsHints === 0} onClick={() => handle.current?.command?.('hint')}>
                 Hint <span>{relicsHints} left · −100</span></button>
@@ -446,5 +448,18 @@ function RelicsBreakdown({ pairs, clear, speed, help, secret, total }: { pairs: 
       </dl>
       {secret && <p className="relics-secret"><img src={relicsPortrait} alt="" width={56} height={56} /><span><b>{SECRET.title}</b> {SECRET.line}</span></p>}
     </>
+  )
+}
+
+/* The hidden relic's dedication, in full, under the game screen. */
+function RelicsDedication() {
+  return (
+    <section className="relics-dedication" aria-labelledby="relics-dedication-h">
+      <img src={relicsPortrait} alt="" width={96} height={96} />
+      <div>
+        <h3 id="relics-dedication-h">{SECRET.heading}</h3>
+        {SECRET.paragraphs.map(text => <p key={text}>{text}</p>)}
+      </div>
+    </section>
   )
 }

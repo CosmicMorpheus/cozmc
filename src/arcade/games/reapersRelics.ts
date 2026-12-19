@@ -10,7 +10,7 @@ import {
   isStuck, pairsLeft, score, slotAt, tap, undo, type RelicsState,
 } from './reapersRelicsEngine'
 import {
-  FACES, H, INFINITY, RIMS, SECRET, W, clock, hitTest, paintBackdrop, paintBlocked, paintCover, paintMarks, paintPath,
+  FACES, H, INFINITY, RIMS, W, clock, hitTest, paintBackdrop, paintBlocked, paintCover, paintMarks, paintPath,
   paintPaused, paintRising, paintStones, paintStuck, paintVictory, type BoardView,
 } from './reapersRelicsArt'
 
@@ -37,7 +37,7 @@ export function relicsMessage(value: number): string {
     case S.resumed: return 'Back to the relics.'
     case S.won: return 'All relics found! The Eclipse Gate opens.'
     case S.focus: return `${face(a)}, ${['open', 'covered', 'boxed in', 'selected'][b] ?? 'open'}.`
-    case S.secret: return `All relics found, and the hidden relic with them. ${SECRET.line}`
+    case S.secret: return 'All relics found, and the hidden relic with them.'
     default: return ''
   }
 }

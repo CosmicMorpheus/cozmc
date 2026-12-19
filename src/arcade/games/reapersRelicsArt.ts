@@ -273,12 +273,26 @@ export function paintVictory(ctx: CanvasRenderingContext2D, total: number, art: 
   centred(ctx, 'ALL RELICS FOUND!', 440, GREEN, `700 34px ${PIXEL}`)
   centred(ctx, opts.secret ? 'THE HIDDEN RELIC' : 'THE ECLIPSE GATE OPENS', 476, opts.secret ? '#ffb3d9' : GOLD, `700 17px ${PIXEL}`)
   centred(ctx, total.toLocaleString('en-US'), 548, TEXT, `700 48px ${PIXEL}`)
-  if (opts.secret) centred(ctx, SECRET.line, 600, '#ffd6ec', `600 19px ${SANS}`)
+  // one line, above y 630: the bottom of the 4:3 band the share card keeps
+  if (opts.secret) centred(ctx, SECRET.line, 603, '#ffd6ec', `600 25px ${SANS}`)
 }
 
-/** The hidden relic. It shows only when the last pair of a clear is the two Infinity stones:
-    the gate opens on a portrait in the sky behind it. A personal dedication from the founder. */
-export const SECRET = { title: 'The hidden relic', line: 'For Mom. Every path leads back to you. ∞' }
+/** The hidden relic. It shows only when the last pair of a clear is the two Infinity stones: the gate opens on
+    a portrait in the sky behind it. The founder's dedication to their mother, word for word: the win picture has
+    room for one line of it, and the Arcade page shows all of it under the game screen. */
+export const SECRET = {
+  title: 'The hidden relic',
+  heading: '💚 Dedicated to My Mother',
+  paragraphs: [
+    'Before I ever built a world of my own, you helped shape mine.',
+    'Thank you for believing in me, encouraging my imagination, and being part of this journey. A piece of your creativity will forever live within the COZMC universe.',
+    'Every time someone plays this game, a little piece of you shines among the stars.',
+    'I love you, Mom. This one’s for you.',
+    'Across every universe, in every lifetime. ♾️',
+  ],
+  /** the line the win picture and the results card show */
+  line: 'I love you, Mom. This one’s for you.',
+}
 function paintSecret(ctx: CanvasRenderingContext2D, art: VictoryArt, glow: number) {
   // the open gate, wider, with soft rose-gold light
   const light = ctx.createRadialGradient(W / 2, 236, 20, W / 2, 236, 190); light.addColorStop(0, 'rgba(255,214,236,.55)'); light.addColorStop(1, 'rgba(120,70,200,0)')

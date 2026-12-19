@@ -195,3 +195,11 @@ test('the games registry and featuredGame() load in Node, with Reaper Relics reg
   assert.equal(g.title, 'Reaper Relics'); assert.equal(g.maxLives, 0); assert.equal(g.width, g.height)
   assert.ok(featuredGame(utcDay()))
 })
+
+test('the hidden relic carries the dedication in full, and the win picture’s line is one of its own', async () => {
+  const { SECRET } = await import('../src/arcade/games/reapersRelicsArt')
+  assert.equal(SECRET.heading, '💚 Dedicated to My Mother')
+  assert.equal(SECRET.paragraphs.length, 5)
+  assert.equal(SECRET.paragraphs.at(-1), 'Across every universe, in every lifetime. ♾️')
+  assert.ok(SECRET.paragraphs.includes(SECRET.line), 'the win picture quotes the dedication, word for word')
+})
