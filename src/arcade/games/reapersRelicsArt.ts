@@ -10,7 +10,7 @@ import { SPRITES } from './space'
 import { TIERS } from '../../lib/tiers'
 import { ARCADE_ROWS, COZMLING_ROWS, FLAME, FLAME_PAL } from '../../lib/pixelIcons'
 import { ART as MOONSHOT } from './moonshot'
-import { infinity, reaper as reaperFigure, voidling } from './stardustRunArt'
+import { infinity, reaper as reaperFigure, voidling } from './mazeFigures'
 import { SLOTS, TRAY, blockReason, type Slot } from './reapersRelicsEngine'
 
 export const GOLD = '#f6ce76', GREEN = '#8dff6a', CYAN = '#59e6ff', VIOLET = '#b06bff', TEXT = '#f1efe6', MIST = '#a3a199', EMBER = '#ff8a3d', ROSE = '#ffb3d9'

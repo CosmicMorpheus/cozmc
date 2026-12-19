@@ -2025,6 +2025,16 @@ p, li, dd, figcaption { text-wrap: pretty }
   .gal-view__steps { margin-top: 14px }
 }
 
+/* Infinity Maze: the maze sky behind its cabinet (art: public/assets/stardust-run/infinity-maze-*.webp).
+   The Supernova orb sits top right, above the leaderboard; a dark veil keeps the page readable. */
+body:has(.cabinet--stardust-run)::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, #03040bcc 0%, #03040b99 40%, #03040be6 100%), #03040b url("/assets/stardust-run/infinity-maze-desktop.webp") 80% top / cover no-repeat }
+@media (orientation: portrait) {
+  body:has(.cabinet--stardust-run)::after { background: linear-gradient(180deg, #03040bb3 0%, #03040bcc 45%, #03040bf0 100%), #03040b url("/assets/stardust-run/infinity-maze-mobile.webp") 82% top / cover no-repeat }
+}
+body:has(.cabinet--stardust-run) { background: transparent }
+html:has(.cabinet--stardust-run) { background: #03040b }
+.screen__detail { margin: 0; font: 700 14px var(--label); letter-spacing: .06em; text-transform: uppercase; color: var(--phos) }
 /* ---------- Reaper Relics ---------- */
 .cab__subtitle { margin: 2px 0 0 !important; font: 700 12px var(--label) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--violet) !important }
 .cabinet__subtitle { display: block; margin-top: 6px; font: 700 13px var(--label); letter-spacing: .16em; color: var(--violet) }

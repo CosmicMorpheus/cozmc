@@ -1,6 +1,6 @@
 # The level plan
 
-How a COZMC arcade run climbs through levels. It was written for Reaper Relics (December 2026), which follows it. It is meant to be reused, first by Infinity Maze. **Infinity Maze has not been changed:** the last section lists what applying the plan to it would involve, for when the founder asks.
+How a COZMC arcade run climbs through levels. It was written for Reaper Relics (December 2026), which follows it. It is meant to be reused, first by Infinity Maze. **Infinity Maze now follows it too**, from 19 Dec 2026 (`RELEASE-INFINITY-MAZE.md`); the last section says how.
 
 ## The run in one paragraph
 
@@ -76,11 +76,13 @@ If a change makes levels score faster, recompute both limits and keep that test 
 5. **Tests:** every level's deals over many seeds can be cleared; the ladder never eases a visible knob; a run climbs by play through the ladder into the peak; help refills; each ending; the scoring sums; the fastest level passes `plausible()`.
 6. **Before shipping:** tune by simulation. Take screenshots of Level 1, a level card, the first big step (Level 6 in Reaper Relics), and the end of a run, on a computer and on a phone.
 
-## Applying it to Infinity Maze (later: not started)
+## Applying it to Infinity Maze (done: live from 19 Dec 2026)
 
-Infinity Maze (`stardust-run`) today is a three-minute run with 3 lives. Clearing the maze's stardust starts the next *orbit*, where the voidlings move faster. The run ends at 3:00 or when the last life is lost. Its leaderboard limits are `maxScore` 75,000 and `maxPerSecond` 600.
+**As built:** ten ladder levels then a peak where its four boards take turns; voidling speed, Supernova length, the number of voidlings (three, then four from level 3), how early they leave the pen, the scatter/chase waves and Nova's rush as the stars run out are the knobs (`LADDER` and `PEAK` in `src/arcade/games/stardustRunEngine.ts`, tuned with the bot in `tests/stardustBot.ts`). A life comes back every fourth level, up to three. Level bonus 1,000; speed bonus 1,800 less 10 a second. Limits: `maxScore` 3,000,000 and `maxPerSecond` 1,500 from the switch day, the old limits before it.
 
-Following this plan would mean:
+Before the change, Infinity Maze (`stardust-run`) was a three-minute run with 3 lives. Clearing the maze's stardust started the next *orbit*, where the voidlings moved faster. The run ended at 3:00 or when the last life was lost. Its leaderboard limits were `maxScore` 75,000 and `maxPerSecond` 600.
+
+The plan as written:
 
 - **Orbits become levels:** Level 1, Level 2… with a level card between them (what the level scored, the run so far, what's next) and a banner as each is dealt.
 - **No three-minute cap:** the run would go on until the last life is lost. The speed bonus per level would take over from the time limit as the reward for playing quickly.
