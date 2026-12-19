@@ -1,6 +1,9 @@
 # Website review fixes: what changed, how it was tested and how to ship it
 
-Branch `release/website-review`. Status on 19 Dec 2026: built and tested; not merged into `main` and not live.
+Branch `release/website-review`. Status: merged into `main` and live on cozmc.live since 19 Dec 2026, 20:23 UTC:
+deploy `6b26e7a966c29ea111299e38` (main d11436a), approved by Markus ("push your updates live"). Right after it,
+`npm run check:live` passed all six checks, Netlify processed the three header rules, and cozmc.live on a phone
+and a laptop showed no page errors and no content-policy warnings.
 It already includes everything on `main` up to 584a428, live since 20:01 UTC that day: the 10M comet banner, which
 now plays on every page load, and one meaning per button colour.
 Preview: https://cozmc-gallery-preview.netlify.app, a static build of 2f85008 uploaded on 19 Dec (deploy
@@ -139,7 +142,7 @@ works. The first real check is `npm run check:live` right after the release depl
    When it launches, the Token line names it, and it joins the daily prize rotation the way Infinity Maze did: a
    dated rotation update in `src/config.ts`.
 3. **Lab seats.** The form already requires applicants to be 18 or older. Item 2 adds "The host confirms each
-   seat." Is that right, and who is the host?
+   seat." It went live as written on 19 Dec; still open: is that right, and who is the host?
 
 Also open, though not wording in this release: who answers support, handles account deletion and pays late
 prizes when Markus is away?
@@ -184,5 +187,5 @@ Follow "Deploying to cozmc.live" in `CLAUDE.md`:
 2. Deploy `main` from a fresh clone, naming the commit:
    `netlify deploy --prod --message "main <commit>"`. Never upload `dist` alone.
 3. Run `npm run check:live`. With item 9 it also checks the security headers.
-4. To roll back, republish the deploy that was live before. Since 19 Dec, 20:01 UTC, that is
-   `6b26e25ea387213e110dab65` (main 584a428, the button colours).
+4. To roll back, republish the deploy that was live before: `6b26e25ea387213e110dab65` (main 584a428, the button
+   colours, live 19 Dec 20:01 to 20:23 UTC).
