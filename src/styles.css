@@ -199,6 +199,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .state--load { color: var(--phos); font-family: var(--mono); font-stretch: 87.5%; font-size: 13px }
 .state--err { color: #ff8a7a }
 .state--err a { color: inherit }
+/* a Haystack link's “(referral link)” note, right beside it (HaystackLink in components/Community.tsx) */
+.ref-note { color: var(--mist); font-size: max(.85em, 12px); font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap }
 .state--ok { color: var(--phos) }
 
 /* ---------- home ---------- */
@@ -215,6 +217,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero__links a { display: inline-flex; align-items: center; gap: 7px; color: var(--mist); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 4px; transition: color .15s, text-decoration-color .15s }
 .hero__links a:hover, .hero__links a:focus-visible { color: var(--text); text-decoration-color: var(--phos) }
 .hero__links svg { color: #9aa3ff }
+.hero__links .hero__lab svg { color: var(--cyan) }   /* the Lab's colour, as on its header tab */
 .hero__lead { color: var(--mist); font-size: clamp(1.02rem, 1.3vw, 1.15rem); max-width: 34rem; margin: 22px 0 28px; text-wrap: pretty }
 .asa { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 12px; margin-top: 26px; padding: 6px 6px 6px 14px; border: 1px solid var(--line-2); background: var(--bg-1); font: 700 13px var(--label); color: var(--dim); text-transform: uppercase; letter-spacing: .06em }
 .asa code { font: 500 14px var(--mono); font-stretch: 87.5%; color: var(--text) }

@@ -10,7 +10,8 @@ import { sfx } from '../arcade/sfx'
 import { ShareBtn } from './Share'
 import { burnShare } from '../lib/sharePayloads'
 import { GAMES } from '../arcade/games'
-import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX, HAYSTACK_INVITE } from '../config'
+import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX } from '../config'
+import { HaystackLink } from './Community'
 import { unlock } from '../lib/profile'
 import { friendlyError } from '../lib/errors'
 import { burnProgress, burnTotalLabel } from '../lib/bonfire'
@@ -299,7 +300,7 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
                   <span className="field__input"><input ref={inputField} id="burn-amount" data-autofocus inputMode="decimal" value={amount} placeholder="0" aria-describedby="burn-help" aria-invalid={amountError} onChange={e => setAmount(e.target.value)} /><em>COZMC</em></span>
                 </div>
                 <div id="burn-help" role="status">
-                  {problem && <p className="state state--err">{problem}{available == null && activeAddress && (balanceError ? <> <button type="button" className="link" onClick={refresh}>Try again</button></> : !loading && <> <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack ↗</a></>)}</p>}
+                  {problem && <p className="state state--err">{problem}{available == null && activeAddress && (balanceError ? <> <button type="button" className="link" onClick={refresh}>Try again</button></> : !loading && <> <HaystackLink>Get COZMC on Haystack ↗</HaystackLink></>)}</p>}
                   {readings.length > 0 && (
                     <p className="burn__readings">Did you mean:
                       {readings.map((r, i) => <Fragment key={r}>{i > 0 && ' or '}<button type="button" className="chip" onClick={() => { setAmount(r); inputField.current?.focus() }}><Exact text={formatAmount(parseAmount(r)!)} /> COZMC</button></Fragment>)}

@@ -5,23 +5,22 @@ import { CopyBtn } from '../components/ui'
 import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
 import { useChain } from '../lib/data'
-import { fmt } from '../lib/format'
 import { GAMES } from '../arcade/games'
-import { ASA_ID, HAYSTACK_INVITE } from '../config'
+import { ASA_ID } from '../config'
 import type { TabId } from '../App'
 import { GiveawayBanner } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
 import { NewGameBanner } from '../components/NewGameBanner'
 import { dailyLive } from '../lib/dailyPrize'
 import { GameThumb } from '../components/GameThumb'
-import { CommunityButtons, HaystackPanel, PactPanel, SocialIcon, socialLinks } from '../components/Community'
+import { CommunityButtons, HaystackLink, HaystackPanel, PactPanel, SocialIcon, socialLinks } from '../components/Community'
 import { dailyNo } from '../lib/daily'
 
 // the Cozmling art loads with its own chunk, after the page is up
 const Spotlight = lazy(() => import('../companion/Spotlight').then(m => ({ default: m.Spotlight })))
 
 export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onBurn: () => void }) {
-  const { holders, burned, scores, round } = useChain()
+  const { holders, burned, scores } = useChain()
   const ranked = (holders.data ?? []).filter(h => !h.excluded)
   const players = new Set((scores.data ?? []).map(s => s.player)).size
   const runs = (scores.data ?? []).length
@@ -33,16 +32,18 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
       {/* who we are comes first, always: two clear ways in, then a quiet line of links */}
       <section className="hero">
         <div className="hero__copy">
-          <p className="kicker"><span className="dot" /> ASA {ASA_ID} {round && <span className="hide-sm">· Round {fmt(round)}</span>}</p>
+          {/* the asset ID is in the box below, with Copy: up here, the promise a newcomer needs first */}
+          <p className="kicker"><span className="dot" /> Free to play · No wallet needed</p>
           <h1 className="hero__title">Find your people.<br />Build with purpose.</h1>
-          <p className="hero__lead">COZMC is a community on Algorand made up of players, builders, and creators. We start with games and good conversation. What it turns into is something we decide together.</p>
+          <p className="hero__lead">Play free arcade games, help test an indie game or meet the community on Discord. COZMC is a community on Algorand of players, builders and creators, and what it turns into is something we decide together.</p>
           <div className="row hero__actions">
             <button className="btn btn--phos" onClick={() => go('arcade')}><Icon name="play" size={10} /> Play free</button>
             <a className="btn btn--ghost" href="#/cozmling">Meet the Cozmlings</a>
           </div>
           <p className="hero__links">
-            <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack <span aria-hidden="true">↗</span></a>
+            <a className="hero__lab" href="#/arcade/playtest-lab"><Icon name="lab" size={13} /> Help test a game in the Playtest Lab <span aria-hidden="true">→</span></a>
             {discord && <a href={discord.url} target="_blank" rel="noopener"><SocialIcon name="discord" size={15} /> Join the Discord <span aria-hidden="true">↗</span></a>}
+            <HaystackLink>Get COZMC on Haystack <span aria-hidden="true">↗</span></HaystackLink>
           </p>
           <div className="asa"><span>ASA ID</span><code>{ASA_ID}</code><CopyBtn text={String(ASA_ID)} what="ASA ID" /></div>
         </div>
