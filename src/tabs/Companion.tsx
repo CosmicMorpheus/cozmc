@@ -386,7 +386,7 @@ function CheckIn({ name, days, busy, onCheckIn }: { name: string; days: number[]
         : got >= need
         ? <><b>Bonus ticket earned</b> for this week’s giveaway. Keep checking in to keep {name} backed up.</>
         : <>{got} of {need} days this week. Check in on {need - got} more {need - got === 1 ? 'day' : 'days'} for a bonus giveaway ticket.{week === GIVEAWAY.lastWeek && <> This is the last week of bonus tickets: the weekly giveaway ends Monday 00:00 UTC.</>}</>}</p>
-      <button className="btn btn--gold" disabled={done || !!busy} onClick={onCheckIn}>
+      <button className="btn btn--phos" disabled={done || !!busy} onClick={onCheckIn}>
         {busy === 'sign' ? 'Approve in your wallet…' : busy === 'send' ? 'Checking in…' : done ? 'Checked in today' : `Check in with ${name}`}
       </button>
       <p className="cz__fine">Each check-in signs a short note from your wallet to itself ({fee} ALGO network fee) and backs up {name}’s stats there too. Days reset at 00:00 UTC.</p>
