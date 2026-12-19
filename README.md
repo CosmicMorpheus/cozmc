@@ -24,7 +24,7 @@ Five tabs: **Home · Cozmling · Arcade · Community · About**. Arcade and Comm
 
 The fire strip across the top of every tab opens the burn dialog and shows the **community burn goal**. Under the header, a **live ticker** scrolls the latest burns, posted runs and new holders.
 
-The site is also an installable app (PWA): "Install the arcade" appears in the footer on Chrome, Edge and Android, and iPhone users get Add to Home Screen instructions. The games work offline once the site has loaded.
+The site is also an installable app (PWA): "Install the arcade" appears in the footer on Chrome, Edge and Android, and iPhone users get Add to Home Screen instructions. The games and the Cozmling page work offline once the site has loaded.
 
 ## Run it
 
@@ -225,6 +225,7 @@ The Cozmling is being rebuilt in `src/cozmling/`: zodiac "Starprint" adventurers
 - **Stories.** A daily story, a starter choice story (the bridge), and Story Mode: stories told over several visits, whose choices carry forward in saved game state, with a preview-only test save to advance the story day. How they work: `src/cozmling/celestial/README.md`.
 - **A sky of its own (the Celestial Life Engine).** Each Cozmling's birth chart is read from real astronomy the moment its egg hatches: its chosen birthday, at the hatch minute, over the fictional Origin Observatory on Mauna Kea. It is saved for good and shown in the Star Loft and at `#/cozmling/sky`. First-version Cozmlings are only read if their player asks. How it works, what is tested and what comes next: `src/cozmling/celestial/README.md`.
 - **Never pay out on companion data.** Everything about a companion is written by the player's own browser and can be forged. It must never decide prizes, tickets, token amounts or leaderboard places.
+- **Offline.** The page, its store, the observatory and the sky engine are precached with the app (`PRECACHED_ON_DEMAND` in `vite.config.ts`), so once the site has loaded, a player can adopt, hatch and read the sky with no connection. Left out: the list of real places for a birthplace (120 KB compressed; offline the picker says it can't load it and offers the COZMC default), the Star Chart's nebula video (1.2 MB; its still image shows instead) and the Grove's art. `tests/offline-arcade.browser.mjs` checks it in a real browser, on a build with the switch on.
 - **Tests.** `npm test` includes the save-system tests (`tests/cozmling-migration.test.ts`), built on real-shape first-version saves in `tests/fixtures/`. `tests/cozmling-store.mjs` checks the same things in a real browser (it needs Playwright; the instructions are at the top of the file). `tests/cozmling-adventurer.test.ts` covers Starprints, adoption and care for adventurers. `tests/cozmling-loft.mjs` walks the new page in a real browser: adopt, hatch, care and reload with no wallet; the keyboard alone; reduced motion; art that fails to load; a first-version Cozmling in the new page; a browser that stores nothing; two tabs; a 360 px phone. `tests/journey.mjs` is the check that the site is unchanged with the switch off.
 
 ## Wallet-backed Cozmlings (preview only)
