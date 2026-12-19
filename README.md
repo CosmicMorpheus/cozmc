@@ -60,6 +60,8 @@ Open http://localhost:5173. To try a wallet on your phone, run `npm run dev -- -
 
 **How it is deployed:** the live site (Netlify project c0zmc) is deployed by uploading a clean clone of `main`, not from GitHub. `netlify.toml` sets the build (`npm run build`, publish `dist`, Node 22). The steps, the test sites and the checks are in `CLAUDE.md`.
 
+**Security headers.** `netlify.toml` sends four on every page. No other site may show COZMC in a frame (`X-Frame-Options`). Browsers use the file types Netlify sends instead of guessing (`X-Content-Type-Options`). Other sites see only the address `https://cozmc.live/`, never the page (`Referrer-Policy`). A content policy lists every outside address the pages may load from. The policy is **report-only** for now: browsers block nothing and only warn in the console. Before the site loads anything from a new address, add that address to the policy, or it will be blocked once the policy is enforced. `npm run test:browser -- headers` enforces the policy on the built site and goes through every page, the music and each wallet's pop-up. `npm run test:move` does the move from cozmc.us under it, and `npm run check:live` checks that the headers are live. To enforce the policy, rename `Content-Security-Policy-Report-Only` to `Content-Security-Policy`. Do that only once a deploy with the policy shows no warning while connecting Pera, Defly, Lute and Exodus, playing music and opening a Starprint up to the wallet's confirmation (then cancel).
+
 **After the first deploy**, set these in `src/config.ts` and redeploy:
 - `SOCIAL`: your X, Discord and Telegram links (empty ones show "coming soon").
 - `BURN_GOAL.reward`: what hitting the community burn goal unlocks. It currently says "unlocks the next arcade game".
