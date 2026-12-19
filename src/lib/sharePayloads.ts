@@ -55,6 +55,15 @@ export function burnShare(o: { amount: number; wish?: string; burner?: string | 
   }
 }
 
+/** The community reached a burn goal (BURN_MILESTONES): everyone's burn, so no name on it. */
+export function milestoneShare(o: { amount: number; next: number }): SharePayload {
+  const text = `The COZMC community has burned ${fmt(o.amount)} $COZMC in the Bonfire 🔥 Together.\n\nNext milestone: ${compact(o.next)}. Add yours:\n${SITE_URL}/#/community/bonfire\n\n#Algorand`
+  return {
+    card: { kind: 'burn', kicker: 'Together we burned', amount: fmt(o.amount), byline: `NEXT MILESTONE: ${compact(o.next)}` },
+    text, file: `cozmc-bonfire-${compact(o.amount)}-together.png`,
+  }
+}
+
 export function quoteShare(w: Wisdom): SharePayload {
   const url = `${SITE_URL}/#/community/wisdom`
   let text = `“${w.t}”\n— ${w.a}\n\nDaily wisdom from COZMC ✦ ${url}`

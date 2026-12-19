@@ -59,7 +59,6 @@ Open http://localhost:5173. To try a wallet on your phone, run `npm run dev -- -
 
 **After the first deploy**, set these in `src/config.ts` and redeploy:
 - `SOCIAL`: your X, Discord and Telegram links (empty ones show "coming soon").
-- `BURN_GOAL.reward`: what hitting the community burn goal unlocks. It currently says "unlocks the next arcade game".
 
 To rebuild the `dist` folder yourself after edits: `npm install`, then `npm run build`.
 
@@ -71,7 +70,8 @@ Visitors who already have the site open pick up a new deploy on their next visit
 - `MUSIC_IDS`: the background music's YouTube ids, played in order and looped; the skip button moves to the next one. Set it to `[]` to remove the music buttons.
 - `KNOWN_ACCOUNTS`: labels on Community › Holders. Add each new liquidity pool or contract with `exclude: true` so it isn't ranked like a person.
 - `PACT_FARMS`: the Pact farms for COZMC and the ALGO/COZMC LP. New farms are picked up automatically from Pact's public API; this list is only the fallback if that API is down.
-- `BURN_GOAL`: the community burn target and what it unlocks. **Set `reward` to something you'll actually deliver.** It currently reads "unlocks the next arcade game" as a placeholder.
+- `BURN_GOAL`: the community burn target, COZMC burned in total (the Bonfire's balance). Since 19 Dec 2026 it is 25M with no `reward`, so the site calls it the next milestone and promises nothing. **Add a `reward` only for something you'll actually deliver**; the site then says what reaching it unlocks.
+- `BURN_MILESTONES`: burn goals the community has reached, oldest first (10M on 19 Dec 2026, which unlocked the next arcade game: "coming soon"). Until a milestone's `celebrateUntil` (UTC) the announcement shows on Home and the Bonfire page, and the fire strip and the ticker celebrate it; then it goes away by itself, no deploy needed. `art` adds a graphic to the announcement (a file in `public/assets/`). When the community passes the next goal, add it here with the time it was reached (from the burn that crossed it on-chain) and move `BURN_GOAL` on.
 - `DAILY_START`: the date of Daily #1 (UTC). The numbering counts up from there.
 
 ## How the on-chain parts work

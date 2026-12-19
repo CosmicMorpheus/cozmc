@@ -12,19 +12,22 @@ import { burnShare } from '../lib/sharePayloads'
 import { GAMES } from '../arcade/games'
 import { BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, EXPLORER_ACCOUNT, EXPLORER_TX, HAYSTACK_INVITE } from '../config'
 import { unlock } from '../lib/profile'
+import { lastMilestone, reachedOn, useCelebration } from '../lib/milestones'
 import { friendlyError } from '../lib/errors'
 import { feeText } from '../lib/pq'
 
 const WISH_MAX = 280
 
 /* ---------- the community burn goal: a segmented meter ---------- */
-export function GoalMeter({ burned, add = 0, full = false, loading = false }: { burned: number; add?: number; full?: boolean; loading?: boolean }) {
+export function GoalMeter({ burned, add = 0, full = false, loading = false, history = true }: { burned: number; add?: number; full?: boolean; loading?: boolean; history?: boolean }) {
   const g = BURN_GOAL.amount, SEG = full ? 30 : 14
   // each segment fills by its exact share (any burn at all shows a sliver), the pending burn previews in brighter fire
   const now = Math.min(1, burned / g) * SEG, next = Math.min(1, (burned + add) / g) * SEG
   const lit = (x: number, i: number) => Math.max(0, Math.min(1, x - i))
   const fill = (i: number) => (i === 0 && burned > 0 ? Math.max(0.12, lit(now, 0)) : lit(now, i))
   const done = burned >= g, pctNow = Math.min(100, (burned / g) * 100)
+  // a goal with a reward is a "community goal"; one without promises nothing and is the "next milestone"
+  const reward = BURN_GOAL.reward, prev = lastMilestone()
   const segs = (
     <span className="goal__segs" aria-hidden="true">
       {Array.from({ length: SEG }, (_, i) => <i key={i} className={fill(i) >= 1 ? 'on' : ''} style={{ ['--f' as string]: fill(i), ['--a' as string]: Math.max(fill(i), lit(next, i)) }} />)}
@@ -37,7 +40,7 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
     </div>
   )
   if (!full) return (
-    <div className="goal" title={done ? `Goal reached: ${compact(g)} burned` : `Community goal: ${compact(g)} burned ${BURN_GOAL.reward}`}
+    <div className="goal" title={done ? `Goal reached: ${compact(g)} burned` : reward ? `Community goal: ${compact(g)} burned ${reward}` : `Next milestone: ${compact(g)} burned together`}
       role="meter" aria-valuemin={0} aria-valuemax={g} aria-valuenow={Math.min(burned, g)} aria-label="Community burn goal">
       {segs}<span className="goal__txt"><b>{compact(burned)}</b><span className="hide-sm"> / {compact(g)}</span><span className="show-sm"> burned</span></span>
     </div>
@@ -45,11 +48,13 @@ export function GoalMeter({ burned, add = 0, full = false, loading = false }: { 
   const after = Math.min(100, ((burned + add) / g) * 100)
   return (
     <div className={`goal goal--full${done ? ' is-done' : ''}`} role="meter" aria-valuemin={0} aria-valuemax={g} aria-valuenow={Math.min(burned, g)} aria-label="Community burn goal">
-      <p className="goal__head"><span>{done ? 'Goal reached' : 'Community goal'}</span><span>{pctNow.toFixed(pctNow < 10 ? 1 : 0)}%</span></p>
+      <p className="goal__head"><span>{done ? 'Goal reached' : reward ? 'Community goal' : 'Next milestone'}</span><span>{pctNow.toFixed(pctNow < 10 ? 1 : 0)}%</span></p>
       {segs}
       <p className="goal__txt">{done
-        ? <>{compact(g)} burned together. The community {BURN_GOAL.reward.replace(/^unlocks/, 'unlocked')}.</>
-        : <>{compact(burned)} of {compact(g)} burned. At {compact(g)}, the community {BURN_GOAL.reward}.{add > 0 && <b> Your burn adds {(after - pctNow).toFixed(after - pctNow < 1 ? 2 : 1)}%.</b>}</>}</p>
+        ? <>{compact(g)} burned together.{reward && <> The community {reward.replace(/^unlocks/, 'unlocked')}.</>}</>
+        : <>{compact(burned)} of {compact(g)} burned.{reward
+          ? <> At {compact(g)}, the community {reward}.</>
+          : history && prev && <> The community passed {compact(prev.amount)} on {reachedOn(prev, 'short')}.</>}{add > 0 && <b> Your burn adds {(after - pctNow).toFixed(after - pctNow < 1 ? 2 : 1)}%.</b>}</>}</p>
     </div>
   )
 }
@@ -81,14 +86,17 @@ export function BonfireStats({ onBurn, children }: { onBurn: () => void; childre
 export function BurnBar({ onBurn }: { onBurn: () => void }) {
   const { burned, burns } = useChain()
   const count = burns.data?.length ?? 0
+  const party = useCelebration()       // a goal just reached: BURN_MILESTONES in config.ts
   return (
-    <div className="burnbar" role="region" aria-label="Burn COZMC">
+    <div className={`burnbar${party ? ' burnbar--party' : ''}`} role="region" aria-label="Burn COZMC">
       <div className="wrap burnbar__in">
         {/* the whole strip (but the Burn button) is one tap to the Bonfire page, from every page, phones included */}
         <a className="burnbar__link" href="#/community/bonfire">
           <span className="sr-only">Visit the Bonfire: </span>
           <Flame size={16} className="burnbar__flame" />
-          <p className="burnbar__msg"><b>Support COZMC: burn some.</b> <span className="hide-sm">Every burn shrinks the supply forever and carries a wish on-chain.</span></p>
+          <p className="burnbar__msg">{party
+            ? <><b><span className="hide-sm">{fmt(party.amount)}</span><span className="show-sm">{compact(party.amount)}</span> COZMC burned together!</b> <span className="hide-sm">The community did it. Next milestone: {compact(BURN_GOAL.amount)}.</span></>
+            : <><b>Support COZMC: burn some.</b> <span className="hide-sm">Every burn shrinks the supply forever and carries a wish on-chain.</span></>}</p>
           {burned.data != null ? <GoalMeter burned={burned.data} /> : <GoalMeter burned={0} loading />}
           {burns.data == null && burns.loading
             ? <p className="burnbar__total hide-sm" aria-hidden="true"><span className="burnbar__num">…</span> wishes</p>

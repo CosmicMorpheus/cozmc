@@ -43,10 +43,26 @@ export const EXPLORER_ACCOUNT = (a: string) => `https://allo.info/account/${a}`
 export const DAILY_START = '2026-10-17'
 
 /**
- * The community burn goal shown in the fire strip. Set the amount and what
- * reaching it means; it tracks the Bonfire's total COZMC automatically.
+ * The community burn goal shown in the fire strip: COZMC burned in total, tracked from the Bonfire's balance
+ * automatically. `reward` says what reaching it unlocks ("unlocks …"); without one the goal is a milestone and
+ * promises nothing.
  */
-export const BURN_GOAL = { amount: 10_000_000, reward: 'unlocks the next arcade game' }
+export const BURN_GOAL: { amount: number; reward?: string } = { amount: 25_000_000 }
+
+/**
+ * Burn goals the community has reached, oldest first. `unlocked`: what the site promised for it, if anything.
+ * `celebrateUntil` (UTC): until then the announcement shows on Home and the Bonfire page, and the fire strip and
+ * the ticker celebrate it. Each goes away by itself, no deploy needed.
+ */
+export const BURN_MILESTONES: {
+  amount: number; reached: string; unlocked?: string; note?: string; celebrateUntil?: string
+  /** a graphic for the announcement: a file in public/assets/ (written "/assets/<file>") and what it shows */
+  art?: { src: string; alt: string; width: number; height: number }
+}[] = [
+  // the Bonfire passed 10M with an 88,000 COZMC burn at 12:52 UTC on 19 Dec 2026 (verified on-chain)
+  { amount: 10_000_000, reached: '2026-12-19T12:52:00Z', unlocked: 'the next arcade game', note: 'We’ll announce when it’s ready to play.',
+    celebrateUntil: '2027-01-09T00:00:00Z' },
+]
 
 /** On-chain note prefixes. Changing these orphans existing burns/scores — don't. */
 export const NOTE_BURN = 'cozmc:burn:v1:'
