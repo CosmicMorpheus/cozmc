@@ -319,8 +319,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hud b { color: var(--phos); font-size: 15px; margin-left: 6px }
 .hud__lives { display: flex; gap: 4px; color: #3a1010 }
 .hud__lives .on { color: var(--blood) }
-.screen { aspect-ratio: 4/3 }
-.cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * 4 / 3)); margin-inline: auto; scroll-margin-top: 8px }
+.screen { aspect-ratio: var(--ar, 4/3) }
+.cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * var(--ar, 1.3333))); margin-inline: auto; scroll-margin-top: 8px }
 .screen canvas { outline: none }
 .screen__overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.72) }
 .screen__overlay--over { background: rgba(0,0,0,.8) }
@@ -877,7 +877,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* game thumbnails (cover art on a small CRT) */
 .thumb { display: block; border-radius: 6px }
-.thumb canvas { display: block; width: 100%; height: auto }
+.thumb canvas { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover }   /* a square game shows the middle of its cover */
 .thumb--art { position: relative; overflow: hidden }
 .thumb--art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .thumb--xs { width: 64px; flex: none; border-radius: 3px; border: 1px solid var(--line-3) }
@@ -2032,3 +2032,70 @@ body:has(.cabinet--stardust-run)::after { content: ""; position: fixed; inset: 0
 body:has(.cabinet--stardust-run) { background: transparent }
 html:has(.cabinet--stardust-run) { background: #03040b }
 .screen__detail { margin: 0; font: 700 14px var(--label); letter-spacing: .06em; text-transform: uppercase; color: var(--phos) }
+/* ---------- Reaper Relics ---------- */
+.cab__subtitle { margin: 2px 0 0 !important; font: 700 12px var(--label) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--violet) !important }
+.cabinet__subtitle { display: block; margin-top: 6px; font: 700 13px var(--label); letter-spacing: .16em; color: var(--violet) }
+/* The screen is as big as the other cabinets' on a computer (the wide board), less the room its status line and
+   buttons need underneath; a phone held upright gets the tall board edge to edge. */
+/* the game draws at the screen's own resolution, so it is shown as it is, never scaled pixel by pixel */
+.cabinet__play--relics .screen canvas { image-rendering: auto }
+.cabinet__play--relics { max-width: max(320px, calc((100svh - 160px) * var(--ar, 1.3333))); container: relics / inline-size }
+.cabinet__play--relics[data-shape="tall"] { max-width: max(320px, calc((100svh - 236px) * var(--ar, .75))) }
+@media (max-width: 560px) { .cabinet__play--relics[data-shape="tall"] { max-width: none } }
+.relics-bar { display: grid; gap: 10px; margin-top: 12px }
+.relics-bar__status { min-height: 3em; margin: 0; padding: 9px 14px; border: 1px solid #4a3a5c; background: linear-gradient(110deg, #150f22, #0b0914); color: var(--text); font-size: 15px; line-height: 1.45 }
+.relics-bar__buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px }
+.relics-bar__btn { min-height: 54px; display: grid; place-content: center; gap: 3px; padding: 6px 2px; text-align: center; line-height: 1.1; box-shadow: 3px 3px 0 var(--sh) }
+.relics-bar__btn span { font: 500 11.5px var(--sans); color: var(--mist); text-transform: none; letter-spacing: 0 }
+.relics-bar__btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold) }
+/* a wide screen: the status line and the five buttons share one row under it */
+@container relics (min-width: 700px) {
+  .relics-bar { grid-template-columns: minmax(0, 1fr) auto }
+  .relics-bar__status { display: flex; align-items: center; min-height: 54px }
+  .relics-bar__buttons { grid-template-columns: repeat(5, 88px) }
+  .relics-dedication { grid-column: 1 / -1 }
+}
+@container relics (min-width: 900px) { .relics-bar__buttons { grid-template-columns: repeat(5, 98px) } }
+/* a phone: a compact bar, two lines of status at most, so the board, the tray and the buttons fit on one screen */
+@container relics (max-width: 560px) {
+  .relics-bar { gap: 6px; margin-top: 8px }
+  .relics-bar__status { min-height: calc(2.8em + 12px); padding: 6px 10px; font-size: 14px; line-height: 1.4 }
+  .relics-bar__btn { min-height: 50px }
+}
+@container relics (max-width: 420px) {
+  .relics-bar__btn { font-size: 12px; letter-spacing: .02em }
+  .relics-bar__btn span { font-size: 10.5px }
+}
+/* a phone on its side: the buttons sit beside the screen, where the touch pad goes in the other games */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .cabinet__play--relics .relics-bar { grid-area: pad; margin-top: 0 }
+  .cabinet__play--relics .relics-bar__buttons { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+.screen__overlay--relics { background: rgba(6,4,13,.95); gap: 10px; overflow-y: auto; align-content: safe center }
+.relics-reached { margin: 0; font: 700 13px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--gold) }
+.relics-score { display: grid; gap: 3px; width: min(300px, 100%); margin: 0; font: 600 13.5px var(--sans); color: var(--text) }
+.relics-score div { display: flex; justify-content: space-between; gap: 12px }
+.relics-score dt { color: var(--mist) }
+.relics-score dd { margin: 0; font-variant-numeric: tabular-nums }
+.relics-score__total { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--line-3); color: var(--phos) }
+.relics-score__total dt { color: var(--phos) }
+.relics-secret { display: flex; align-items: center; gap: 10px; max-width: 30rem; margin: 0; padding: 6px 12px 6px 6px; border: 1px solid #ff8ad866; background: #2a1426cc; color: #ffd6ec; font-size: 14px; text-align: left }
+.relics-secret img { flex: none; width: 56px; height: 56px; filter: drop-shadow(0 0 6px #8dff6a88) }
+.relics-secret b { display: block; color: #ffb3d9; font: 700 12px var(--label); letter-spacing: .1em; text-transform: uppercase }
+/* the hidden relic's dedication, in full, under the game screen */
+.relics-dedication { display: flex; align-items: flex-start; gap: 16px; margin: 0; padding: 16px 18px; border: 1px solid #ff8ad866; background: linear-gradient(160deg, #2a1426, #120b1c 70%); box-shadow: 0 0 24px #ff8ad822; color: #ffe3f0; animation: relics-dedication-in .9s ease-out both }
+.relics-dedication img { flex: none; width: 96px; height: 96px; filter: drop-shadow(0 0 8px #8dff6a77) }
+.relics-dedication h3 { margin: 0 0 8px; font: 700 18px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: #ffb3d9 }
+.relics-dedication p { margin: 0 0 8px; font-size: 15.5px; line-height: 1.55 }
+.relics-dedication p:last-child { margin-bottom: 0; color: var(--gold) }
+@keyframes relics-dedication-in { from { opacity: 0; transform: translateY(6px) } }
+@media (prefers-reduced-motion: reduce) { .relics-dedication { animation: none } }
+@media (max-width: 520px) { .relics-dedication { flex-direction: column; align-items: center; text-align: center } }
+/* the results and their buttons fit inside the game screen: on a small screen the spacing tightens and the
+   hidden relic's short card stays out (its full dedication, with the portrait, is right under the screen) */
+.cabinet__play--relics .screen { container-type: inline-size }
+@container (max-width: 480px) {
+  .screen__overlay--relics { padding: 10px 12px; gap: 6px }
+  .relics-score { gap: 1px; font-size: 12.5px }
+  .relics-secret { display: none }
+}

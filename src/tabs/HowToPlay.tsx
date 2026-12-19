@@ -62,7 +62,8 @@ export function HowToPlay() {
           </dl>
           <a className="btn btn--phos btn--block" href={`#/arcade/${STARTER.id}`}><Icon name="play" size={11} /> Play {STARTER.title} free</a>
         </div>
-        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase that climbs a level at a time until your last life) and <b>Adrift</b>, the daily word game. All free.</p>
+        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase that climbs a level at a time until your last life), <b>Reaper Relics</b> (match relic stones in a tray) and <b>Adrift</b>, the daily word game. All free.</p>
+        <p className="htp__more"><b>Reaper Relics: The Eclipse Gate.</b> Tap a relic with nothing on top and a free left or right side, and it flies to the tray. Two of a kind in the tray clear. Clear the board to finish the level, and the next one is dealt: Level 1, Level 2 and on, each harder than the last, with bigger boards, new relics, veiled relics that show their faces only once they come free, and from Level 6 a tray space sealed by the eclipse. The run ends when a relic fills the tray without its twin, or when no move is left. Each pair scores 100, and quick pairs in a row add a chain bonus of up to 50 each. Each level you clear adds 1,000 and a speed bonus of up to 1,800 (it runs out at three minutes on that level). You start with 2 shuffles and 3 hints at 100 each and 3 undos at 50 each, and each new level gives back a hint and an undo. Pausing covers the board, so it never buys thinking time.</p>
       </section>
 
       {/* 2 ─────────────────────────────────────────────────────────────── */}

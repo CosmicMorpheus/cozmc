@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { GAMES } from '../arcade/games'
-import type { ArcadeGame, GameHandle, GameHud, TouchButton } from '../arcade/types'
+import type { ArcadeGame, GameHandle, GameHud, GameSize, TouchButton } from '../arcade/types'
 import { plausible } from '../arcade/types'
 import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
@@ -28,6 +28,9 @@ import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
 import { notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
+import { RELICS_RULES, relicsMessage, relicsTools } from '../arcade/games/reapersRelics'
+import { SECRET } from '../arcade/games/reapersRelicsArt'
+import relicsPortrait from '../arcade/games/art/relics-secret.webp'
 
 // the Cozmling art loads with its own chunk
 const Buddy = lazy(() => import('../companion/Buddy').then(m => ({ default: m.Buddy })))
@@ -98,6 +101,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
               </button>
               <div className="cab__body">
                 <h2>{g.title}</h2>
+                {g.subtitle && <p className="cab__subtitle">{g.subtitle}</p>}
                 <p>{g.tagline}</p>
                 <dl className="cab__stats">
                   <div><dt>High score</dt><dd>{top ? <><b>{fmt(top.score)}</b> <Addr address={top.player} /></> : 'Nobody yet. Take the crown.'}</dd></div>
@@ -189,6 +193,14 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [powerSeconds, setPowerSeconds] = useState(0)
   const [gamePaused, setGamePaused] = useState(false)
   const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
+  const relics = game.id === 'reapers-relics'
+  const [relicsStatus, setRelicsStatus] = useState(RELICS_RULES)
+  const [relicsKit, setRelicsKit] = useState(RELICS_KIT)
+  const [relicsPhase, setRelicsPhase] = useState(0)   // 1 in play, 2 between levels, 0 with no run (and in a run's closing moment)
+  const [relicsSecret, setRelicsSecret] = useState(false)   // the hidden relic was found: its dedication shows under the board
+  const relicsScore = useRef(RELICS_SCORE)
+  // a game with more than one shape (Reaper Relics: tall on a phone held upright, wide elsewhere) follows the window
+  const [size, setSize] = useState<GameSize>(() => game.sizeFor?.({ width: innerWidth, height: innerHeight }) ?? { width: game.width, height: game.height })
   const overAt = useRef(0)
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
   const [mode, setModeState] = useState<'free' | 'daily'>(startDaily ? 'daily' : 'free')
@@ -223,6 +235,11 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       onHud(next) { const now = performance.now(); if (now - last > 80) { last = now; setHud(next) } },
       onEvent(type, v) {
         if (type === 'pause') { setGamePaused(!!v); return }
+        if (type === 'relics-status') { setRelicsStatus(relicsMessage(v)); return }
+        if (type === 'relics-tools') { setRelicsKit(relicsTools(v)); return }
+        if (type === 'relics-phase') { setRelicsPhase(v); return }
+        if (RELICS_TALLY.includes(type)) { relicsScore.current = { ...relicsScore.current, [type.slice(7)]: v }; return }
+        if (type === 'relics-secret') { relicsScore.current = { ...relicsScore.current, secret: !!v }; setRelicsSecret(!!v); return }
         if (type === 'supernova-time') { setPowerSeconds(v); return }
         if (type === 'supernova') { setPowerMessage('Supernova activated! Chase the voidlings for bonus points.'); return }
         if (type === 'supernova-ending') { setPowerMessage('Supernova is fading. Get ready to dodge again.'); return }
@@ -240,13 +257,19 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         if (r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
         setResult({ ...r, day }); setPhase('over'); setHud(h => ({ ...h, score: r.score, lives: 0 }))
       },
-    }, { skin })
+    }, { skin, size })
     handle.current = h
     document.fonts.load('700 8px Silkscreen').then(() => { if (handle.current === h) h.setSkin?.(skin) }, () => {})   // repaint the idle screen in the pixel font
     return () => h.destroy()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game])
   useEffect(() => { handle.current?.setSkin?.(skin) }, [skin])
+  useEffect(() => {
+    if (!game.sizeFor) return
+    const fit = () => { const n = game.sizeFor!({ width: innerWidth, height: innerHeight }); setSize(s => s.width === n.width && s.height === n.height ? s : n) }
+    addEventListener('resize', fit); return () => removeEventListener('resize', fit)
+  }, [game])
+  useEffect(() => { handle.current?.setSize?.(size) }, [size])
 
   // the game fills the screen: open with the cabinet at the top, and bring the whole play area into view on start
   useEffect(() => { cab.current?.scrollIntoView({ block: 'start' }) }, [])
@@ -263,7 +286,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     const day = utcDay()
     runDay.current = mode === 'daily' ? day : null
     setPowerSeconds(0); setPowerMessage('Collect a gold infinity orb to turn the chase.')
-    setGamePaused(false)
+    setGamePaused(false); setRelicsKit(RELICS_KIT)
+    relicsScore.current = RELICS_SCORE; setRelicsSecret(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
     handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
   }
@@ -295,7 +319,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     <div className={`cabinet cabinet--${game.id}${phase === 'play' ? ' is-playing' : ''}`} ref={cab}>
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
-        <h1 className="cabinet__title">{game.title}</h1>
+        <h1 className="cabinet__title">{game.title}{game.subtitle && <span className="cabinet__subtitle">{game.subtitle}</span>}</h1>
         {game.id === 'stardust-run' && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
@@ -314,7 +338,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       </div>
 
       <div className="cabinet__grid">
-        <div className="cabinet__play" ref={playArea}>
+        <div className={`cabinet__play${relics ? ' cabinet__play--relics' : ''}`} ref={playArea} data-shape={size.width < size.height ? 'tall' : 'wide'} style={{ ['--ar' as string]: size.width / size.height }}>
           <div className="hud" aria-live="off">
             <span>Score <b>{String(hud.score).padStart(6, '0')}</b></span>
             {lives > 0 && <span className="hud__lives" role="img" aria-label={`${hud.lives} of ${lives} lives`}>{Array.from({ length: lives }, (_, i) => <span key={i} className={i < hud.lives ? 'on' : ''}><Icon name="heart" size={12} /></span>)}</span>}
@@ -337,11 +361,12 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </div>
             )}
             {phase === 'over' && result && (
-              <div className="screen__overlay screen__overlay--over">
+              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}`}>
                 {result.day != null && <p className="screen__tag">Daily #{dailyNo(result.day)}</p>}
-                <p className="screen__big">Game over</p>
+                <p className="screen__big">{relics ? (relicsScore.current.ending === 2 ? 'No moves left' : 'The tray is full') : 'Game over'}</p>
                 <p className="screen__score">{fmt(result.score)}{newBest && <span className="screen__new">{newBest === 'daily' ? 'Today’s best' : 'New best'}</span>}</p>
                 {result.detail && <p className="screen__detail">{result.detail}</p>}
+                {relics && <RelicsBreakdown {...relicsScore.current} total={result.score} />}
                 {!ok ? (
                   <p className="state state--err">That run is outside this game’s limits, so it can’t be posted.</p>
                 ) : !activeAddress ? (
@@ -355,8 +380,10 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
                 <div className="row row--center">
                   <button className="btn btn--ghost" onClick={start}>Play again</button>
                   <ShareBtn label="Share score" className="btn btn--ghost" make={() => {
+                    // the share card shows a 4:3 screen: a taller game gives the middle of its frame
                     const shot = document.createElement('canvas'), src = canvas.current!
-                    shot.width = src.width; shot.height = src.height; shot.getContext('2d')!.drawImage(src, 0, 0)
+                    const sh = Math.min(src.height, Math.round(src.width * 3 / 4)), sy = Math.round((src.height - sh) / 2)
+                    shot.width = src.width; shot.height = sh; shot.getContext('2d')!.drawImage(src, 0, sy, src.width, sh, 0, 0, src.width, sh)
                     return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank: ok ? rankIfPosted : undefined, verified: postedFor === result, shot, daily: result.day != null ? dailyNo(result.day) : undefined })
                   }} />
                 </div>
@@ -364,6 +391,22 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
             )}
           </div>
           {game.touch && <TouchPad buttons={game.touch} />}
+          {relics && <div className="relics-bar">
+            <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? RELICS_RULES : relicsStatus}</p>
+            <div className="relics-bar__buttons">
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play' || gamePaused || relicsKit.shuffles === 0} onClick={() => handle.current?.command?.('shuffle')}>
+                Shuffle <span>{relicsKit.shuffles} left · −100</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play' || gamePaused || relicsKit.hints === 0} onClick={() => handle.current?.command?.('hint')}>
+                Hint <span>{relicsKit.hints} left · −100</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play' || gamePaused || !relicsKit.canUndo} onClick={() => handle.current?.command?.('undo')}>
+                Undo <span>{relicsKit.undos} left · −50</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>
+                {gamePaused ? 'Resume' : 'Pause'} <span>P key</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase === 0 || phase !== 'play'} onClick={start}>
+                Restart <span>{mode === 'daily' ? 'same board' : 'new deal'}</span></button>
+            </div>
+            {relicsSecret && phase !== 'ready' && <RelicsDedication />}
+          </div>}
         </div>
 
         <div className="cabinet__side">
@@ -380,5 +423,43 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         </div>
       </div>
     </div>
+  )
+}
+
+/* ---------- Reaper Relics: the rules line, how the score was made, and the hidden relic ---------- */
+const RELICS_KIT = { shuffles: 2, hints: 3, undos: 3, canUndo: false }
+/** How the run's score was made, sent by the game at the end: points by kind, how it ended (1 the tray filled, 2 no
+    moves left), the level it reached, the levels it cleared, and whether the hidden relic was found. */
+const RELICS_SCORE = { pairs: 0, chain: 0, levels: 0, speed: 0, help: 0, ending: 1, reached: 1, cleared: 0, secret: false }
+const RELICS_TALLY = ['pairs', 'chain', 'levels', 'speed', 'help', 'ending', 'reached', 'cleared'].map(k => `relics-${k}`)
+
+function RelicsBreakdown({ pairs, chain, levels, speed, help, reached, cleared, secret, total }: typeof RELICS_SCORE & { total: number }) {
+  const found = pairs / 100
+  return (
+    <>
+      <p className="relics-reached">Level {reached} reached · {cleared} {cleared === 1 ? 'level' : 'levels'} cleared</p>
+      <dl className="relics-score" aria-label="Score breakdown">
+        <div><dt>{fmt(found)} {found === 1 ? 'pair' : 'pairs'}</dt><dd>{fmt(pairs)}</dd></div>
+        <div><dt>Chains</dt><dd>{fmt(chain)}</dd></div>
+        <div><dt>Level bonuses</dt><dd>{fmt(levels)}</dd></div>
+        <div><dt>Speed bonuses</dt><dd>{fmt(speed)}</dd></div>
+        <div><dt>Shuffles, hints, undos</dt><dd>{help ? `−${fmt(help)}` : '0'}</dd></div>
+        <div className="relics-score__total"><dt>Total</dt><dd>{fmt(total)}</dd></div>
+      </dl>
+      {secret && <p className="relics-secret"><img src={relicsPortrait} alt="" width={56} height={56} /><span><b>{SECRET.title}</b> {SECRET.line}</span></p>}
+    </>
+  )
+}
+
+/* The hidden relic's dedication, in full, under the game screen. */
+function RelicsDedication() {
+  return (
+    <section className="relics-dedication" aria-labelledby="relics-dedication-h">
+      <img src={relicsPortrait} alt="" width={96} height={96} />
+      <div>
+        <h3 id="relics-dedication-h">{SECRET.heading}</h3>
+        {SECRET.paragraphs.map(text => <p key={text}>{text}</p>)}
+      </div>
+    </section>
   )
 }

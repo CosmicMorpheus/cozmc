@@ -35,7 +35,13 @@ export interface GameHandle {
   setPaused?(paused: boolean): void
   /** switch cosmetic skin live */
   setSkin?(id: string): void
+  /** Optional game commands for on-page buttons, e.g. Reaper Relics' 'shuffle', 'hint' and 'undo'. */
+  command?(name: string): void
+  /** Optional: switch to another of the game's sizes (one sizeFor gave) without ending the run. */
+  setSize?(size: GameSize): void
 }
+
+export interface GameSize { width: number; height: number }
 
 /** A cosmetic look, unlocked by holder tier (index into TIERS: 0 = Stardust … 5 = Black Hole). */
 export interface Skin { id: string; name: string; tier: number }
@@ -44,6 +50,8 @@ export interface ArcadeGame {
   /** stable id — it's written into every on-chain score, never rename it */
   id: string
   title: string
+  /** Optional second line of the title, e.g. a chapter name. */
+  subtitle?: string
   tagline: string
   /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. */
   coverArt?: string
@@ -51,6 +59,9 @@ export interface ArcadeGame {
   /** logical canvas size; the cabinet scales it up with crisp pixels */
   width: number
   height: number
+  /** Optional: a game with more than one shape, e.g. a tall board for a phone held upright. Given the window's
+      size, it returns the canvas size to use; the cabinet shapes the screen to it, and asks again on resize. */
+  sizeFor?(viewport: GameSize): GameSize
   /** scores above this, or faster than maxPerSecond, are left off the board */
   maxScore: number
   maxPerSecond: number
@@ -67,7 +78,7 @@ export interface ArcadeGame {
   skins?: Skin[]
   /** paint a still frame for the cabinet thumbnail */
   drawCover(ctx: CanvasRenderingContext2D): void
-  create(canvas: HTMLCanvasElement, hooks: GameHooks, opts?: { skin?: string }): GameHandle
+  create(canvas: HTMLCanvasElement, hooks: GameHooks, opts?: { skin?: string; size?: GameSize }): GameHandle
 }
 
 /** Is an on-chain score believable for this game? (Client games can always be spoofed; this filters the obvious.)
