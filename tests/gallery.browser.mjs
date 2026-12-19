@@ -102,14 +102,16 @@ try {
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/gallery-desktop-overview.png`, fullPage: true })
     })
 
-    await check('a collection: grid, lazy pictures with space kept, collection navigation, title', async () => {
+    await check('a collection: grid, the first picture at once and the rest lazy, space kept, collection navigation, title', async () => {
       await page.locator('.gal-card').first().click()
       await settle(page)
       assert.equal(await hash(page), '#/community/gallery/demo-nebula-studies')
       assert.equal((await h1(page)).toLowerCase(), 'demo: nebula studies')
       assert.equal(await page.title(), 'Demo: Nebula Studies | COZMC Gallery')
       assert.equal(await page.locator('.gal-tile').count(), 6)
-      assert.equal(await page.locator('.gal-tile img[loading="lazy"]').count(), 6)
+      assert.equal(await page.locator('.gal-tile img[loading="lazy"]').count(), 5, 'all but the first wait until near the screen')
+      const first = page.locator('.gal-tile img').first()
+      assert.deepEqual([await first.getAttribute('loading'), await first.getAttribute('fetchpriority')], ['eager', 'high'], 'the first loads at once')
       const box = await page.locator('.gal-tile .gal-pic').first().boundingBox()
       assert.ok(Math.abs(box.width - box.height) < 2, 'square tiles')
       assert.equal((await page.locator('.gal-nav a[aria-current=page]').innerText()).toLowerCase(), 'demo: nebula studies')

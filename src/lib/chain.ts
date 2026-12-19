@@ -111,7 +111,9 @@ export async function fetchPactFarms(): Promise<PactFarm[]> {
 async function fetchFarmStakes(farm: number): Promise<Map<string, number>> {
   const g = await globals(farm)
   const decay = (g.get('decay_index') as bigint | undefined) ?? 1_000_000_000_000n
-  const accounts = await paginate<any>(`/v2/accounts?application-id=${farm}`, 'accounts', 20)
+  // only the farm's local state is read: leaving out each staker's assets and created assets/apps cuts the download
+  // by about three quarters (checked 19 Dec 2026: identical stakes on all three farms)
+  const accounts = await paginate<any>(`/v2/accounts?application-id=${farm}&exclude=assets,created-assets,created-apps`, 'accounts', 20)
   const out = new Map<string, number>()
   for (const a of accounts) {
     const ls = (a['apps-local-state'] ?? []).find((x: any) => x.id === farm)

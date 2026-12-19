@@ -20,7 +20,7 @@ const at = (ms: number) => `${weekday(Math.floor(ms / DAY_MS), 'short')} ${new D
 
 export function Prizes() {
   useTick(1000)
-  const { scores, payouts, reload } = useChain()
+  const { scores, payouts, reload } = useChain('scores', 'payouts')
   const { activeAddress } = useWallet()
   const { openConnect } = useMe()
   const live = dailyLive(), today = utcDay(), day = live ? today : PRIZE_START_DAY
@@ -143,7 +143,7 @@ function PastDay({ day, rows, paid, me, today }: { day: number; rows: Standing[]
 /** A prize that's due but not paid yet: usually the winner hasn't opted in to COZMC; let them fix that here. */
 function Pending({ winner, amount, me }: { winner: string; amount: number; me?: string | null }) {
   const { algodClient, signTransactions } = useWallet()
-  const { reload } = useChain()
+  const { reload } = useChain()   // asks for nothing: only reloads
   const toast = useToast()
   const [optedIn, setOptedIn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)

@@ -20,6 +20,7 @@ const mock = `
   export const Context = createContext(null)
   export const useWallet = () => useContext(Context)
   export const useChain = () => ({ burned: { data: useContext(Context).burned }, holders: {}, reload() {} })
+  export const useChainIf = (_, ...keys) => useChain(...keys), useChainWhenSettled = useChain
   export const useNfd = () => null, nfdName = () => null
   export const GAMES = [], prewarmWallets = () => {}, sfx = { tone() {} }
   export const unlock = id => { window.unlocked.push(id) }

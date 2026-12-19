@@ -6,7 +6,8 @@
    While both lists are empty, the gallery page says "Gallery coming soon."
 
    Images go in public/gallery/<collection-id>/ and are written here as "/gallery/<collection-id>/<file>".
-   A full https:// address also works.
+   A full https:// address also works. Big pictures can list smaller copies for phones (`width` and `smaller`):
+   see "Smaller copies" in GALLERY.md.
 
    - Add a collection:  add an entry to COLLECTIONS.
    - Add artwork:       add an entry to ARTWORK with `collection` set to the collection's id.
@@ -59,7 +60,16 @@ export const COLLECTIONS: GalleryCollection[] = [
     id: 'cozmc-originals',
     name: 'COZMC Originals',
     description: 'Original artwork created and owned by COZMC.',
-    cover: { src: '/gallery/cozmc-originals/cozmc-og.webp', alt: 'COZMC OG: a forest warrior with a bark-carved golden skull face, glowing blue eyes and a green infinity mark, against a blurred starry sky' },
+    cover: {
+      src: '/gallery/cozmc-originals/cozmc-og.webp',
+      width: 1439,
+      smaller: [
+        { src: '/gallery/cozmc-originals/cozmc-og-480.webp', width: 480 },
+        { src: '/gallery/cozmc-originals/cozmc-og-720.webp', width: 720 },
+        { src: '/gallery/cozmc-originals/cozmc-og-960.webp', width: 960 },
+      ],
+      alt: 'COZMC OG: a forest warrior with a bark-carved golden skull face, glowing blue eyes and a green infinity mark, against a blurred starry sky',
+    },
     visible: true,
     order: 1,
   },
@@ -76,6 +86,12 @@ export const ARTWORK: GalleryArtwork[] = [
     title: 'COZMC OG',
     image: {
       src: '/gallery/cozmc-originals/cozmc-og.webp',
+      width: 1439,
+      smaller: [
+        { src: '/gallery/cozmc-originals/cozmc-og-480.webp', width: 480 },
+        { src: '/gallery/cozmc-originals/cozmc-og-720.webp', width: 720 },
+        { src: '/gallery/cozmc-originals/cozmc-og-960.webp', width: 960 },
+      ],
       alt: 'A forest warrior with a golden, bark-carved skull face and glowing electric-blue eyes. A green infinity mark glows on the forehead and green energy lines run across the face. Root-like dreadlocks with moss fall over dark armor with bronze buckles and a charcoal scarf, against a blurred space background with a planet and a bright star.',
     },
     description: 'COZMC OG carries the presence of an ancient forest warrior. Electric-blue eyes burn beneath a golden, bark-carved skull, while green energy flows through his face beneath a glowing infinity mark. Root-like dreadlocks woven with leaves fall over dark armor, bronze accents, and a charcoal scarf. With an unwavering gaze, he embodies resilience, growth, and quiet strength. Rooted in nature. Built to endure.',
@@ -89,6 +105,10 @@ export const ARTWORK: GalleryArtwork[] = [
     title: 'COZMC OG RISE',
     image: {
       src: '/gallery/cozmc-originals/cozmc-og-rise.webp',
+      width: 840,
+      smaller: [
+        { src: '/gallery/cozmc-originals/cozmc-og-rise-480.webp', width: 480 },
+      ],
       alt: 'A forest warrior raising a clenched fist high, with a bark-carved skull face, glowing electric-blue eyes and a green infinity mark on the forehead. Green energy cracks run across the face and the raised forearm. Root-like dreadlocks with moss fall over a charcoal cloak, worn metal shoulder plates and a chest strap with a bronze compass medallion, against a black background.',
     },
     // description: optional; add the approved text when there is one
@@ -102,6 +122,12 @@ export const ARTWORK: GalleryArtwork[] = [
     title: 'COZMC OG ROOTS',
     image: {
       src: '/gallery/cozmc-originals/cozmc-og-roots.webp',
+      width: 1254,
+      smaller: [
+        { src: '/gallery/cozmc-originals/cozmc-og-roots-480.webp', width: 480 },
+        { src: '/gallery/cozmc-originals/cozmc-og-roots-720.webp', width: 720 },
+        { src: '/gallery/cozmc-originals/cozmc-og-roots-960.webp', width: 960 },
+      ],
       alt: 'An illustrated forest warrior with arms crossed, a bark-carved skull face, glowing electric-blue eyes and a green infinity mark on the forehead, with green energy lines across the face. Root-like dreadlocks dotted with small yellow flowers fall over a charcoal scarf, dark clothes, bronze shoulder plates and forearm bands, and a strap with a bronze sun medallion.',
     },
     // description: optional; add the approved text when there is one

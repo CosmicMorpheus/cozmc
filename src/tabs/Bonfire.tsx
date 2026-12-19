@@ -7,7 +7,7 @@ import { Addr, Failed, Loading } from '../components/ui'
 
 /* Community › Bonfire: everything burned, the community goal, and the wishes people left. */
 export function Bonfire({ onBurn }: { onBurn: () => void }) {
-  const { burns, reload } = useChain()
+  const { burns, reload } = useChain('burns')
   const { activeAddress } = useWallet()
   const top = burns.data ? burnerBoard(burns.data).slice(0, 10) : null
 

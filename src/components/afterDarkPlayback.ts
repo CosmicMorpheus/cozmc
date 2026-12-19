@@ -1,6 +1,10 @@
 /* The site background, "After Dark": a looping galaxy video over its still poster. Mark's 4K masters (Nov 30,
    2026) as 3840x2160 for big high-resolution screens, 1920x1080 for others and 1080x1920 for phones. Plays only while visible, never with reduced motion or save-data, and pauses with the Pause background
-   button and while a game is played. Mark's review package, Nov 29, 2026. */
+   button and while a game is played. Mark's review package, Nov 29, 2026.
+   The clip (1.6 MB on a phone) starts downloading only once the page has settled (src/lib/settled.ts), so it never
+   competes with the first screen; the still picture shows until then. */
+import { whenSettled } from '../lib/settled'
+
 /** Device pixels across from which the 4K clip (3840x2160) is used instead of the 1080p one. */
 export const BIG_SCREEN_PIXELS = 2560
 
@@ -12,13 +16,14 @@ export function mountAfterDark(host: HTMLElement, video: HTMLVideoElement, asset
   let paused = initiallyPaused
   let inView = !('IntersectionObserver' in window)
   let visible = true
+  let settled = false
   let dead = false
   let generation = 0
 
   const still = () => { video.style.opacity = '0' }
   // a visitor who asked their browser to save data gets the still picture, not a looping video
   const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-  const canPlay = () => !dead && visible && inView && !paused && !reduced.matches && !saveData() && !document.hidden
+  const canPlay = () => !dead && settled && visible && inView && !paused && !reduced.matches && !saveData() && !document.hidden
   const update = () => {
     const token = ++generation
     const mp4 = !!video.canPlayType('video/mp4')
@@ -58,12 +63,14 @@ export function mountAfterDark(host: HTMLElement, video: HTMLVideoElement, asset
   window.addEventListener('pagehide', hide)
   window.addEventListener('pageshow', show)
   video.addEventListener('error', onError)
+  const cancelSettled = whenSettled(() => { settled = true; update() })
   update()
   return {
     setPaused(value: boolean) { paused = value; update() },
     destroy() {
       dead = true
       generation++
+      cancelSettled()
       observer?.disconnect()
       reduced.removeEventListener('change', update)
       portrait.removeEventListener('change', update)

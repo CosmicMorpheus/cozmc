@@ -14,6 +14,11 @@ import { artworkIdFromHash, galleryHref, galleryView, isHttpsUrl } from '../gall
 import { approvedOnly, GALLERY_DEMO, useGalleryContent } from '../gallery/source'
 import type { GalleryArtwork, GalleryCollection } from '../gallery/types'
 
+/* How wide a collection cover and an artwork tile show, so phones download a smaller copy where the image has one.
+   They follow the grids in styles.css (.gal-collections, .gal-grid) and the page gutter; a little too wide is harmless. */
+const COVER_SIZES = '(max-width: 669px) 92vw, (max-width: 1011px) 46vw, 360px'
+const TILE_SIZES = '(max-width: 680px) 46vw, 270px'
+
 export function Gallery({ collection: collectionId }: { collection: string | null }) {
   const { content, demo } = useGalleryContent()
   const view = useMemo(() => content && galleryView(content), [content])
@@ -84,12 +89,12 @@ function Overview({ collections, count }: { collections: GalleryCollection[]; co
     <>
       <Head title="Gallery"><p>Artwork and featured collections from the COZMC community. Browse as much as you like: no wallet needed.</p></Head>
       <ul className="gal-collections" aria-label="Collections">
-        {collections.map(c => {
+        {collections.map((c, i) => {
           const n = count(c.id)
           return (
             <li key={c.id}>
               <a className="gal-card" href={galleryHref(c.id)}>
-                <Picture image={c.cover} className="gal-card__img" />
+                <Picture image={c.cover} className="gal-card__img" sizes={COVER_SIZES} priority={i === 0} />
                 <span className="gal-card__body">
                   <span className="gal-card__name">{c.name}</span>
                   <span className="gal-card__desc">{c.description}</span>
@@ -188,12 +193,12 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
         </div>
       ) : (
         <ul className="gal-grid" aria-label={`Artwork in ${collection.name}`}>
-          {artwork.map(a => {
+          {artwork.map((a, i) => {
             const path = collection.id === 'six-paths' ? findPath(a.id) : undefined
             return (
             <li key={a.id}>
               <button type="button" className="gal-tile" data-artwork={a.id} onClick={() => open(a.id)} aria-haspopup="dialog" aria-label={`${a.title}${path ? `, ${path.number} / ${path.principle}` : ''}: open larger view`}>
-                <Picture image={path ? { ...a.image, src: path.thumb } : a.image} className="gal-tile__img" />
+                <Picture image={path ? { src: path.thumb, alt: a.image.alt } : a.image} className="gal-tile__img" sizes={TILE_SIZES} priority={i === 0} />
                 <span className="gal-tile__title" aria-hidden="true">{a.title}</span>
                 {/* a space between the title and the number, so text tools read “The Starrunner 001”, not “Starrunner001”
                     (the tile is a grid, so it takes no room) */}

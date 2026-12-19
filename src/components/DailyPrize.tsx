@@ -45,7 +45,7 @@ export function Ladder() {
 /* Home's headline feature: 9,000 COZMC every day, today's game, the clock, the live top three and Play Now. */
 export function DailyBanner() {
   useTick(1000)
-  const { scores } = useChain()
+  const { scores } = useChain('scores')
   const { activeAddress } = useWallet()
   const live = dailyLive(), today = utcDay(), day = live ? today : PRIZE_START_DAY
   const game = featuredGame(day)

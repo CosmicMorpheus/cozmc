@@ -49,13 +49,22 @@ export function Enlarged({ art, collection, position, total, go }: { art: Galler
   )
 }
 
-/** A picture that holds its space while loading, and says so plainly if it can't load. */
-export function Picture({ image, className, eager = false }: { image: GalleryImage; className: string; eager?: boolean }) {
+/** The srcSet for an image with smaller copies (each copy, then the original), or undefined when it has none. */
+export function srcSetOf(image: GalleryImage): string | undefined {
+  if (!image.width || !image.smaller?.length) return undefined
+  return [...image.smaller, { src: image.src, width: image.width }].map(copy => `${copy.src} ${copy.width}w`).join(', ')
+}
+
+/** A picture that holds its space while loading, and says so plainly if it can't load.
+    `sizes` (how wide the picture shows) lets the browser pick a smaller copy when the image has them.
+    `priority` is for the first picture on the screen: it loads at once, ahead of other images. */
+export function Picture({ image, className, eager = false, priority = false, sizes }: { image: GalleryImage; className: string; eager?: boolean; priority?: boolean; sizes?: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   // an image already in the browser's cache can finish before React listens for it
   const ref = useCallback((img: HTMLImageElement | null) => {
     if (img?.complete) setState(img.naturalWidth > 0 ? 'ready' : 'failed')
   }, [])
+  const srcSet = sizes ? srcSetOf(image) : undefined
   return (
     <span className={`gal-pic ${className} is-${state}`}>
       {state === 'failed' ? (
@@ -64,7 +73,8 @@ export function Picture({ image, className, eager = false }: { image: GalleryIma
           <span aria-hidden="true">Image unavailable</span>
         </span>
       ) : (
-        <img ref={ref} src={image.src} alt={image.alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
+        <img ref={ref} src={image.src} srcSet={srcSet} sizes={srcSet ? sizes : undefined} alt={image.alt}
+          loading={eager || priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding={priority ? 'auto' : 'async'}
           onLoad={() => setState('ready')} onError={() => setState('failed')} />
       )}
       {state === 'loading' && <span className="gal-pic__loading" aria-hidden="true" />}

@@ -1,6 +1,6 @@
 /* What the gallery shows, worked out from its content: only visible collections, only visible artwork in a visible
    collection, each in display order. Pure functions, no browser needed, so tests can check them directly. */
-import type { GalleryArtwork, GalleryCollection, GalleryContent } from './types'
+import type { GalleryArtwork, GalleryCollection, GalleryContent, GalleryImage } from './types'
 
 export type GalleryView = {
   collections: GalleryCollection[]
@@ -39,6 +39,22 @@ export function isHttpsUrl(value: unknown): value is string {
 const isImageSrc = (src: unknown) => typeof src === 'string' && ((src.startsWith('/') && !src.startsWith('//')) || src.startsWith('data:image/') || isHttpsUrl(src))
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0
+const pixels = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0
+
+/** Problems with an image's optional width and smaller copies. `what` is "the cover image" or "the image". */
+function copyProblems(image: GalleryImage | undefined, at: string, what: string): string[] {
+  if (!image || (image.width === undefined && image.smaller === undefined)) return []
+  const problems: string[] = []
+  if (!pixels(image.width)) problems.push(`${at}: ${what}'s width must be a whole number of pixels above 0`)
+  if (image.smaller !== undefined) {
+    if (!Array.isArray(image.smaller) || !image.smaller.length) problems.push(`${at}: ${what}'s smaller copies must be a list of at least one`)
+    else for (const copy of image.smaller) {
+      if (!isImageSrc(copy?.src)) problems.push(`${at}: each smaller copy of ${what} must be "/gallery/…" or an https:// address`)
+      if (!pixels(copy?.width) || (pixels(image.width) && copy.width >= image.width)) problems.push(`${at}: each smaller copy of ${what} needs a width in pixels below the original's`)
+    }
+  }
+  return problems
+}
 
 /** Problems in gallery content, as plain sentences. Empty when all is well. `npm test` runs this on the approved content. */
 export function validateGallery(content: GalleryContent): string[] {
@@ -53,6 +69,7 @@ export function validateGallery(content: GalleryContent): string[] {
     if (!text(c.description)) problems.push(`${at}: needs a short description`)
     if (!isImageSrc(c.cover?.src)) problems.push(`${at}: the cover image must be "/gallery/…" or an https:// address`)
     if (!text(c.cover?.alt)) problems.push(`${at}: the cover image needs alt text`)
+    problems.push(...copyProblems(c.cover, at, 'the cover image'))
     if (c.link !== undefined && !isHttpsUrl(c.link.url)) problems.push(`${at}: the link must start with https://`)
     if (typeof c.visible !== 'boolean') problems.push(`${at}: visible must be true or false`)
     if (!Number.isFinite(c.order)) problems.push(`${at}: order must be a number`)
@@ -67,6 +84,7 @@ export function validateGallery(content: GalleryContent): string[] {
     if (!text(a.title)) problems.push(`${at}: needs a title`)
     if (!isImageSrc(a.image?.src)) problems.push(`${at}: the image must be "/gallery/…" or an https:// address`)
     if (!text(a.image?.alt)) problems.push(`${at}: the image needs alt text`)
+    problems.push(...copyProblems(a.image, at, 'the image'))
     if (a.asaId !== undefined && !(Number.isSafeInteger(a.asaId) && a.asaId > 0)) problems.push(`${at}: asaId must be a whole number above 0`)
     if (a.explorerUrl !== undefined && !isHttpsUrl(a.explorerUrl)) problems.push(`${at}: explorerUrl must start with https://`)
     if (typeof a.visible !== 'boolean') problems.push(`${at}: visible must be true or false`)

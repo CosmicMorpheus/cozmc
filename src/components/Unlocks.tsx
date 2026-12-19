@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { achById, onUnlock, walletBadges, type Ach } from '../lib/profile'
-import { useChain } from '../lib/data'
+import { useChainIf } from '../lib/data'
+import { useSettled } from '../lib/settled'
 import { useMe } from './Wallet'
 import { Medal } from './Pixel'
 import { sfx } from '../arcade/sfx'
@@ -13,7 +14,8 @@ export function Unlocks() {
   const cur = queue[0]
   const { activeAddress } = useWallet()
   const { holding } = useMe()
-  const { burns, scores } = useChain()
+  // only a connected wallet earns these, and they can wait for the first screen
+  const { burns, scores } = useChainIf(useSettled() && !!activeAddress, 'burns', 'scores')
 
   useEffect(() => onUnlock(id => { const a = achById(id); if (a) setQueue(q => [...q, a]) }), [])
 

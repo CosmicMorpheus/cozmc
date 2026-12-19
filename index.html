@@ -38,7 +38,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,300..600&family=Saira:wdth,wght@62.5..125,300..800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="preload" as="image" href="/assets/card-face.webp" />
+  <!-- The header wordmark is often the largest thing on a phone's first screen: fetch it with the page, not after the
+       app's code. imagesrcset and imagesizes must match the header <img> in src/App.tsx exactly (tests/speed.test.ts). -->
+  <link rel="preload" as="image" href="/assets/cozmc-wordmark-v2-272.webp" imagesrcset="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" imagesizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" fetchpriority="high" />
+  <!-- Home's card face, beside the welcome on wide screens. On narrower ones it sits below the first screen, so it
+       loads in its turn there (the hero turns to one column at 860px, in styles.css). -->
+  <link rel="preload" as="image" href="/assets/card-face.webp" media="(min-width: 861px)" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"COZMC","description":"Community and philosophy token on Algorand (ASA 3739851986)","founder":{"@type":"Person","name":"Markus"}}</script>
 </head>
 <body>

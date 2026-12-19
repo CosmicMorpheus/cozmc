@@ -4,7 +4,7 @@ import { HoloCard } from '../components/HoloCard'
 import { CopyBtn } from '../components/ui'
 import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
-import { useChain } from '../lib/data'
+import { useChainWhenSettled } from '../lib/data'
 import { GAMES } from '../arcade/games'
 import { ASA_ID } from '../config'
 import type { TabId } from '../App'
@@ -20,7 +20,8 @@ import { dailyNo } from '../lib/daily'
 const Spotlight = lazy(() => import('../companion/Spotlight').then(m => ({ default: m.Spotlight })))
 
 export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onBurn: () => void }) {
-  const { holders, burned, scores } = useChain()
+  // the numbers sit low on the page: they load once the first screen has
+  const { holders, burned, scores } = useChainWhenSettled('holders', 'burned', 'scores')
   const ranked = (holders.data ?? []).filter(h => !h.excluded)
   const players = new Set((scores.data ?? []).map(s => s.player)).size
   const runs = (scores.data ?? []).length

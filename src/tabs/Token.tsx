@@ -15,7 +15,7 @@ const date = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: '
 const pct = (part: number, total: number) => { const v = (part / total) * 100; return v > 0 && v < 0.1 ? '<0.1%' : `${v.toFixed(v < 10 ? 1 : 0)}%` }
 
 export function Token() {
-  const { asset, holders, burned, reload } = useChain()
+  const { asset, holders, burned, reload } = useChain('asset', 'holders', 'burned')
   const a = asset.data, live = dailyLive()
 
   return (
@@ -87,7 +87,7 @@ export function Token() {
 
 /** The supply split by where it sits now: live balances, so it always adds up to the total. */
 function Breakdown({ total }: { total: number }) {
-  const { holders, burned } = useChain()
+  const { holders, burned } = useChain('holders', 'burned')
   const bal = (addr: string) => holders.data?.find(h => h.address === addr)?.wallet ?? 0
   const pools = Object.entries(KNOWN_ACCOUNTS).filter(([addr, k]) => k.exclude && addr !== BONFIRE_ADDRESS).reduce((s, [addr]) => s + bal(addr), 0)
   const creator = bal(CREATOR), prize = bal(DAILY_PRIZES.payer), gone = burned.data ?? bal(BONFIRE_ADDRESS)

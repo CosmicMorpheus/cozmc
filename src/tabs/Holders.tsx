@@ -11,7 +11,7 @@ import { ASA_TOTAL } from '../config'
 import { HaystackLink } from '../components/Community'
 
 export function Holders() {
-  const { holders, burned, reload } = useChain()
+  const { holders, burned, reload } = useChain('holders', 'burned')
   const { activeAddress } = useWallet()
   const { holding: balance, openConnect } = useMe()
   const [all, setAll] = useState(false)
