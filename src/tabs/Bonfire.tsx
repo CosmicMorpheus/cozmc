@@ -2,7 +2,7 @@ import { useWallet } from '@txnlab/use-wallet-react'
 import { useChain } from '../lib/data'
 import { BonfireStats, WishFeed } from '../components/Burn'
 import { burnerBoard } from '../lib/boards'
-import { compact } from '../lib/format'
+import { burnTotalLabel } from '../lib/bonfire'
 import { Addr, Failed, Loading } from '../components/ui'
 
 /* Community › Bonfire: everything burned, the community goal, and the wishes people left. */
@@ -35,7 +35,7 @@ export function Bonfire({ onBurn }: { onBurn: () => void }) {
                 <li key={r.sender} className={r.sender === activeAddress ? 'me' : ''}>
                   <span className="mb__rank">{i + 1}</span>
                   <Addr address={r.sender} you={r.sender === activeAddress} />
-                  <span className="mb__score fire">{compact(r.total)}</span>
+                  <span className="mb__score fire">{burnTotalLabel(r.total)}</span>
                 </li>
               ))}
             </ol>

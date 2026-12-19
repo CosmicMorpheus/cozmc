@@ -131,7 +131,7 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     ctx.restore()
     pixelArt(ctx, FLAME, FLAME_PAL, 870, 430, 16)
     text(ctx, card.kicker.toUpperCase(), 58, 178, `700 26px ${PIXEL}`, '#c9824a', 0, '2px')
-    const big = fit(ctx, card.amount, px => `700 ${px}px ${PIXEL}`, 640, 1, 160, 70)
+    const big = fit(ctx, card.amount, px => `700 ${px}px ${PIXEL}`, 640, 1, 160, 26)
     text(ctx, card.amount, 54, 178 + big.px * 0.95, `700 ${big.px}px ${PIXEL}`, C.ember, 30)
     let y = 178 + big.px * 0.95 + 70
     text(ctx, '$COZMC INTO THE BONFIRE', 58, y, `800 54px ${SANS}`, C.bone)

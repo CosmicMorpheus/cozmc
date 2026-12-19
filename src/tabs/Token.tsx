@@ -1,3 +1,4 @@
+import { burnTotalLabel } from '../lib/bonfire'
 import type { ReactNode } from 'react'
 import { useChain } from '../lib/data'
 import { compact, fmt } from '../lib/format'
@@ -68,7 +69,7 @@ export function Token() {
           <Step status="Done" title="Bonding complete">COZMC now has an ALGO/COZMC liquidity pool on Pact.</Step>
           <Step status="Live" title="Every posted score burns COZMC">Posting an arcade score costs {SCORE_FEE_ALGO} ALGO. In the same transaction it buys COZMC on Pact and burns it in the Bonfire.</Step>
           <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title="Community burn goal">
-            {compact(BURN_GOAL.amount)} COZMC burned together {BURN_GOAL.reward}.{burned.data != null && <> {compact(burned.data)} burned so far.</>}
+            {compact(BURN_GOAL.amount)} COZMC burned together {BURN_GOAL.reward}.{burned.data != null && <> {burnTotalLabel(burned.data)} burned so far.</>}
           </Step>
           <Step status={live ? 'Ended' : 'Final week'} when={`${date(weekStart(1))} to ${date(finalDrawAt())}`} title="Weekly giveaway">
             {compact(GIVEAWAY.prize)} COZMC a week for {GIVEAWAY.lastWeek} weeks, drawn on-chain every Monday at 00:00 UTC and sent by the team. <a href="#/arcade/giveaway">Draws and winners</a>
@@ -107,7 +108,7 @@ function Breakdown({ total }: { total: number }) {
           <li key={r.key}>
             <span className={`tk-dot tk-bar__${r.key}`} aria-hidden="true" />
             <span className="tk-rows__what"><b>{r.label}</b><small>{r.note}</small></span>
-            <span className="tk-rows__amt"><b>{pct(r.amount, total)}</b><small>{fmt(Math.round(r.amount))}</small></span>
+            <span className="tk-rows__amt"><b>{pct(r.amount, total)}</b><small>{r.key === 'burned' ? fmt(r.amount, 6) : fmt(Math.round(r.amount))}</small></span>
           </li>
         ))}
       </ul>

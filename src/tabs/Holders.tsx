@@ -1,3 +1,4 @@
+import { burnTotalLabel } from '../lib/bonfire'
 import { useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { useChain } from '../lib/data'
@@ -74,7 +75,7 @@ export function Holders() {
         <p><b>{ranked.length}</b> ranked holders</p>
         <p><b>{compact(circulating)}</b> held by holders</p>
         <p><b>{compact(farmed)}</b> staked in Pact farms</p>
-        <p><b className="fire">{compact(burned.data ?? 0)}</b> burned</p>
+        <p><b className="fire">{burned.data == null ? '…' : burnTotalLabel(burned.data)}</b> burned</p>
       </div>
 
       <div className="board-wrap"><table className="board">
