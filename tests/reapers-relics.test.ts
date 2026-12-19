@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   CHAIN_MS, COLS, FACE_COUNT, FIRST_FACES, HINTS, INFINITY_FACE, LADDER, LAYERS, MAX_RATE, MAX_SCORE, PEAK, ROWS, SHAPES, SHUFFLES,
   SLOTS, TAP_LOCK_MS, TRAY, UNDOS,
@@ -414,6 +415,23 @@ test('the games registry and featuredGame() load in Node, with Reaper Relics reg
   assert.ok(phone.height > phone.width, 'a phone held upright gets the tall one')
   assert.deepEqual(g.sizeFor!({ width: 851, height: 393 }), { width: g.width, height: g.height }, 'and the wide one on its side')
   assert.ok(featuredGame(utcDay()))
+})
+
+/** A WebP picture's size, from its header: simple lossy (VP8), lossless (VP8L) or extended (VP8X). */
+function webpSize(b: Buffer) {
+  const kind = b.toString('latin1', 12, 16)
+  if (kind === 'VP8X') return { width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) }
+  if (kind === 'VP8L') { const v = b.readUInt32LE(21); return { width: 1 + (v & 0x3fff), height: 1 + ((v >>> 14) & 0x3fff) } }
+  return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff }
+}
+
+test('the cover is 4:3 like the arcade’s game screens, so no card cuts any of it off', async () => {
+  const { gameById } = await import('../src/arcade/games')
+  const file = readFileSync(new URL(`../public${gameById('reapers-relics')!.coverArt}`, import.meta.url))
+  assert.equal(file.toString('latin1', 0, 4), 'RIFF'); assert.equal(file.toString('latin1', 8, 12), 'WEBP')
+  const { width, height } = webpSize(file)
+  assert.equal(width * 3, height * 4, `the cover is ${width} × ${height}`)
+  assert.ok(width >= 960, 'and sharp on a high-resolution screen')
 })
 
 test('the status line speaks for every move, names each level, and keeps veiled faces hidden', async () => {
