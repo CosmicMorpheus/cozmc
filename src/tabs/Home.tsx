@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { HoloCard } from '../components/HoloCard'
-import { CopyBtn } from '../components/ui'
+import { CopyBtn, Optional } from '../components/ui'
 import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
 import { useChain } from '../lib/data'
@@ -16,7 +16,7 @@ import { GameThumb } from '../components/GameThumb'
 import { CommunityButtons, HaystackPanel, PactPanel, SocialIcon, socialLinks } from '../components/Community'
 import { dailyNo } from '../lib/daily'
 
-// the Cozmling art loads with its own chunk, after the page is up
+// the Cozmling art loads with its own chunk, after the page is up (precached for offline: see vite.config.ts); without it, Home goes on
 const Spotlight = lazy(() => import('../companion/Spotlight').then(m => ({ default: m.Spotlight })))
 
 export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onBurn: () => void }) {
@@ -76,7 +76,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
         <div className="bf__panel"><BonfireStats onBurn={onBurn} /></div>
       </section>
 
-      <Suspense fallback={<div className="spot spot--wait" aria-hidden="true" />}><Spotlight /></Suspense>
+      <Optional><Suspense fallback={<div className="spot spot--wait" aria-hidden="true" />}><Spotlight /></Suspense></Optional>
 
       <section className="paths" aria-label="Start here">
         <a className="path path--join" href={discord?.url ?? '#/about'} target={discord ? '_blank' : undefined} rel="noopener">

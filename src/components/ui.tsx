@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNfd } from '../lib/nfd'
 import { short } from '../lib/format'
@@ -110,4 +110,12 @@ export function Loading({ what }: { what: string }) {
 }
 export function Failed({ what, retry }: { what: string; retry: () => void }) {
   return <p className="state state--err">Couldn't reach the Algorand indexer for {what}. <button className="link" onClick={retry}>Try again</button></p>
+}
+
+/** A part of a page the page can do without, such as a panel loaded on demand. If it can't load (offline, before its
+    code was ever stored) or it breaks, it is left out: otherwise React takes the whole page down with it. */
+export class Optional extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? null : this.props.children }
 }

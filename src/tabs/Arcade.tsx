@@ -13,7 +13,7 @@ import { fmt, compact } from '../lib/format'
 import { countdown, dailyNo, msToReset, seedFor, utcDay } from '../lib/daily'
 import { gameEvent, liveStreak, recordRun, runBadges, setSkin as saveSkin, todaysDaily, unlock, useProfile } from '../lib/profile'
 import { TIERS, tierOf } from '../lib/tiers'
-import { Addr } from '../components/ui'
+import { Addr, Optional } from '../components/ui'
 import { Icon, TierBadge } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
@@ -30,7 +30,7 @@ import type { RunOutcome } from '../companion/care'
 import { notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
 
-// the Cozmling art loads with its own chunk
+// the Cozmling art loads with its own chunk (precached for offline play: see vite.config.ts); without it, the cabinet plays on
 const Buddy = lazy(() => import('../companion/Buddy').then(m => ({ default: m.Buddy })))
 
 /** Each finished run cheers up your Cozmling: with the rebuilt Cozmling on, the Starprint you have selected;
@@ -392,7 +392,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </ol>
             ) : <p className="muted small">{boardDay != null ? 'Nobody’s posted today’s run yet. First on the board wins the morning.' : 'Nobody’s on the board yet.'}</p>}
           </aside>
-          <Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense>
+          <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>
           <SkinPicker game={game} current={skin} tierIdx={tierIdx} disabled={phase === 'play'} onPick={id => saveSkin(game.id, id)} />
         </div>
       </div>

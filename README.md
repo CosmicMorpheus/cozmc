@@ -290,6 +290,8 @@ To join in on everything else:
 
 It automatically gets a cabinet, a leaderboard tab and on-chain score posting. Pick a permanent `id`, because it's written into every score.
 
+It also works offline once the site has loaded, as long as anything it loads on demand (`import()`) lives in `src/arcade/games/art/`: that folder is precached with the app (`PRECACHED_ON_DEMAND` in `vite.config.ts`). To check, `tests/offline-arcade.browser.mjs` opens every cabinet offline in a real browser (the instructions are at the top of the file).
+
 ## Files
 
 ```

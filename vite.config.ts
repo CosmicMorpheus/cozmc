@@ -39,8 +39,13 @@ function preloadApp(): Plugin {
   }
 }
 
+/** The code loaded on demand that is precached with the app shell: every tab, the games' art, and the Cozmling panels
+    beside each cabinet and on Home (src/companion/: Buddy, Spotlight). Anything else a page loads on demand is missing
+    offline until it has been fetched online, so the page must cope without it. */
+const PRECACHED_ON_DEMAND = ['/src/tabs/', '/src/arcade/games/art/', '/src/companion/']
+
 /** Writes sw-manifest.js: the built files the service worker precaches so the arcade works offline.
-    That's the app shell (main.tsx and the app it starts, boot.tsx) plus every tab; wallet SDKs are left out (connecting needs the network anyway). */
+    That's the app shell (main.tsx and the app it starts, boot.tsx) plus PRECACHED_ON_DEMAND; wallet SDKs are left out (connecting needs the network anyway). */
 function precacheManifest(): Plugin {
   return {
     name: 'cozmc-precache-manifest',
@@ -55,7 +60,7 @@ function precacheManifest(): Plugin {
         c.imports.forEach(visit)
         c.viteMetadata?.importedCss.forEach(css => files.add(css))
         c.viteMetadata?.importedAssets.forEach(asset => files.add(asset))
-        c.dynamicImports.forEach(d => { const dc = bundle[d]; if (dc?.type === 'chunk' && (isBoot(dc) || dc.facadeModuleId?.includes('/src/tabs/') || dc.facadeModuleId?.includes('/src/arcade/games/art/'))) visit(d) })
+        c.dynamicImports.forEach(d => { const dc = bundle[d]; if (dc?.type === 'chunk' && (isBoot(dc) || PRECACHED_ON_DEMAND.some(dir => dc.facadeModuleId?.includes(dir)))) visit(d) })
       }
       Object.values(bundle).forEach(c => { if (c.type === 'chunk' && c.isEntry) visit(c.fileName) })
       const list = [...files].sort().map(f => `/${f}`)
