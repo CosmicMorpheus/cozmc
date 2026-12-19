@@ -91,6 +91,10 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
 
 A normal `npm run build` never contains them: the build drops them, and `vite.config.ts` stops the build with an error if they ever slip in. Keep approved content out of `demo.ts` and placeholders out of `content.ts`.
 
+## Offline
+
+The site's service worker keeps each gallery image a page has shown, so that page still shows its pictures offline. (A visitor's very first page load doesn't count: the worker installs during it.) Nothing is downloaded ahead of time, since the folder is several megabytes. On each visit the worker also checks for a newer file, so after you overwrite a picture, a browser that kept the old one shows it once more, then the new one from the next visit on. Pointing `src` at a new file name shows the new picture at once. The rule is in `public/sw.js`; `tests/offline-gallery.browser.mjs` checks it.
+
 ## Checks
 
 ```bash
@@ -99,4 +103,5 @@ npm run build:gallery-demo && npx vite preview --port 5199
 SITE=http://localhost:5199 node tests/gallery.browser.mjs
 npm run build && npx vite preview --port 5199
 SITE=http://localhost:5199 GALLERY=production node tests/gallery.browser.mjs
+SITE=http://localhost:5199 node tests/offline-gallery.browser.mjs       # gallery images offline
 ```
