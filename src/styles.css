@@ -343,6 +343,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @media (max-width: 720px) { .pad--directional { display: grid } }
 .screen canvas { touch-action: none }
 
+/* posting a score: the review before the wallet opens */
+.modal__box--post .modal__title { font-size: clamp(1.6rem, 6vw, 2rem) }
+.modal__box--post .post-receipt { margin: 14px 0 12px }   /* scoped: .receipt, later in this file, sets its own margin */
+.post-receipt dd { overflow-wrap: anywhere }
+.post-receipt__total { border-top: 1px dashed var(--line-3); padding-top: 6px; font-weight: 700 }
+.post-receipt__total dd { color: var(--text) }
+.modal__box--post .small { margin: 8px 0 0; text-wrap: pretty }
+.modal__box--post { min-width: 0 }
+.post-review__actions { justify-content: flex-end; margin-top: 16px }
+.post-review__actions .btn { white-space: normal; height: auto; min-height: 46px; padding-block: 10px; text-align: center; line-height: 1.25 }
+@media (max-width: 480px) { .post-review__actions { flex-direction: column; align-items: stretch } }
+
 /* ---------- segmented control + tables ---------- */
 .seg { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px }
 .seg button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; font: 700 13px var(--label); text-transform: uppercase; border: 2px solid var(--line-3); background: var(--bg-1); color: var(--mist); letter-spacing: .06em }
@@ -548,17 +560,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .receipt a { color: var(--mist); text-decoration: none }
 .receipt a:hover { color: var(--ember) }
 .modal__box--burn .btn--hold, .modal__box--burn .btn--phos { margin-top: 6px }
-/* posting a score: the review before the wallet opens */
-.modal__box--post .modal__title { font-size: clamp(1.6rem, 6vw, 2rem) }
-.post-receipt { margin: 14px 0 12px }
-.post-receipt dd { overflow-wrap: anywhere }
-.post-receipt__total { border-top: 1px dashed var(--line-3); padding-top: 6px; font-weight: 700 }
-.post-receipt__total dd { color: var(--text) }
-.modal__box--post .small { margin: 8px 0 0; text-wrap: pretty }
-.modal__box--post { min-width: 0 }
-.post-review__actions { justify-content: flex-end; margin-top: 16px }
-.post-review__actions .btn { white-space: normal; height: auto; min-height: 46px; padding-block: 10px; text-align: center; line-height: 1.25 }
-@media (max-width: 480px) { .post-review__actions { flex-direction: column; align-items: stretch } }
 
 /* the reward */
 .modal__box--burn.is-legend { overflow: hidden; border-color: var(--ember); background: radial-gradient(120% 80% at 50% 100%, #3a0f02, #0a0300 60%, #000) }
