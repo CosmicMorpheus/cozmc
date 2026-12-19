@@ -11,7 +11,7 @@ const MAX_SCORE = 3_000_000, MAX_PER_SECOND = 1_500
 /** Infinity Maze's rules change on this UTC day, which must be the day the new game is deployed and must
  * not be one of its prize days (RELEASE-INFINITY-MAZE.md). Scores posted before it are judged by the old
  * three-minute game's limits, so past boards and prize days never change. */
-export const MAZE_LEVELS_FROM = '2026-12-29'
+export const MAZE_LEVELS_FROM = '2026-12-19'
 
 export const stardustRun: ArcadeGame = {
   // Preserve the durable score/seed identifier when renaming the display title.

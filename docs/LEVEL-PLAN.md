@@ -1,6 +1,6 @@
 # The level plan
 
-How a COZMC arcade run climbs through levels. It was written for Reaper Relics (December 2026), which follows it. It is meant to be reused, first by Infinity Maze. **Infinity Maze now follows it too**, from the day set in `RELEASE-INFINITY-MAZE.md` (built, not yet live); the last section says how.
+How a COZMC arcade run climbs through levels. It was written for Reaper Relics (December 2026), which follows it. It is meant to be reused, first by Infinity Maze. **Infinity Maze now follows it too**, from 19 Dec 2026 (`RELEASE-INFINITY-MAZE.md`); the last section says how.
 
 ## The run in one paragraph
 
@@ -76,7 +76,7 @@ If a change makes levels score faster, recompute both limits and keep that test 
 5. **Tests:** every level's deals over many seeds can be cleared; the ladder never eases a visible knob; a run climbs by play through the ladder into the peak; help refills; each ending; the scoring sums; the fastest level passes `plausible()`.
 6. **Before shipping:** tune by simulation. Take screenshots of Level 1, a level card, the first big step (Level 6 in Reaper Relics), and the end of a run, on a computer and on a phone.
 
-## Applying it to Infinity Maze (built; goes live on the day in `RELEASE-INFINITY-MAZE.md`)
+## Applying it to Infinity Maze (done: live from 19 Dec 2026)
 
 **As built:** ten ladder levels then a peak where its four boards take turns; voidling speed, Supernova length, the number of voidlings (three, then four from level 3), how early they leave the pen, the scatter/chase waves and Nova's rush as the stars run out are the knobs (`LADDER` and `PEAK` in `src/arcade/games/stardustRunEngine.ts`, tuned with the bot in `tests/stardustBot.ts`). A life comes back every fourth level, up to three. Level bonus 1,000; speed bonus 1,800 less 10 a second. Limits: `maxScore` 3,000,000 and `maxPerSecond` 1,500 from the switch day, the old limits before it.
 

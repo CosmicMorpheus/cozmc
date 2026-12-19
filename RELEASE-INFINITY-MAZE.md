@@ -1,6 +1,6 @@
 # Infinity Maze: the level climb (release plan)
 
-Infinity Maze (`stardust-run`) changes from a three-minute maze to the level climb in `docs/LEVEL-PLAN.md`: a real maze chase that goes up a level at a time until the last life is lost. It is **in the daily prize rotation**, so its rules change only on a set day, announced ahead. Nothing here is deployed yet.
+Infinity Maze (`stardust-run`) changes from a three-minute maze to the level climb in `docs/LEVEL-PLAN.md`: a real maze chase that goes up a level at a time until the last life is lost. It is **in the daily prize rotation**, so its rules change only on a set day, announced ahead. It went live on 19 Dec 2026.
 
 ## What changes for players
 
@@ -21,12 +21,9 @@ Infinity Maze (`stardust-run`) changes from a three-minute maze to the level cli
 
 ## The switch day
 
-`MAZE_LEVELS_FROM` is **2026-12-29** (00:00 UTC), a placeholder for the founder to confirm. It was chosen because:
+`MAZE_LEVELS_FROM` is **2026-12-19** (00:00 UTC): the founder chose to put the new game live on 19 Dec 2026, a Brick by Brick prize day, before 00:00 UTC so that the next Infinity Maze prize day (20 Dec) is played entirely on the new rules. Its prize days are every fourth day from 4 Dec 2026 (16, 20, 24, 28 Dec, 1 Jan…).
 
-- Infinity Maze's prize days are every fourth day from 4 Dec 2026: 24 Dec, 28 Dec, **1 Jan 2027**, 5 Jan… 29 Dec is a Moon Bounce day, so the deploy can happen at any time that day without splitting an Infinity Maze prize day between two games.
-- The first prize day on the new rules is then 1 Jan 2027.
-
-If the date moves, pick a day that is not an Infinity Maze prize day, change `MAZE_LEVELS_FROM`, and run `npm test`.
+Old-game scores posted earlier on 19 Dec are judged by the new limits, which are looser, so none of them is lost. Any later change of rules should again fall on a day that is not an Infinity Maze prize day, announced ahead.
 
 ## Steps
 
