@@ -85,13 +85,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
         <h1>Arcade</h1>
         <p>{GAMES.length} arcade games plus Adrift, the daily word game. All free to play, no wallet needed: tap a screen to start. To compete on the leaderboard, post a run from a connected wallet for {SCORE_FEE_ALGO} ALGO plus network fees; it buys COZMC and burns it in the Bonfire.</p>
       </header>
-      <section className="daily-strip" aria-label="Daily Challenge">
-        <div className="daily-strip__tag">Daily #{dailyNo()}</div>
-        <p>Every game has one seeded run today, the same for everyone. Play it as often as you like; your best counts. <span className="muted">Resets in {countdown(msToReset())}.</span></p>
-        {streak > 0 && <p className="daily-strip__streak"><b>{streak}</b> day streak</p>}
-      </section>
-      {dailyLive() ? <DailyStrip /> : <><DailyStrip /><GiveawayStrip /></>}
-      <LabInvitation />
+      {/* the games first, so a phone shows one without scrolling; the daily rules, prizes and the Lab follow them */}
       <div className="cabinets">
         {GAMES.map(g => {
           const top = gameBoard(g, scores.data ?? [])[0]
@@ -119,6 +113,15 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
           )
         })}
         <AdriftCabinet />
+      </div>
+      <div className="arcade-after">
+        <section className="daily-strip" aria-label="Daily Challenge">
+          <div className="daily-strip__tag">Daily #{dailyNo()}</div>
+          <p>Every game has one seeded run today, the same for everyone. Play it as often as you like; your best counts. <span className="muted">Resets in {countdown(msToReset())}.</span></p>
+          {streak > 0 && <p className="daily-strip__streak"><b>{streak}</b> day streak</p>}
+        </section>
+        {dailyLive() ? <DailyStrip /> : <><DailyStrip /><GiveawayStrip /></>}
+        <LabInvitation />
       </div>
       {discord && (
         <aside className="arcade-ask">

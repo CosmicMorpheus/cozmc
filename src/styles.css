@@ -292,6 +292,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .arcade-floor__head { max-width: none; padding: clamp(20px, 3.3vw, 42px); border: 1px solid #333042; border-top: 2px solid transparent; border-image: var(--brand-rule) 1;
   background: radial-gradient(ellipse at 88% 0%, #432b5d66, transparent 54%), radial-gradient(ellipse at 100% 100%, #173d3a66, transparent 52%), #08080c }
 .arcade-floor__head p { max-width: 64ch }
+@media (max-width: 480px) { .arcade-floor__head { padding: 16px } .arcade-floor__head p { font-size: 15px } }   /* the first game's screen fits on a 390×844 phone */
 .cabinets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px }
 .cab { display: grid; gap: 18px; padding: 18px; background: linear-gradient(165deg, #121017, #08080a 68%); border: 2px solid #36303b; box-shadow: 5px 5px 0 #101015 }
 .cab:hover, .cab:focus-within { border-color: var(--phos-deep) }
@@ -1032,6 +1033,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .join__ways li { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--line-2); background: #000 }
 .join__ways b { font: 700 13px var(--label); text-transform: uppercase; color: #9aa3ff; letter-spacing: .06em }
 .join__ways span { color: var(--mist); font-size: 14px }
+.arcade-after { margin-top: clamp(28px, 4vw, 40px) }
 .arcade-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 28px; padding: 18px 20px; border: 1px dashed var(--line-3) }
 .arcade-ask p { color: var(--mist); max-width: 44rem }
 .arcade-ask b { color: var(--text) }
@@ -1269,7 +1271,12 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .subnav__links a:hover { color: var(--text); border-color: var(--line-3) }
 .subnav__links a[aria-current=page] { background: var(--phos); border-color: var(--phos); color: #000 }
 .subnav__extra { display: flex; flex-wrap: wrap; gap: 8px }
-@media (max-width: 640px) { .subnav__extra { display: none } }
+@media (max-width: 640px) {
+  /* on a phone every sub-tab is in view, two to a row (none scrolled off the edge), and Discord and X stay, under them */
+  .subnav .subnav__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: calc(100% + 8px); padding: 4px; -webkit-mask-image: none; mask-image: none }
+  .subnav .subnav__links a { justify-content: center; gap: 5px; font-size: 12px; padding: 0 4px; height: 44px }
+  .subnav__extra { width: 100% }
+}
 
 /* ============ Community › Bonfire ============ */
 .bf { display: grid; gap: 20px; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--fire-deep); background: radial-gradient(120% 140% at 0% 100%, #ff5a1f26, transparent 60%), var(--bg-1) }
@@ -1290,6 +1297,9 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .tabs__emoji { flex: none; font-size: 14px; line-height: 1 }
 .tabs__tab--lab svg { color: var(--cyan) }          /* like Cozmling and Arcade: the name in the shared colour, the icon in the page's own */
 .tabs__tab--gallery svg { color: var(--violet) }
+/* Community stands out by its people icon in the foil's gold, steady: no animation, the label like every other tab's,
+   and the same thin phosphor underline as any tab when it's the page you're on (North Star review, 18 Dec 2026) */
+.tabs__tab--community svg, .site-menu__link--community .site-menu__icon { color: #ffd88a }
 .site-menu__emoji { display: block; width: 18px; font-size: 17px; line-height: 18px; text-align: center }
 @media (max-width: 860px) { .bf--home { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 560px) { .bf__actions .btn { flex: 1 1 100% } }   /* full-width, easy to tap */
