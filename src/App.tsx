@@ -225,6 +225,7 @@ export function App() {
       <header className="top">
         <div className="wrap top__in">
           <SiteMenu currentPath={`${route.tab}${route.sub ? `/${route.sub}` : ''}`} />
+          {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
             {TABS.map(t => (

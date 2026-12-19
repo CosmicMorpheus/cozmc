@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useChain } from '../lib/data'
+import { useSettled } from '../lib/settled'
 import { fmt } from '../lib/format'
 import { ASA_ID } from '../config'
 
 const RM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Wide screens show the card beside the welcome (index.html preloads its face there); narrower ones below it. */
+const WIDE = typeof matchMedia !== 'undefined' && matchMedia('(min-width: 861px)').matches
+const saveData = () => typeof navigator !== 'undefined' && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
 
 /** Pointer-driven tilt + foil position for any `.holo` element (sets --px --py --rx --ry --op). */
 export function useHoloTilt(ref: RefObject<HTMLElement | null>) {
@@ -39,6 +43,30 @@ export function useHoloTilt(ref: RefObject<HTMLElement | null>) {
   }, [])
 }
 
+/* The card's front: its still face, then the looping clip (1.5 MB) once the page has settled and the card is near
+   the screen. Never the clip with reduced motion or save-data: the still face stays. On a narrow screen the card sits
+   below the welcome, so even its still face (200 KB) waits until the page has settled. */
+function CardFace() {
+  const ref = useRef<HTMLVideoElement>(null)
+  const settled = useSettled()
+  const [near, setNear] = useState(false)
+  const motion = !RM && !saveData()
+  useEffect(() => {
+    const el = ref.current
+    if (!motion || near || !el) return
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setNear(true) }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [motion, near])
+  const play = motion && settled && near
+  useEffect(() => { if (play) ref.current?.play().catch(() => { /* the still face stays */ }) }, [play])
+  return (
+    <video ref={ref} autoPlay={play} muted loop playsInline preload="none" poster={WIDE || settled ? '/assets/card-face.webp' : undefined} width={582} height={824}
+      src={play ? '/assets/card-face.mp4' : undefined} />
+  )
+}
+
 /* The COZMC holographic card: pointer-driven tilt, rainbow foil, glare. Click to flip to its stat sheet. */
 export function HoloCard() {
   const ref = useRef<HTMLButtonElement>(null)
@@ -53,9 +81,7 @@ export function HoloCard() {
       aria-label={flipped ? 'COZMC card showing token stats. Press to flip back.' : 'COZMC holographic card. Press to flip and see the token stats.'}>
       <span className="holo__tilt"><span className="holo__flip">
         <span className="holo__face holo__front">
-          <video autoPlay={!RM} muted loop playsInline preload="auto" poster="/assets/card-face.webp" width={582} height={824}>
-            <source src="/assets/card-face.mp4" type="video/mp4" />
-          </video>
+          <CardFace />
           <span className="holo__shine" /><span className="holo__shine holo__shine--frame" /><span className="holo__glitter" /><span className="holo__glare" />
         </span>
         <span className="holo__face holo__back cardback">
