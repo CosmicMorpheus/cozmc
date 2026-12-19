@@ -46,6 +46,7 @@ const TESTS = {
   'six-paths.browser.mjs': ['dist'],
   'recovery.browser.mjs': ['dist'],
   'first-visit.browser.mjs': ['dist'],
+  'headers.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
   'gallery.browser.mjs': ['preview', 'demo'],
   'journey.mjs': ['dev'],
@@ -56,7 +57,7 @@ const TESTS = {
   'move-e2e.mjs': ['move'],
 }
 /** Modules the browser tests share: not tests themselves. (Files ending in .test.mjs run under node --test.) */
-const HELPERS = ['offline.mjs']
+const HELPERS = ['offline.mjs', 'netlify-headers.mjs']
 const NEEDS = ['node', 'dist', 'preview', 'demo', 'dev', 'dev-v2', 'move']
 const ABOUT = {
   node: 'its own page', dist: 'the production build in dist', preview: 'the production build, served',
