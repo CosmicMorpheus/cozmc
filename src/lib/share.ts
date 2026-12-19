@@ -112,7 +112,12 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     // the run itself, on a little CRT
     const bx = 760, by = 160, bw = 384, bh = 288
     bezel(ctx, bx, by, bw, bh)
-    if (card.shot) { ctx.imageSmoothingEnabled = false; ctx.drawImage(card.shot, bx, by, bw, bh); ctx.imageSmoothingEnabled = true }
+    if (card.shot) {
+      // pixel games keep hard pixels; a shot drawn at a screen's full resolution is scaled down smoothly
+      const big = Number((card.shot as { width?: unknown }).width) > bw * 1.5
+      ctx.imageSmoothingEnabled = big; if (big) ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(card.shot, bx, by, bw, bh); ctx.imageSmoothingEnabled = true
+    }
     ctx.textAlign = 'center'
     text(ctx, 'INSERT COIN? NAH, IT’S FREE', bx + bw / 2, by + bh + 52, `700 16px ${PIXEL}`, C.dim, 0, '2px')
     ctx.textAlign = 'left'

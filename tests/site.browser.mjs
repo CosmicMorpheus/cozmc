@@ -79,7 +79,11 @@ try {
   await page.locator('.cabinet').getByRole('button', { name: 'Start', exact: true }).click()
   await page.waitForTimeout(400)
   await page.evaluate(() => document.activeElement?.blur?.())
+  assert.equal(await relicsStatus.textContent(), 'Level 1: Eclipse. Tap free relics into the tray. Two of a kind clear.', 'relics: the first level is named while it is dealt')
   assert.equal(await relicsButton(/^Undo/).isDisabled(), true, 'relics: nothing to undo yet')
+  assert.equal(await taken('ArrowRight'), true, 'relics: the arrows stay with the game while the stones are dealt')
+  await page.keyboard.press('Enter')                 // Enter skips the deal
+  await page.waitForTimeout(250)
   await page.keyboard.press('ArrowRight')            // the first arrow only shows the cursor, on the top stones
   await page.waitForTimeout(150)
   assert.match(await relicsStatus.textContent(), /^[A-Z][\w ]+, free\.$/, 'relics: the cursor names its relic')

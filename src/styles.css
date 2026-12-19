@@ -1968,6 +1968,8 @@ p, li, dd, figcaption { text-wrap: pretty }
 .cabinet__subtitle { display: block; margin-top: 6px; font: 700 13px var(--label); letter-spacing: .16em; color: var(--violet) }
 /* The screen is as big as the other cabinets' on a computer (the wide board), less the room its status line and
    buttons need underneath; a phone held upright gets the tall board edge to edge. */
+/* the game draws at the screen's own resolution, so it is shown as it is, never scaled pixel by pixel */
+.cabinet__play--relics .screen canvas { image-rendering: auto }
 .cabinet__play--relics { max-width: max(320px, calc((100svh - 160px) * var(--ar, 1.3333))); container: relics / inline-size }
 .cabinet__play--relics[data-shape="tall"] { max-width: max(320px, calc((100svh - 236px) * var(--ar, .75))) }
 @media (max-width: 560px) { .cabinet__play--relics[data-shape="tall"] { max-width: none } }
@@ -2001,7 +2003,7 @@ p, li, dd, figcaption { text-wrap: pretty }
   .cabinet__play--relics .relics-bar__buttons { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 .screen__overlay--relics { background: rgba(6,4,13,.95); gap: 10px; overflow-y: auto; align-content: safe center }
-.screen__overlay--win .screen__big { color: var(--phos); text-shadow: 0 0 18px rgba(141,255,106,.55) }
+.relics-reached { margin: 0; font: 700 13px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--gold) }
 .relics-score { display: grid; gap: 3px; width: min(300px, 100%); margin: 0; font: 600 13.5px var(--sans); color: var(--text) }
 .relics-score div { display: flex; justify-content: space-between; gap: 12px }
 .relics-score dt { color: var(--mist) }
