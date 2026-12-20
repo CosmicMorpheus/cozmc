@@ -27,7 +27,8 @@ async function cacheFirst(req) {
   const hit = await caches.match(req, { ignoreVary: true })   // hashed files never change; don't let Vary: Origin split them
   if (hit) return hit
   const res = await fetch(req)
-  if (cacheable(req, res)) caches.open(SHELL).then(c => c.put(req, res.clone()))
+  // copy it now: once the page starts reading the response, it can't be copied any more
+  if (cacheable(req, res)) { const copy = res.clone(); caches.open(SHELL).then(c => c.put(req, copy)) }
   return res
 }
 
