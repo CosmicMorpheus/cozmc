@@ -65,6 +65,14 @@
       form-action 'self'; \
       frame-ancestors 'none'"""
 
+# The Six Paths Guardian NFTs' metadata and original art (src/six-paths/release.ts). Each asset's URL points here
+# forever, and wallets, explorers and marketplaces read these files from their own sites.
+[[headers]]
+  for = "/nft/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Cache-Control = "public, max-age=3600"
+
 # Netlify sends the web app manifest as application/octet-stream unless told otherwise.
 [[headers]]
   for = "/manifest.webmanifest"

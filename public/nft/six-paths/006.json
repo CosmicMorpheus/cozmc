@@ -1,0 +1,18 @@
+{
+  "name": "COZMC 006 - Glitchbreaker",
+  "description": "As the moon slips into shadow, whole mountains lift from the earth. The Glitchbreaker holds still for one more breath.",
+  "image": "https://cozmc.live/nft/six-paths/COZMC-006-The-Ascendant.png",
+  "image_integrity": "sha256-9GP0vTV6sThPHFYLXiTPLTyksIFd7RcqjmrVOFNjc7c=",
+  "image_mimetype": "image/png",
+  "external_url": "https://cozmc.live/#/arcade/playtest-lab/glitchbreaker",
+  "decimals": 0,
+  "unitName": "COZMC006",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "Glitchbreaker",
+    "Path": "Self-Mastery",
+    "Accent": "Violet",
+    "Motif": "Eclipsed moon",
+    "Copies": 100
+  }
+}
