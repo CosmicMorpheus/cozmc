@@ -1,10 +1,11 @@
 /* ============================================================
-   THE NEW-GAME BANNER on Home, right under the welcome: Infinity Maze's launch.
-   It shows until NEW_GAME.until (UTC) and then disappears by itself,
-   with no deploy needed. A visitor can close it; that's remembered
-   in their browser only.
+   THE NEW-GAME BANNER on Home, right under the welcome: Reaper Relics:
+   The Eclipse Gate, which joins the daily prizes on Monday 21 Dec 2026.
+   (Before it: Infinity Maze, until 14 Dec.) It shows until NEW_GAME.until
+   (UTC) and then disappears by itself, with no deploy needed. A visitor
+   can close it; that's remembered in their browser only, for this game.
    ============================================================ */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DAILY_PRIZES } from '../config'
 import { fmt } from '../lib/format'
 import { utcDay, DAY_MS } from '../lib/daily'
@@ -12,12 +13,23 @@ import { featuredGame } from '../lib/dailyPrize'
 import { Icon } from './Pixel'
 import { useTick, weekday } from './DailyPrize'
 
-export const NEW_GAME = {
-  id: 'stardust-run',
-  title: 'Infinity Maze',
-  art: '/assets/stardust-run/cover.webp',
-  /** the banner is gone from this moment on (10 days after its first prize day) */
-  until: '2026-12-14T00:00:00Z',
+export const NEW_GAME: {
+  id: string; title: string; subtitle?: string
+  /** its cover, and the file's own size in pixels (tests/new-game-banner.test.ts checks it) */
+  art: string; artWidth: number; artHeight: number
+  /** the part of the cover to keep when its box is narrower than the cover (tablets) */
+  artPosition: string
+  /** the banner is gone from this moment on */
+  until: string
+  lead: ReactNode
+} = {
+  id: 'reapers-relics',
+  title: 'Reaper Relics',
+  subtitle: 'The Eclipse Gate',
+  art: '/assets/reapers-relics/cover.webp', artWidth: 1024, artHeight: 768,
+  artPosition: 'left center',       // the cover's title is on the left; the reaper's cape on the right can go
+  until: '2026-12-31T00:00:00Z',    // 10 days after its first prize day (Mon 21 Dec)
+  lead: <>Tap free relics into the tray and match them before it fills. Clear the board and the next level is dealt, each one harder, on the climb to the <b>Eclipse Gate</b>.</>,
 }
 const DISMISS_KEY = `cozmc-banner-${NEW_GAME.id}`
 /** The first day this game is a prize game: the dated rotation update that adds it. */
@@ -49,12 +61,13 @@ export function NewGameBanner() {
   return (
     <section className="ngb" aria-labelledby="ngb-h">
       <a className="ngb__art" href={`#/arcade/${NEW_GAME.id}`} tabIndex={-1} aria-hidden="true">
-        <img src={NEW_GAME.art} alt="" width={768} height={512} decoding="async" />
+        <img src={NEW_GAME.art} alt="" width={NEW_GAME.artWidth} height={NEW_GAME.artHeight} decoding="async" style={{ objectPosition: NEW_GAME.artPosition }} />
       </a>
       <div className="ngb__copy">
         <p className="ngb__kicker"><span className="ngb__new">New</span> in the Arcade</p>
         <h2 id="ngb-h" className="ngb__title">{NEW_GAME.title}</h2>
-        <p className="ngb__lead">Gather the stars. Grab a gold orb to go <b>Supernova</b> and turn the chase on the voidlings. Three lives, three minutes.</p>
+        {NEW_GAME.subtitle && <p className="ngb__sub">{NEW_GAME.subtitle}</p>}
+        <p className="ngb__lead">{NEW_GAME.lead}</p>
         <p className="ngb__prize"><Icon name="trophy" size={12} /> <span>{status}</span></p>
         <div className="ngb__cta">
           <a className="btn btn--phos" href={`#/arcade/${NEW_GAME.id}`}><Icon name="play" size={10} /> Play free</a>

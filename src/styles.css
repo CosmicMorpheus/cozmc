@@ -1723,6 +1723,7 @@ p, li, dd, figcaption { text-wrap: pretty }
 .ngb__title { font: 800 clamp(44px, 6.4vw, 78px)/.9 var(--sans); font-stretch: 75%; text-transform: uppercase; letter-spacing: -.01em; margin: 0;
   background: linear-gradient(180deg, #fff6d6 0%, #f6ce76 55%, #e09a2c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 3px 0 #3a1f63) }
+.ngb__sub { margin: -4px 0 0; font: 700 13px var(--label); letter-spacing: .16em; text-transform: uppercase; color: var(--violet) }
 .ngb__lead { margin: 0; color: #e6dcff; font-size: clamp(16px, 1.5vw, 18px); line-height: 1.45; max-width: 46ch }
 .ngb__lead b { color: var(--cyan) }
 .ngb__prize { margin: 2px 0 0; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #6b5212; background: rgba(42,29,6,.55); color: var(--text); font-size: 15px; line-height: 1.4 }
@@ -1733,7 +1734,7 @@ p, li, dd, figcaption { text-wrap: pretty }
 .ngb__close:hover, .ngb__close:focus-visible { color: var(--text); border-color: var(--phos) }
 @media (max-width: 760px) {
   .ngb { grid-template-columns: 1fr }
-  .ngb__art { aspect-ratio: 16 / 8 }
+  .ngb__art { aspect-ratio: 4 / 3 }   /* the arcade's covers are 4:3: on a phone show all of it */
   .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }
   .ngb__copy { padding: 4px 18px 22px }
 }
