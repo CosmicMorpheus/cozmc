@@ -48,6 +48,7 @@ const TESTS = {
   'first-visit.browser.mjs': ['dist'],
   'headers.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
+  'offline-arcade.browser.mjs': ['preview'],
   'gallery.browser.mjs': ['preview', 'demo'],
   'journey.mjs': ['dev'],
   'six-paths-lounge.browser.mjs': ['dev'],
