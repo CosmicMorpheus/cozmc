@@ -38,7 +38,7 @@ export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42O
 export const SLINGSHOT_APP_ID = 3818613583 // opened 20 Dec 2026; see docs/slingshot-go-live.md
 /** Event Horizon in the header, the menu and the footer's list. false = the soft launch: the section works for
     anyone with its link (#/event-horizon) but nothing on the site points to it. Set true to announce it. */
-export const EVENT_HORIZON_ANNOUNCED = false
+export const EVENT_HORIZON_ANNOUNCED = true
 /** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
 export const RANDOMNESS_BEACON_APP_ID = 1615566206
 /** The same beacon program on TestNet, for the Slingshot trial (docs/slingshot-testnet-trial.md). */

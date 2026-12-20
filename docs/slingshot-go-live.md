@@ -13,7 +13,8 @@ and who does what.
 - **Funded and deployed, 20 Dec 2026.** 10,000,000 COZMC bankroll from the admin wallet; the keeper's
   secret is in c0zmc; `main` 4a67bc0 deployed to cozmc.live (Netlify deploy 6b27974ba9d69f580dde3745),
   `npm run check:live` passed. Steps 1 to 7 are done; next is step 8, the founder's own test launches.
-  Event Horizon is still unannounced (`EVENT_HORIZON_ANNOUNCED = false`).
+  Event Horizon was then announced the same day (`EVENT_HORIZON_ANNOUNCED = true`: in the header,
+  the menu and the footer's list).
 - **The keeper is 4XNI6W36…KOBPXE, the account that deployed the house.** Its words, not C7KP's, are the
   ones saved in Netlify (the keeper's log names its account). That is safe: deploying gave it no powers.
   It was topped up with 5 ALGO on 20 Dec 2026. C7KP…ZA2Y is unused and holds 4.9 ALGO, recoverable with
