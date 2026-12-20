@@ -1725,6 +1725,22 @@ p, li, dd, figcaption { text-wrap: pretty }
   .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }
   .ngb__copy { padding: 4px 18px 22px }
 }
+/* a second banner: the art on the right; a free game's note in green instead of the gold prize line */
+.ngb--flip { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) }
+.ngb--flip .ngb__art { order: 2 }
+.ngb--flip .ngb__art::after { background: linear-gradient(270deg, transparent 62%, #07060f 100%) }
+.ngb--flip .ngb__copy { padding-left: clamp(22px, 3.4vw, 42px); padding-right: clamp(16px, 2vw, 24px) }
+.ngb--flip .ngb__close { right: auto; left: 8px }
+.ngb--free .ngb__prize { border-color: var(--phos-deep); background: rgba(10, 40, 12, .55) }
+.ngb--free .ngb__prize svg, .ngb--free .ngb__prize b { color: var(--phos) }
+.ngb--free .ngb__lead b { color: var(--phos) }
+@media (max-width: 760px) {
+  .ngb--flip { grid-template-columns: 1fr }
+  .ngb--flip .ngb__art { order: 0 }
+  .ngb--flip .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }
+  .ngb--flip .ngb__copy { padding: 4px 18px 22px }
+  .ngb--flip .ngb__close { left: auto; right: 8px }
+}
 @media (prefers-reduced-motion: reduce) { .ngb__new { animation: none } .ngb__art img { transition: none } }
 
 /* ---- the milestone banner (src/components/MilestoneComet.tsx): the fire strip, for the week a reached goal is celebrated ----
