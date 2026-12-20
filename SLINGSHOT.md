@@ -94,7 +94,7 @@ The odds, burn share, win cap and faucet amount are changed with the contract's 
 
 ### The keeper
 
-`netlify/functions/slingshot-keeper.mts` runs every minute. A player's own page settles its launch within seconds; the keeper settles the ones whose tab was closed mid-flight, and sends the Bonfire its share. Settling is open to anyone and always pays the launch's own player, so the keeper's key cannot take or redirect COZMC. A settlement costs it 0.004 to 0.005 ALGO in fees and gives it 0.003 back out of that launch's deposit, so it ends up 0.001 to 0.002 ALGO down per launch. It settles the oldest launches first, 40 a minute at most.
+`netlify/functions/slingshot-keeper.mts` runs every minute. A player's own page settles its launch within seconds; the keeper settles the ones whose tab was closed mid-flight, and sends the Bonfire its share once 1,000 COZMC or more is waiting (one transfer instead of one per launch; the admin's "Send to the Bonfire" button, or anyone calling `flush_burn`, sends a smaller amount at any time). Settling is open to anyone and always pays the launch's own player, so the keeper's key cannot take or redirect COZMC. A settlement costs it 0.004 to 0.005 ALGO in fees and gives it 0.003 back out of that launch's deposit, so it ends up 0.001 to 0.002 ALGO down per launch. It settles the oldest launches first, 40 a minute at most.
 
 It logs (and posts to `COZMC_ALERT_WEBHOOK_URL`, if set) when its account runs low on ALGO, or when a launch has expired.
 
