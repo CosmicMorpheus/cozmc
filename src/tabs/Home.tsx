@@ -60,7 +60,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
         {/* Adrift is out for testing: outside the daily prizes */}
         <a className="gw-strip newgame-strip" href="#/arcade/adrift">
           <span className="gw-strip__icon" aria-hidden="true">🎮</span>
-          <span className="gw-strip__text"><b>New: Adrift, the daily word game.</b> It’s out for testing: give it a try and tell us what you think. <span className="muted">Not part of the daily prizes.</span></span>
+          <span className="gw-strip__text"><b>New: Adrift, the word rescue.</b> One shared word a day, or a five-explorer Rescue Run: give it a try and tell us what you think. <span className="muted">Not part of the daily prizes.</span></span>
           <span className="gw-strip__go">Try Adrift →</span>
         </a>
       </div>
@@ -91,7 +91,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
         <a className="path path--play" href="#/arcade">
           <span className="path__n">02</span>
           <h2>Explore the arcade</h2>
-          <p>{GAMES.length} arcade games plus Adrift, the daily word game. A fresh daily challenge and on-chain leaderboards. No wallet needed to play.</p>
+          <p>{GAMES.length} arcade games plus Adrift, the word rescue. A fresh daily challenge and on-chain leaderboards. No wallet needed to play.</p>
           <span className="path__go">Pick a game →</span>
         </a>
         <a className="path path--why" href="#/about">

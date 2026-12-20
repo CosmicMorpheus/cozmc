@@ -268,7 +268,7 @@ export function App() {
           : route.sub === 'prizes' ? <Prizes />
           : route.sub === 'playtest-lab' ? <PlaytestLab hash={location.hash} discord={SOCIAL.discord} />
           : route.sub === 'how-to-play' ? <HowToPlay />
-          : route.sub === 'adrift' ? <Adrift />
+          : route.sub === 'adrift' ? <Adrift mode={route.extra === 'run' ? 'run' : 'daily'} />
           : route.sub === 'card' ? <Card go={go} />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />
         )}

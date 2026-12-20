@@ -35,7 +35,7 @@ const PAGES: Destination[] = [
 const DESTINATIONS: Destination[] = [
   ...PAGES,
   ...GAMES.map(game => ({ path: `arcade/${game.id}`, label: game.title, description: game.tagline, icon: 'arcade' as const, group: 'Games', keywords: `play game ${game.id.replaceAll('-', ' ')}` })),
-  { path: 'arcade/adrift', label: 'Adrift', description: 'Daily word rescue: one word, one shot', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue astronaut letters guess' },
+  { path: 'arcade/adrift', label: 'Adrift', description: 'Word rescue: the daily word, or a five-explorer Rescue Run', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue run astronaut letters guess hangman' },
 ]
 
 /** Searches the site's pages and registered games without loading other tabs or using a service. */

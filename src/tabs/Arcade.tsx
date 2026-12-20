@@ -85,7 +85,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
     <>
       <header className="page-head arcade-floor__head">
         <h1>Arcade</h1>
-        <p>{GAMES.length} arcade games plus Adrift, the daily word game. All free to play, no wallet needed: tap a screen to start. To compete on the leaderboard, post a run from a connected wallet for {SCORE_FEE_ALGO} ALGO plus network fees; it buys COZMC and burns it in the Bonfire.</p>
+        <p>{GAMES.length} arcade games plus Adrift, the word rescue. All free to play, no wallet needed: tap a screen to start. To compete on the leaderboard, post a run from a connected wallet for {SCORE_FEE_ALGO} ALGO plus network fees; it buys COZMC and burns it in the Bonfire.</p>
       </header>
       {/* the games first, so a phone shows one without scrolling; the daily rules, prizes and the Lab follow them */}
       <div className="cabinets">

@@ -49,7 +49,8 @@ export function wordFor(day: number): string {
 }
 
 export type Status = 'playing' | 'won' | 'lost'
-export interface Session { version: 1; day: number; started: number; deadline: number; guesses: string[]; status: Status; ended: number | null }
+/** `hint`: the letter a hint revealed (it's also in `guesses`, and costs one miss). Saves from before hints have none. */
+export interface Session { version: 1; day: number; started: number; deadline: number; guesses: string[]; status: Status; ended: number | null; hint?: string | null }
 
 export const createSession = (now: number): Session =>
   ({ version: 1, day: dayAt(now), started: now, deadline: now + CONFIG.seconds * 1000, guesses: [], status: 'playing', ended: null })
@@ -58,7 +59,8 @@ export const createSession = (now: number): Session =>
 export function valid(s: any): s is Session {
   return !!s && s.version === 1 && Number.isInteger(s.day) && Number.isFinite(s.started) && dayAt(s.started) === s.day &&
     s.deadline === s.started + CONFIG.seconds * 1000 && Array.isArray(s.guesses) && s.guesses.every((x: unknown) => typeof x === 'string' && /^[A-Z]$/.test(x)) &&
-    new Set(s.guesses).size === s.guesses.length && ['playing', 'won', 'lost'].includes(s.status)
+    new Set(s.guesses).size === s.guesses.length && ['playing', 'won', 'lost'].includes(s.status) &&
+    (s.hint == null || (typeof s.hint === 'string' && s.guesses.includes(s.hint) && wordFor(s.day).includes(s.hint)))
 }
 
 /** Move a session on to `now`, optionally guessing a letter. Finished sessions never change. */
@@ -68,10 +70,52 @@ export function advance(s0: Session, now: number, letter?: string): Session {
   const word = wordFor(s.day)
   if (now >= s.deadline) { s.status = 'lost'; s.ended = s.deadline; return s }
   if (letter && /^[A-Z]$/.test(letter) && !s.guesses.includes(letter)) s.guesses.push(letter)
-  if ([...word].every(c => s.guesses.includes(c))) s.status = 'won'
-  else if (s.guesses.filter(c => !word.includes(c)).length >= CONFIG.misses) s.status = 'lost'
+  settle(s, word, CONFIG.misses)
   if (s.status !== 'playing') s.ended = now
   return s
 }
 
-export const missesOf = (s: Session | null, word: string) => (s?.guesses ?? []).filter(c => !word.includes(c)).length
+/** Misses so far: wrong letters, plus one for a hint. */
+export const missesOf = (s: { guesses: string[]; hint?: string | null } | null, word: string) =>
+  (s?.guesses ?? []).filter(c => !word.includes(c)).length + (s?.hint ? 1 : 0)
+
+/** Won once every letter is found; lost at the miss limit. */
+function settle(s: { guesses: string[]; hint?: string | null; status: Status }, word: string, limit: number) {
+  if ([...word].every(c => s.guesses.includes(c))) s.status = 'won'
+  else if (missesOf(s, word) >= limit) s.status = 'lost'
+}
+
+/* ---- the hint: reveals one hidden letter for the price of one miss, once a word ----
+   Not on the last miss (it would end the rescue) and not with one letter left (it would win it). */
+const hidden = (word: string, guesses: string[]) => [...new Set(word)].filter(c => !guesses.includes(c))
+export function canHint(s: { guesses: string[]; hint?: string | null; status: string }, word: string, limit = CONFIG.misses) {
+  return s.status === 'playing' && !s.hint && limit - missesOf(s, word) > 1 && hidden(word, s.guesses).length > 1
+}
+/** The letter a hint gives: the hidden letter that fills the most spaces (ties: the earliest in the word). */
+export const hintLetter = (word: string, guesses: string[]) =>
+  hidden(word, guesses).sort((a, b) => word.split(b).length - word.split(a).length || word.indexOf(a) - word.indexOf(b))[0]
+/** Use the daily mission's hint (if allowed and the clock hasn't run out). */
+export function hint(s0: Session, now: number): Session {
+  const s = advance(s0, now), word = wordFor(s.day)
+  if (!canHint(s, word)) return s
+  const letter = hintLetter(word, s.guesses)
+  s.guesses.push(letter); s.hint = letter
+  return s
+}
+
+/* ---- what each miss does to the rescue (the scene and the readout follow it) ---- */
+/** `tether` and `oxygen`: the scene's gauges, in percent. */
+export interface Stage { misses: number; title: string; readout: string; tether: number; oxygen: number }
+export const STAGES: readonly Stage[] = [
+  { misses: 0, title: 'Tether secure', readout: 'TETHER SECURE · EXPLORER IN RANGE', tether: 100, oxygen: 98 },
+  { misses: 1, title: 'Signal flickering', readout: 'SIGNAL FLICKERING', tether: 96, oxygen: 94 },
+  { misses: 2, title: 'Tether fraying', readout: 'WARNING · TETHER FRAYING', tether: 68, oxygen: 89 },
+  { misses: 3, title: 'Oxygen low', readout: 'WARNING · OXYGEN LOW', tether: 61, oxygen: 42 },
+  { misses: 4, title: 'Drifting out of range', readout: 'ALERT · DRIFTING OUT OF RANGE', tether: 44, oxygen: 33 },
+  { misses: 5, title: 'Emergency: last chance', readout: 'EMERGENCY · ONE MISS LEFT', tether: 18, oxygen: 21 },
+  { misses: 6, title: 'Tether snapped', readout: 'TETHER SNAPPED · SIGNAL LOST', tether: 0, oxygen: 12 },
+]
+export const RESCUED: Stage = { misses: -1, title: 'Explorer rescued', readout: 'WINCH ENGAGED · CREW SAFE', tether: 100, oxygen: 100 }
+/** The stage a rescue is at. */
+export const stageOf = (misses: number, status: Status | 'ready' = 'playing'): Stage =>
+  status === 'won' ? RESCUED : status === 'lost' ? STAGES[6] : STAGES[Math.max(0, Math.min(5, misses))]
