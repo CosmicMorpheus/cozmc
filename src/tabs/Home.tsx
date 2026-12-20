@@ -1,6 +1,7 @@
 import { burnTotalLabel } from '../lib/bonfire'
 import { lazy, Suspense } from 'react'
 import { HoloCard } from '../components/HoloCard'
+import { PuzzleLogo } from '../components/PuzzleLogo'
 import { CopyBtn, Optional } from '../components/ui'
 import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
@@ -33,6 +34,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
       {/* who we are comes first, always: two clear ways in, then a quiet line of links */}
       <section className="hero">
         <div className="hero__copy">
+          <PuzzleLogo className="hero__logo" />
           {/* the asset ID is in the box below, with Copy: up here, the promise a newcomer needs first */}
           <p className="kicker"><span className="dot" /> Free to play · No wallet needed</p>
           <h1 className="hero__title">Find your people.<br />Build with purpose.</h1>
