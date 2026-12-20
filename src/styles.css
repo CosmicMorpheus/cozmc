@@ -2169,32 +2169,56 @@ html:has(.cabinet--stardust-run) { background: #03040b }
 @media (prefers-reduced-motion: reduce) { .ad-alarm, .ad-ship__alarm, .ad-fray, .ad-rope, .ad-live, .ad-crew li, .ad-hud dd { animation: none !important } }
 
 /* ---------- the animated COZMC puzzle logo (home hero; components/PuzzleLogo.tsx) ----------
-   pieces fly in and snap (staggered by --d), then the cosmic fill drifts in colour and a light runs along the gold */
-.plogo { position: relative; isolation: isolate; width: 100%; aspect-ratio: 720 / 260; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent }
-.plogo__piece { position: absolute; display: block; max-width: none;
-  animation: plogo-in .95s cubic-bezier(.2, 1.35, .45, 1) var(--d) both, plogo-snap .5s ease-out calc(var(--d) + .78s) both }
-.plogo__cosmic { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none;
-  animation: plogo-fade 1.2s ease calc(var(--last) + 1.1s) forwards, plogo-hue 16s linear calc(var(--last) + 1.1s) infinite }
-.plogo__shine { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay;
-  -webkit-mask: url(/assets/cozmc-puzzle/logo.webp) center / 100% 100% no-repeat; mask: url(/assets/cozmc-puzzle/logo.webp) center / 100% 100% no-repeat;
-  background: linear-gradient(105deg, transparent 38%, #fff6d8 47%, #ffffff 50%, #fff6d8 53%, transparent 62%) 0 0 / 300% 100% no-repeat;
-  background-position: 150% 0; animation: plogo-shine 6.5s ease-in-out calc(var(--last) + 1.2s) infinite }
-.plogo::after { content: ''; position: absolute; inset: -6% -3%; z-index: -1; pointer-events: none; opacity: 0;
-  background: radial-gradient(ellipse at 50% 55%, #c8892e38, transparent 62%); animation: plogo-fade 1.4s ease calc(var(--last) + .9s) forwards }
-@keyframes plogo-in {
-  0% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.35) }
-  45% { opacity: 1 }
-  100% { opacity: 1; transform: none }
+   one 11 s loop, after the founder's video: 0-1.6 s loose pieces drift in · 1.6-2.6 they gather · 2.3-3.8 they fuse,
+   seams first, then solid · 3.9-4.9 a gleam · hold · 6.3-7 it cracks · 7-8 it bursts · 8-11 the pieces drift back */
+.plogo { position: relative; isolation: isolate; width: 100%; aspect-ratio: 720 / 260; cursor: pointer; user-select: none;
+  -webkit-tap-highlight-color: transparent; animation: plogo-arrive .6s ease both }
+.plogo img, .plogo__shine { position: absolute; display: block; max-width: none; pointer-events: none }
+.plogo__pieces { position: absolute; inset: 0; transform-origin: var(--gx) var(--gy); animation: plogo-gather 11s infinite }
+.plogo__piece { animation: plogo-piece 11s infinite }
+.plogo__seamed { opacity: 0; animation: plogo-seamed 11s infinite }
+.plogo__solid { opacity: 0; animation: plogo-solid 11s infinite }
+.plogo__shine { mix-blend-mode: overlay;
+  -webkit-mask: url(/assets/cozmc-puzzle/solid.webp) center / 100% 100% no-repeat; mask: url(/assets/cozmc-puzzle/solid.webp) center / 100% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 38%, #fff6d8 46%, #fff 50%, #fff6d8 54%, transparent 62%) 150% 0 / 300% 100% no-repeat;
+  animation: plogo-shine 11s infinite }
+.plogo::after { content: ''; position: absolute; inset: 4% 0; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, #c8892e40, transparent 64%); animation: plogo-glow 11s infinite }
+@keyframes plogo-arrive { from { opacity: 0 } }
+@keyframes plogo-piece {
+  0% { transform: translate(var(--lx), var(--ly)) rotate(var(--lr)); opacity: 1; animation-timing-function: cubic-bezier(.25, .7, .3, 1) }
+  14.5%, 21.8% { transform: none; opacity: 1 }
+  26.4%, 61.8% { transform: none; opacity: 0 }
+  63.6% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.1, .8, .3, 1) }
+  72.7% { transform: translate(var(--wx), var(--wy)) rotate(var(--wr)); animation-timing-function: ease-in-out }
+  100% { transform: translate(var(--lx), var(--ly)) rotate(var(--lr)); opacity: 1 }
 }
-@keyframes plogo-snap {
-  0% { filter: brightness(2.1) drop-shadow(0 0 7px #ffd27a) }
-  100% { filter: none }
+@keyframes plogo-gather {
+  0%, 14.5% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .3, 1) }
+  23.6%, 61.8% { transform: scale(.873, .644); animation-timing-function: cubic-bezier(.4, 0, .2, 1) }
+  65.5%, 100% { transform: none }
 }
-@keyframes plogo-fade { to { opacity: 1 } }
-@keyframes plogo-hue { to { filter: hue-rotate(360deg) } }
-@keyframes plogo-shine { 0% { background-position: 150% 0 } 30%, 100% { background-position: -50% 0 } }
+@keyframes plogo-seamed {
+  0%, 20.9% { opacity: 0 }
+  26.4%, 30.9% { opacity: 1 }
+  35.5%, 57.3% { opacity: 0 }
+  60.9% { opacity: 1 }
+  64.5%, 100% { opacity: 0 }
+}
+@keyframes plogo-solid {
+  0%, 29.1% { opacity: 0; filter: none }
+  32% { opacity: 1; filter: brightness(1.7) drop-shadow(0 0 8px #ffd27a) }
+  36%, 58.2% { opacity: 1; filter: none }
+  61.8%, 100% { opacity: 0; filter: none }
+}
+@keyframes plogo-shine {
+  0%, 35.5% { background-position: 150% 0; opacity: 1 }
+  44.5%, 100% { background-position: -50% 0; opacity: 1 }
+}
+@keyframes plogo-glow { 0%, 26% { opacity: 0 } 34%, 58% { opacity: 1 } 64%, 100% { opacity: 0 } }
 .hero__logo { width: min(100%, 640px); margin: 0 0 clamp(14px, 2.4vw, 26px) -1% }
 @media (prefers-reduced-motion: reduce) {
-  .plogo__piece, .plogo__cosmic, .plogo__shine, .plogo::after { animation: none }
-  .plogo__cosmic { opacity: 0 }
+  .plogo, .plogo__pieces, .plogo__seamed, .plogo__solid, .plogo__shine, .plogo::after { animation: none }
+  .plogo__pieces, .plogo__seamed { display: none }
+  .plogo__solid, .plogo::after { opacity: 1 }
 }

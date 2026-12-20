@@ -1,9 +1,10 @@
 import { useState, type CSSProperties } from 'react'
 
-// The COZMC puzzle logo, animated: the pieces fly in and snap together left to right, then a light runs along the
-// gold and the cosmic colours inside the pieces slowly drift. Click it to play the assembly again.
-// Pieces are cut from the logo artwork (public/assets/cozmc-puzzle); each row is [file, left, top, width, height]
-// in percent of the whole logo, ordered left to right.
+// The COZMC puzzle logo, animated after the founder's video (Dec 2026), on an 11 s loop:
+// loose pieces drift into place, gather and fuse into the solid lettering (seams first, then smooth), a gleam
+// runs across it, it holds, cracks along the seams, bursts apart and drifts back in. Click to start it over.
+// Pieces are cut from the logo still; the seamed and solid lettering from two frames of the video. Each piece row is
+// [file, left, top, width, height] in percent of the pieces logo; FUSED is where the lettering sits in that box.
 const BASE = '/assets/cozmc-puzzle/'
 const PIECES: [string, number, number, number, number][] = [
   ['p16.webp', 0.0, 56.923, 8.611, 23.462],
@@ -31,27 +32,36 @@ const PIECES: [string, number, number, number, number][] = [
   ['p13.webp', 80.694, 48.846, 18.333, 48.846],
   ['p04.webp', 81.944, 6.154, 18.056, 40.769],
 ]
+const FUSED = { x: 6.853, y: 19.66, w: 87.281, h: 64.428 }
 
-// a fixed scatter per piece, so the fly-in looks the same on every visit
-function scatter(i: number) {
-  const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x) }
-  const ang = r(1) * Math.PI * 2
-  return { dx: Math.cos(ang) * (260 + r(2) * 260), dy: Math.sin(ang) * (180 + r(3) * 200), rot: (r(4) - .5) * 300 }
+// a fixed scatter per piece, so the loop looks the same every time: loose (where it drifts in from) and wide (the
+// burst), both pushed away from the middle of the logo, in percent of the piece's own size
+function scatter(i: number, x: number, y: number, w: number, h: number) {
+  const r = (n: number) => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v) - .5 }
+  const cx = x + w / 2 - 50, cy = y + h / 2 - 50
+  const pct = (ox: number, size: number) => `${(ox / size * 100).toFixed(1)}%`
+  return {
+    '--lx': pct(cx * .2 + r(1) * 12, w), '--ly': pct(cy * .4 + r(2) * 26, h), '--lr': `${(r(3) * 70).toFixed(0)}deg`,
+    '--wx': pct(cx * .32 + r(4) * 14, w), '--wy': pct(cy * .6 + r(5) * 28, h), '--wr': `${(r(6) * 160).toFixed(0)}deg`,
+  }
 }
+const box = (b: { x: number; y: number; w: number; h: number }): CSSProperties => ({ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` })
 
 export function PuzzleLogo({ className = '' }: { className?: string }) {
   const [run, setRun] = useState(0)
+  const fused = box(FUSED)
   return (
     <div key={run} className={`plogo ${className}`} role="img" aria-label="COZMC" title="Play again" onClick={() => setRun(n => n + 1)}
-      style={{ '--last': `${(PIECES.length - 1) * 55}ms` } as CSSProperties}>
-      {PIECES.map(([src, x, y, w, h], i) => {
-        const s = scatter(i)
-        return <img key={src} className="plogo__piece" src={BASE + src} alt="" draggable={false} decoding="async"
-          style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%`,
-            '--dx': `${s.dx}%`, '--dy': `${s.dy}%`, '--rot': `${s.rot}deg`, '--d': `${i * 55}ms` } as CSSProperties} />
-      })}
-      <img className="plogo__cosmic" src={BASE + 'cosmic.webp'} alt="" draggable={false} />
-      <span className="plogo__shine" aria-hidden="true" />
+      style={{ '--gx': `${FUSED.x + FUSED.w / 2}%`, '--gy': `${FUSED.y + FUSED.h / 2}%` } as CSSProperties}>
+      <div className="plogo__pieces">
+        {PIECES.map(([src, x, y, w, h], i) => (
+          <img key={src} className="plogo__piece" src={BASE + src} alt="" draggable={false} decoding="async"
+            style={{ ...box({ x, y, w, h }), ...scatter(i, x, y, w, h) } as CSSProperties} />
+        ))}
+      </div>
+      <img className="plogo__seamed" src={BASE + 'seamed.webp'} alt="" draggable={false} style={fused} />
+      <img className="plogo__solid" src={BASE + 'solid.webp'} alt="" draggable={false} style={fused} />
+      <span className="plogo__shine" aria-hidden="true" style={fused} />
     </div>
   )
 }
