@@ -14,6 +14,13 @@ and who does what.
   secret is in c0zmc; `main` 4a67bc0 deployed to cozmc.live (Netlify deploy 6b27974ba9d69f580dde3745),
   `npm run check:live` passed. Steps 1 to 7 are done; next is step 8, the founder's own test launches.
   Event Horizon is still unannounced (`EVENT_HORIZON_ANNOUNCED = false`).
+- **The keeper is 4XNI6W36…KOBPXE, the account that deployed the house.** Its words, not C7KP's, are the
+  ones saved in Netlify (the keeper's log names its account). That is safe: deploying gave it no powers.
+  It was topped up with 5 ALGO on 20 Dec 2026. C7KP…ZA2Y is unused and holds 4.9 ALGO, recoverable with
+  its words. The first test launches settled and paid, the faucet worked, and the keeper sent the first
+  1,019.99 COZMC to the Bonfire by itself.
+- **House controls can set the odds and the burn** (deploy 6b279bc8, `main` d53eb69). The founder chose a
+  95% return to players and a 2% burn: a losing stake sends 2% to the Bonfire and 98% to the house.
 - **On the website: done, on the branch.** Event Horizon is its own section in the header and the menu,
   apart from the free Arcade. Until the house contract is open it shows a practice mode with pretend COZMC.
   Going live is one line: the house's app id in `SLINGSHOT_APP_ID` (`src/config.ts`). The page, the wallet
