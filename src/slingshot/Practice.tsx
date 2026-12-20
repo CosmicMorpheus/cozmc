@@ -202,7 +202,7 @@ export function Practice({ banner }: { banner?: React.ReactNode }) {
             <li>You pick a ring and a stake and approve once in your wallet. The stake goes to the house contract, which ties your launch to a beacon block a few blocks ahead: one that doesn’t exist yet, so nobody can know its result.</li>
             <li>Algorand’s randomness beacon posts that block’s value. Mixed with your launch’s own key, it gives a roll from 1 to {fmt(ROLL_RANGE)}.</li>
             <li>You escape if roll × your ring is {fmt(WINNING)} or less. The pull on screen is {fmt(WINNING)} ÷ roll: a ring no higher than the pull escapes.</li>
-            <li>The contract pays a win in the same transaction that reads the roll. Nobody, the house included, chooses or can change it. 1% of every stake is burned in the <a href="#/community/bonfire">Bonfire</a>.</li>
+            <li>The contract pays a win in the same transaction that reads the roll. Nobody, the house included, chooses or can change it. 2% of every stake is burned in the <a href="#/community/bonfire">Bonfire</a>.</li>
           </ol>
         </section>
       </div>

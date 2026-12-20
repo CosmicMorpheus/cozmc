@@ -19,6 +19,7 @@ export function Admin({ house, refresh }: { house: House; refresh: () => void })
   const [note, setNote] = useState('')
   const [take, setTake] = useState('')
   const [limits, setLimits] = useState(() => house.tiers.map(t => `${t.multiplier}: ${toWhole(t.maxStake)}`).join('\n'))
+  const [burnPct, setBurnPct] = useState(() => String(house.burnBps / 100))
   const [stuck, setStuck] = useState<(OpenBet & { would: 'win' | 'lose' | 'unknown' })[]>([])
 
   /** Sign and send one admin transaction, then re-read the house. */
@@ -61,6 +62,9 @@ export function Admin({ house, refresh }: { house: House; refresh: () => void })
     return tiers.length ? tiers : null
   }
   const takeBase = parseAmount(take)
+  // the burn, as a percentage of every stake, in steps of 0.01% (the contract counts in basis points)
+  const burnBps = /^\d{1,2}(\.\d{1,2})?$/.test(burnPct.trim()) ? Math.round(Number(burnPct.trim()) * 100) : null
+  const burnOk = burnBps != null && burnBps + house.rtpBps <= 10_000 && burnBps !== house.burnBps
 
   return (
     <section className="panel sling__admin" aria-label="House controls">
@@ -90,6 +94,13 @@ export function Admin({ house, refresh }: { house: House; refresh: () => void })
       </label>
       <p className="small muted">A win can never be more than {(house.maxPayoutBps / 100).toFixed(0)}% of the free bankroll whatever is set here, so a ring’s real limit can be lower than its line. The smallest stake is {whole(house.minStake)} COZMC.</p>
       <button className="btn btn--ghost btn--sm" disabled={!!busy || !parseLimits()} onClick={() => run('New limits', f => admin.setTiers(NET, activeAddress!, parseLimits()!, f))}>Save limits</button>
+
+      <label className="field">
+        <span className="field__label">Burned from every stake <span className="muted">now {house.burnBps / 100}%; at most {(10_000 - house.rtpBps) / 100}% (players get {house.rtpBps / 100}% back)</span></span>
+        <span className="field__input"><input inputMode="decimal" value={burnPct} onChange={e => setBurnPct(e.target.value)} /><em>%</em></span>
+      </label>
+      <p className="small muted">Taken from every launch, win or lose, out of the house’s side: a losing stake of 100 COZMC sends {burnBps != null ? fmt(burnBps / 100, 2) : '…'} to the Bonfire and {burnBps != null ? fmt(100 - burnBps / 100, 2) : '…'} to the house. On average the house then keeps {burnBps != null ? fmt((10_000 - house.rtpBps - burnBps) / 100, 2) : '…'} of every 100 staked. Players’ odds don’t change, and launches already in flight keep the burn they started with.</p>
+      <button className="btn btn--ghost btn--sm" disabled={!!busy || !burnOk} onClick={() => run('New burn', f => admin.setRules(NET, activeAddress!, { rtpBps: house.rtpBps, burnBps: burnBps!, minStake: house.minStake, maxPayoutBps: house.maxPayoutBps, staleRounds: house.staleRounds, faucetAmount: house.faucetAmount }, f))}>Save burn</button>
 
       {stuck.length > 0 && (
         <>
