@@ -58,7 +58,8 @@ Needs: Node 20+, and an Algorand account with about 3 ALGO to deploy from (it ne
    SLINGSHOT_DEPLOYER_MNEMONIC="25 words" npm run slingshot:deploy -- --network testnet --asset <test token id>
    ```
 
-   It prints what it would do and stops. Add `--yes` to send. **The one thing only a real wallet can prove:** each launch asks the wallet to sign two groups in one request (the bet, and the transaction that collects the result). That is standard, and the local test wallet does it, but it has not been tried on Pera, Defly, Lute or Exodus yet. If a wallet won't sign both, launches still work: the keeper collects the result within a minute or two, or the player taps "Collect".
+   It prints what it would do and stops. Add `--yes` to send. The whole trial (accounts, test token, a TestNet build of the site, what to check)
+   is in `docs/slingshot-testnet-trial.md`. **The one thing only a real wallet can prove:** each launch asks the wallet to sign two groups in one request (the bet, and the transaction that collects the result). That is standard, and the local test wallet does it, but it has not been tried on Pera, Defly, Lute or Exodus yet. If a wallet won't sign both, launches still work: the keeper collects the result within a minute or two, or the player taps "Collect".
 
 2. **Deploy on MainNet**, handing the house to Mark's wallet in the same run:
 

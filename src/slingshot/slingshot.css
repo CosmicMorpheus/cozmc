@@ -2,6 +2,10 @@
    panels, fields, chunky buttons); only what is new to this page lives here.
    --ring is the colour of the ring the player has picked. */
 .sling { --ring: var(--phos) }
+/* the TestNet trial build's warning (SLINGSHOT_TESTNET) */
+.sling__testnet { max-width: 46rem; margin: 0 auto 16px; padding: 10px 14px; border: 2px dashed var(--gold); background: #0c0900; color: var(--text); font-size: 14px; line-height: 1.5; text-align: center }
+.sling__testnet b { color: var(--gold); text-transform: uppercase; letter-spacing: .04em }
+.sling__testnet a { color: inherit; text-decoration: underline }
 .sling__lede { max-width: 42rem; margin: -6px auto 22px; text-align: center; color: #c9c7be; font-size: 1.02rem; text-wrap: pretty; text-shadow: 0 0 10px #000, 0 0 3px #000 }
 .sling__grid { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 22px; align-items: start }
 .sling__play { min-width: 0; width: 100%; max-width: max(320px, calc((100svh - 96px) * 4 / 3)); margin-inline: auto }

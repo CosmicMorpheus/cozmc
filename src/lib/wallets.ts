@@ -3,18 +3,25 @@ import { pera } from '@perawallet/use-wallet-pera'   // Pera's own adapter: know
 import { defly } from '@txnlab/use-wallet-defly'
 import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'
-import { ALGOD } from '../config'
+import { ALGOD, TESTNET_ALGOD } from '../config'
 import { envelopeOf, setQuantum } from './pq'
-import { SLINGSHOT_LOCAL } from '../slingshot/config'
+import { SLINGSHOT_LOCAL, SLINGSHOT_TESTNET } from '../slingshot/config'
 import { localTestWallet } from '../slingshot/devWallet'
 
-export const manager = new WalletManager({
-  // chainId 416001 pins Pera to MainNet, the only network the site uses (Pera's recommendation for sign-in)
-  // (SLINGSHOT_LOCAL is only ever set by `npm run slingshot:local`, for playing Slingshot on a local test network)
-  wallets: [pera({ chainId: 416001 }), defly(), lute({ siteName: 'COZMC' }), exodus(), ...(SLINGSHOT_LOCAL ? [localTestWallet()] : [])],
-  networks: new NetworkConfigBuilder().mainnet({ algod: { baseServer: ALGOD, port: '', token: '' } }).build(),
-  defaultNetwork: NetworkId.MAINNET,
-})
+export const manager = new WalletManager(SLINGSHOT_TESTNET
+  // The Slingshot TestNet trial build only (docs/slingshot-testnet-trial.md): every wallet on TestNet.
+  ? {
+      wallets: [pera({ chainId: 416002 }), defly({ chainId: 416002 }), lute({ siteName: 'COZMC' }), exodus()],
+      networks: new NetworkConfigBuilder().testnet({ algod: { baseServer: TESTNET_ALGOD, port: '', token: '' } }).build(),
+      defaultNetwork: NetworkId.TESTNET,
+    }
+  : {
+      // chainId 416001 pins Pera to MainNet, the only network the site uses (Pera's recommendation for sign-in)
+      // (SLINGSHOT_LOCAL is only ever set by `npm run slingshot:local`, for playing Slingshot on a local test network)
+      wallets: [pera({ chainId: 416001 }), defly(), lute({ siteName: 'COZMC' }), exodus(), ...(SLINGSHOT_LOCAL ? [localTestWallet()] : [])],
+      networks: new NetworkConfigBuilder().mainnet({ algod: { baseServer: ALGOD, port: '', token: '' } }).build(),
+      defaultNetwork: NetworkId.MAINNET,
+    })
 
 /* Pera's adapter asks Pera for each account's empty signature right after connecting. Its shape says whether
    the account signs with ed25519 or, for Pera's Quantum Accounts, Falcon-1024. Algorand charges a Falcon-signed

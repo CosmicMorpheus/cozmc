@@ -20,6 +20,7 @@ const entryCode = (await Promise.all(entries.map(text))).join('\n')
 const chunks = [...new Set([...entryCode.matchAll(/static\/wallets-[\w-]+\.js/g)].map(m => m[0]))]
 const walletCode = entryCode + (await Promise.all(chunks.map(text))).join('\n')
 check('Pera is pinned to MainNet (chainId 416001)', /chainId:416001/.test(walletCode), 'src/lib/wallets.ts should use pera({ chainId: 416001 })')
+check('this is not the Slingshot TestNet trial build', !/chainId:416002/.test(walletCode), 'wallets are on TestNet: the site was built with VITE_SLINGSHOT_NETWORK=testnet. Remove it from the project\'s settings and redeploy')
 check('the wallet code knows quantum (Falcon) accounts', walletCode.includes('falcon-1024-det'), 'old wallet packages: @perawallet/use-wallet-pera and @txnlab/use-wallet 5.4+ are missing')
 
 // ask the server for a quantum-account sign-in challenge (it only sets a short-lived cookie; nothing is stored)

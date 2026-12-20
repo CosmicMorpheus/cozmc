@@ -24,7 +24,7 @@
              --admin ADDRESS               hand the house to this wallet once it is set up
              --yes                         really do it */
 import algosdk from 'algosdk'
-import { ASA_ID, BONFIRE_ADDRESS, RANDOMNESS_BEACON_APP_ID } from '../../src/config'
+import { ALGOD, ASA_ID, BONFIRE_ADDRESS, RANDOMNESS_BEACON_APP_ID, TESTNET_ALGOD, TESTNET_RANDOMNESS_BEACON_APP_ID } from '../../src/config'
 import { admin, readHouse } from '../../src/slingshot/core'
 import { Chain, OPENING_TIERS, WHOLE, compiled, deployHouse } from './lib'
 
@@ -32,8 +32,8 @@ const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); ret
 const fail = (why: string): never => { console.error(why); process.exit(1) }
 
 const NETWORKS = {
-  mainnet: { algod: 'https://mainnet-api.algonode.cloud', beacon: RANDOMNESS_BEACON_APP_ID, asset: ASA_ID as number | undefined, burnTo: BONFIRE_ADDRESS as string | undefined, genesis: 'mainnet-v1.0' },
-  testnet: { algod: 'https://testnet-api.algonode.cloud', beacon: 600011887, asset: undefined, burnTo: undefined, genesis: 'testnet-v1.0' },
+  mainnet: { algod: ALGOD, beacon: RANDOMNESS_BEACON_APP_ID, asset: ASA_ID as number | undefined, burnTo: BONFIRE_ADDRESS as string | undefined, genesis: 'mainnet-v1.0' },
+  testnet: { algod: TESTNET_ALGOD, beacon: TESTNET_RANDOMNESS_BEACON_APP_ID, asset: undefined, burnTo: undefined, genesis: 'testnet-v1.0' },
 }
 const network = arg('network') as keyof typeof NETWORKS | undefined
 if (!network || !NETWORKS[network]) fail('Say which network: --network testnet or --network mainnet')
@@ -81,7 +81,7 @@ const house = await readHouse(algod, net)
 console.log(`\nOpen. App ${net.appId}, address ${algosdk.getApplicationAddress(net.appId)}`)
 console.log(`  admin: ${house.admin}`)
 console.log('Next:')
-console.log(`  1. ${network === 'mainnet' ? `Set SLINGSHOT_APP_ID = ${net.appId} in src/config.ts.` : `Put the app id ${net.appId} wherever this test build reads it.`}`)
+console.log(`  1. ${network === 'mainnet' ? `Set SLINGSHOT_APP_ID = ${net.appId} in src/config.ts.` : `Set VITE_SLINGSHOT_APP_ID=${net.appId} and VITE_SLINGSHOT_ASSET_ID=${assetId} on the TestNet trial site (docs/slingshot-testnet-trial.md).`}`)
 console.log('  2. Check the admin above is the wallet you meant: nobody else can ever withdraw. Only then fund the house:')
 console.log(`     send the bankroll (${asset.params.unitName}) to the app address above. The admin can withdraw it again.`)
 console.log('  3. Give the keeper an account: see SLINGSHOT.md.')

@@ -38,10 +38,14 @@ export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42O
 export const SLINGSHOT_APP_ID = 0
 /** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
 export const RANDOMNESS_BEACON_APP_ID = 1615566206
+/** The same beacon program on TestNet, for the Slingshot trial (docs/slingshot-testnet-trial.md). */
+export const TESTNET_RANDOMNESS_BEACON_APP_ID = 600011887
 
 // ---- network ----
 export const ALGOD = 'https://mainnet-api.algonode.cloud'
 export const INDEXER = 'https://mainnet-idx.algonode.cloud'
+/** TestNet: only the Slingshot trial build and the Starprint rehearsal use it. */
+export const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 export const EXPLORER_TX = (id: string) => `https://allo.info/tx/${id}`
 export const EXPLORER_ACCOUNT = (a: string) => `https://allo.info/account/${a}`
 

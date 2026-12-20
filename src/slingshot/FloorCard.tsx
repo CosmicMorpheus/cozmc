@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { readHouse, type House } from './core'
-import { NET, SLINGSHOT_LIVE, algod } from './config'
+import { NET, SLINGSHOT_LIVE, SLINGSHOT_TESTNET, algod } from './config'
 import { createScene } from './scene'
 import { compact, toWhole } from '../lib/format'
 import { Icon } from '../components/Pixel'
@@ -25,10 +25,10 @@ export function SlingshotCabinet() {
         <span className="cab__attract" aria-hidden="true">Launch</span>
       </a>
       <div className="cab__body">
-        <h2>Slingshot <span className="ad-new">New</span></h2>
+        <h2>Slingshot <span className="ad-new">{SLINGSHOT_TESTNET ? 'TestNet' : 'New'}</span></h2>
         <p>Stake COZMC on how close you dare skim a black hole. Algorand’s randomness beacon decides: whip round it, or get swallowed.</p>
         <dl className="cab__stats">
-          <div><dt>House</dt><dd>{house ? <><b>{compact(toWhole(house.free))}</b> COZMC to win from</> : 'Reading the house…'}</dd></div>
+          <div><dt>House</dt><dd>{house ? <><b>{compact(toWhole(house.free))}</b> {SLINGSHOT_TESTNET ? 'test COZMC' : 'COZMC'} to win from</> : 'Reading the house…'}</dd></div>
           <div><dt>Rings</dt><dd>{house ? <b>{house.tiers.map(t => `${t.multiplier}×`).join('  ')}</b> : '…'}</dd></div>
         </dl>
         <div className="row">

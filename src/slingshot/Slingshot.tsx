@@ -12,7 +12,7 @@ import {
   returnValue, settleTxn, winChance, type Fees, type House, type OpenBet, type Tier,
 } from './core'
 import { verdict, type Verdict } from './fair'
-import { NET, SLINGSHOT_LIVE, SLINGSHOT_LOCAL, algod, accountLink, txLink, APP_ADDRESS } from './config'
+import { NET, SLINGSHOT_LIVE, SLINGSHOT_LOCAL, SLINGSHOT_TESTNET, algod, accountLink, txLink, APP_ADDRESS } from './config'
 import { createScene, RING_COLORS, type SceneHandle } from './scene'
 import ERRORS from './errors.json'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees, simulateWithFees } from '../lib/pq'
@@ -94,11 +94,22 @@ export function Slingshot() {
   return <Game />
 }
 
+/** The TestNet trial build only: says plainly that nothing here has value, and which network wallets must be on. */
+function TestnetBanner() {
+  return (
+    <p className="sling__testnet" role="note">
+      <b>TestNet trial.</b> This Slingshot runs on Algorand TestNet with a test token that has no value. Its COZMC is test COZMC, and your wallet must be on TestNet.
+      TestNet ALGO is free from the <a href="https://bank.testnet.algorand.network/" target="_blank" rel="noopener">TestNet faucet ↗</a>.
+    </p>
+  )
+}
+
 function NotOpen() {
   return (
     <div className="sling">
       <div className="cabinet__bar"><a className="btn btn--sm btn--ghost" href="#/arcade">← Arcade</a><h1 className="cabinet__title">Slingshot</h1><span /></div>
       <section className="panel sling__closed">
+        {SLINGSHOT_TESTNET && <TestnetBanner />}
         <h2>Fuelling up</h2>
         <p>Slingshot is the arcade’s house game: stake COZMC on how close you dare skim a black hole, and Algorand’s randomness beacon decides whether you whip round it or get swallowed. The house contract isn’t open yet. When it is, this page turns into the launch pad.</p>
         <a className="btn btn--phos" href="#/arcade">Back to the arcade</a>
@@ -327,6 +338,7 @@ function Game() {
         <h1 className="cabinet__title">Slingshot</h1>
         <button className="btn btn--sm btn--ghost" onClick={() => { sfx.setMuted(!muted); setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
+      {SLINGSHOT_TESTNET && <TestnetBanner />}
       <p className="sling__lede">Skim the black hole. The closer the pass, the bigger the slingshot, and the more often it swallows you. Algorand’s randomness beacon decides every launch, and the house is a contract anyone can read.</p>
 
       <div className="sling__grid">
@@ -404,7 +416,7 @@ function Game() {
               <div><dt>Deposit, back when it settles</dt><dd>{BET_BOX_MBR / 1e6} ALGO</dd></div>
             </dl>
 
-            {problem && <p className="state state--err">{problem}{activeAddress && player && balance == null && <> <HaystackLink>Get COZMC on Haystack ↗</HaystackLink> or take the free launch below.</>}</p>}
+            {problem && <p className="state state--err">{problem}{activeAddress && player && balance == null && <> {SLINGSHOT_TESTNET ? 'Ask the trial’s organiser for test COZMC,' : <HaystackLink>Get COZMC on Haystack ↗</HaystackLink>} or take the free launch below.</>}</p>}
             {!activeAddress
               ? <button className="btn btn--phos btn--block" onClick={openConnect}>Connect a wallet to launch</button>
               : <button className="btn btn--fire btn--block sling__go" disabled={!ready} onClick={() => launch(false)}>{busy ? 'In flight…' : stake != null && !problem ? `Launch ${compact(toWhole(stake))} at ${choice}×` : 'Launch'}</button>}
@@ -474,7 +486,7 @@ function Game() {
         </section>
       </div>
 
-      <p className="sling__fine"><Icon name="lock" size={11} /><span>Slingshot is a game of chance played with COZMC, a community token. Only stake what you’re happy to lose, and check it’s allowed where you live.{SLINGSHOT_LOCAL && <b> Local test network: nothing here is real.</b>}</span></p>
+      <p className="sling__fine"><Icon name="lock" size={11} /><span>Slingshot is a game of chance played with COZMC, a community token. Only stake what you’re happy to lose, and check it’s allowed where you live.{SLINGSHOT_LOCAL && <b> Local test network: nothing here is real.</b>}{SLINGSHOT_TESTNET && <b> Algorand TestNet: nothing here is real.</b>}</span></p>
 
       {house && activeAddress === house.admin && <Suspense fallback={null}><Admin house={house} refresh={refresh} /></Suspense>}
     </div>

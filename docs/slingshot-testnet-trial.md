@@ -20,21 +20,37 @@ The contract has been tested on a local network (47 tests). What only TestNet an
 6. **The books balance**: what the house holds afterwards equals the bankroll plus stakes, minus payouts,
    burns and withdrawals.
 
-## What has to be built first
+## What was built for it
 
-The site can show Slingshot on MainNet or on a local network, but not on TestNet. A TestNet build needs
-(my work, on the branch; nothing live changes):
+Built 20 Dec 2026 on `claude/adoring-pascal-4w6dvn`. The live build is unchanged: built without the settings
+below it contains none of the TestNet code, and `npm run check:live` now fails if the live site's wallets
+are ever on TestNet.
 
-- **A TestNet switch for Slingshot**, set only when building the test site (`VITE_SLINGSHOT_NETWORK=testnet`
-  with the test house's app id and token id). It points Slingshot at TestNet's node, beacon and explorer.
-- **Wallets on TestNet in that build only.** The site pins Pera to MainNet (`chainId: 416001`), so Pera
-  would refuse to sign a TestNet launch. The test build connects Pera, and the wallet library, to TestNet.
-  The live build stays exactly as it is, and a test checks that.
-- **A clear TestNet banner** on the page, and "test COZMC" wherever amounts are shown.
-- **The keeper reading the same settings** from the test site's Netlify settings, so it settles the
-  TestNet house and not MainNet's.
-- **A small script to make the test token**: "COZMC test" (unit `tCOZMC`), 6 decimals, 1 billion,
-  no clawback, no freeze, and to send test tokens to the testers' wallets.
+- **A TestNet setting for Slingshot** (`src/slingshot/config.ts`). A site built with
+  `VITE_SLINGSHOT_NETWORK=testnet` points Slingshot at TestNet's node, its beacon (app 600011887) and
+  Lora's TestNet explorer, and plays the house and token named by `VITE_SLINGSHOT_APP_ID` and
+  `VITE_SLINGSHOT_ASSET_ID`. Until both are set the page says "Fuelling up".
+- **Wallets on TestNet in that build only** (`src/lib/wallets.ts`): Pera and Defly connect with TestNet's
+  chain id (416002), and the wallet library's network is TestNet.
+- **A TestNet banner** on the Slingshot page, "TestNet" on its Arcade card, and the Haystack link replaced
+  by "ask the trial's organiser for test COZMC".
+- **The keeper** (`netlify/functions/slingshot-keeper.mts`) reads the same three settings and settles the
+  test house, and labels its alerts "(TestNet)".
+- **`npm run slingshot:testnet`** (`scripts/slingshot/testnet.ts`): `account` makes a new account, `token`
+  makes the test token, `send` sends test tokens to the house or a tester. Like the deploy script, it
+  prints what it would do and sends nothing without `--yes`.
+
+On the trial site the rest of COZMC's wallet features (burns, posting scores, Cozmling sign-in) are on
+TestNet too. Testers should use only Slingshot there.
+
+### The trial site's Netlify settings
+
+| Setting | Value |
+|---|---|
+| `VITE_SLINGSHOT_NETWORK` | `testnet` |
+| `VITE_SLINGSHOT_APP_ID` | the test house's app id, from the deploy |
+| `VITE_SLINGSHOT_ASSET_ID` | the test token's asset id |
+| `SLINGSHOT_KEEPER_MNEMONIC` | the keeper account's 25 words (mark it secret) |
 
 ## Where it runs
 
@@ -62,14 +78,15 @@ real ones: 250K at 2×, 100K at 5×, 50K at 10×, 5K at 100×.
 
 ## Order of work
 
-1. **Build** the TestNet switch, wallets, banner, keeper settings and token script. Type-check, build,
-   `npm test`, and a test that the live build is unchanged.
-2. **Accounts:** I make the deployer and keeper accounts; you fund them from the faucet.
-3. **Token and house:** make the test token; run `npm run slingshot:deploy -- --network testnet --asset <id>
+1. **Build:** done (above).
+2. **Accounts:** `npm run slingshot:testnet -- account`, twice: the deployer and the keeper. You fund them from
+   the faucet.
+3. **Token and house:** `npm run slingshot:testnet -- token --yes`; then run `npm run slingshot:deploy -- --network testnet --asset <id>
    --admin <your address>` without `--yes` and read what it prints; then with `--yes`. Check the admin it
-   prints is your address, then send the house 25M test tokens.
-4. **Test site:** create `cozmc-slingshot-preview`, set its Netlify settings (Slingshot network, app id,
-   token id, keeper's words), deploy the branch to it. Only that project; never c0zmc.
+   prints is your address, then send the house 25M test tokens with
+   `npm run slingshot:testnet -- send --asset <id> --to <house address> --amount 25000000 --yes`.
+4. **Test site:** create `cozmc-slingshot-preview`, set its Netlify settings (table above), deploy the
+   branch to it. Only that project; never c0zmc.
 5. **Play** through the checklist below, and fix what turns up.
 6. **Report:** what each wallet did, any fixes, and whether the books balanced. Then decide on MainNet.
 
