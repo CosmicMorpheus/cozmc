@@ -19,7 +19,7 @@ and who does what.
 | Account | What it is | Needs | Who holds the key |
 |---|---|---|---|
 | **House admin** | **Your own wallet** (Pera or Defly; a quantum account works). Not a new one. | a little ALGO for fees | You. It can withdraw the bankroll, change limits, pause. If its key is lost, the bankroll is stuck for good. |
-| **Deployer** | A new account, used once to create the house, then powerless | 3 ALGO | You, until the deploy is done. About 0.95 ALGO stays locked in it for good (the house's storage); the rest can be sent back. |
+| **Deployer** | A new account, used once to create the house, then powerless | 3 ALGO (the deploy uses about 1.9) | You, until the deploy is done. About 0.93 ALGO stays locked in it for good (the house's storage); the rest can be sent back. |
 | **Keeper** | A new account that settles launches whose tab was closed | 5 ALGO, topped up now and then (about 0.002 ALGO a launch) | Netlify, as the secret `SLINGSHOT_KEEPER_MNEMONIC` on c0zmc. It can't take or redirect COZMC. |
 | **The house** | The contract's own address, printed by the deploy | the bankroll, in COZMC | Nobody. Only the admin can withdraw, and only what no open launch is owed. |
 

@@ -50,7 +50,7 @@ The limits first asked for (1M, 500K, 500K and 100K) were too large for 25M: at 
 
 ## Opening it
 
-Needs: Node 20+, and an Algorand account with about 3 ALGO to deploy from (it never holds the bankroll).
+Needs: Node 20+, and an Algorand account with about 2 ALGO spendable to deploy from (it never holds the bankroll; the deploy script checks the exact figure).
 
 1. **Try it on TestNet first.** Make a test token there (6 decimals, no clawback or freeze address), then:
 
