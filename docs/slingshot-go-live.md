@@ -30,11 +30,12 @@ The keeper's words go straight into Netlify; the deployer's only into the deploy
 
 ## Decisions for you first
 
-1. **How to prove real wallets work.** Either a short TestNet rehearsal first (`docs/slingshot-testnet-trial.md`,
+1. **How to prove real wallets work. Decided 20 Dec 2026: a soft launch on MainNet.** The options were a short TestNet rehearsal first (`docs/slingshot-testnet-trial.md`,
    about an hour of play, nothing of value at risk), or a **soft launch on MainNet with a small bankroll**
    as the test: open it quietly, play it yourself with Pera, Defly and a quantum account, then announce.
-   Recommended: the soft launch, if you'd rather not do TestNet. It's the real thing, and a small bankroll
-   caps what a surprise could cost.
+   The soft launch is quiet because `EVENT_HORIZON_ANNOUNCED` in `src/config.ts` is `false`: Event Horizon
+   works for anyone with the link (cozmc.live/#/event-horizon) but isn't in the header, the menu or the
+   footer's list. Setting it to `true` and deploying is the announcement.
 2. **The opening bankroll.** No single win can be more than 2% of it, so it sets the largest stake on each ring (rounded):
 
    | Bankroll | Largest win | 2× | 5× | 10× | 100× |
@@ -52,7 +53,7 @@ The keeper's words go straight into Netlify; the deployer's only into the deploy
 
 | # | Step | Who | Needs |
 |---|---|---|---|
-| 1 | Make the deployer and keeper accounts (`npm run slingshot:account`) and send them 3 and 5 ALGO | you | your computer, ALGO |
+| 1 | Make the deployer and keeper accounts (`npm run slingshot:account`) and send them 3 and 5 ALGO. Send me the two addresses and your own wallet's address (addresses only, never the 25 words). | you | your computer, ALGO |
 | 2 | Dry run: `SLINGSHOT_DEPLOYER_MNEMONIC="…" npm run slingshot:deploy -- --network mainnet --admin <your address>`. It checks everything and sends nothing. Read what it prints. | you, or me on your computer | step 1 |
 | 3 | The same with `--yes`. Note the app id and the house address it prints, and check that the admin it prints is your address. | you, or me on your computer | step 2 |
 | 4 | Send the bankroll in COZMC from your wallet to the house address. **Only after step 3's admin check.** | you | decision 2 |
@@ -60,7 +61,7 @@ The keeper's words go straight into Netlify; the deployer's only into the deploy
 | 6 | Set `SLINGSHOT_APP_ID` to the app id; build, test; merge the branch into `main`; push | me | step 3 |
 | 7 | Deploy `main` to c0zmc, then `npm run check:live` | me, with your go-ahead | steps 4 to 6 |
 | 8 | Play it: a free launch, paid launches on each ring, closing the tab mid-flight (the keeper should settle it within 2 minutes), and House controls from your wallet | you, with me | step 7 |
-| 9 | Announce it | you | step 8 |
+| 9 | Announce it: set `EVENT_HORIZON_ANNOUNCED` to `true`, deploy `main` again, and tell the community | you and me | step 8 |
 
 "Me on your computer": the deploy needs the deployer's words on the machine that runs it. If you connect
 your computer to a session (Remote Control in the Claude desktop app), I can run steps 2 and 3 there

@@ -36,6 +36,9 @@ export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42O
 // ---- Slingshot (the house game: contracts/slingshot, SLINGSHOT.md) ----
 /** The Slingshot house app on MainNet. 0 = not opened yet: the page stays out of the menus and says so if visited. */
 export const SLINGSHOT_APP_ID = 0
+/** Event Horizon in the header, the menu and the footer's list. false = the soft launch: the section works for
+    anyone with its link (#/event-horizon) but nothing on the site points to it. Set true to announce it. */
+export const EVENT_HORIZON_ANNOUNCED = false
 /** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
 export const RANDOMNESS_BEACON_APP_ID = 1615566206
 /** The same beacon program on TestNet, for the Slingshot trial (docs/slingshot-testnet-trial.md). */
