@@ -334,6 +334,7 @@ function Game() {
           <div className="hud" aria-live="off">
             <span>House <b>{house ? compact(toWhole(house.free)) : '…'}</b></span>
             <span className="hide-sm">In flight <b>{house ? house.openBets : '…'}</b></span>
+            <span title="COZMC this house has sent to the Bonfire">Burned <b>{house ? compact(toWhole(house.burned)) : '…'}</b></span>
             <span>You <b>{activeAddress ? (balance != null ? compact(toWhole(balance)) : player ? '0' : '…') : '–'}</b></span>
           </div>
           <div className="screen crt sling__screen">
@@ -465,7 +466,8 @@ function Game() {
                 <div><dt>Launches so far</dt><dd>{fmt(house.bets)}</dd></div>
                 <div><dt>Staked in all</dt><dd>{cozmc(house.wagered)} COZMC</dd></div>
                 <div><dt>Paid to winners</dt><dd>{cozmc(house.paid)} COZMC</dd></div>
-                <div><dt>Sent to the Bonfire</dt><dd>{cozmc(house.burned + house.burnDue)} COZMC</dd></div>
+                <div><dt>Burned in the Bonfire</dt><dd>{cozmc(house.burned)} COZMC</dd></div>
+                {house.burnDue > 0n && <div><dt>Waiting to burn (sent within a minute or two)</dt><dd>{cozmc(house.burnDue)} COZMC</dd></div>}
                 <div><dt>Given by the faucet</dt><dd>{cozmc(house.faucetPaid)} COZMC</dd></div>
               </dl>
               <p className="small muted">The house keeps {((BPS - house.rtpBps) / 100).toFixed(2).replace(/\.?0+$/, '')}% on average. {(house.burnBps / 100).toFixed(2).replace(/\.?0+$/, '')}% of every stake is burned in the <a href="#/community/bonfire">Bonfire</a> (app {BONFIRE_APP_ID}), out of the house’s share, never out of a payout. No win can be more than {(house.maxPayoutBps / 100).toFixed(0)}% of the bankroll, so the limits shrink by themselves if the house has a bad night.{accountLink(APP_ADDRESS) && <> <a href={accountLink(APP_ADDRESS)} target="_blank" rel="noopener">The contract (app {NET.appId}) ↗</a></>}</p>
