@@ -62,18 +62,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: 4px 4px 0 var(--sh) }
 .btn--sm { height: 36px; padding: 0 14px; font-size: 13px; box-shadow: 3px 3px 0 var(--sh) }
 .btn--block { width: 100% }
+/* Button colours have one meaning each, the same on every page: green is the page's main action, orange burns COZMC
+   (or can't be undone), gold is for prizes. Everything else is outlined (ghost); partner links (Discord, Haystack,
+   Pact) are outlined too, with the partner's colour in the border, the icon and the shadow (.btn--discord below). */
 .btn--phos { background: var(--phos); color: #000; --sh: var(--phos-deep) }
 .btn--fire { background: var(--flame); color: #1a0500; --sh: var(--fire-deep) }
 .btn--ghost { background: var(--bg-1); color: var(--text); border-color: var(--line-3); --sh: #1b1b1b }
 .btn--ghost:hover { border-color: var(--phos) }
 .btn--ghost.is-done { border-color: var(--phos); color: var(--phos) }
 /* Home's "Get COZMC": a soft electric-blue pulse in the site's cyan (reduced motion leaves it steady blue) */
-.btn--zap { color: var(--cyan); border-color: #2fb4d6; --sh: #0e5563; animation: zap 2.4s ease-in-out infinite }
-.btn--zap:hover, .btn--zap:focus-visible { border-color: var(--cyan); color: #c9f7ff }
-@keyframes zap {
-  0%, 100% { border-color: #2fb4d6; box-shadow: 4px 4px 0 var(--sh), 0 0 0 rgba(89, 230, 255, 0); text-shadow: none }
-  50% { border-color: var(--cyan); box-shadow: 4px 4px 0 var(--sh), 0 0 16px rgba(89, 230, 255, .5); text-shadow: 0 0 8px rgba(89, 230, 255, .7) }
-}
 .btn--hold { width: 100%; height: 54px; overflow: hidden; isolation: isolate; font-size: 14px }
 .btn--hold__fill { position: absolute; inset: 0; z-index: -1; background: #fff; transform-origin: 0 50%; transform: scaleX(var(--hold, 0)); mix-blend-mode: overlay; opacity: .7 }
 .btn--hold__label { position: relative }
@@ -175,6 +172,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .page-head { margin-bottom: clamp(24px, 4vw, 40px); max-width: 46rem }
 .page-head h1, .hero__title { font: 800 clamp(2.6rem, 6vw, 4.6rem)/.88 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: -.01em }
 .page-head p { color: var(--mist); margin-top: 14px; font-size: 1.05rem; text-wrap: pretty }
+/* a page that failed to draw (components/Recovery.tsx) */
+.recovery { max-width: 40rem; margin: clamp(24px, 6vw, 64px) auto; padding: clamp(20px, 4vw, 32px); background: var(--bg-1); border: 2px solid var(--line-3); box-shadow: 6px 6px 0 #000 }
+.recovery h1 { font: 800 clamp(1.8rem, 5vw, 2.6rem)/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
+.recovery p { color: var(--mist); margin: 12px 0 18px; text-wrap: pretty }
+.recovery .small { margin: 16px 0 0 }
+.recovery--whole { margin-inline: 16px }
+@media (min-width: 720px) { .recovery--whole { margin-inline: auto } }
 .sub-h { font: 800 clamp(1.7rem, 3.2vw, 2.4rem)/.95 var(--sans); font-stretch: 70%; text-transform: uppercase; margin: clamp(56px, 8vw, 88px) 0 20px }
 .kicker { display: inline-flex; align-items: center; gap: 10px; font: 700 13px var(--label); color: var(--phos); text-transform: uppercase; letter-spacing: .06em }
 .dot { width: 8px; height: 8px; background: var(--phos); box-shadow: 0 0 10px var(--phos); animation: blink 1.6s steps(1) infinite }
@@ -192,6 +196,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .state--load { color: var(--phos); font-family: var(--mono); font-stretch: 87.5%; font-size: 13px }
 .state--err { color: #ff8a7a }
 .state--err a { color: inherit }
+/* a Haystack link's “(referral link)” note, right beside it (HaystackLink in components/Community.tsx) */
+.ref-note { color: var(--mist); font-size: max(.85em, 12px); font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap }
 .state--ok { color: var(--phos) }
 
 /* ---------- home ---------- */
@@ -208,6 +214,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero__links a { display: inline-flex; align-items: center; gap: 7px; color: var(--mist); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 4px; transition: color .15s, text-decoration-color .15s }
 .hero__links a:hover, .hero__links a:focus-visible { color: var(--text); text-decoration-color: var(--phos) }
 .hero__links svg { color: #9aa3ff }
+.hero__links .hero__lab svg { color: var(--cyan) }   /* the Lab's colour, as on its header tab */
 .hero__lead { color: var(--mist); font-size: clamp(1.02rem, 1.3vw, 1.15rem); max-width: 34rem; margin: 22px 0 28px; text-wrap: pretty }
 .asa { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 12px; margin-top: 26px; padding: 6px 6px 6px 14px; border: 1px solid var(--line-2); background: var(--bg-1); font: 700 13px var(--label); color: var(--dim); text-transform: uppercase; letter-spacing: .06em }
 .asa code { font: 500 14px var(--mono); font-stretch: 87.5%; color: var(--text) }
@@ -292,6 +299,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .arcade-floor__head { max-width: none; padding: clamp(20px, 3.3vw, 42px); border: 1px solid #333042; border-top: 2px solid transparent; border-image: var(--brand-rule) 1;
   background: radial-gradient(ellipse at 88% 0%, #432b5d66, transparent 54%), radial-gradient(ellipse at 100% 100%, #173d3a66, transparent 52%), #08080c }
 .arcade-floor__head p { max-width: 64ch }
+@media (max-width: 480px) { .arcade-floor__head { padding: 16px } .arcade-floor__head p { font-size: 15px } }   /* the first game's screen fits on a 390×844 phone */
 .cabinets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 22px }
 .cab { display: grid; gap: 18px; padding: 18px; background: linear-gradient(165deg, #121017, #08080a 68%); border: 2px solid #36303b; box-shadow: 5px 5px 0 #101015 }
 .cab:hover, .cab:focus-within { border-color: var(--phos-deep) }
@@ -311,8 +319,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hud b { color: var(--phos); font-size: 15px; margin-left: 6px }
 .hud__lives { display: flex; gap: 4px; color: #3a1010 }
 .hud__lives .on { color: var(--blood) }
-.screen { aspect-ratio: 4/3 }
-.cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * 4 / 3)); margin-inline: auto; scroll-margin-top: 8px }
+.screen { aspect-ratio: var(--ar, 4/3) }
+.cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * var(--ar, 1.3333))); margin-inline: auto; scroll-margin-top: 8px }
 .screen canvas { outline: none }
 .screen__overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.72) }
 .screen__overlay--over { background: rgba(0,0,0,.8) }
@@ -342,6 +350,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .maze-power.is-active { border-color: var(--gold); background: linear-gradient(110deg,#3a2b1c,#2c1944 65%,#15382c); box-shadow: 0 0 22px #f2c45c26 }
 @media (max-width: 720px) { .pad--directional { display: grid } }
 .screen canvas { touch-action: none }
+
+/* posting a score: the review before the wallet opens */
+.modal__box--post .modal__title { font-size: clamp(1.6rem, 6vw, 2rem) }
+.modal__box--post .post-receipt { margin: 14px 0 12px }   /* scoped: .receipt, later in this file, sets its own margin */
+.post-receipt dd { overflow-wrap: anywhere }
+.post-receipt__total { border-top: 1px dashed var(--line-3); padding-top: 6px; font-weight: 700 }
+.post-receipt__total dd { color: var(--text) }
+.modal__box--post .small { margin: 8px 0 0; text-wrap: pretty }
+.modal__box--post { min-width: 0 }
+.post-review__actions { justify-content: flex-end; margin-top: 16px }
+.post-review__actions .btn { white-space: normal; height: auto; min-height: 46px; padding-block: 10px; text-align: center; line-height: 1.25 }
+@media (max-width: 480px) { .post-review__actions { flex-direction: column; align-items: stretch } }
 
 /* ---------- segmented control + tables ---------- */
 .seg { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px }
@@ -547,7 +567,33 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .receipt dd { text-align: right; font-family: var(--mono); font-stretch: 87.5%; font-size: 12px }
 .receipt a { color: var(--mist); text-decoration: none }
 .receipt a:hover { color: var(--ember) }
-.modal__box--burn .btn--hold, .modal__box--burn .btn--phos { margin-top: 6px }
+.modal__box--burn, .modal__box--burn .field input, .burn__fields { min-width: 0 }
+.burn__fields { padding: 0; border: 0; margin: 0 0 16px }
+.modal__box--burn .field__label { flex-wrap: wrap; gap: 4px }
+.modal__box--burn .btn { white-space: normal; height: auto; min-height: 46px; padding: 12px; line-height: 1.25; overflow-wrap: anywhere }
+.modal__box--burn .btn--hold { min-height: 54px; margin-top: 12px }
+.modal__box--burn .receipt { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 16px 0 20px }
+.modal__box--burn .receipt dt { flex-shrink: 0 }
+.modal__box--burn .receipt dd { min-width: 0 }
+.modal__box--burn .receipt a { color: var(--text) }
+.modal__box--burn .receipt a:hover { color: var(--ember) }
+.modal__box--burn .receipt dd, .modal__box--burn .field__label .link, .legend__amt { overflow-wrap: anywhere }
+.modal__box--burn .modal__title { color: var(--text); padding-right: 28px; font-size: clamp(1.25rem, 6vw, 2rem); line-height: 1.1 }
+.modal__box--burn .burn__exact { font-size: 15px; font-weight: 700; color: var(--ember) }
+.exact { overflow-wrap: normal; word-break: normal }   /* wraps only at the <wbr> after a thousands comma */
+.burn__readings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--text) }
+.burn__readings .chip { border-color: var(--phos); color: var(--phos) }
+.modal__box--burn .receipt dt, .modal__box--burn .field__input em, .modal__box--burn .field__label .muted { color: var(--mist) }
+.modal__box--burn .receipt dd { white-space: pre-wrap }
+.modal__box--burn .legend { grid-template-columns: minmax(0, 1fr) }
+.modal__box--burn .legend__title { overflow-wrap: anywhere }
+.modal__box--burn .state--err { margin-top: 6px }
+.modal__box--burn .goal__head { flex-wrap: wrap; gap: 4px }
+@media (max-width: 420px) {
+  .modal__box--burn .receipt div { display: grid; gap: 4px }
+  .modal__box--burn .receipt dd { text-align: left }
+  .modal__box--burn .legend__actions .btn { width: 100% }
+}
 
 /* the reward */
 .modal__box--burn.is-legend { overflow: hidden; border-color: var(--ember); background: radial-gradient(120% 80% at 50% 100%, #3a0f02, #0a0300 60%, #000) }
@@ -560,7 +606,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .legend__amt b { color: var(--ember); font-variant-numeric: tabular-nums }
 .legend__wish { font: 500 14px/1.5 var(--mono); font-stretch: 87.5%; color: var(--text); border: 1px dashed #5a2a10; padding: 12px 14px; max-width: 26rem; overflow-wrap: anywhere }
 .legend__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px }
-.legend__embers { position: absolute; inset: -40px -40px 0; pointer-events: none }
+.legend__embers { position: absolute; inset: -40px -12px 0; pointer-events: none }
 .legend__embers i { position: absolute; bottom: -10px; left: calc(var(--i) * 4.6%); width: 3px; height: 3px; background: var(--ember); box-shadow: 0 0 6px var(--fire);
   animation: ember calc(2.2s + (var(--i) * .07s)) linear infinite; animation-delay: calc(var(--i) * -.23s) }
 .legend__embers i:nth-child(3n) { background: var(--blood) }
@@ -747,6 +793,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---------- player card ---------- */
 .pcard-wrap { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start }
 .pcard-stage { display: grid; gap: 12px; justify-items: center }
+.pcard-stage .holo { cursor: pointer }
 .pcard { aspect-ratio: 5 / 7 }
 .pcard__face { display: block; color: var(--text); background: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.4px) 0 0 / 4cqw 4cqw, radial-gradient(120% 80% at 50% 25%, color-mix(in srgb, var(--tc) 20%, #000), #000 72%) }
 .pcard__face::before { content: ""; position: absolute; inset: 3.4%; border: 2px solid var(--tc); box-shadow: inset 0 0 0 4px #000, inset 0 0 0 5px color-mix(in srgb, var(--tc) 38%, transparent); pointer-events: none }
@@ -830,7 +877,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 /* game thumbnails (cover art on a small CRT) */
 .thumb { display: block; border-radius: 6px }
-.thumb canvas { display: block; width: 100%; height: auto }
+.thumb canvas { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover }   /* a square game shows the middle of its cover */
 .thumb--art { position: relative; overflow: hidden }
 .thumb--art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .thumb--xs { width: 64px; flex: none; border-radius: 3px; border: 1px solid var(--line-3) }
@@ -967,8 +1014,11 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
    About manifesto / join, arcade game-idea box
    ============================================================ */
 :root { --discord: #5865f2; --discord-deep: #2b3290; --hay: #f2c45c }
-.btn--discord { background: var(--discord); color: #fff; --sh: var(--discord-deep) }
-.btn--hay { background: var(--hay); color: #1a1200; --sh: #6b4f12 }
+.btn--discord, .btn--hay, .btn--pact { background: var(--bg-1); color: var(--text); border-color: var(--brand); --sh: var(--brand-deep) }
+.btn--discord svg, .btn--hay svg, .btn--pact svg { color: var(--brand) }
+.btn--discord:hover, .btn--discord:focus-visible, .btn--hay:hover, .btn--hay:focus-visible, .btn--pact:hover, .btn--pact:focus-visible { background: color-mix(in srgb, var(--brand) 18%, var(--bg-1)) }
+.btn--discord { --brand: #7983ff; --brand-deep: var(--discord-deep) }
+.btn--hay { --brand: var(--hay); --brand-deep: #6b4f12 }
 .btn--sm img { width: 18px; height: 18px }
 .social { display: flex; gap: 6px }
 .social__link { display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid var(--line-3); background: var(--bg-1); color: var(--text); box-shadow: 3px 3px #1b1b1b; transition: color .15s,border-color .15s,background-color .15s }
@@ -986,7 +1036,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .path h2 { font: 800 1.7rem/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
 .path p { color: var(--mist); font-size: 15px }
 .path__go { margin-top: 6px; font: 700 13px var(--label); text-transform: uppercase; color: var(--c); letter-spacing: .06em }
-.path--join .path__go { color: #9aa3ff }
+.path--join .path__n, .path--join .path__go { color: #9aa3ff }   /* Discord blurple is 4.4:1 on the card; this tint is 8.7:1 */
 .shelf { margin-bottom: clamp(40px,6vw,64px) }
 .shelf__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 20px }
 .shelf__head .sub-h { margin: 0 }
@@ -1032,6 +1082,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .join__ways li { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--line-2); background: #000 }
 .join__ways b { font: 700 13px var(--label); text-transform: uppercase; color: #9aa3ff; letter-spacing: .06em }
 .join__ways span { color: var(--mist); font-size: 14px }
+.arcade-after { margin-top: clamp(28px, 4vw, 40px) }
 .arcade-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 28px; padding: 18px 20px; border: 1px dashed var(--line-3) }
 .arcade-ask p { color: var(--mist); max-width: 44rem }
 .arcade-ask b { color: var(--text) }
@@ -1059,7 +1110,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
    holder breakdowns for COZMC in LP and farms
    ============================================================ */
 :root { --pact: #00bfff; --pact-deep: #005f80 }
-.btn--pact { background: var(--pact); color: #00131a; --sh: var(--pact-deep) }
+.btn--pact { --brand: var(--pact); --brand-deep: var(--pact-deep) }
 .ecosystem { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-bottom: 18px; align-items: start }
 .pactp { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; align-items: start; padding: clamp(18px, 2.4vw, 26px); border: 1px solid #0b3a4d; background: linear-gradient(160deg, #03121a, var(--bg-1) 60%) }
 .pactp::before { content: ""; position: absolute; left: -1px; top: -1px; width: 12px; height: 12px; border-left: 2px solid var(--pact); border-top: 2px solid var(--pact) }
@@ -1269,7 +1320,12 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .subnav__links a:hover { color: var(--text); border-color: var(--line-3) }
 .subnav__links a[aria-current=page] { background: var(--phos); border-color: var(--phos); color: #000 }
 .subnav__extra { display: flex; flex-wrap: wrap; gap: 8px }
-@media (max-width: 640px) { .subnav__extra { display: none } }
+@media (max-width: 640px) {
+  /* on a phone every sub-tab is in view, two to a row (none scrolled off the edge), and Discord and X stay, under them */
+  .subnav .subnav__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: calc(100% + 8px); padding: 4px; -webkit-mask-image: none; mask-image: none }
+  .subnav .subnav__links a { justify-content: center; gap: 5px; font-size: 12px; padding: 0 4px; height: 44px }
+  .subnav__extra { width: 100% }
+}
 
 /* ============ Community › Bonfire ============ */
 .bf { display: grid; gap: 20px; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--fire-deep); background: radial-gradient(120% 140% at 0% 100%, #ff5a1f26, transparent 60%), var(--bg-1) }
@@ -1290,6 +1346,9 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .tabs__emoji { flex: none; font-size: 14px; line-height: 1 }
 .tabs__tab--lab svg { color: var(--cyan) }          /* like Cozmling and Arcade: the name in the shared colour, the icon in the page's own */
 .tabs__tab--gallery svg { color: var(--violet) }
+/* Community stands out by its people icon in the foil's gold, steady: no animation, the label like every other tab's,
+   and the same thin phosphor underline as any tab when it's the page you're on (North Star review, 18 Dec 2026) */
+.tabs__tab--community svg, .site-menu__link--community .site-menu__icon { color: #ffd88a }
 .site-menu__emoji { display: block; width: 18px; font-size: 17px; line-height: 18px; text-align: center }
 @media (max-width: 860px) { .bf--home { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 560px) { .bf__actions .btn { flex: 1 1 100% } }   /* full-width, easy to tap */
@@ -1415,6 +1474,9 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
 .dp-win { font: 700 12px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }
 .dp-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
 .dp-hero .gw__prize { margin-bottom: 0 }
+/* a dated change to the prize games, announced above the hero until it starts: the icon sits by the headline */
+.dp-change { align-items: flex-start; margin-top: 0 }
+.dp-change .gw-strip__icon { margin-top: 2px }
 .dp-steps { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px }
 .dp-steps li { display: grid; gap: 6px; align-content: start; padding: 14px 16px; background: var(--bg-1); border: 1px solid var(--line-2) }
 .dp-steps b { font: 700 13px var(--label); text-transform: uppercase; color: var(--gold); letter-spacing: .06em }
@@ -1961,4 +2023,82 @@ p, li, dd, figcaption { text-wrap: pretty }
   .gal-view__figure { margin-top: 0 }
   .gal-view__info { padding-top: 34px }
   .gal-view__steps { margin-top: 14px }
+}
+
+/* Infinity Maze: the maze sky behind its cabinet (art: public/assets/stardust-run/infinity-maze-*.webp).
+   The Supernova orb sits top right, above the leaderboard; a dark veil keeps the page readable. */
+body:has(.cabinet--stardust-run)::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, #03040bcc 0%, #03040b99 40%, #03040be6 100%), #03040b url("/assets/stardust-run/infinity-maze-desktop.webp") 80% top / cover no-repeat }
+@media (orientation: portrait) {
+  body:has(.cabinet--stardust-run)::after { background: linear-gradient(180deg, #03040bb3 0%, #03040bcc 45%, #03040bf0 100%), #03040b url("/assets/stardust-run/infinity-maze-mobile.webp") 82% top / cover no-repeat }
+}
+body:has(.cabinet--stardust-run) { background: transparent }
+html:has(.cabinet--stardust-run) { background: #03040b }
+.screen__detail { margin: 0; font: 700 14px var(--label); letter-spacing: .06em; text-transform: uppercase; color: var(--phos) }
+/* ---------- Reaper Relics ---------- */
+.cab__subtitle { margin: 2px 0 0 !important; font: 700 12px var(--label) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--violet) !important }
+.cabinet__subtitle { display: block; margin-top: 6px; font: 700 13px var(--label); letter-spacing: .16em; color: var(--violet) }
+/* The screen is as big as the other cabinets' on a computer (the wide board), less the room its status line and
+   buttons need underneath; a phone held upright gets the tall board edge to edge. */
+/* the game draws at the screen's own resolution, so it is shown as it is, never scaled pixel by pixel */
+.cabinet__play--relics .screen canvas { image-rendering: auto }
+.cabinet__play--relics { max-width: max(320px, calc((100svh - 160px) * var(--ar, 1.3333))); container: relics / inline-size }
+.cabinet__play--relics[data-shape="tall"] { max-width: max(320px, calc((100svh - 236px) * var(--ar, .75))) }
+@media (max-width: 560px) { .cabinet__play--relics[data-shape="tall"] { max-width: none } }
+.relics-bar { display: grid; gap: 10px; margin-top: 12px }
+.relics-bar__status { min-height: 3em; margin: 0; padding: 9px 14px; border: 1px solid #4a3a5c; background: linear-gradient(110deg, #150f22, #0b0914); color: var(--text); font-size: 15px; line-height: 1.45 }
+.relics-bar__buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px }
+.relics-bar__btn { min-height: 54px; display: grid; place-content: center; gap: 3px; padding: 6px 2px; text-align: center; line-height: 1.1; box-shadow: 3px 3px 0 var(--sh) }
+.relics-bar__btn span { font: 500 11.5px var(--sans); color: var(--mist); text-transform: none; letter-spacing: 0 }
+.relics-bar__btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold) }
+/* a wide screen: the status line and the five buttons share one row under it */
+@container relics (min-width: 700px) {
+  .relics-bar { grid-template-columns: minmax(0, 1fr) auto }
+  .relics-bar__status { display: flex; align-items: center; min-height: 54px }
+  .relics-bar__buttons { grid-template-columns: repeat(5, 88px) }
+  .relics-dedication { grid-column: 1 / -1 }
+}
+@container relics (min-width: 900px) { .relics-bar__buttons { grid-template-columns: repeat(5, 98px) } }
+/* a phone: a compact bar, two lines of status at most, so the board, the tray and the buttons fit on one screen */
+@container relics (max-width: 560px) {
+  .relics-bar { gap: 6px; margin-top: 8px }
+  .relics-bar__status { min-height: calc(2.8em + 12px); padding: 6px 10px; font-size: 14px; line-height: 1.4 }
+  .relics-bar__btn { min-height: 50px }
+}
+@container relics (max-width: 420px) {
+  .relics-bar__btn { font-size: 12px; letter-spacing: .02em }
+  .relics-bar__btn span { font-size: 10.5px }
+}
+/* a phone on its side: the buttons sit beside the screen, where the touch pad goes in the other games */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .cabinet__play--relics .relics-bar { grid-area: pad; margin-top: 0 }
+  .cabinet__play--relics .relics-bar__buttons { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+.screen__overlay--relics { background: rgba(6,4,13,.95); gap: 10px; overflow-y: auto; align-content: safe center }
+.relics-reached { margin: 0; font: 700 13px var(--label); letter-spacing: .12em; text-transform: uppercase; color: var(--gold) }
+.relics-score { display: grid; gap: 3px; width: min(300px, 100%); margin: 0; font: 600 13.5px var(--sans); color: var(--text) }
+.relics-score div { display: flex; justify-content: space-between; gap: 12px }
+.relics-score dt { color: var(--mist) }
+.relics-score dd { margin: 0; font-variant-numeric: tabular-nums }
+.relics-score__total { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--line-3); color: var(--phos) }
+.relics-score__total dt { color: var(--phos) }
+.relics-secret { display: flex; align-items: center; gap: 10px; max-width: 30rem; margin: 0; padding: 6px 12px 6px 6px; border: 1px solid #ff8ad866; background: #2a1426cc; color: #ffd6ec; font-size: 14px; text-align: left }
+.relics-secret img { flex: none; width: 56px; height: 56px; filter: drop-shadow(0 0 6px #8dff6a88) }
+.relics-secret b { display: block; color: #ffb3d9; font: 700 12px var(--label); letter-spacing: .1em; text-transform: uppercase }
+/* the hidden relic's dedication, in full, under the game screen */
+.relics-dedication { display: flex; align-items: flex-start; gap: 16px; margin: 0; padding: 16px 18px; border: 1px solid #ff8ad866; background: linear-gradient(160deg, #2a1426, #120b1c 70%); box-shadow: 0 0 24px #ff8ad822; color: #ffe3f0; animation: relics-dedication-in .9s ease-out both }
+.relics-dedication img { flex: none; width: 96px; height: 96px; filter: drop-shadow(0 0 8px #8dff6a77) }
+.relics-dedication h3 { margin: 0 0 8px; font: 700 18px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: #ffb3d9 }
+.relics-dedication p { margin: 0 0 8px; font-size: 15.5px; line-height: 1.55 }
+.relics-dedication p:last-child { margin-bottom: 0; color: var(--gold) }
+@keyframes relics-dedication-in { from { opacity: 0; transform: translateY(6px) } }
+@media (prefers-reduced-motion: reduce) { .relics-dedication { animation: none } }
+@media (max-width: 520px) { .relics-dedication { flex-direction: column; align-items: center; text-align: center } }
+/* the results and their buttons fit inside the game screen: on a small screen the spacing tightens and the
+   hidden relic's short card stays out (its full dedication, with the portrait, is right under the screen) */
+.cabinet__play--relics .screen { container-type: inline-size }
+@container (max-width: 480px) {
+  .screen__overlay--relics { padding: 10px 12px; gap: 6px }
+  .relics-score { gap: 1px; font-size: 12.5px }
+  .relics-secret { display: none }
 }

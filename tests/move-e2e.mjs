@@ -4,7 +4,11 @@
      node tests/move-e2e.mjs <before-dist> <after-dist>
 
    <before-dist>: a normal build (SITE_URL cozmc.us). <after-dist>: a build with SITE_URL = 'https://cozmc.live'.
-   Not part of npm test: it needs the two builds and Playwright's Chromium. */
+   Not part of npm test: it needs the two builds and Playwright's Chromium.
+
+   The pages come with the security headers netlify.toml gives them (read by tests/netlify-headers.mjs), and the
+   Content-Security-Policy that Netlify only reports for now is ENFORCED here: if it would block any part of the move,
+   the move fails here first. Every page also records what the policy objects to, and the last check expects nothing. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
@@ -13,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { transferHandler } from '../netlify/move/transfer.mjs'
+import { netlifyHeaders } from './netlify-headers.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')     // a project install, or a global one (NODE_PATH)
 
@@ -47,7 +52,8 @@ const server = createServer({ key: readFileSync(join(dir, 'key.pem')), cert: rea
   if (url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end('{}') }
   let file = join(dist, decodeURIComponent(url.pathname))
   if (!file.startsWith(dist) || !existsSync(file) || statSync(file).isDirectory()) file = join(dist, 'index.html')
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+  // the functions above answer with their own headers; the files get netlify.toml's, the policy enforced
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', ...netlifyHeaders(url.pathname, { enforce: true }) })
   res.end(readFileSync(file))
 })
 await new Promise(r => server.listen(PORT, '127.0.0.1', r))
@@ -59,8 +65,12 @@ async function check(name, fn) {
   try { await fn(); results.push([name, true]); console.log(`ok   ${name}`) }
   catch (e) { results.push([name, false]); console.log(`FAIL ${name}\n     ${String(e?.message ?? e).split('\n').slice(0, 6).join('\n     ')}`) }
 }
+const reports = []     // what the security policy objected to, on any page of any check
 async function fresh(opts = {}) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block', ...opts })
+  await context.exposeBinding('__cozmcPolicyReport', ({ frame }, r) => { reports.push({ ...r, page: frame.url() }) })
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => window.__cozmcPolicyReport?.({
+    directive: e.effectiveDirective, blocked: e.blockedURI, source: e.sourceFile ? `${e.sourceFile}:${e.lineNumber}` : '' })))
   // keep the test to our two addresses: chain data, fonts, music etc. are not part of the move
   await context.route('**/*', route => /^https:\/\/(www\.)?cozmc\.(us|live)\//.test(route.request().url()) ? route.continue() : route.abort())
   const page = await context.newPage()
@@ -280,6 +290,19 @@ await check('on a phone-sized screen the arrival works the same', async () => {
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390, 'the notice fits the screen')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 390), true, 'no sideways scroll')
   await context.close()
+})
+
+await check('all of the above ran under netlify.toml\'s security headers, policy enforced, and nothing was blocked', async () => {
+  const { context, page } = await fresh()
+  for (const origin of [NEW, OLD]) {      // the headers as the page arrives: cozmc.us forwards the visitor straight after
+    const headers = (await page.goto(`${origin}/#/about`, { waitUntil: 'commit' })).headers()
+    assert.equal(headers['x-frame-options'], 'DENY', origin)
+    assert.equal(headers['x-content-type-options'], 'nosniff', origin)
+    assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', origin)
+    assert.equal(headers['content-security-policy'], netlifyHeaders('/')['content-security-policy-report-only'], `${origin}: the policy, enforced`)
+  }
+  await context.close()
+  assert.deepEqual(reports, [], 'the policy would block these: add what the site needs to netlify.toml (or stop loading it)')
 })
 
 await player.context.close()

@@ -1,4 +1,5 @@
-// Run from repository root with Playwright available. No server or external traffic required.
+// Run from repository root after `npm run build` (it reads dist), or with the others: npm run test:browser.
+// No server or external traffic required.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -155,6 +156,8 @@ for(const width of [1366,390,320]){
  })
  const apply=el('.sp-apply')
  assert.equal(await apply.locator('input[name=bot-field]').isVisible(),false)
+ // how the Lab works, before anyone fills anything in
+ assert.match(await apply.innerText(),/You can express interest without a wallet\. Applicants must be 18 or older\. We’ll share the eligibility rules before the first private session\. The host confirms each seat\./)
  await page.getByRole('button',{name:'I Want My Game Tested'}).click()
  await page.waitForFunction(()=>document.activeElement?.id==='sp-apply')
  // both opening buttons were used: both interests ticked, and both sets of extra questions show
@@ -174,11 +177,37 @@ for(const width of [1366,390,320]){
  assert.equal(await page.evaluate(()=>document.activeElement?.id),'sp-discord')
  assert.equal(posts.length,0)
  await apply.getByLabel('Discord username').fill(' sam_plays ')
+ // an email that is filled in must be a whole one: the field says what's wrong and gets the focus
+ const email=apply.getByLabel('Or email')
+ await email.fill('player@')
+ await apply.getByRole('button',{name:'Send application'}).click()
+ await apply.getByText('Check the email address, for example name@example.com.').waitFor()
+ assert.equal(await page.evaluate(()=>document.activeElement?.id),'sp-email')
+ assert.equal(await email.getAttribute('aria-invalid'),'true')
+ assert.match(await email.getAttribute('aria-describedby'),/sp-email-error/)
+ assert.equal(posts.length,0)
+ await email.fill('sam@example.com')
+ assert.equal(await apply.getByText('Check the email address').count(),0)
+ assert.equal(await email.getAttribute('aria-invalid'),null)
  // a developer only: the tester questions go and the button says what happens
  await apply.getByLabel('Test games',{exact:true}).uncheck()
  assert.equal(await apply.getByText('What do you play on? (optional)').count(),0)
  await apply.getByLabel('Game name').fill('Lantern Ferry')
  await apply.getByLabel('Stage').selectOption('Prototype')
+ // a project page that is filled in must be a public web address; a private one is refused the same way
+ const link=apply.getByLabel('Public project page')
+ for(const wrong of ['not a url','lanternferry.itch.io','https://localhost:5173/build','http://192.168.1.20/game']){
+   await link.fill(wrong)
+   await apply.getByRole('button',{name:'Request a playtest'}).click()
+   await apply.getByText('Use the full address of a public page, such as https://example.com/your-game, or leave it empty.').waitFor()
+   assert.equal(await page.evaluate(()=>document.activeElement?.id),'sp-link',wrong)
+   assert.equal(await link.getAttribute('aria-invalid'),'true')
+   assert.equal(await apply.getByLabel('Game name').inputValue(),'Lantern Ferry')
+ }
+ assert.equal(posts.length,0)
+ await shot('Apply-link','.sp-apply')
+ await link.fill(' https://lanternferry.itch.io/demo ')
+ assert.equal(await apply.getByText('Use the full address of a public page').count(),0)
  await apply.getByLabel('One thing you want to learn from testers').fill('Is the opening fun?')
  await apply.getByLabel(/Find bugs and technical issues/).check()
  await apply.getByLabel('Anything else? (optional)').fill('I love roguelikes.')
@@ -195,6 +224,11 @@ for(const width of [1366,390,320]){
  await apply.getByText('That didn’t send, and your answers are still here.').waitFor()
  assert.ok((await apply.locator('.sp-error a').getAttribute('href')).startsWith('https://discord.gg/'))
  assert.equal(await apply.getByLabel('Game name').inputValue(),'Lantern Ferry')
+ assert.equal(await email.inputValue(),'sam@example.com')
+ assert.equal(await link.inputValue(),' https://lanternferry.itch.io/demo ')
+ assert.equal(posts[0].email,'sam@example.com')
+ // Discord on its own is enough: an empty email is never checked
+ await email.fill('')
  reply=200
  await apply.getByRole('button',{name:'Request a playtest'}).click()
  await apply.getByText('Application received. We’ll review your interests and contact you about next steps.').waitFor()
@@ -202,10 +236,10 @@ for(const width of [1366,390,320]){
  assert.equal(posts.length,2)
  assert.deepEqual(posts[1],{'form-name':'lab-application',subject:'New Playtest Lab application','bot-field':'',
    name:'Sam',discord:'sam_plays',email:'',interest:'Get my game tested',
-   game:'Lantern Ferry',platforms:'',stage:'Prototype',link:'',goal:'Is the opening fun?',
+   game:'Lantern Ferry',platforms:'',stage:'Prototype',link:'https://lanternferry.itch.io/demo',goal:'Is the opening fun?',
    roles:'Glitchbreaker',note:'I love roguelikes.',adult:'Yes'})
  await shot('Applied','.sp-apply')
- console.log('PASS',width,'application form: contact check, faked failure and success, fields sent')
+ console.log('PASS',width,'application form: contact, email and link checks, faked failure and success, Discord only, fields sent')
  await ctx.close()
 }
 assert.deepEqual(errors,[])

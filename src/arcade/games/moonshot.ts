@@ -31,7 +31,8 @@ interface Bit { x: number; y: number; vx: number; vy: number; life: number; colo
 type Phase = 'aim' | 'power' | 'fly' | 'stopped' | 'grabbed' | 'captured'
 
 /* ---------------- art ---------------- */
-const ART: Record<string, { rows: string[]; pal: Record<string, string> }> = {
+/** Moonshot's pickups and hazards, pixel by pixel (Reaper Relics carves some of them on its stones). */
+export const ART: Record<string, { rows: string[]; pal: Record<string, string> }> = {
   fuel: {
     pal: { a: '#7a1408', b: '#ff3d2e', w: '#f1efe6', y: '#ffd13a' },
     rows: ['.aaaaaa.', 'abbbbbba', 'awwwwwwa', 'abbbbbba', 'abbyybba', 'abyyybba', 'abbyybba', 'abbbbbba', 'awwwwwwa', '.aaaaaa.'],

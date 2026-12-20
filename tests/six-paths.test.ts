@@ -71,3 +71,23 @@ test('the application form and its Netlify skeleton send the same fields', () =>
   assert.deepEqual([...names(component)].sort(),[...names(skeleton)].sort())
   assert.ok(component.includes("fetch('/__forms.html'"))
 })
+
+test('a supplied email or project page must be usable; empty ones are never checked', async () => {
+  const { emailLooksRight, publicPage } = await import('../src/six-paths/checks')
+  for (const ok of ['player@example.com', 'sam.plays+lab@mail.co.uk', 'tester@bücher.de'])
+    assert.ok(emailLooksRight(ok), ok)
+  for (const bad of ['player@', 'player', '@example.com', 'player@mail', 'player@mail.', 'player@.com', 'player@mail..com', 'two words@example.com', 'a@b@example.com'])
+    assert.equal(emailLooksRight(bad), false, bad)
+  for (const ok of ['https://lanternferry.itch.io/demo', 'http://example.com', 'https://store.steampowered.com/app/1/', 'https://bücher.de/spiel', 'https://example.com./'])
+    assert.ok(publicPage(ok), ok)
+  for (const bad of ['not a url', 'itch.io/lantern', 'www.example.com', 'ftp://example.com/game.zip', 'javascript:alert(1)', 'mailto:dev@example.com',
+    'https://localhost:5173', 'http://127.0.0.1/build', 'http://2130706433/', 'http://192.168.1.20/game', 'http://[::1]/', 'https://mygame',
+    'https://build.local/', 'https://nas.lan/game', 'https://my.game.test/', 'https://user:secret@example.com/build'])
+    assert.equal(publicPage(bad), false, bad)
+})
+
+test('the Lab says how it works before anyone applies, and adds no new gate', async () => {
+  const { eligibility } = await import('../src/six-paths/paths')
+  assert.equal(eligibility, 'You can express interest without a wallet. Applicants must be 18 or older. We’ll share the eligibility rules before the first private session. The host confirms each seat.')
+  assert.doesNotMatch(eligibility, /NFT|hold|token|COZMC|%/i)
+})

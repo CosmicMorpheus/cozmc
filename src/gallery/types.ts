@@ -6,6 +6,11 @@ export type GalleryImage = {
   src: string
   /** What the image shows, for people who can't see it. Describe the artwork; don't just repeat the title. */
   alt: string
+  /** Optional, with `smaller`: the image's width in pixels. */
+  width?: number
+  /** Optional: narrower copies of the same picture. Phones and small tiles download one of these instead; the enlarged
+      view always shows the original. Each is a path or https:// address, with its width in pixels. */
+  smaller?: { src: string; width: number }[]
 }
 
 export type GalleryCollection = {

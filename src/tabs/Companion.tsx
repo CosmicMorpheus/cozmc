@@ -54,7 +54,7 @@ function Owned({ owner }: { owner: string }) {
   const startingOver = useRef(false)
   const [guest, setGuest] = useState<Pet | null>(loadGuest)   // a guest Cozmling adopted here before this wallet connected
   const [later, setLater] = useState(false)
-  const { pets: notes, reload } = useChain()
+  const { pets: notes, reload } = useChain('pets')
   const [checkedToday, setCheckedToday] = useState<number[]>([])   // check-ins the indexer may not show yet
   const current = useRef(pet)
   current.current = pet
@@ -386,7 +386,7 @@ function CheckIn({ name, days, busy, onCheckIn }: { name: string; days: number[]
         : got >= need
         ? <><b>Bonus ticket earned</b> for this week’s giveaway. Keep checking in to keep {name} backed up.</>
         : <>{got} of {need} days this week. Check in on {need - got} more {need - got === 1 ? 'day' : 'days'} for a bonus giveaway ticket.{week === GIVEAWAY.lastWeek && <> This is the last week of bonus tickets: the weekly giveaway ends Monday 00:00 UTC.</>}</>}</p>
-      <button className="btn btn--gold" disabled={done || !!busy} onClick={onCheckIn}>
+      <button className="btn btn--phos" disabled={done || !!busy} onClick={onCheckIn}>
         {busy === 'sign' ? 'Approve in your wallet…' : busy === 'send' ? 'Checking in…' : done ? 'Checked in today' : `Check in with ${name}`}
       </button>
       <p className="cz__fine">Each check-in signs a short note from your wallet to itself ({fee} ALGO network fee) and backs up {name}’s stats there too. Days reset at 00:00 UTC.</p>
@@ -478,7 +478,7 @@ function Adopt({ pet, claim, guest, busy, onDone, onCancel, onConnect }: { pet?:
             <span>Name</span>
             <span className="cz-form__namerow">
               <input value={name} maxLength={14} onChange={e => { setName(cleanName(e.target.value)); setTyped(true) }} autoComplete="off" spellCheck={false} />
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setName(pick(NAMES[look.form])); setTyped(false) }} aria-label="Suggest a name">Shuffle</button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setName(pick(NAMES[look.form])); setTyped(false) }} aria-label="Shuffle: suggest a name">Shuffle</button>
             </span>
           </label>
           <Swatches label="Body" colors={BODIES} value={look.body} onPick={i => set('body', i)} />

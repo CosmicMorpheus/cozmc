@@ -10,7 +10,7 @@ import { DailyChip } from './DailyPrize'
 
 /** This week's tickets (null while loading), re-read every `ms`. */
 function useThisWeek(ms: number) {
-  const { scores, tickets, pets } = useChain()
+  const { scores, tickets, pets } = useChain('scores', 'tickets', 'pets')
   const { activeAddress } = useWallet()
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), ms); return () => clearInterval(t) }, [ms])

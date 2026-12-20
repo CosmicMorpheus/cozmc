@@ -2,7 +2,7 @@ import type { SharePayload } from './share'
 import type { ArcadeGame } from '../arcade/types'
 import type { Wisdom } from '../data/quotes'
 import { byline } from '../data/quotes'
-import { compact, fmt, short } from './format'
+import { fmt, short, formatAmount, toBase } from './format'
 import { nfdName } from './nfd'
 import { SITE_URL } from '../config'
 import type { Tier } from './tiers'
@@ -42,7 +42,7 @@ export function scoreShare(o: { game: ArcadeGame; score: number; player?: string
 }
 
 export function burnShare(o: { amount: number; wish?: string; burner?: string | null; mine: boolean; rank?: number }): SharePayload {
-  const amt = compact(o.amount)
+  const amt = formatAmount(toBase(o.amount))
   const name = who(o.burner)
   const wish = o.wish?.trim()
   let text = o.mine

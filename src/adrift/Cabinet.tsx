@@ -9,7 +9,10 @@ export function AdriftCabinet() {
   const status = today === 'won' ? 'Rescued today ✓' : today === 'lost' ? 'Signal lost today' : today === 'playing' ? 'Mission in progress' : 'Today’s rescue is waiting'
   return (
     <article className="cab cab--adrift">
-      <a className="cab__screen ad-thumb crt" href="#/arcade/adrift" aria-label="Play Adrift">
+      {/* a mouse shortcut to the rescue: keyboards and screen readers use the button below ("Play today’s rescue",
+          or "See today’s result"), so the picture (whose words COZMC, ADRIFT, TETHER CONNECTED are art, not a label)
+          isn't a second stop */}
+      <a className="cab__screen ad-thumb crt" href="#/arcade/adrift" tabIndex={-1} aria-hidden="true">
         <RescueArt id="adt" still />
         <span className="cab__attract" aria-hidden="true">Press start</span>
       </a>

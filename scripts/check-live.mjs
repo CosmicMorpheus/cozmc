@@ -42,6 +42,15 @@ let transfer = 0
 try { transfer = (await fetch(new URL('/api/save-transfer', site), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status } catch { /* reported below */ }
 check('the progress hand-over server (cozmc.us to cozmc.live) is there', transfer === 403, `answered ${transfer || 'nothing'}: netlify/functions/save-transfer.mts is missing`)
 
+// the security headers netlify.toml sets on every page (an upload from an older copy would drop them without a sound)
+const home = await fetch(new URL('/', site))
+await home.arrayBuffer()
+const missing = [['x-frame-options', 'deny'], ['x-content-type-options', 'nosniff'], ['referrer-policy', 'strict-origin-when-cross-origin']]
+  .filter(([name, value]) => home.headers.get(name)?.toLowerCase() !== value).map(([name]) => name)
+if (!home.headers.get('content-security-policy') && !home.headers.get('content-security-policy-report-only')) missing.push('content-security-policy')
+check('the security headers are sent (framing, file types, referrer, content policy)', missing.length === 0,
+  `missing or different: ${missing.join(', ')}: netlify.toml lacks the [[headers]] for "/*"`)
+
 const failed = results.filter(r => !r.ok).length
 console.log(failed ? `\n${failed} check(s) failed on ${site}. Redeploy from the latest main.` : `\nAll checks passed on ${site}.`)
 process.exit(failed ? 1 : 0)

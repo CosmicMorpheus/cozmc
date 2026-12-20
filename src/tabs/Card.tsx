@@ -5,6 +5,7 @@ import { useChain } from '../lib/data'
 import { gameBoard } from '../lib/boards'
 import { TIERS, nextTier, tierOf } from '../lib/tiers'
 import { compact, fmt, short } from '../lib/format'
+import { burnTotalLabel } from '../lib/bonfire'
 import { useNfd } from '../lib/nfd'
 import { ACHIEVEMENTS, liveStreak, unlock, useProfile } from '../lib/profile'
 import { playerShare } from '../lib/sharePayloads'
@@ -12,7 +13,8 @@ import { useHoloTilt } from '../components/HoloCard'
 import { Medal, PixelArt } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
-import { ASA_ID, HAYSTACK_INVITE } from '../config'
+import { ASA_ID } from '../config'
+import { HaystackLink } from '../components/Community'
 import type { TabId } from '../App'
 
 /** How loud the foil is, Stardust → Black Hole. */
@@ -21,10 +23,10 @@ const FOIL = [0.14, 0.26, 0.4, 0.58, 0.8, 1]
 export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const { activeAddress } = useWallet()
   const { holding: balance, openConnect } = useMe()   // wallet + LP + farms
-  const { holders, burns, scores } = useChain()
+  const { holders, burns, scores } = useChain('holders', 'burns', 'scores')
   const profile = useProfile()
   const nfd = useNfd(activeAddress)
-  const ref = useRef<HTMLButtonElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const [flipped, setFlipped] = useState(false)
   useHoloTilt(ref)
 
@@ -45,7 +47,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const stats: [string, string][] = [
     ['Holding', activeAddress && balance != null ? compact(balance) : '—'],
     ['Rank', rank ? `#${rank}` : '—'],
-    ['Burned', burned ? compact(burned) : '0'],
+    ['Burned', burnTotalLabel(burned)],
     ['Streak', streak ? `${streak} day${streak === 1 ? '' : 's'}` : '0'],
     ...bests.map(b => [b.game.title, b.best ? compact(b.best) : '—'] as [string, string]),
   ]
@@ -59,10 +61,10 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
 
       <section className="pcard-wrap">
         <div className="pcard-stage">
-          <button ref={ref} className={`holo pcard${flipped ? ' is-flipped' : ''}${tier.id === 'blackhole' ? ' pcard--bh' : ''}`}
+          {/* the card is read as what it shows; clicking it flips it, and the button below does the same for everyone */}
+          <div ref={ref} id="pcard" className={`holo pcard${flipped ? ' is-flipped' : ''}${tier.id === 'blackhole' ? ' pcard--bh' : ''}`}
             style={{ ['--tc' as string]: tier.color, ['--fk' as string]: FOIL[tierNo] }}
-            onClick={() => setFlipped(f => !f)} aria-pressed={flipped}
-            aria-label={flipped ? 'Your badges. Press to flip back.' : `${name}, ${tier.name} tier. Press to flip and see badges.`}>
+            onClick={() => setFlipped(f => !f)}>
             <span className="holo__tilt"><span className="holo__flip">
               <span className="holo__face holo__front pcard__face">
                 <span className="pcard__top"><span>COZMC</span><span>Player card</span></span>
@@ -86,8 +88,9 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
                 <span className="holo__shine" /><span className="holo__glare" />
               </span>
             </span></span>
-          </button>
-          <p className="hint">Move to tilt · click to flip</p>
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" aria-controls="pcard" aria-pressed={flipped} onClick={() => setFlipped(f => !f)}>Show badges</button>
+          <p className="hint">Move to tilt · click the card to flip</p>
         </div>
 
         <div className="pcard-side">
@@ -106,7 +109,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
                   <p className="xp__txt">{fmt(nt.min - balance)} more to <b style={{ color: nt.color }}>{nt.name}</b>: brighter foil and the {nt.name} skin in every game.</p>
                 </div>
               ) : <p className="small">Top of the ladder. The whole cosmos is yours.</p>}
-              {balance === 0 && <p className="small"><a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get COZMC on Haystack ↗</a></p>}
+              {balance === 0 && <p className="small"><HaystackLink>Get COZMC on Haystack ↗</HaystackLink></p>}
             </div>
           )}
 

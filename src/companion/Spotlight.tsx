@@ -21,8 +21,11 @@ export function Spotlight() {
 
   // no Cozmling yet: the two starter aliens take turns in the Star Loft
   useEffect(() => { if (pet) return; const t = setInterval(() => setForm(f => (f === 'boy' ? 'girl' : 'boy')), 6000); return () => clearInterval(t) }, [!!pet])   // eslint-disable-line react-hooks/exhaustive-deps
+  // the room animates only while it is on screen (or about to be), so its painted art (about 390 KB) loads when it
+  // is needed, not with the top of Home, and the page does no drawing while it is out of sight
   useEffect(() => {
-    const room = new Room(canvas.current!)
+    const el = canvas.current!
+    const room = new Room(el)
     let raf = 0
     const loop = () => {
       const { pet: p, form: f } = live.current
@@ -30,8 +33,12 @@ export function Spotlight() {
       else room.draw({ home: 'loft', look: DEFAULT_LOOK[f], stage: 'cadet', asleep: false, low: false, need: null, crack: 0 })
       raf = requestAnimationFrame(loop)
     }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    const run = () => { if (!raf) raf = requestAnimationFrame(loop) }
+    const stop = () => { cancelAnimationFrame(raf); raf = 0 }
+    if (typeof IntersectionObserver === 'undefined') { run(); return stop }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) run(); else stop() }, { rootMargin: '300px' })
+    io.observe(el)
+    return () => { io.disconnect(); stop() }
   }, [])
 
   return (

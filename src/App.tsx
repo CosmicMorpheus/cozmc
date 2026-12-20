@@ -7,7 +7,7 @@ import { MusicButton } from './components/Music'
 import { Ticker } from './components/Ticker'
 import { Unlocks } from './components/Unlocks'
 import { InstallButton } from './components/Install'
-import { CommunityButtons, PactButton, Social } from './components/Community'
+import { CommunityButtons, HaystackLink, PactButton, Social } from './components/Community'
 import { Motto } from './components/Motto'
 import { GiveawayChip } from './components/GiveawayStrip'
 import { DailyChip } from './components/DailyPrize'
@@ -15,12 +15,13 @@ import { dailyLive } from './lib/dailyPrize'
 import { previewAsOf, previewLabel } from './lib/previewDate'
 import { SiteMenu } from './components/SiteMenu'
 import { Home } from './tabs/Home'
-import { ASA_ID, HAYSTACK_INVITE, SOCIAL } from './config'
+import { ASA_ID, SOCIAL } from './config'
 import { GAMES } from './arcade/games'
 import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
+import { Recovery } from './components/Recovery'
 import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
@@ -225,11 +226,12 @@ export function App() {
       <header className="top">
         <div className="wrap top__in">
           <SiteMenu currentPath={`${route.tab}${route.sub ? `/${route.sub}` : ''}`} />
+          {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
             {TABS.map(t => (
               <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
+                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
                 </a>
                 {SHORTCUTS.filter(x => x.after === t.id).map(x => (
@@ -254,6 +256,7 @@ export function App() {
         {/* the Bonfire is a section of its own in the header, so it has no Community sub-tabs */}
         {!onBonfire && <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />}
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
+        <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
         {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
@@ -277,6 +280,7 @@ export function App() {
           : <Holders />
         )}
         {route.tab === 'about' && <About />}
+        </Recovery>
         </div>
         </Suspense>
       </main>
@@ -291,7 +295,7 @@ export function App() {
           {SOCIAL.x && <p className="foot__markus"><a className="link" href={SOCIAL.x} target="_blank" rel="noopener">Connect with Markus on X ↗</a></p>}
           <div className="row row--center">
             <CommunityButtons size="sm" />
-            <a className="btn btn--ghost btn--sm" href={HAYSTACK_INVITE} target="_blank" rel="noopener"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</a>
+            <HaystackLink className="btn btn--ghost btn--sm"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</HaystackLink>
             <PactButton />
           </div>
           <nav className="foot__nav" aria-label="Footer">
