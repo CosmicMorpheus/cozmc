@@ -1,0 +1,18 @@
+{
+  "name": "COZMC 002 - Skywatcher",
+  "description": "One drop hangs above the lake. The Skywatcher watches the last ripple widen until the stars are still again.",
+  "image": "https://cozmc.live/nft/six-paths/COZMC-002-The-Observer.png",
+  "image_integrity": "sha256-ZwhzY30D83p9SYpVEQ9dzXNItVBwYsXB61yylha7mfc=",
+  "image_mimetype": "image/png",
+  "external_url": "https://cozmc.live/#/arcade/playtest-lab/skywatcher",
+  "decimals": 0,
+  "unitName": "COZMC002",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "Skywatcher",
+    "Path": "Presence",
+    "Accent": "Cyan",
+    "Motif": "Falling drop",
+    "Copies": 100
+  }
+}

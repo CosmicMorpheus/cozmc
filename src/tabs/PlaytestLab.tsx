@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Interest, useInterest } from '../six-paths/Interest'
 import { Apply } from '../six-paths/Apply'
-import { galleryHref, invitation, labHref, nftFull, nftShort, notice, parseSixPaths, paths, pitch, stage, status, type Guardian } from '../six-paths/paths'
+import { galleryHref, invitation, labHref, nftFull, nftFullReleased, nftShort, nftShortReleased, notice, parseSixPaths, paths, pitch, stage, status, type Guardian } from '../six-paths/paths'
 import { FORMER_SITE_URLS, SITE_URL } from '../config'
 import { GuardianInfo, theme } from '../six-paths/Guardian'
 import { approvedOnly, GALLERY_DEMO } from '../gallery/source'
+import { assetLink, guardianAssets, released } from '../six-paths/release'
+import { GuardianNfts } from '../six-paths/Nfts'
 
 function artworkUrl(hash: string) {
   return GALLERY_DEMO && !approvedOnly() ? '?gallery=approved' + hash : hash
@@ -37,7 +39,7 @@ function Portrait({ p }: { p: Guardian }) {
   </>
 }
 
-function PilotNotes() {
+function PilotNotes({ nfts }: { nfts: boolean }) {
   return <section className="sp-notes" aria-label="How the Lab works">
     <h2>How a playtest works</h2>
     <p>A dev brings a game and a testing goal. A small group of testers plays it and shares what they enjoyed, what confused them and what broke. We turn that into a short report the dev can act on. When there’s a fix, we test it again.</p>
@@ -53,7 +55,7 @@ function PilotNotes() {
       <p>A good report gives the device, the build, the steps, and what was expected versus what happened.</p>
     </details>
     <details><summary>Do I need an NFT or a wallet?</summary>
-      <p>No. {nftFull}</p>
+      <p>No. {nfts ? nftFullReleased : nftFull}</p>
     </details>
     <details><summary>Can I pick more than one path?</summary>
       <p>Yes, pick as many as you like, or none yet. All six are equal.</p>
@@ -64,7 +66,7 @@ function PilotNotes() {
         <li>Find a first developer for a free pilot and a small group of testers, and give them their Discord roles.</li>
         <li>Run the first playtest and share a report.</li>
         <li>Improve the process and do it again.</li>
-        <li>Later — Guardian NFTs, cosmetics and member benefits.</li>
+        <li>Later — {nfts ? 'cosmetics' : 'Guardian NFTs, cosmetics'} and member benefits.</li>
       </ol>
     </details>
   </section>
@@ -87,9 +89,12 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
   }, [hash, focusId])
   if (!route?.lab) return null
   const { guardian, missing } = route
-  const showLounge = import.meta.env.DEV && Lounge &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
-    new URLSearchParams(window.location.search).get('lounge') === 'preview'
+  const local = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  const showLounge = local && Lounge && new URLSearchParams(window.location.search).get('lounge') === 'preview'
+  // local review of the Guardian NFT section before anything is minted: ?nfts=preview, development server only
+  const nftPreview = !released && local && new URLSearchParams(window.location.search).get('nfts') === 'preview'
+  const nfts = released || nftPreview
+  const assetId = guardian && guardianAssets[guardian.id]
   return <article className="sp-root">
     {!liveHosts.includes(window.location.hostname) && <p className="sp-test-banner" role="note">Test environment — submissions are for testing only.</p>}
     <section className="sp-join" aria-labelledby="sp-heading">
@@ -113,7 +118,7 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
       </header>
       <Apply form={form} discord={discord} />
       <div className="sp-more">
-        <p>{nftShort}</p>
+        <p>{nfts ? nftShortReleased : nftShort}</p>
         <p>Prefer Discord? <a href={discord} target="_blank" rel="noopener noreferrer">Open Discord ↗</a> or <button type="button" className="sp-link" onClick={() => jump('sp-share')}>draft a message ↓</button></p>
       </div>
     </section>
@@ -126,6 +131,9 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
         <h2 id="sp-guardian" tabIndex={-1}>{guardian.name}</h2>
         <p className="sp-live">Free to apply</p>
         <p className="sp-summary">{guardian.task}.</p>
+        {nfts && <p className="sp-small">Guardian NFT: {assetId != null
+          ? <a href={assetLink(assetId)} target="_blank" rel="noopener noreferrer">asset {assetId} ↗</a>
+          : 'not minted yet'}. Holding one opens the Guardian Lounge. <button type="button" className="sp-link" onClick={() => jump('sp-nfts')}>How ↓</button></p>}
         <div className="sp-actions">
           <button type="button" className="sp-primary" onClick={() => { form.pick(guardian.id); jump('sp-apply') }}>Apply as a {guardian.title} ↑</button>
         </div>
@@ -154,8 +162,9 @@ export default function PlaytestLab({ hash, discord }: { hash: string, discord: 
       )}</div>
       <p><a href={artworkUrl(galleryHref)}>See the artwork in the Gallery →</a></p>
     </section>
+    {nfts && <GuardianNfts discord={discord} preview={nftPreview} />}
     <Interest form={form} discord={discord} />
-    <PilotNotes />
+    <PilotNotes nfts={nfts} />
     <p className="sp-small">{notice}</p>
     {showLounge && Lounge && <div>
       <button type="button" aria-expanded={showExample} onClick={() => setShowExample(v => !v)}>
