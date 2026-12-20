@@ -85,7 +85,7 @@ To close it again: pause launches from the page, wait for open launches to settl
 
 Connect the admin wallet on the Slingshot page and a **House controls** panel appears at the bottom: what is free to withdraw, pause and resume, withdraw, change the largest stake per ring, send the burn share, and close launches that expired.
 
-The odds, burn share, win cap and faucet amount are changed with the contract's `set_rules` method (not on the page yet). A bet states the odds its player was shown, and the contract refuses it if they changed in between, so nobody is ever taken at odds they did not see.
+The odds (return to player) and the burn share are changed in House controls ("Odds and burn"); the win cap and faucet amount with the same contract method, `set_rules`, which is not on the page. A bet states the odds its player was shown, and the contract refuses it if they changed in between, so nobody is ever taken at odds they did not see.
 
 ### What the admin can and cannot do
 

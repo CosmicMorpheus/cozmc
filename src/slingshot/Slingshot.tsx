@@ -450,7 +450,7 @@ function Game() {
             <dl className="receipt sling__proof">
               <div><dt>Last launch</dt><dd>block {fmt(shown.round)}</dd></div>
               <div><dt>Roll</dt><dd>{fmt(shown.roll)} of {fmt(ROLL_RANGE)}</dd></div>
-              <div><dt>Roll × {shown.multiplier}</dt><dd>{fmt(shown.roll * shown.multiplier)} {shown.won ? '≤' : '>'} {house ? fmt(house.rtpBps * (ROLL_RANGE / BPS)) : '970,000'}</dd></div>
+              <div><dt>Roll × {shown.multiplier}</dt><dd>{fmt(shown.roll * shown.multiplier)} {shown.won ? '≤' : '>'} {fmt(shown.rtpBps * (ROLL_RANGE / BPS))}</dd></div>
               <div><dt>Beacon value</dt><dd title={shown.beaconOutput}>{shown.beaconOutput.slice(0, 16)}…</dd></div>
             </dl>
           )}

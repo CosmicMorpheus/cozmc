@@ -5,6 +5,8 @@ import { sha3_256 } from './sha3'
 import { betKey, pullOf, randomnessInput, rollOf, wins, type Beacon, type OpenBet } from './core'
 
 export interface Verdict {
+  /** the return to player the launch was placed at, which decides it */
+  rtpBps: number
   roll: number
   won: boolean
   payout: bigint
@@ -23,5 +25,5 @@ export function verdict(beacon: Beacon, bet: Pick<OpenBet, 'player' | 'nonce' | 
   if (!output) return null
   const randomness = sha3_256(randomnessInput(output, bet.round, betKey(bet.player, bet.nonce)))
   const roll = rollOf(randomness), won = wins(roll, bet.multiplier, bet.rtpBps)
-  return { roll, won, payout: won ? bet.stake * BigInt(bet.multiplier) : 0n, pull: pullOf(roll, bet.rtpBps), beaconOutput: hex(output), randomness: hex(randomness) }
+  return { roll, won, payout: won ? bet.stake * BigInt(bet.multiplier) : 0n, pull: pullOf(roll, bet.rtpBps), rtpBps: bet.rtpBps, beaconOutput: hex(output), randomness: hex(randomness) }
 }
