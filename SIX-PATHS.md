@@ -4,7 +4,7 @@ The Lab is recruiting its founding members. Everything public on the site is cop
 
 | Real now (once released) | Planned, not live | Blocked on the owner |
 |---|---|---|
-| Guardian pages and Gallery art | Free Guardian NFTs for accepted members | The email address for deletion requests |
+| Guardian pages and Gallery art | Free Guardian NFTs for accepted members (built, not minted: see Guardian NFT release) | The email address for deletion requests |
 | Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Creating the Lab's private channels and the role that opens them |
 | Manual review of applications, and Discord roles given by hand to accepted members | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests, gives and removes roles, and handles deletion |
 
@@ -35,9 +35,43 @@ Owner decisions, 17 Dec 2026:
   - ARC-3 counts only a total of 1 as a pure NFT, so wallets show these as a balance (for example "1 COZMC001") and some galleries or marketplaces may not list them as NFTs. Check this on the first asset.
   - Recommended settings: a dedicated COZMC creator wallet as manager, freeze and clawback empty, no royalties.
   - Limited perks (the Starrunner early draw, any one-per-person request): because roles can be stale and all copies of a Guardian share one asset ID, a Discord role alone can't prove current ownership or stop a copy being passed on and claimed again. Before granting one, staff check current ownership on-chain for a wallet the member has verified, and log the person and wallet so each gets one claim per pilot.
-  - Order: mint the Starrunner alone on MainNet (total 100), send units to two test wallets and test it (granting, a zero balance, keeping one of two units, the last unit leaving and what happens before and after the holder next posts, a new owner, a wallet already verified by another account, Lab Member untouched, /my_assets), then add a second Guardian to test two roles at once, then mint the rest. Mint with the site's Guardian names (see Guardian names below).
+  - Order: mint the Starrunner alone on MainNet (total 100), send units to two test wallets and test it (granting, a zero balance, keeping one of two units, the last unit leaving and what happens before and after the holder next posts, a new owner, a wallet already verified by another account, Lab Member untouched, /my_assets), then add a second Guardian to test two roles at once, then mint the rest. Mint with the site's Guardian names (see Guardian names below). *Superseded 20 Dec 2026: all six are minted together (see below).*
 
-The site must say NFTs are planned, never that they are issued or unlock anything today. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
+Owner decisions, 20 Dec 2026:
+
+- **Release:** all six Guardians are minted together on MainNet, not the Starrunner first.
+- **Getting one:** the COZMC team sends Guardians by hand from the creator wallet, free. Nothing is sold on the site and the site never sends one. The site says "free, to accepted Lab members", which follows the 16 Dec intent; change it in `src/six-paths/Nfts.tsx` and `nftFullReleased` in `paths.ts` if that's not who gets them.
+- **Channels:** a Guardian opens only the Guardian Lounge (as decided 17 Dec). Lab channels stay behind the hand-given Lab Member role.
+
+Until all six asset IDs are filled in (`guardianAssets` in `src/six-paths/release.ts`), the site says NFTs are planned, never that they are issued or unlock anything. Once they are, it switches by itself to the release wording and shows the Guardian NFTs section. It promises no rewards, payments or priority places: each Guardian lists role-specific recognition instead.
+
+## Guardian NFT release
+
+Built 20 Dec 2026, not yet minted.
+
+| Part | Where |
+|---|---|
+| Asset settings, ARC-3 metadata, the switch (`guardianAssets`, `released`) | `src/six-paths/release.ts` |
+| Metadata files (committed; their SHA-256 goes into each asset) and the original PNGs | `public/nft/six-paths/`, served at https://cozmc.live/nft/six-paths/ with `Access-Control-Allow-Origin: *` (`netlify.toml`) |
+| Checks and minting | `scripts/guardians.ts` |
+| The section on the Lab page, and each Guardian's asset link | `src/six-paths/Nfts.tsx`, `src/tabs/PlaytestLab.tsx` |
+| Tests | `tests/six-paths-release.test.ts` (in `npm test`) |
+
+Each asset: unit `COZMC001` to `COZMC006`, name `COZMC 001 - Starrunner` and so on, 100 copies, 0 decimals, URL `https://cozmc.live/nft/six-paths/001.json#arc3`, the metadata file's SHA-256 as its metadata hash, the creator wallet as manager, and no freeze, clawback or reserve. The metadata uses the site's names and stories, with the approved art and its unchanged `image_integrity`. The URL and hash can never change, so cozmc.live must serve these files for as long as the assets exist. Never edit a metadata file after minting.
+
+Steps (every signature and deploy is the founder's):
+
+1. **Add the six approved original PNGs** to `public/nft/six-paths/`, with the file names in `src/six-paths/metadata/00N.json` (`COZMC-001-The-Wanderer.png` and so on), unchanged. `npx tsx scripts/guardians.ts check` must pass: it compares each PNG with its approved integrity value. These are not in the repo yet.
+2. **Optional rehearsal on TestNet** with a funded TestNet wallet: `npx tsx scripts/guardians.ts mint --network testnet --creator <address>` (dry run), then again with `--send` and `GUARDIAN_CREATOR_MNEMONIC` set. NFT Pal doesn't work on TestNet, so this tests only the minting.
+3. **Deploy `main` to cozmc.live** (see CLAUDE.md), then `npx tsx scripts/guardians.ts check --live` must pass: the live metadata, byte for byte, the PNGs and the cross-site header.
+4. **Fund the creator wallet** (a dedicated, ordinary Algorand account with a recovery phrase, not a quantum account) with at least 0.61 ALGO spendable: 0.1 ALGO stays locked for each asset, plus fees.
+5. **Dry run on MainNet:** `npx tsx scripts/guardians.ts mint --network mainnet --creator <address>`. Read what it would create.
+6. **Mint:** add `--send --yes-mainnet`, with `GUARDIAN_CREATOR_MNEMONIC` set in that terminal only. All six are created in one group, all or none. Running it again creates nothing twice and prints the IDs.
+7. **Set up NFT Pal:** one collection per asset ID, each with its own Guardian role. Give all six roles access to the Guardian Lounge and nothing else (role order above). Test with a test wallet: receive, verify, the role, sending the last copy away, /my_assets.
+8. **Switch the site on:** paste the printed IDs into `guardianAssets` in `src/six-paths/release.ts`, run `npm test` and `npm run build`, merge into `main` and deploy. Then `npm run check:live`.
+9. **Send Guardians by hand** from the creator wallet, after the recipient has added the asset (opted in) in their wallet.
+
+To review the section before anything is minted, run `npx vite --host 127.0.0.1 --port 5288` and open `/?gallery=approved&nfts=preview#/arcade/playtest-lab` (development server only).
 
 ## Applications (Netlify Forms)
 
