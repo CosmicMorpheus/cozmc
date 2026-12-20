@@ -4,3 +4,4 @@ dist
 .env*.local
 contracts/slingshot/localnet/.state.json
 contracts/slingshot/localnet/.rig
+dist-preview

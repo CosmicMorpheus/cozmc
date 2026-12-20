@@ -17,7 +17,8 @@
     "slingshot:test": "tsx --test tests/slingshot-contract.localnet.ts",
     "slingshot:local": "tsx scripts/slingshot/play-local.ts",
     "slingshot:deploy": "tsx scripts/slingshot/deploy.ts",
-    "slingshot:testnet": "tsx scripts/slingshot/testnet.ts"
+    "slingshot:testnet": "tsx scripts/slingshot/testnet.ts",
+    "slingshot:preview": "node scripts/slingshot/build-preview.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
