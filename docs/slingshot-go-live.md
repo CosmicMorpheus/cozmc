@@ -1,11 +1,16 @@
 # Slingshot: going live on MainNet
 
-The plan for opening Slingshot with real COZMC at cozmc.live, Event Horizon › Slingshot. Nothing here has
-been done yet. `SLINGSHOT.md` ("Opening it") has the commands in detail; this is the order, the accounts,
+The plan for opening Slingshot with real COZMC at cozmc.live, Event Horizon › Slingshot. `SLINGSHOT.md` ("Opening it") has the commands in detail; this is the order, the accounts,
 and who does what.
 
 ## Where it stands (20 Dec 2026)
 
+- **The house is open on MainNet: app 3818613583**, address
+  `6HC6AIOWPX3LARUNIAI7PB2FKMXEQNVNXYH426FUBCOWDVLLBOE36EBKHQ`. Checked on chain the same day: the program
+  is the reviewed compiled contract byte for byte, the admin is the founder's wallet, burns go to the
+  Bonfire, the settings are the defaults (97% return, 1% burn, 2% largest win, 1 COZMC faucet), it is
+  opted into COZMC and holds none yet, so every ring reads closed. Steps 1 to 3 are done; the bankroll
+  (step 4) is next. `SLINGSHOT_APP_ID` is set on the branch.
 - **On the website: done, on the branch.** Event Horizon is its own section in the header and the menu,
   apart from the free Arcade. Until the house contract is open it shows a practice mode with pretend COZMC.
   Going live is one line: the house's app id in `SLINGSHOT_APP_ID` (`src/config.ts`). The page, the wallet

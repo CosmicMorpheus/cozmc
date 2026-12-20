@@ -35,7 +35,7 @@ export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42O
 
 // ---- Slingshot (the house game: contracts/slingshot, SLINGSHOT.md) ----
 /** The Slingshot house app on MainNet. 0 = not opened yet: the page stays out of the menus and says so if visited. */
-export const SLINGSHOT_APP_ID = 0
+export const SLINGSHOT_APP_ID = 3818613583 // opened 20 Dec 2026; see docs/slingshot-go-live.md
 /** Event Horizon in the header, the menu and the footer's list. false = the soft launch: the section works for
     anyone with its link (#/event-horizon) but nothing on the site points to it. Set true to announce it. */
 export const EVENT_HORIZON_ANNOUNCED = false
