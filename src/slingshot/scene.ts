@@ -239,9 +239,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: { skin?: string; co
 
   let raf = 0, last = performance.now()
   const frame = (now: number) => {
+    raf = requestAnimationFrame(frame)     // first, so one bad frame can never stop the animation for good
     const dt = Math.min(0.05, (now - last) / 1000); last = now
-    update(dt); draw()
-    raf = requestAnimationFrame(frame)
+    try { update(dt); draw() } catch (e) { console.error('Slingshot scene:', e) }
   }
   if (opts.cover) {
     // one still frame, mid-flight on the widest ring: the arcade floor's cover

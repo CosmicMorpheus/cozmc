@@ -17,7 +17,9 @@ const START = 10_000, FAUCET = 1
 const WAIT_MS = 6_000           // the real beacon takes 15 to 35 seconds
 
 interface Past { m: number; stake: number; won: boolean; pull: number; free: boolean }
-interface State { balance: number; history: Past[]; freeUsed: boolean; choice: number; skin: string; muted: boolean }
+/** Bump to start everyone afresh: saved state from another version is dropped. */
+const STATE_VERSION = 2
+interface State { v: number; balance: number; history: Past[]; freeUsed: boolean; choice: number; skin: string; muted: boolean }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
@@ -25,9 +27,15 @@ const short = (n: number) => n >= 1000 ? `${n / 1000}K` : String(n)
 const pullText = (p: number) => `${p >= 100 ? Math.floor(p).toLocaleString('en-US') : p.toFixed(2)}×`
 const chance = (m: number) => Math.floor(RTP / m) / RANGE
 
+let started = false
 function start(saved: Partial<State>) {
-  const st: State = { balance: START, history: [], freeUsed: false, choice: 2, skin: 'classic', muted: false, ...saved }
+  if (started) return            // the host may hand over saved state more than once: one game per page
+  started = true
+  const st: State = { v: STATE_VERSION, balance: START, history: [], freeUsed: false, choice: 2, skin: 'classic', muted: false, ...(saved?.v === STATE_VERSION ? saved : {}) }
   let busy = false
+  let run = 0                    // each launch's number: a stale timer or callback from an abandoned launch does nothing
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  const later = (ms: number) => new Promise<void>(r => { const t = setTimeout(() => { timers.delete(t); r() }, ms); timers.add(t) })
   window.claude?.hot?.snapshot?.(() => st)
   sfx.setMuted(st.muted)
 
@@ -76,36 +84,44 @@ function start(saved: Partial<State>) {
   async function launch(free: boolean) {
     const s = free ? FAUCET : stake()
     if (busy || s == null) return
+    const me = ++run, live = () => me === run
     busy = true; $('result').hidden = true
     scene.arm(); render()
     status('Approve the launch in your wallet… <i>(the real game asks once)</i>')
-    await new Promise(r => setTimeout(r, 900))
+    await later(900)
+    if (!live()) return
     if (!free) st.balance -= s; else st.freeUsed = true
     render()
     scene.launch()
-    const t0 = performance.now()
-    await new Promise<void>(done => {
-      const tick = () => {
-        const p = Math.min(1, (performance.now() - t0) / WAIT_MS)
-        scene.progress(p)
-        const left = Math.ceil((1 - p) * 8)
-        status(left > 0 ? `Waiting for the beacon: ${left} block${left === 1 ? '' : 's'} to go` : 'The beacon has spoken…')
-        if (p < 1) requestAnimationFrame(tick); else done()
-      }
-      tick()
-    })
+    // the wait runs on timers, not animation frames, so it keeps going while the page isn't being drawn
+    const t0 = Date.now()
+    for (let p = 0; p < 1;) {
+      await later(100)
+      if (!live()) return
+      p = Math.min(1, (Date.now() - t0) / WAIT_MS)
+      scene.progress(p)
+      const left = Math.ceil((1 - p) * 8)
+      status(left > 0 ? `Waiting for the beacon: ${left} block${left === 1 ? '' : 's'} to go` : 'The beacon has spoken…')
+    }
     const rand = new Uint32Array(1); crypto.getRandomValues(rand)
     const roll = (rand[0] % RANGE) + 1
     const result: Result = { won: roll * st.choice <= RTP, pull: RTP / roll }
     const m = st.choice
-    scene.resolve(result, () => {
+    let settled = false
+    const settle = () => {
+      if (settled || !live()) return
+      settled = true
       status(null)
       if (result.won) st.balance += s * m
       st.history = [{ m, stake: s, won: result.won, pull: result.pull, free }, ...st.history].slice(0, 12)
       busy = false
       showResult(result, s, m, free)
       render()
-    })
+    }
+    scene.resolve(result, settle)
+    // the flight takes about 5 seconds; if the animation stalls (the app paused drawing), show the result anyway
+    await later(9_000)
+    if (live() && !settled) { scene.show(result); settle() }
   }
   function showResult(r: Result, s: number, m: number, free: boolean) {
     const el = $('result')
@@ -134,7 +150,14 @@ function start(saved: Partial<State>) {
   $('go').onclick = () => launch(false)
   $('free').onclick = () => launch(true)
   $('mute').onclick = () => { st.muted = !st.muted; sfx.setMuted(st.muted); render() }
-  $('refill').onclick = () => { if (busy) return; st.balance = START; st.history = []; st.freeUsed = false; render() }
+  // always works, even mid-flight: abandons the launch and starts the game afresh
+  $('refill').onclick = () => {
+    run++; busy = false
+    for (const t of timers) clearTimeout(t)
+    timers.clear()
+    st.balance = START; st.history = []; st.freeUsed = false
+    status(null); $('result').hidden = true; scene.reset(); render()
+  }
   const skins = $<HTMLSelectElement>('skin')
   skins.innerHTML = Object.keys(HELMETS).map(k => `<option value="${k}">${k === 'blackhole' ? 'Black hole' : k[0].toUpperCase() + k.slice(1)}</option>`).join('')
   skins.value = st.skin
