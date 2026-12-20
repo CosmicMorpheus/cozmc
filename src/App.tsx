@@ -22,7 +22,6 @@ import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
 import { Recovery } from './components/Recovery'
-import { SLINGSHOT_LIVE } from './slingshot/config'
 import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
@@ -50,12 +49,13 @@ const CozmlingV2 = COZMLING_V2 ? lazy(() => import('./cozmling/screens/CozmlingA
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
 const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-export type TabId = 'home' | 'cozmling' | 'arcade' | 'community' | 'about'
+export type TabId = 'home' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'cozmling', label: 'Cozmling', icon: 'cozmling' },
   { id: 'arcade', label: 'Arcade', icon: 'arcade' },
+  { id: 'event-horizon', label: 'Event Horizon', icon: 'slingshot' },   // games played for COZMC, kept apart from the free Arcade
   { id: 'community', label: 'Community', icon: 'holders' },
   { id: 'about', label: 'About', icon: 'about' },
 ]
@@ -73,13 +73,16 @@ type Section = { id: string; label: string; icon: IconName }
 const SECTIONS: Partial<Record<TabId, Section[]>> = {
   arcade: [
     { id: '', label: 'Games', icon: 'arcade' },
-    { id: 'slingshot', label: 'Slingshot', icon: 'slingshot' },     // the house game: in the menus only once its contract is open (SLINGSHOT_APP_ID)
     { id: 'playtest-lab', label: 'Playtest Lab', icon: 'lab' },
     { id: 'boards', label: 'Leaderboards', icon: 'leaderboard' },
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start
     { id: 'card', label: 'Your card', icon: 'card' },
     { id: 'how-to-play', label: 'How to play', icon: 'play' },
+  ],
+  // Event Horizon: games played for COZMC. Slingshot is in practice mode (pretend COZMC) until its house contract opens (SLINGSHOT_APP_ID).
+  'event-horizon': [
+    { id: 'slingshot', label: 'Slingshot', icon: 'slingshot' },
   ],
   community: [
     { id: 'holders', label: 'Holders', icon: 'holders' },
@@ -97,7 +100,8 @@ function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   let [t, sub, extra] = location.hash.replace(/^#\/?/, '').split('/')
   if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
   const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
-  return { tab, sub: sub || (tab === 'community' ? 'holders' : null), extra: extra || null }
+  if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
+  return { tab, sub: sub || (tab === 'community' ? 'holders' : tab === 'event-horizon' ? 'slingshot' : null), extra: extra || null }
 }
 /** The section page a route is on ('' for the Arcade floor and the games themselves). */
 const pageOf = (tab: TabId, sub: string | null) => SECTIONS[tab]?.find(s => s.id && s.id === sub)?.id ?? ''
@@ -108,7 +112,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
   return (
     <nav className="subnav" aria-label={`${TABS.find(t => t.id === tab)?.label} pages`}>
       <div className="subnav__links">
-        {items.filter(s => s.id !== 'bonfire' && !(s.id === 'giveaway' && dailyLive()) && !(s.id === 'slingshot' && !SLINGSHOT_LIVE)).map(s => (
+        {items.filter(s => s.id !== 'bonfire' && !(s.id === 'giveaway' && dailyLive())).map(s => (
           <a key={s.id} href={`#/${tab}${s.id ? `/${s.id}` : ''}`} className={s.id === 'giveaway' || s.id === 'prizes' ? 'is-gold' : undefined} aria-current={active === s.id ? 'page' : undefined}>
             <Icon name={s.icon} size={11} /><span>{s.label}</span>
           </a>
@@ -120,7 +124,8 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ...(SLINGSHOT_LIVE ? [['arcade/slingshot', 'Slingshot'] as [string, string]] : []), ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['event-horizon/slingshot', 'Slingshot'],
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
@@ -161,7 +166,7 @@ export function App() {
   const [backgroundPaused, setBackgroundPaused] = useState(() => {
     try { return localStorage.getItem(BACKGROUND_MOTION) === 'paused' } catch { return false }
   })
-  const playingGame = route.tab === 'arcade' && (route.sub === 'adrift' || route.sub === 'slingshot' || GAMES.some(game => game.id === route.sub))
+  const playingGame = route.tab === 'event-horizon' || (route.tab === 'arcade' && (route.sub === 'adrift' || GAMES.some(game => game.id === route.sub)))
   // pages with a background of their own (the Star Chart's nebula) follow the same Pause background choice
   useEffect(() => { document.documentElement.toggleAttribute('data-background-paused', backgroundPaused) }, [backgroundPaused])
   const main = useRef<HTMLElement>(null)
@@ -272,10 +277,10 @@ export function App() {
           : route.sub === 'playtest-lab' ? <PlaytestLab hash={location.hash} discord={SOCIAL.discord} />
           : route.sub === 'how-to-play' ? <HowToPlay />
           : route.sub === 'adrift' ? <Adrift mode={route.extra === 'run' ? 'run' : 'daily'} />
-          : route.sub === 'slingshot' ? <Slingshot />
           : route.sub === 'card' ? <Card go={go} />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />
         )}
+        {route.tab === 'event-horizon' && <Slingshot />}
         {route.tab === 'community' && (
           route.sub === 'bonfire' ? <Bonfire onBurn={openBurn} />
           : route.sub === 'token' ? <Token />

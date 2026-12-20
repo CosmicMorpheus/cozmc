@@ -2,7 +2,7 @@
 
      docker compose -f contracts/slingshot/localnet/docker-compose.yml up --detach --wait
      npm run slingshot:local          (leave it running)
-     npm run dev                      (in another terminal, then open http://localhost:5173/#/arcade/slingshot)
+     npm run dev                      (in another terminal, then open http://localhost:5173/#/event-horizon)
 
    It sets up a house exactly like the real one (25M bankroll, the same limits) on the throwaway local
    network, gives a test player 2M COZMC, tells the site where it all is (.env.development.local), and
@@ -71,7 +71,7 @@ writeFileSync(ENV, [
 const house = await readHouse(algod, net)
 console.log(`House app ${net.appId}, test COZMC ${net.assetId}, stand-in beacon ${net.beaconAppId}. Bankroll ${Number(house.balance / WHOLE).toLocaleString()} COZMC.`)
 console.log(`Test player ${key('player').addr} · house admin ${key('mark').addr}`)
-console.log(`Wrote ${ENV}. Run "npm run dev" and open http://localhost:5173/#/arcade/slingshot`)
+console.log(`Wrote ${ENV}. Run "npm run dev" and open http://localhost:5173/#/event-horizon`)
 console.log(`A block every ${blockMs} ms. Ctrl+C to stop.\n`)
 
 const beacon = new MockBeacon(chain, key('oracle').addr.toString(), net.beaconAppId)

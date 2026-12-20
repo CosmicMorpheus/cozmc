@@ -32,7 +32,7 @@ async function start(width, prizesChunk) {
 }
 const recovery = p => p.getByRole('alert').filter({ has: p.locator('#recovery-title') })
 const sections = p => p.getByRole('navigation', { name: 'Sections' })
-// the header's way to a section: its tab on wide screens, the menu below 1200px
+// the header's way to a section: its tab on wide screens, the menu at 1280px and below
 async function header(p, path) {
   const tab = sections(p).locator(`a[href="#/${path}"]`)
   if (await tab.isVisible()) return tab.click()

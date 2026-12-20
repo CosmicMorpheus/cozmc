@@ -6,7 +6,7 @@ is the game as it looks today, at 4× size.
 
 ## The game, in a few lines
 
-Arcade › Slingshot. The player stakes COZMC on how close the COZMC astronaut dares skim a black hole.
+Event Horizon › Slingshot (its own section of the site, apart from the free Arcade). The player stakes COZMC on how close the COZMC astronaut dares skim a black hole.
 Around the hole are rings, one per payout: 2× (outermost, safest), 5×, 10× and 100× (closest, wildest).
 The player picks a ring and launches. The astronaut lifts off a pad in the bottom-left corner, joins a
 waiting orbit and circles while Algorand's randomness beacon decides (15 to 35 seconds). Then the
@@ -49,7 +49,7 @@ Send PNG or WebP; I'll convert and size them. Files go in `public/assets/slingsh
 
 ### Needed
 
-1. **Cover for the Arcade floor**: `cover.webp`, 1280 × 960 (4:3), like Adrift's and Stardust Run's.
+1. **Cover for Event Horizon**: `cover.webp`, 1280 × 960 (4:3), like Adrift's and Stardust Run's covers. For the top of the section and for cards that link to it.
    The astronaut whipping round the black hole, coloured rings around it. Shown about 320 px wide on
    phones, so it must read small: one clear subject, strong silhouette. No title (the card prints it).
 

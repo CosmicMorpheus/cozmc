@@ -279,7 +279,7 @@ Append `{ t, a, src?, y? }` to `WISDOM` in `src/data/quotes.ts` (y = year, negat
 
 ## Slingshot (the house game)
 
-Arcade › Slingshot is a betting game played with COZMC against a smart contract that holds the bankroll. It is off until `SLINGSHOT_APP_ID` in `src/config.ts` is set: until then it is in no menu and signs nothing. The rules, how the contract was checked, how to open it, and how to play it on your own computer are in [SLINGSHOT.md](SLINGSHOT.md).
+Slingshot, in its own section **Event Horizon** (`#/event-horizon`, kept apart from the free Arcade), is a betting game played with COZMC against a smart contract that holds the bankroll. Until `SLINGSHOT_APP_ID` in `src/config.ts` is set it is a practice mode with pretend COZMC (`src/slingshot/Practice.tsx`) and signs nothing. The rules, how the contract was checked, how to open it, and how to play it on your own computer are in [SLINGSHOT.md](SLINGSHOT.md).
 
 ## Add a game
 

@@ -1,10 +1,10 @@
 # Slingshot
 
-The arcade's house game: **Arcade › Slingshot**, at `#/arcade/slingshot`.
+COZMC's house game, in its own section of the site: **Event Horizon › Slingshot**, at `#/event-horizon/slingshot` (the old address `#/arcade/slingshot` forwards there). Event Horizon is for games played for COZMC, kept apart from the free Arcade.
 
 A player stakes COZMC on how close they dare skim a black hole. Each ring is a multiplier. Algorand's randomness beacon decides whether the astronaut whips round the hole (the stake comes back multiplied) or is swallowed (the house keeps it). Every wallet also gets 1 free COZMC a day from a faucet, so there is always a free launch.
 
-**It is switched off.** `SLINGSHOT_APP_ID` in `src/config.ts` is `0`, so the page is out of the menus and offers nothing to sign. Nothing has been deployed to TestNet or MainNet. This file is what it takes to open it.
+**It is not open yet.** `SLINGSHOT_APP_ID` in `src/config.ts` is `0`, so Event Horizon shows a practice mode with pretend COZMC and offers nothing to sign. Nothing has been deployed to TestNet or MainNet. This file is what it takes to open it.
 
 ## The rules, in numbers
 
@@ -157,7 +157,7 @@ Needs Docker. Nothing here touches MainNet or real COZMC.
 ```bash
 docker compose -f contracts/slingshot/localnet/docker-compose.yml up --detach --wait
 npm run slingshot:local     # leave it running: it is the blocks, the beacon and the keeper
-npm run dev                 # in another terminal, then open #/arcade/slingshot
+npm run dev                 # in another terminal, then open #/event-horizon
 ```
 
 Connect with **Local test wallet**. It has two accounts: a player with 2M test COZMC, and the house admin (switch in the wallet menu to see House controls). `npm run slingshot:local -- --rig=win` makes every launch escape; `--rig=lose` the opposite. Delete `.env.development.local` to point the dev site back at MainNet.
@@ -180,7 +180,7 @@ Connect with **Local test wallet**. It has two accounts: a player with 2M test C
 | Working a result out from the beacon | `src/slingshot/fair.ts`, `src/slingshot/sha3.ts` |
 | The page, the picture, the styles | `src/slingshot/Slingshot.tsx`, `scene.ts`, `slingshot.css` |
 | House controls | `src/slingshot/Admin.tsx` |
-| The card on the Arcade floor | `src/slingshot/FloorCard.tsx` |
+| Practice mode (pretend COZMC, shown until the house opens) | `src/slingshot/Practice.tsx` |
 | The keeper | `src/slingshot/keeper.ts`, `netlify/functions/slingshot-keeper.mts` |
 | Deploy, local play, shared script helpers | `scripts/slingshot/` |
 

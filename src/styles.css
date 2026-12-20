@@ -112,7 +112,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .site-menu__toggle svg { color: var(--phos); flex: none }
 .site-menu__ico-find { display: none }
 /* Wide screens show every section as a tab, so the menu button becomes a search button on the right */
-@media (min-width: 1201px) {
+@media (min-width: 1281px) {
   .top__in > .logo, .top__in > .tabs { order: 0 }
   .top__in > .site-menu { order: 1 }
   .top__in > :not(.logo, .tabs, .site-menu) { order: 2 }
@@ -940,21 +940,21 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 
 /* ---------- responsive ---------- */
 .tabs__tab svg { flex: none }   /* never let a tight header squeeze the icons away */
-@media (max-width: 1200px) {     /* all destinations remain available in the menu; leaves room for a connected wallet */
+@media (max-width: 1280px) {     /* all destinations remain available in the menu; leaves room for a connected wallet (1280 since Event Horizon's tab) */
   .top__in { gap: 12px; min-height: 68px }
   .logo { margin-right: auto }
   .tabs { display: none }
 }
-@media (min-width: 1441px) { .top__in { max-width: 1680px } }   /* room for all eight tabs on big screens */
+@media (min-width: 1441px) { .top__in { max-width: 1680px } }   /* room for all nine tabs on big screens */
 @media (max-width: 1800px) {     /* Discord and X stay in the footer and the menu; this keeps Connect on screen */
   .top .top__social { display: none }
 }
-@media (min-width: 1201px) and (max-width: 1600px) {     /* the tabs just fit beside Connect (or a connected wallet) */
+@media (min-width: 1281px) and (max-width: 1600px) {     /* the tabs just fit beside Connect (or a connected wallet) */
   .top__in { gap: 10px }
   .tabs__tab { padding: 0 7px; gap: 5px; letter-spacing: .02em }
   .tabs__tab[aria-current="page"]::after { left: 7px; right: 7px }
 }
-@media (min-width: 1201px) and (max-width: 1359px) {     /* tighter still: the words alone, without their icons */
+@media (min-width: 1281px) and (max-width: 1559px) {     /* tighter still: the words alone, without their icons (nine tabs since Event Horizon) */
   .tabs__tab { padding: 0 6px; letter-spacing: 0 }
   .tabs__tab[aria-current="page"]::after { left: 6px; right: 6px }
   .tabs__tab > svg, .tabs__tab > .tabs__emoji { display: none }

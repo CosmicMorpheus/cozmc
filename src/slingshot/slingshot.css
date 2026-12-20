@@ -2,9 +2,9 @@
    panels, fields, chunky buttons); only what is new to this page lives here.
    --ring is the colour of the ring the player has picked. */
 .sling { --ring: var(--phos) }
-/* the TestNet trial build's warning (SLINGSHOT_TESTNET) */
-.sling__testnet { max-width: 46rem; margin: 0 auto 16px; padding: 10px 14px; border: 2px dashed var(--gold); background: #0c0900; color: var(--text); font-size: 14px; line-height: 1.5; text-align: center }
-.sling__testnet b { color: var(--gold); text-transform: uppercase; letter-spacing: .04em }
+/* the TestNet trial build's warning (SLINGSHOT_TESTNET), and practice mode's (Practice.tsx) */
+.sling__testnet, .sling__practice { max-width: 46rem; margin: 0 auto 16px; padding: 10px 14px; border: 2px dashed var(--gold); background: #0c0900; color: var(--text); font-size: 14px; line-height: 1.5; text-align: center }
+.sling__testnet b, .sling__practice b { color: var(--gold); text-transform: uppercase; letter-spacing: .04em }
 .sling__testnet a { color: inherit; text-decoration: underline }
 .sling__lede { max-width: 42rem; margin: -6px auto 22px; text-align: center; color: #c9c7be; font-size: 1.02rem; text-wrap: pretty; text-shadow: 0 0 10px #000, 0 0 3px #000 }
 .sling__grid { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 22px; align-items: start }
@@ -85,11 +85,6 @@
 .sling__stuck li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--line-2); font-size: 14px }
 .sling__admin code { font: 500 12.5px var(--mono); color: var(--mist) }
 
-/* the arcade floor's card for it */
-.cab--sling { border-color: #3a2a55 }
-.cab--sling:hover, .cab--sling:focus-within { border-color: var(--violet) }
-.cab--sling .cab__stats b { color: #ff8ad8 }
-.sling-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; image-rendering: pixelated; image-rendering: crisp-edges; background: #020104 }
 
 /* one column: the controls come straight after the screen */
 @media (max-width: 980px) {

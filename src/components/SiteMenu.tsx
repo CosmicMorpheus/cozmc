@@ -19,6 +19,7 @@ const PAGES: Destination[] = [
   { path: 'home', label: 'Home', description: 'News from the community', icon: 'home', group: 'Start here', keywords: 'welcome news start' },
   { path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' },
   { path: 'arcade', label: 'Arcade', description: 'Free games & daily challenges', icon: 'arcade', group: 'Start here', keywords: 'games play daily challenge' },
+  { path: 'event-horizon/slingshot', label: 'Event Horizon', description: 'Slingshot: skim a black hole for COZMC', icon: 'slingshot', group: 'Start here', keywords: 'event horizon slingshot black hole stake bet wager house game chance multiplier practice' },
   { path: 'community/holders', label: 'Community', description: 'Holders, ranks & community', icon: 'holders', group: 'Start here', keywords: 'holders rankings tiers people token balance' },
   { path: 'community/bonfire', label: 'The Bonfire', description: 'Burn COZMC and make a wish', icon: 'fire', group: 'Start here', keywords: 'bonfire burn fire wishes goal supply' },
   { path: 'about', label: 'About COZMC', description: 'Our story & official links', icon: 'about', group: 'Start here', keywords: 'algorand asa discord socials contact buy pact liquidity token' },

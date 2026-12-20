@@ -28,6 +28,8 @@ import { BONFIRE_APP_ID } from '../config'
 import { HaystackLink } from '../components/Community'
 import './slingshot.css'
 
+import { Practice } from './Practice'
+
 const Admin = lazy(() => import('./Admin').then(m => ({ default: m.Admin })))
 
 /* ---------------- what this browser remembers ---------------- */
@@ -90,7 +92,7 @@ interface Flight { bet: OpenBet; confirmed: number; now: number; free: boolean }
 interface Shown extends Verdict { multiplier: number; stake: bigint; round: number; free: boolean; tx?: string; paid: 'sending' | 'paid' | 'collect' }
 
 export function Slingshot() {
-  if (!SLINGSHOT_LIVE) return <NotOpen />
+  if (!SLINGSHOT_LIVE) return <Practice banner={SLINGSHOT_TESTNET ? <TestnetBanner /> : undefined} />
   return <Game />
 }
 
@@ -101,20 +103,6 @@ function TestnetBanner() {
       <b>TestNet trial.</b> This Slingshot runs on Algorand TestNet with a test token that has no value. Its COZMC is test COZMC, and your wallet must be on TestNet.
       TestNet ALGO is free from the <a href="https://bank.testnet.algorand.network/" target="_blank" rel="noopener">TestNet faucet ↗</a>.
     </p>
-  )
-}
-
-function NotOpen() {
-  return (
-    <div className="sling">
-      <div className="cabinet__bar"><a className="btn btn--sm btn--ghost" href="#/arcade">← Arcade</a><h1 className="cabinet__title">Slingshot</h1><span /></div>
-      <section className="panel sling__closed">
-        {SLINGSHOT_TESTNET && <TestnetBanner />}
-        <h2>Fuelling up</h2>
-        <p>Slingshot is the arcade’s house game: stake COZMC on how close you dare skim a black hole, and Algorand’s randomness beacon decides whether you whip round it or get swallowed. The house contract isn’t open yet. When it is, this page turns into the launch pad.</p>
-        <a className="btn btn--phos" href="#/arcade">Back to the arcade</a>
-      </section>
-    </div>
   )
 }
 
@@ -334,7 +322,7 @@ function Game() {
   return (
     <div className="sling" style={{ ['--ring' as string]: ringColor }}>
       <div className="cabinet__bar">
-        <a className="btn btn--sm btn--ghost" href="#/arcade">← Arcade</a>
+        <span />
         <h1 className="cabinet__title">Slingshot</h1>
         <button className="btn btn--sm btn--ghost" onClick={() => { sfx.setMuted(!muted); setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
