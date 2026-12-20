@@ -20,7 +20,8 @@ and who does what.
   its words. The first test launches settled and paid, the faucet worked, and the keeper sent the first
   1,019.99 COZMC to the Bonfire by itself.
 - **House controls can set the odds and the burn** (deploy 6b279bc8, `main` d53eb69). The founder chose a
-  95% return to players and a 2% burn: a losing stake sends 2% to the Bonfire and 98% to the house.
+  95% return to players and a 2% burn, saved from the admin wallet on 20 Dec 2026 (checked on chain): a
+  losing stake sends 2% to the Bonfire and 98% to the house, which keeps about 3 of every 100 staked.
 - **On the website: done, on the branch.** Event Horizon is its own section in the header and the menu,
   apart from the free Arcade. Until the house contract is open it shows a practice mode with pretend COZMC.
   Going live is one line: the house's app id in `SLINGSHOT_APP_ID` (`src/config.ts`). The page, the wallet
