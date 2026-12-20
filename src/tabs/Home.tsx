@@ -1,6 +1,7 @@
 import { burnTotalLabel } from '../lib/bonfire'
 import { lazy, Suspense } from 'react'
 import { HoloCard } from '../components/HoloCard'
+import { PuzzleLogo } from '../components/PuzzleLogo'
 import { CopyBtn, Optional } from '../components/ui'
 import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
@@ -10,7 +11,7 @@ import { ASA_ID } from '../config'
 import type { TabId } from '../App'
 import { GiveawayBanner } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
-import { NewGameBanner } from '../components/NewGameBanner'
+import { NewGameBanner, launchShowing } from '../components/NewGameBanner'
 import { dailyLive } from '../lib/dailyPrize'
 import { GameThumb } from '../components/GameThumb'
 import { CommunityButtons, HaystackLink, HaystackPanel, PactPanel, SocialIcon, socialLinks } from '../components/Community'
@@ -33,6 +34,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
       {/* who we are comes first, always: two clear ways in, then a quiet line of links */}
       <section className="hero">
         <div className="hero__copy">
+          <PuzzleLogo className="hero__logo" />
           {/* the asset ID is in the box below, with Copy: up here, the promise a newcomer needs first */}
           <p className="kicker"><span className="dot" /> Free to play · No wallet needed</p>
           <h1 className="hero__title">Find your people.<br />Build with purpose.</h1>
@@ -51,18 +53,18 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
         <div className="hero__card"><HoloCard /><p className="hint">Move to tilt · click to flip</p></div>
       </section>
 
-      {/* launch banner for the newest game, under the welcome; it removes itself after NEW_GAME.until */}
+      {/* launch banners for the newest games, under the welcome; each removes itself after its `until` */}
       <NewGameBanner />
 
       {/* today in the arcade: the prize game and the game out for testing, as one panel of two rows */}
       <div className="strips" role="group" aria-label="Today in the arcade">
         <DailyStrip />
-        {/* Adrift is out for testing: outside the daily prizes */}
-        <a className="gw-strip newgame-strip" href="#/arcade/adrift">
+        {/* Adrift: outside the daily prizes. Left out while its launch banner (above) announces it */}
+        {!launchShowing('adrift') && <a className="gw-strip newgame-strip" href="#/arcade/adrift">
           <span className="gw-strip__icon" aria-hidden="true">🎮</span>
           <span className="gw-strip__text"><b>New: Adrift, the word rescue.</b> One shared word a day, or a five-explorer Rescue Run: give it a try and tell us what you think. <span className="muted">Not part of the daily prizes.</span></span>
           <span className="gw-strip__go">Try Adrift →</span>
-        </a>
+        </a>}
       </div>
       {!live && <GiveawayBanner />}
 
