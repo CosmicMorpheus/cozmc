@@ -4,6 +4,8 @@ Every MainNet signature, funding action and switch belongs to Mark.
 
 ## Starprints on their own (Dec 21, 2026, branch `feature/starprints-front`)
 
+For Becka and SOL (design and UX review): [docs/starprints-briefing.md](docs/starprints-briefing.md).
+
 Starprints are now separate from Cozmlings, and have the header tab Cozmlings had (`#/starprints`). Cozmlings are
 hidden while they're reworked (`COZMLINGS_SHOWN` in `src/config.ts`; `#/cozmling` still opens by direct link).
 Hatched Cozmlings don't become Starprints and can no longer be minted: everyone starts fresh.
