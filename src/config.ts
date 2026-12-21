@@ -27,6 +27,11 @@ export const SITE_HOST = new URL(SITE_URL).host
     forwards to the same place on it (src/move/move.ts, netlify/functions/save-transfer.mts). Leave cozmc.us here
     for good once SITE_URL is cozmc.live: it is what old links and bookmarks reach. */
 export const FORMER_SITE_URLS = ['https://cozmc.us', 'https://www.cozmc.us'].filter(url => url !== SITE_URL)
+/** Cozmlings on the live site. false (since 21 Dec 2026, the founder's call): every build Netlify makes for cozmc.live
+    leaves them out (no tab, menu entry, Home band or arcade panel; #/cozmling shows a note that live Starprint
+    minting is coming shortly), while previews and local work keep them, so Starprints go on minting on TestNet at
+    cozmc-preview. Nothing anyone saved is touched. Set true, then deploy main, to bring them back (vite.config.ts). */
+export const COZMLINGS_ON_LIVE = false
 export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFMozQpSN'
 
 // ---- the Bonfire (ARC-54 burn app — anything sent here can never leave) ----
@@ -39,10 +44,6 @@ export const SLINGSHOT_APP_ID = 3818613583 // opened 20 Dec 2026; see docs/sling
 /** Event Horizon in the header, the menu and the footer's list. false = the soft launch: the section works for
     anyone with its link (#/event-horizon) but nothing on the site points to it. Set true to announce it. */
 export const EVENT_HORIZON_ANNOUNCED = true
-/** Cozmlings in the header, the menu, Home, the arcade (its companion and the cheer after a run) and the giveaway page.
-    false while they are reworked (from Dec 2026): Starprints take their place in the header, and the Cozmling page
-    still opens for anyone with its link (#/cozmling), with every saved Cozmling kept as it is. Set true to bring them back. */
-export const COZMLINGS_SHOWN = false
 /** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
 export const RANDOMNESS_BEACON_APP_ID = 1615566206
 /** The same beacon program on TestNet, for the Slingshot trial (docs/slingshot-testnet-trial.md). */

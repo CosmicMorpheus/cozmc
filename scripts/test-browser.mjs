@@ -8,8 +8,11 @@
    What each test needs is in TESTS below. A browser test that isn't listed there stops the run before anything
    starts, so a new one can't be left out by accident:
      node     the test builds its own page (esbuild, simulated wallet and services): nothing to start
-     dist     the production build in dist, made once with the live site's switches (as `npm run build` makes it)
+     dist     the production build in dist, made once with the live site's switches (as `npm run build` makes it), with
+              Cozmlings shown (as on the preview sites)
      preview  that build, served by `vite preview`
+     hidden   the same build with Cozmlings hidden, as the live site is built while COZMLINGS_ON_LIVE (src/config.ts)
+              is false, in a temporary folder, served by `vite preview`
      demo     the gallery's demonstration build (`--mode gallery-demo`), in a temporary folder, served by `vite preview`
      dev      the Vite dev server, no switches
      dev-v2   the Vite dev server with the rebuilt Cozmling (VITE_COZMLING_V2=1; its preview tools come with dev)
@@ -49,7 +52,8 @@ const TESTS = {
   'first-visit.browser.mjs': ['dist'],
   'headers.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
-  'offline-arcade.browser.mjs': ['preview'],
+  'offline-arcade.browser.mjs': ['preview', 'hidden'],
+  'cozmlings-hidden.browser.mjs': ['hidden'],
   'gallery.browser.mjs': ['preview', 'demo'],
   'journey.mjs': ['dev'],
   'six-paths-lounge.browser.mjs': ['dev'],
@@ -60,9 +64,10 @@ const TESTS = {
 }
 /** Modules the browser tests share: not tests themselves. (Files ending in .test.mjs run under node --test.) */
 const HELPERS = ['offline.mjs', 'netlify-headers.mjs']
-const NEEDS = ['node', 'dist', 'preview', 'demo', 'dev', 'dev-v2', 'move']
+const NEEDS = ['node', 'dist', 'preview', 'hidden', 'demo', 'dev', 'dev-v2', 'move']
 const ABOUT = {
   node: 'its own page', dist: 'the production build in dist', preview: 'the production build, served',
+  hidden: 'the production build with Cozmlings hidden (as the live site), served',
   demo: 'the gallery demonstration build, served', dev: 'the dev server', 'dev-v2': 'the dev server with the rebuilt Cozmling',
   move: 'two builds of its own (npm run test:move)',
 }
@@ -81,9 +86,9 @@ const runs = Object.entries(TESTS).flatMap(([file, needs]) => needs.map(need => 
   .filter(r => !words.length || words.some(w => r.file.includes(w)))
   .sort((a, b) => NEEDS.indexOf(a.need) - NEEDS.indexOf(b.need))
 if (!runs.length) { console.error(`No browser test matches ${words.join(', ')}. The tests: ${Object.keys(TESTS).join(', ')}`); process.exit(1) }
-const label = r => `${r.file}${TESTS[r.file].length > 1 ? ` (${r.need === 'preview' ? 'live build' : r.need})` : ''}`
+const label = r => `${r.file}${TESTS[r.file].length > 1 ? ` (${{ preview: 'production build', hidden: 'Cozmlings hidden' }[r.need] ?? r.need})` : ''}`
 if (process.argv.includes('--list')) {
-  for (const r of runs) console.log(`${label(r).padEnd(44)} ${ABOUT[r.need]}`)
+  for (const r of runs) console.log(`${label(r).padEnd(48)} ${ABOUT[r.need]}`)
   process.exit(0)
 }
 
@@ -150,6 +155,12 @@ const setup = {
     await setup.dist()
     return { SITE: await serve('vite preview (dist)', ['preview'], envWith()), GALLERY: 'production' }
   }),
+  hidden: () => once('hidden', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'cozmc-hidden-')); temp.push(out)
+    console.log('\nBuilding the site with Cozmlings hidden, as the live site is built…')
+    node([VITE, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], envWith({ ...LIVE_SWITCHES, VITE_COZMLINGS_HIDDEN: '1' }))
+    return { SITE: await serve('vite preview (Cozmlings hidden)', ['preview', '--outDir', out], envWith()) }
+  }),
   demo: () => once('demo', async () => {
     const out = mkdtempSync(join(tmpdir(), 'cozmc-gallery-demo-')); temp.push(out)
     console.log('\nBuilding the gallery demonstration…')
@@ -186,5 +197,5 @@ stopAll()
 
 const passed = results.filter(r => r.ok).length
 console.log(`\nBrowser tests: ${passed} of ${results.length} passed (${took(Date.now() - start)})`)
-for (const r of results) console.log(`  ${r.ok ? 'ok  ' : 'FAIL'}  ${r.name.padEnd(44)} ${took(r.ms)}`)
+for (const r of results) console.log(`  ${r.ok ? 'ok  ' : 'FAIL'}  ${r.name.padEnd(48)} ${took(r.ms)}`)
 process.exit(passed === results.length ? 0 : 1)

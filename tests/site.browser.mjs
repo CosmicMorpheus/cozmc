@@ -9,11 +9,8 @@
    posting a score, and the header fits beside Connect at every desktop width. Outside requests are blocked;
    nothing touches Algorand. */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-/** Cozmlings are hidden from Home and the arcade while they're reworked (COZMLINGS_SHOWN in src/config.ts). */
-const COZMLINGS_SHOWN = /export const COZMLINGS_SHOWN = true/.test(readFileSync(new URL('../src/config.ts', import.meta.url), 'utf8'))
 const { chromium } = createRequire(import.meta.url)('playwright')
 const SITE = process.env.SITE || 'http://localhost:5199'
 // PW_PROXY: an outbound proxy, for checking a deployed site from behind one
@@ -151,7 +148,7 @@ try {
   assert.equal(order[0], 'intro', `the introduction comes first (${order.join(', ')})`)
   // two buttons in the welcome; Haystack and Discord as a quiet line of links under them
   assert.equal(await page.locator('.hero__actions').locator('a, button').count(), 2, 'the hero has exactly two buttons')
-  for (const name of ['Play free', COZMLINGS_SHOWN ? 'Meet the Cozmlings' : 'Make your Starprint']) {
+  for (const name of ['Play free', 'Meet the Cozmlings']) {
     assert.equal(await page.locator('.hero__actions').getByText(name, { exact: false }).count(), 1, `the hero offers "${name}"`)
   }
   for (const name of ['Get COZMC on Haystack', 'Join the Discord']) {

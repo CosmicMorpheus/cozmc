@@ -8,7 +8,8 @@ import { friendlyError } from '../lib/errors'
 import { Addr, Failed, Loading, useToast } from '../components/ui'
 import { Icon } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
-import { COZMLINGS_SHOWN, EXPLORER_TX, GIVEAWAY } from '../config'
+import { EXPLORER_TX, GIVEAWAY } from '../config'
+import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 import type { TabId } from '../App'
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
@@ -105,7 +106,7 @@ export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
         </dl>
         <div className="gw__actions">
           <button className="btn btn--phos" onClick={() => go('arcade')}><Icon name="play" size={10} /> Play and post a score</button>
-          {COZMLINGS_SHOWN && <a className="btn btn--ghost" href="#/cozmling"><Icon name="cozmling" size={12} /> Check in with your Cozmling</a>}
+          {!COZMLINGS_HIDDEN && <a className="btn btn--ghost" href="#/cozmling"><Icon name="cozmling" size={12} /> Check in with your Cozmling</a>}
           {!activeAddress ? <button className="btn btn--ghost" onClick={openConnect}>Connect to claim a free ticket</button>
             : !eligible(activeAddress) ? <span className="muted small">The giveaway wallet can’t enter.</span>
             : claimed ? <span className="gw__claimed">Free ticket claimed for week {week}</span>

@@ -15,7 +15,7 @@ export function AdriftCabinet() {
         <span className="cab__attract" aria-hidden="true">Press start</span>
       </a>
       <div className="cab__body">
-        <h2>Adrift <span className="ad-new">New</span></h2>
+        <h2>Adrift <span className="ad-new">New Rescue Run</span></h2>
         <p>One word. One astronaut. One shot. A word rescue: today’s shared word with {durationText()} and six misses, or a Rescue Run of five explorers against the clock.</p>
         <dl className="cab__stats">
           <div><dt>Today</dt><dd>{status}</dd></div>

@@ -16,14 +16,15 @@ import m005 from './metadata/005.json'
 import m006 from './metadata/006.json'
 import { paths, slugs, type Guardian, type PathId } from './paths'
 
-/** Each Guardian's MainNet asset ID, from the mint script's output. null until it's minted. */
+/** Each Guardian's MainNet asset ID, from the mint script's output. null until it's minted.
+    Minted on MainNet 21 Dec 2026 by the creator wallet COZMC_NFTS (INPYEDP6NKE6T5ZO64FG2R3LSRXOD3BVJMHW4M5EVFIK7SRZEXDB64WLUE). */
 export const guardianAssets: Readonly<Record<PathId, number | null>> = {
-  starrunner: null,
-  skywatcher: null,
-  starsmith: null,
-  'nebula-warden': null,
-  beaconcaller: null,
-  glitchbreaker: null,
+  starrunner: 3819248661,
+  skywatcher: 3819248662,
+  starsmith: 3819248663,
+  'nebula-warden': 3819248664,
+  beaconcaller: 3819248665,
+  glitchbreaker: 3819248666,
 }
 
 /** All six are minted and their IDs filled in: the site describes the release instead of the plan. */

@@ -4,10 +4,16 @@ Every MainNet signature, funding action and switch belongs to Mark.
 
 ## Starprints on their own (Dec 21, 2026, branch `feature/starprints-front`)
 
+**Dec 21, 2026:** Starprints stay on TestNet, minting on the preview as before. Live (MainNet) minting is in the works
+and coming shortly: the TestNet mint panel says so. Until then Cozmlings are hidden on cozmc.live
+(`COZMLINGS_ON_LIVE` in `src/config.ts`; README, "Cozmlings hidden on the live site"), and its `#/cozmling` page shows
+the same note. Bringing them back on cozmc.live is a separate step from switching MainNet minting on: both are Mark's.
+
 For Becka and SOL (design and UX review): [docs/starprints-briefing.md](docs/starprints-briefing.md).
 
-Starprints are now separate from Cozmlings, and have the header tab Cozmlings had (`#/starprints`). Cozmlings are
-hidden while they're reworked (`COZMLINGS_SHOWN` in `src/config.ts`; `#/cozmling` still opens by direct link).
+Starprints are now separate from Cozmlings, and have their own header tab (`#/starprints`). Cozmlings stay hidden on
+cozmc.live while they're reworked (`COZMLINGS_ON_LIVE` in `src/config.ts`; `#/cozmling` shows a short note there);
+test sites and local work still show them. The rework is on the branch `feature/cozmling-rework`.
 Hatched Cozmlings don't become Starprints and can no longer be minted: everyone starts fresh.
 
 - **What a Starprint is:** a birth chart for a birthday the player chooses (theirs, a friend's, any day), with a
@@ -201,7 +207,7 @@ game and mint route answers "disabled".
 | `COZMC_ALERT_WEBHOOK_URL` | optional (secret) | A private Discord channel webhook for the hourly low-balance alert. |
 | `COZMC_STARPRINTS_PER_WALLET` | leave unset (10) | Starprints per wallet. |
 | `COZMC_EGG_MINIMUM_MINUTES` | your choice, for example `1440` (a day) | **Required to hatch in production.** How long a new egg waits before it can hatch, by the server's clock. Until it's set, eggs can be adopted but not hatched. Previews use 1 minute and say so. cozmc.us is set to 1 (Mark, Nov 30, 2026). |
-| Build flags | `VITE_COZMLING_V2=1`, `VITE_COZMLING_WALLET_ACCOUNT=1`, `VITE_COZMC_STARPRINT_MINT=1` | The player-facing parts. Never set `VITE_COZMLING_DEV` on the live site. |
+| Build flags | `VITE_COZMLING_V2=1`, `VITE_COZMLING_WALLET_ACCOUNT=1`, `VITE_COZMC_STARPRINT_MINT=1` | The player-facing parts. Never set `VITE_COZMLING_DEV` on the live site. While `COZMLINGS_ON_LIVE` in `src/config.ts` is false, the live site's builds leave Cozmlings out whatever these say (no Netlify setting does it: `vite.config.ts` knows the live site by `SITE_ID`). |
 
 To make the session secret:
 
@@ -232,6 +238,9 @@ Starprints kept only in a browser still hatch in the browser; they can't be mint
 
 ### Steps to go live (outside 00:00–01:00 UTC)
 
+0. **Cozmlings back on cozmc.live** (hidden since Dec 21, 2026): set `COZMLINGS_ON_LIVE = true` in `src/config.ts`,
+   merge into `main` and deploy it; `npm run check:live` then expects them on the site. Until then nobody can reach
+   the mint panel on cozmc.live, whatever the switches below say.
 1. **The database is ready.** cozmc.us already has its own Netlify Database. The next live deploy applies the
    account tables to it (`20261118000000_cozmc_accounts.sql`) before publishing, with every switch still off.
    Nothing to run.

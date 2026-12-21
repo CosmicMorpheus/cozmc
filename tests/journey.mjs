@@ -6,12 +6,10 @@
      npm run dev -- --port 5199
      SITE=http://localhost:5199 node tests/journey.mjs [folder for screenshots]            */
 import { createRequire } from 'node:module'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import algosdk from 'algosdk'
 const { chromium } = createRequire(import.meta.url)('playwright')
-/** Cozmlings are hidden from Home and the arcade while they're reworked (COZMLINGS_SHOWN in src/config.ts). */
-const COZMLINGS_SHOWN = /export const COZMLINGS_SHOWN = true/.test(readFileSync(new URL('../src/config.ts', import.meta.url), 'utf8'))
 
 const SITE = process.env.SITE || 'http://localhost:5199'
 const SHOTS = process.argv[2] || ''
@@ -46,9 +44,9 @@ async function visitor(size, { reducedMotion = false, storageOff = false, chainP
   await ctx.route('**/src/lib/wallets.ts*', async route => {
     const res = await route.fetch()
     let js = await res.text()
-    // each wallet list (MainNet, and the Slingshot TestNet trial's), to the end of its line
-    assert.match(js, /wallets: \[pera\(.*\](?=,\s*$)/m)
-    js = js.replace(/import \{ NetworkConfigBuilder,/, 'import { custom, NetworkConfigBuilder,').replace(/wallets: \[pera\(.*\](?=,\s*$)/gm, 'wallets: [custom({ provider: window.__testWallet, metadata: { name: "Test wallet", icon: "data:," } })]')
+    // every wallet list (the MainNet one the site uses, and the Slingshot TestNet trial's), each on one line
+    assert.match(js, /wallets: \[pera\(.*\]/)
+    js = js.replace(/import \{ NetworkConfigBuilder,/, 'import { custom, NetworkConfigBuilder,').replace(/wallets: \[pera\(.*\]/g, 'wallets: [custom({ provider: window.__testWallet, metadata: { name: "Test wallet", icon: "data:," } })]')
     await route.fulfill({ response: res, body: js })
   })
   // every outside host is answered here
@@ -154,17 +152,9 @@ for (const size of ['phone', 'desktop']) {
     page = await v.open('#/')
     await page.evaluate(k => { const p = JSON.parse(localStorage.getItem(k)); for (const f of ['born', 'hatched', 'at', 'asleep']) p[f] -= 86_400_000; localStorage.setItem(k, JSON.stringify(p)) }, GUEST_KEY)
     await page.close()
-    if (COZMLINGS_SHOWN) {
-      page = await v.open('#/')
-      await page.locator('.spot__title', { hasText: 'Nova' }).waitFor()        // the Home band shows the guest
-      await page.getByRole('link', { name: 'Visit Nova' }).last().click()
-    } else {
-      page = await v.open('#/')
-      await page.getByRole('link', { name: 'Make your Starprint' }).first().waitFor()
-      assert.equal(await page.locator('.spot').count(), 0, 'Home has no Cozmling band while they are hidden')
-      await page.close()
-      page = await v.open('#/cozmling')                                        // still there by its own address
-    }
+    page = await v.open('#/')
+    await page.locator('.spot__title', { hasText: 'Nova' }).waitFor()          // the Home band shows the guest
+    await page.getByRole('link', { name: 'Visit Nova' }).last().click()
     await page.getByText('1 day old').waitFor()
     await page.getByText('Nova is fully rested. Wake them up!').waitFor()
     const after = { food: await need(page, 'Food'), fun: await need(page, 'Fun'), energy: await need(page, 'Energy') }
@@ -174,20 +164,15 @@ for (const size of ['phone', 'desktop']) {
     await page.waitForFunction(k => !JSON.parse(localStorage.getItem(k)).asleep && JSON.parse(localStorage.getItem(k)).fed === 2, GUEST_KEY)
     await shot(page, `${size}-3-next-day`)
 
-    // an arcade run cheers the guest (while Cozmlings are hidden, the arcade leaves it alone)
+    // an arcade run cheers the guest
     g = await guestOf(page)
     await playArcade(page)
-    if (COZMLINGS_SHOWN) {
-      await page.locator('.buddy__delta').waitFor()
-      assert.match(await page.locator('.buddy__delta').innerText(), /\+\d+ Fun\s*-6 Energy\s*-4 Food/i)
-      await page.locator('.buddy h2', { hasText: 'Nova' }).waitFor()
-      const g2 = await guestOf(page)
-      assert.equal(g2.arcade, 1)
-      assert.ok(g2.fun > g.fun && g2.energy < g.energy && g2.food < g.food, 'Fun up, Energy and Food down')
-    } else {
-      assert.equal(await page.locator('.buddy').count(), 0, 'no Cozmling panel in the arcade')
-      assert.equal((await guestOf(page)).arcade ?? 0, g.arcade ?? 0, 'the run doesn’t touch the hidden Cozmling')
-    }
+    await page.locator('.buddy__delta').waitFor()
+    assert.match(await page.locator('.buddy__delta').innerText(), /\+\d+ Fun\s*-6 Energy\s*-4 Food/i)
+    await page.locator('.buddy h2', { hasText: 'Nova' }).waitFor()
+    const g2 = await guestOf(page)
+    assert.equal(g2.arcade, 1)
+    assert.ok(g2.fun > g.fun && g2.energy < g.energy && g2.food < g.food, 'Fun up, Energy and Food down')
     await noWalletPrompt(page); await fits(page); await shot(page, `${size}-4-arcade`)
     assert.equal(v.asked, 0, 'the wallet was never asked for anything'); assert.equal(v.sent.length, 0)
     assert.deepEqual(v.errors, [])
@@ -289,7 +274,7 @@ for (const size of ['phone', 'desktop']) {
     await adoptByKeyboard(page, 'Nova'); await hatchAndCare(page)
     await page.getByText('so Nova will only last for this visit').waitFor()
     await fits(page); await shot(page, `${size}-9-storage-off`)
-    if (COZMLINGS_SHOWN) { await go(page, '#/'); await page.locator('.spot__title', { hasText: 'Nova' }).waitFor() }
+    await go(page, '#/'); await page.locator('.spot__title', { hasText: 'Nova' }).waitFor()
     await go(page, '#/cozmling'); await page.getByRole('heading', { name: 'Nova', level: 1 }).waitFor()
     assert.equal(await page.locator('.cz__stats dd').first().innerText(), '1')        // still fed once
     assert.equal(await guestOf(page), 'unreadable')

@@ -10,7 +10,7 @@
    useCozmling(). They are views of one companion, not three separate copies.
    ============================================================ */
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
-import { COZMLING_V2 } from './flags'
+import { COZMLING_V2, COZMLINGS_HIDDEN } from './flags'
 import { INITIAL, type CozState } from './store/state'
 import type { CozStore } from './store/companionStore'
 
@@ -47,8 +47,8 @@ export function useCozmling(): CozState {
 }
 export const cozmlingStore = () => store
 
-/** Wraps the app. Opens the store when v2 is switched on; otherwise it is just its children. */
+/** Wraps the app. Opens the store when v2 is switched on (and Cozmlings aren't hidden); otherwise it is just its children. */
 export function CozmlingProvider({ children }: { children: ReactNode }) {
-  useEffect(() => { if (COZMLING_V2) void startCozmling().catch(() => { /* the site works without it; the Cozmling page says so */ }) }, [])
+  useEffect(() => { if (COZMLING_V2 && !COZMLINGS_HIDDEN) void startCozmling().catch(() => { /* the site works without it; the Cozmling page says so */ }) }, [])
   return children
 }
