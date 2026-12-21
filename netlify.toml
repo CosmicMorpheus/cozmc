@@ -15,6 +15,13 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Starprint birthplace search files (scripts/build-geonames-places.mjs): a day in the browser; a new build of the data
+# goes in a new folder (g2...) when it must reach everyone at once.
+[[headers]]
+  for = "/places/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
 # Security headers on every page and file (cozmc.live, cozmc.us and the test projects deployed from this code).
 # tests/headers.browser.mjs (npm run test:browser) serves the built site with these headers, read with Netlify's own
 # parser, and goes through every tab, the music player and the wallets' pop-ups; tests/move-e2e.mjs moves a player

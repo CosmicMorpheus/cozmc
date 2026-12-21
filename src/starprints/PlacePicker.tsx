@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { coordsText, isDefaultPlace } from '../cozmling/celestial/birthplace'
 import { clockText, ORIGIN_OBSERVATORY } from '../cozmling/celestial/observatory'
 import type { Birthplace } from '../cozmling/celestial/types'
-import { searchPlaces, PLACE_CREDITS, type FoundPlace } from './places'
+import { searchPlaces, type FoundPlace } from './places'
 
 type Mode = 'search' | 'default'
 
@@ -77,7 +77,7 @@ export function PlacePicker({ value, onChange }: { value: Birthplace | null; onC
         </div>
       )}
       {mode === 'search' && !value && <p className="sl-fine">Pick a place from the list, or use the COZMC default.</p>}
-      <p className="sl-fine">COZMC never asks where you are and never uses your location. The birthplace is saved privately with your Starprint and never goes on the NFT. {PLACE_CREDITS}</p>
+      <p className="sl-fine">COZMC never asks where you are and never uses your location. The birthplace is saved privately with your Starprint and never goes on the NFT. Places: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) and Natural Earth.</p>
     </fieldset>
   )
 }

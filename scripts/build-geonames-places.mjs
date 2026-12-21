@@ -14,16 +14,18 @@
    - Towns carry GeoNames' own IANA time zone. A postal code has none, so it takes the time zone of the nearest town
      in the same country (and the same state or province where GeoNames gives both), which is how the clock is set
      on the ground everywhere but right on a time-zone line.
-   - Kept only: coordinates on the globe, rounded to 4 decimals (about 11 m); a time zone this Node's Intl knows;
+   - Kept only: coordinates on the globe, rounded to 3 decimals (about 110 m: a birth chart changes by far less
+     than a second of clock time over that); a time zone this Node's Intl knows;
      the zone's standard offset within 4 hours of the place's solar time (catches a swapped sign or a wrong zone).
    - Postal codes are filed by their first 3 letters or digits (postal/SW1.json holds SW1A, SW1E...), towns by the
-     first 2 letters of each word of their name (towns/yo.json holds York and New York), so the page loads one
+     first 3 letters of each word of their name (towns/yor.json holds York and New York; a 2-letter word has its own), so the page loads one
      small file per search. Some countries list only the first part of a code (the UK's SW1A, Canada's K1A); the
      page matches a full code to it.
    Output (all JSON):
-     meta.json        { source, version, countries: [[code, name]], zones: [...], credit }
+     meta.json        { source, version, countries: [[code, name, people]], zones: [...], credit, postalKeys, townKeys }
      postal/<KEY>.json [[code, place, region, country#, lat, lon, zone#], ...]
-     towns/<key>.json  [[name, region, country#, lat, lon, zone#, population, geonameid, asciiName?], ...]        */
+     towns/<key>.json  [[name, region, country#, lat, lon, zone#, population, geonameid, asciiName?, otherNames?], ...]
+                       (otherNames: a big city's names in other languages, joined by |)        */
 import { mkdirSync, readFileSync, rmSync, writeFileSync, createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join, resolve } from 'node:path'
@@ -51,7 +53,7 @@ const sane = (tz, lon) => {
   if (!stdOffset.has(tz)) stdOffset.set(tz, Math.min(offsetH(tz, '2026-01-15T12:00:00Z'), offsetH(tz, '2026-07-15T12:00:00Z')))
   return Math.abs((((stdOffset.get(tz) - lon / 15) % 24) + 36) % 24 - 12) <= 4
 }
-const r4 = x => Math.round(x * 1e4) / 1e4
+const r3 = x => Math.round(x * 1e3) / 1e3
 const onGlobe = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0)
 /** Lower case, accents off, punctuation to spaces (the same as the page's fold in celestial/places/places.ts). */
 const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -59,7 +61,8 @@ const codeKey = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 // countries and states
 const countryName = new Map()
-for await (const c of lines('countryInfo.txt')) if (c[0]?.length === 2) countryName.set(c[0], c[4])
+const countryPeople = new Map()
+for await (const c of lines('countryInfo.txt')) if (c[0]?.length === 2) { countryName.set(c[0], c[4]); countryPeople.set(c[0], Number(c[7]) || 0) }
 const admin1 = new Map()
 for await (const a of lines('admin1CodesASCII.txt')) admin1.set(a[0], a[1])
 const countries = [...countryName.keys()].sort()
@@ -67,14 +70,28 @@ const countryIx = new Map(countries.map((c, i) => [c, i]))
 const zones = [], zoneIx = new Map()
 const zone = tz => { if (!zoneIx.has(tz)) { zoneIx.set(tz, zones.length); zones.push(tz) } return zoneIx.get(tz) }
 
+/** Other names a city of 100,000 or more is known by in the Latin alphabet (München, Wien, Bombay), so typing
+    them finds it: all of them (GeoNames lists them alphabetically, not by use), none a repeat of its own name. Smaller towns are found by their own name. */
+function otherNames(name, ascii, alternates, population) {
+  if (population < 100_000 || !alternates) return []
+  const own = new Set([fold(name), fold(ascii)])
+  const out = []
+  for (const a of alternates.split(',')) {
+    const f = fold(a)
+    if (!f || own.has(f) || !/^[\p{Script=Latin}\s.'’-]+$/u.test(a) || a.length > 40) continue
+    own.add(f); out.push(a)
+  }
+  return out
+}
+
 // towns (cities500): also the time zones postal codes are given
 const towns = [], dropped = { towns: 0, postal: 0, postalNoZone: 0 }
 const grid = new Map()                                     // "CC|lat|lon" (1° cells) → towns, for the nearest town
 for await (const c of lines('cities500.txt')) {
-  const [id, name, ascii, , latS, lonS, , , cc, , a1, , , , popS, , , tz] = c
+  const [id, name, ascii, alternates, latS, lonS, , , cc, , a1, , , , popS, , , tz] = c
   const lat = Number(latS), lon = Number(lonS)
   if (!name || !countryIx.has(cc) || !tz || !knownZone(tz) || !onGlobe(lat, lon) || !sane(tz, lon)) { dropped.towns++; continue }
-  const t = { id: Number(id), name, ascii: ascii && ascii !== name ? ascii : '', region: admin1.get(`${cc}.${a1}`) ?? '', cc, a1, lat: r4(lat), lon: r4(lon), tz, pop: Number(popS) || 0 }
+  const t = { id: Number(id), name, ascii: ascii && ascii !== name ? ascii : '', also: otherNames(name, ascii, alternates, Number(popS) || 0), region: admin1.get(`${cc}.${a1}`) ?? '', cc, a1, lat: r3(lat), lon: r3(lon), tz, pop: Number(popS) || 0 }
   towns.push(t)
   const k = `${cc}|${Math.floor(lat)}|${Math.floor(lon)}`
   if (!grid.has(k)) grid.set(k, [])
@@ -112,7 +129,7 @@ for await (const p of lines('postal.txt')) {
   const k = `${cc}|${code}|${place}`
   if (seenPostal.has(k)) continue
   seenPostal.add(k)
-  postal.push([code.trim(), place.trim(), (region ?? '').trim(), countryIx.get(cc), r4(lat), r4(lon), zone(near.tz)])
+  postal.push([code.trim(), place.trim(), (region ?? '').trim(), countryIx.get(cc), r3(lat), r3(lon), zone(near.tz)])
 }
 
 // the files
@@ -126,12 +143,12 @@ const shards = (rows, keysOf) => {
 const postalShards = shards(postal, r => [codeKey(r[0]).slice(0, 3)])
 for (const [k, rows] of postalShards) writeFileSync(join(out, 'postal', `${k}.json`), JSON.stringify(rows.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]))))
 towns.sort((a, b) => b.pop - a.pop)
-const townRows = towns.map(t => { const row = [t.name, t.region, countryIx.get(t.cc), t.lat, t.lon, zone(t.tz), t.pop, t.id]; if (t.ascii) row.push(t.ascii); return row })
-const townShards = shards(townRows, r => new Set(`${fold(r[0])} ${r[8] ? fold(r[8]) : ''}`.split(' ').filter(Boolean).map(w => w.slice(0, 2))))
+const townRows = towns.map(t => { const row = [t.name, t.region, countryIx.get(t.cc), t.lat, t.lon, zone(t.tz), t.pop, t.id]; if (t.ascii || t.also.length) row.push(t.ascii); if (t.also.length) row.push(t.also.join('|')); return row })
+const townShards = shards(townRows, r => new Set(`${fold(r[0])} ${r[8] ? fold(r[8]) : ''} ${r[9] ? fold(r[9]) : ''}`.split(' ').filter(Boolean).map(w => w.slice(0, 3))))
 for (const [k, rows] of townShards) writeFileSync(join(out, 'towns', `${k}.json`), JSON.stringify(rows))
 writeFileSync(join(out, 'meta.json'), JSON.stringify({
   source: `GeoNames ${VERSION} (geonames.org, CC BY 4.0)`, version: VERSION, credit: 'Places: GeoNames (CC BY 4.0).',
-  countries: countries.map(c => [c, countryName.get(c)]), zones,
+  countries: countries.map(c => [c, countryName.get(c), countryPeople.get(c)]), zones,
   postalKeys: [...postalShards.keys()].sort(), townKeys: [...townShards.keys()].sort(),
 }))
 console.log(`towns ${towns.length} (${townShards.size} files), postal codes ${postal.length} (${postalShards.size} files), zones ${zones.length}`)

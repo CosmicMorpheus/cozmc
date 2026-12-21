@@ -27,7 +27,7 @@ test('the files: only places whose time zone fits where they are, each postal co
   const meta = JSON.parse(readFileSync(join(out, 'meta.json'), 'utf8'))
   assert.equal(meta.version, 20261221)
   assert.match(meta.source, /GeoNames.*CC BY 4\.0/)
-  assert.ok(!existsSync(join(out, 'towns/ba.json')), 'a town at 10°E on Los Angeles time is left out')
+  assert.ok(!existsSync(join(out, 'towns/bad.json')) && !existsSync(join(out, 'towns/zon.json')), 'a town at 10°E on Los Angeles time is left out')
   const [row] = JSON.parse(readFileSync(join(out, 'postal/K1A.json'), 'utf8'))
   assert.equal(meta.zones[row[6]], 'America/Toronto')
   assert.equal(JSON.parse(readFileSync(join(out, 'postal/902.json'), 'utf8')).length, 1, 'a code without coordinates is left out')
@@ -44,7 +44,7 @@ test('postal codes, typed the way people write them', async () => {
   assert.deepEqual(await labels('99999'), [], 'nothing filed under it: nothing fetched for it')
   const [p] = await searchPlaces('90210')
   assert.equal(p.kind, 'postal')
-  assert.deepEqual({ ...p.place, id: undefined }, { id: undefined, version: 20261221, name: 'Beverly Hills', place: '90210 Beverly Hills, California, United States', latitude: 34.0901, longitude: -118.4065, elevationM: null, timeZone: 'America/Los_Angeles', fictional: false, choice: 'chosen', source: 'GeoNames 20261221 (geonames.org, CC BY 4.0)' })
+  assert.deepEqual({ ...p.place, id: undefined }, { id: undefined, version: 20261221, name: 'Beverly Hills', place: '90210 Beverly Hills, California, United States', latitude: 34.09, longitude: -118.406, elevationM: null, timeZone: 'America/Los_Angeles', fictional: false, choice: 'chosen', source: 'GeoNames 20261221 (geonames.org, CC BY 4.0)' })
 })
 
 test('towns: any word of the name, the region, the country, or their usual short names', async () => {
@@ -53,6 +53,7 @@ test('towns: any word of the name, the region, the country, or their usual short
   assert.deepEqual(await labels('Austin, TX'), ['Austin, Texas, United States'])
   assert.deepEqual(await labels('reunion'), ['Réunion Test, Île-de-France, France'], 'accents don’t matter')
   assert.deepEqual(await labels('paris'), ['Paris, Île-de-France, France'])
+  assert.equal((await labels('pa'))[0], 'Paris, France', 'two letters: the atlas’s larger cities first')
   const [t] = await searchPlaces('ottawa')
   assert.equal(t.kind, 'town'); assert.equal(t.place.id, 'geonames:6094817'); assert.equal(t.place.timeZone, 'America/Toronto')
 })

@@ -2,7 +2,7 @@
    - GeoNames (CC BY 4.0, built by scripts/build-geonames-places.mjs into public/places/g1/): every postal code
      GeoNames has (about 1.5 million in around 100 countries) and every town of 500 people or more in every country.
      Only the small file a search needs is fetched (postal codes by their first 3 characters, towns by the first
-     2 letters of a word of their name).
+     3 letters of a word of their name). Two letters search the site's own atlas of larger cities.
    - If those files can't be loaded, the site's own atlas (Natural Earth, about 7,300 cities) is searched instead.
    A found place carries its coordinates and IANA time zone, which is what the chart needs. */
 import { zoneSupported } from '../cozmling/celestial/birthplace'
@@ -11,13 +11,12 @@ import type { Birthplace } from '../cozmling/celestial/types'
 
 export interface FoundPlace { kind: 'town' | 'postal'; label: string; place: Birthplace }
 
-export const PLACE_CREDITS = 'Places: GeoNames (CC BY 4.0) and Natural Earth.'
 export const PLACES_ROOT = '/places/g1'
 
-interface Meta { source: string; version: number; countries: [string, string][]; zones: string[]; postalKeys: string[]; townKeys: string[] }
+interface Meta { source: string; version: number; countries: [code: string, name: string, people?: number][]; zones: string[]; postalKeys: string[]; townKeys: string[] }
 type Loaded = Meta & { postal: Set<string>; towns: Set<string> }
 type PostalRow = [code: string, place: string, region: string, country: number, lat: number, lon: number, zone: number]
-type TownRow = [name: string, region: string, country: number, lat: number, lon: number, zone: number, population: number, id: number, ascii?: string]
+type TownRow = [name: string, region: string, country: number, lat: number, lon: number, zone: number, population: number, id: number, ascii?: string, also?: string]
 
 /** Other names people type for a country, by its ISO code. */
 const ALIASES: Record<string, string> = {
@@ -84,7 +83,9 @@ async function searchPostal(m: Loaded, query: string, limit: number): Promise<Fo
     const top = (h: typeof hits) => Math.min(...h.map(x => x.rank))
     if (hits.length && (!best.length || top(hits) < top(best))) best = hits
   }
-  return best.sort((a, b) => a.rank - b.rank || codeKey(a.r[0]).length - codeKey(b.r[0]).length || a.r[0].localeCompare(b.r[0])).slice(0, limit).map(({ r }) =>
+  // the same code in several countries: the most populous country first
+  const people = (r: PostalRow) => m.countries[r[3]][2] ?? 0
+  return best.sort((a, b) => a.rank - b.rank || codeKey(a.r[0]).length - codeKey(b.r[0]).length || people(b.r) - people(a.r) || a.r[0].localeCompare(b.r[0])).slice(0, limit).map(({ r }) =>
     found(m, 'postal', `postal:${m.countries[r[3]][0]}:${r[0]}:${r[4]},${r[5]}`, r[1], `${r[0]} ${label(r[1], r[2], m.countries[r[3]][1])}`, r[4], r[5], r[6]))
 }
 
@@ -92,34 +93,46 @@ async function searchPostal(m: Loaded, query: string, limit: number): Promise<Fo
     region, its country or a usual short name for them ("Austin TX", "york uk"). Best match, then largest, first. */
 async function searchTowns(m: Loaded, query: string, limit: number): Promise<FoundPlace[]> {
   const words = fold(query).split(' ').filter(Boolean)
-  const lead = words.find(w => w.length >= 2)
-  if (!lead || !m.towns.has(lead.slice(0, 2))) return []
+  const lead = words[0]                                   // its file: towns with a word starting with these 3 letters
+  if (!lead || lead.length < 2 || !m.towns.has(lead.slice(0, 3))) return []
   const q = words.join(' ')
-  const rows = await shard<TownRow>(`towns/${lead.slice(0, 2)}.json`)
+  const rows = await shard<TownRow>(`towns/${lead.slice(0, 3)}.json`)
   const hits: { r: TownRow; rank: number }[] = []
   for (const r of rows) {
-    const name = fold(r[0]), ascii = r[8] ? fold(r[8]) : ''
-    const own = `${name} ${ascii}`.split(' ').filter(Boolean)
+    const name = fold(r[0]), ascii = r[8] ? fold(r[8]) : '', also = r[9] ? r[9].split('|').map(fold) : []
+    const own = `${name} ${ascii} ${also.join(' ')}`.split(' ').filter(Boolean)
     if (!own.some(w => w.startsWith(lead))) continue
     const state = m.countries[r[2]][0] === 'US' ? US_STATES[r[1]] ?? '' : ''
     const all = [...own, ...`${fold(r[1])} ${state} ${countryWords(m, r[2])}`.split(' ')]
     if (!words.every(w => all.some(x => x.startsWith(w))) || !zoneSupported(m.zones[r[5]])) continue
-    hits.push({ r, rank: name === q || ascii === q ? 0 : name.startsWith(q) || ascii.startsWith(q) ? 1 : name.startsWith(words[0]) || ascii.startsWith(words[0]) ? 2 : 3 })
+    const names = [name, ascii, ...also].filter(Boolean)
+    hits.push({ r, rank: names.includes(q) ? 0 : names.some(n => n.startsWith(q)) ? 1 : names.some(n => n.startsWith(words[0])) ? 2 : 3 })
   }
   // rows are stored largest first, so a stable sort keeps the larger of two equal matches first
   return hits.sort((a, b) => a.rank - b.rank).slice(0, limit).map(({ r }) =>
     found(m, 'town', `geonames:${r[7]}`, r[0], label(r[0], r[1], m.countries[r[2]][1]), r[3], r[4], r[5]))
 }
 
-/** Places matching what was typed, best first: postal codes first when it has a digit, towns first otherwise. */
+async function searchAtlas(query: string, limit: number): Promise<FoundPlace[]> {
+  const book = await loadPlaces()
+  return book.search(query, limit).map(p => ({ kind: 'town' as const, label: p.label, place: toBirthplace(p, 'chosen', book) }))
+}
+
+/** Places matching what was typed, best first: postal codes first when it has a digit, towns first otherwise.
+    A first word of two letters ("Pa", "St Louis") also searches the atlas, whose larger cities come first. */
 export async function searchPlaces(query: string, limit = 8): Promise<FoundPlace[]> {
-  if (fold(query).length < 2) return []
+  const words = fold(query).split(' ').filter(Boolean)
+  if (!words.length || words.join(' ').length < 2) return []
   try {
     const m = await loadMeta()
-    const [postal, towns] = await Promise.all([searchPostal(m, query, limit), searchTowns(m, query, limit)])
-    return (/\d/.test(query) ? [...postal, ...towns] : [...towns, ...postal]).slice(0, limit)
+    const [postal, towns, atlas] = await Promise.all([searchPostal(m, query, limit), searchTowns(m, query, limit),
+      words[0].length < 3 && !/\d/.test(query) ? searchAtlas(query, limit) : []])
+    const seen = new Set<string>()
+    // the atlas only adds cities GeoNames didn't find (its own names for countries differ, so by town name)
+    const named = new Set(towns.map(t => fold(t.place.name)))
+    const all = /\d/.test(query) ? [...postal, ...towns] : [...towns, ...atlas.filter(a => !named.has(fold(a.place.name))), ...postal]
+    return all.filter(p => !seen.has(p.label) && !!seen.add(p.label)).slice(0, limit)
   } catch {
-    const book = await loadPlaces()
-    return book.search(query, limit).map(p => ({ kind: 'town' as const, label: p.label, place: toBirthplace(p, 'chosen', book) }))
+    return searchAtlas(query, limit)
   }
 }

@@ -13,6 +13,13 @@ Hatched Cozmlings don't become Starprints and can no longer be minted: everyone 
   - With an unknown time the chart is cast for midday and leaves out the Rising sign, the Midheaven and the houses,
     which depend on the minute.
   - A Starprint never changes once made. Until it's minted, its owner can remove it.
+- **Birthplaces:** searched in the player's browser, by town or postal code, worldwide: 1.8 million postal codes in
+  125 countries and 238,000 towns of 500 people or more in every country, from GeoNames (CC BY 4.0, credited under
+  the search). `scripts/build-geonames-places.mjs` turns GeoNames' files into `public/places/g1/` (about 13,600
+  small files, 140 MB; one search fetches one or two). A postal code takes the time zone of the nearest town in
+  its country. A full postcode finds the district GeoNames lists (the UK's SW1A 1AA finds SW1, Canada's K1A 0B1
+  finds K1A). To refresh the data, follow the steps at the top of the script; if it must reach everyone at once,
+  write it to a new folder (g2) and point `PLACES_ROOT` in `src/starprints/places.ts` at it.
 - **Where it's kept:** the `starprints` table (migration `20261221000000_starprints.sql`, schema 9), up to 10 per
   wallet (`COZMC_STARPRINTS_PER_WALLET`). The server casts the chart itself; a chart sent by the page is ignored.
   API: `/api/starprints` (`netlify/functions/starprints.mts`, `netlify/cozmling/starprints.mjs`).

@@ -2,10 +2,10 @@
    and a stand-in server that casts charts with the real code (src/starprints/cast.ts). Run from the COZMC checkout:
      node tests/starprints.browser.mjs            (PW_CHROMIUM may point at an installed Chrome/Chromium; SHOTS=dir saves pictures)
    Covers: the front page before and after signing in; making a Starprint (the live preview, an unknown time, the
-   default birthplace); its birth chart and the mint panel; removing; the limit; and the Weekly Star Chart, locked
+   default birthplace, a postcode and a city found by its own name); its birth chart and the mint panel; removing; the limit; and the Weekly Star Chart, locked
    until the wallet holds the Starprint's NFT and then the next seven days. Nothing reaches Algorand or a database. */
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
@@ -53,6 +53,10 @@ async function open(hash) {
     if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (url.origin === origin && url.pathname === '/site.css') return route.fulfill({ contentType: 'text/css', body: Buffer.from(siteCss.outputFiles.find(f => f.path.endsWith('.css')).contents) })
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
+    if (url.origin === origin && url.pathname.startsWith('/places/')) {                  // the real place files, as public/ has them
+      const file = `${root}/public${decodeURIComponent(url.pathname)}`
+      return existsSync(file) ? route.fulfill({ contentType: 'application/json', body: readFileSync(file) }) : route.fulfill({ contentType: 'text/html', body: html })
+    }
     if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
     if (url.pathname === '/api/starprints') {
       assert.equal(req.headers()['x-cozmc-wallet'], wallet)
@@ -138,10 +142,18 @@ try {
   await t.p.getByLabel('Birthday').fill('2001-03-09')
   await t.p.getByText('I don’t know the time').click()
   await t.p.getByText(/no Rising sign or houses/).waitFor()
+  await t.p.getByRole('radio', { name: /Find a place/ }).check()                           // a full UK postcode
+  await t.p.getByLabel('Town, city or postal code').fill('SW1A 1AA')
+  await t.p.getByRole('button', { name: /^SW1 .*England, United Kingdom/ }).first().click()
+  await t.p.locator('.sl-bp__facts', { hasText: 'Europe/London' }).waitFor()
+  await t.p.getByLabel('Town, city or postal code').fill('münchen')                         // a city by its own name
+  await t.p.getByRole('button', { name: /^Munich, Bavaria, Germany/ }).waitFor()
+  await t.p.getByLabel('Town, city or postal code').fill('')
   await t.p.getByRole('button', { name: 'Make this Starprint' }).click()
   await t.p.getByRole('heading', { name: 'Nova’s birth sky' }).waitFor()
   const nova = state.starprints.find(s => s.name === 'Nova')
   assert.equal(nova.birthTime, null); assert.equal(nova.rising, null)
+  assert.equal(nova.birthplace.timeZone, 'Europe/London'); assert.match(nova.birthplace.source, /GeoNames/)
   t.p.once('dialog', d => d.accept())
   await t.p.getByRole('button', { name: 'Remove Nova' }).click()
   await t.p.getByRole('heading', { name: 'Your Starprints' }).waitFor()
