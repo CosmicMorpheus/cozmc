@@ -74,3 +74,19 @@ for i,(n,hx) in enumerate(pal):
     y=60+i*56; d.rectangle([20,y,120,y+44],fill=hx,outline='#333'); label(d,(140,y+4),n,WHITE,18); label(d,(140,y+26),hx,'#a9a4b8',14)
 P.save(OUT+'palette.png')
 print('ok')
+
+# 7. Live burns banner, 1200x160
+bb=Image.new('RGB',(1200,160),'#0a0806'); d=ImageDraw.Draw(bb)
+d.rectangle([0,0,479,159],fill='#050403'); d.rectangle([0,0,479,159],outline=AMBER,width=2)
+label(d,(16,40),'the page writes here:',AMBER,14); label(d,(16,62),'BURNED BY SLINGSHOT',WHITE,14,bold=True); label(d,(16,84),'24,838.14 COZMC','#ffb020',30,bold=True)
+label(d,(16,128),'keep this 480 px dark and plain','#8a7aa8',13)
+for i in range(14):
+    x=520+i*48; d.polygon([(x,160),(x+18,108-(i%3)*14),(x+36,160)],outline='#ff5a1f')
+label(d,(540,24),'embers / bonfire glow: brightest at the right and along the bottom',WHITE,15)
+label(d,(16,6),'burn-banner.webp  ·  1200 × 160  ·  top of the Live burns panel (scales down to ~360 px wide on phones)','#a9a4b8',12)
+bb.save(OUT+'burn-banner-guide-1200x160.png')
+
+# 8. flame icon, 16x16 game pixels -> 64x64
+fl=Image.new('RGBA',(16,16),(0,0,0,0)); d=ImageDraw.Draw(fl); d.rectangle([0,0,15,15],outline=(255,176,32,255)); d.point([(8,15),(7,15)],fill=(255,255,255,255))
+fl.resize((64,64),Image.NEAREST).save(OUT+'flame-template-64x64.png')
+print('ok 2')

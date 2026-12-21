@@ -17,6 +17,8 @@ The zip that goes with this brief (`slingshot-art-pack.zip`) holds:
 | `guides/palette.png` | The game's colours, with hex codes | Matching the art to the rings and the pull |
 | `game-today/scene-*.png` | The play screen today at 4×: on the pad, in orbit, escaped, swallowed | What the code draws over your backdrop |
 | `game-today/live-page-*.jpg` | The whole live page on a desktop and a phone | Where the cover and the screen sit |
+| `game-today/live-burns-panel-*.png` | The Live burns panel today, on a desktop and a phone | Items 9 and 10 |
+| `guides/burn-banner-guide-1200x160.png`, `flame-template-64x64.png` | Where the total sits on the banner; the flame's 16 × 16 square at 4× | `burn-banner.webp`, `flame.png` |
 | `style-reference/` | The covers of Adrift, Stardust Run and Reaper Relics, and the COZMC logo | The look of the other games' covers |
 
 ## The game, in a few lines
@@ -90,6 +92,17 @@ Send PNG or WebP; I'll convert and size them. Files go in `public/assets/slingsh
 6. **Swallowed**: `swallowed.webp`, about 480 × 480, transparent. The astronaut stretched into the hole.
 7. **Share picture**: `share.jpg`, 1200 × 630, for links posted on X and Discord. Room for the word
    SLINGSHOT on the left (I'll set the type) or send it with your own lettering.
+9. **Live burns: flame icon**: `flame.png`, drawn at 16 × 16 game pixels and exported at 4× (64 × 64),
+   transparent. It replaces the 🔥 emoji next to the burn total and on every launch in the Live burns
+   list, so it is mostly seen small (16–24 px on screen): one bold shape, orange-gold `#ffb020` and
+   `#ff5a1f` with a hot `#fff4c2` core. Optional: 4 frames side by side (256 × 64) for a flicker.
+   Template: `guides/flame-template-64x64.png`.
+10. **Live burns: banner**: `burn-banner.webp`, 1200 × 160. A strip across the top of the Live burns
+   panel (the public history of every launch and what it burned). Embers and bonfire glow rising from
+   the bottom edge, brightest on the right. **Keep the left 480 px dark and plain**: the page writes
+   "Burned by Slingshot" and the running total there. It shrinks to about 360 px wide on phones, so the
+   glow must still read at that size. Guide: `guides/burn-banner-guide-1200x160.png`; the panel as it
+   looks today: `game-today/live-burns-panel-*.png`.
 8. **Menu icon**: already done, a 9 × 9 pixel ring with something escaping it. Redraw only if you want.
 
 ## What stays drawn by code, and why
