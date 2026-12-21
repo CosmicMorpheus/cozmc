@@ -45,6 +45,7 @@ const TESTS = {
   'music.browser.mjs': ['node'],
   'starprint.browser.mjs': ['node'],
   'bonfire.browser.mjs': ['node'],
+  'slingshot-burns.browser.mjs': ['node'],
   'post-score.browser.mjs': ['node'],
   'six-paths.browser.mjs': ['dist'],
   'recovery.browser.mjs': ['dist'],
