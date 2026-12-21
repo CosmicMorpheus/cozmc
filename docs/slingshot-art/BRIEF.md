@@ -1,8 +1,23 @@
 # Slingshot: art brief
 
-The game is built (pull request #8, by HumbleShaman). Everything on screen is drawn by code for now.
-This lists the pictures that would replace or add to it. `scene-placeholder.png`, in this folder,
-is the game as it looks today, at 4× size.
+Slingshot (by HumbleShaman) is live at **https://cozmc.live/#/event-horizon**, with real COZMC, since
+20 December 2026. Everything on screen is drawn by code for now. This lists the pictures that would
+replace or add to it. `scene-placeholder.png`, in this folder, is the game as it looks today, at 4× size.
+
+## What's in the art pack
+
+The zip that goes with this brief (`slingshot-art-pack.zip`) holds:
+
+| Folder | What | Use it for |
+|---|---|---|
+| `guides/backdrop-layout-1024x768.png` | The play screen with the hole's centre, the event horizon, the four rings, the waiting orbit, the launch pad and the winners' exit marked, all at their real positions | Lay it under `backdrop.webp` while painting |
+| `guides/hole-template-192x192.png`, `hole-guide.png` | The hole's square with the 80 px event horizon and 160 px disc marked (the guide shows it at 4×) | Paint `hole.png` on the template |
+| `guides/pad-template-128x64.png` | The pad's square, with where the astronaut stands | `pad.png` |
+| `guides/cover-guide-1280x960.png`, `share-guide-1200x630.png` | Safe areas for the cover and the link picture | `cover.webp`, `share.jpg` |
+| `guides/palette.png` | The game's colours, with hex codes | Matching the art to the rings and the pull |
+| `game-today/scene-*.png` | The play screen today at 4×: on the pad, in orbit, escaped, swallowed | What the code draws over your backdrop |
+| `game-today/live-page-*.jpg` | The whole live page on a desktop and a phone | Where the cover and the screen sit |
+| `style-reference/` | The covers of Adrift, Stardust Run and Reaper Relics, and the COZMC logo | The look of the other games' covers |
 
 ## The game, in a few lines
 
