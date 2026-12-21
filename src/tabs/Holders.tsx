@@ -1,3 +1,4 @@
+import { burnTotalLabel } from '../lib/bonfire'
 import { useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { useChain } from '../lib/data'
@@ -6,10 +7,11 @@ import { compact, fmt, pct } from '../lib/format'
 import { Addr, Failed, Loading } from '../components/ui'
 import { TierBadge } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
-import { ASA_TOTAL, HAYSTACK_INVITE } from '../config'
+import { ASA_TOTAL } from '../config'
+import { HaystackLink } from '../components/Community'
 
 export function Holders() {
-  const { holders, burned, reload } = useChain()
+  const { holders, burned, reload } = useChain('holders', 'burned')
   const { activeAddress } = useWallet()
   const { holding: balance, openConnect } = useMe()
   const [all, setAll] = useState(false)
@@ -51,7 +53,7 @@ export function Holders() {
               </div>
             </>
           ) : (
-            <p className="me-card__none">This wallet holds no COZMC yet. <a href={HAYSTACK_INVITE} target="_blank" rel="noopener">Get some on Haystack ↗</a> and you’ll start as Stardust.</p>
+            <p className="me-card__none">This wallet holds no COZMC yet. <HaystackLink>Get some on Haystack ↗</HaystackLink> and you’ll start as Stardust.</p>
           )}
         </section>
       ) : (
@@ -74,7 +76,7 @@ export function Holders() {
         <p><b>{ranked.length}</b> ranked holders</p>
         <p><b>{compact(circulating)}</b> held by holders</p>
         <p><b>{compact(farmed)}</b> staked in Pact farms</p>
-        <p><b className="fire">{compact(burned.data ?? 0)}</b> burned</p>
+        <p><b className="fire">{burned.data == null ? '…' : burnTotalLabel(burned.data)}</b> burned</p>
       </div>
 
       <div className="board-wrap"><table className="board">

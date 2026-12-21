@@ -1,4 +1,4 @@
-import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNfd } from '../lib/nfd'
 import { short } from '../lib/format'
@@ -24,6 +24,9 @@ export function Modal({ open, onClose, labelledBy, children, className = '' }: {
   open: boolean; onClose: () => void; labelledBy: string; children: ReactNode; className?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
+  // An inline close callback may change as the page refreshes. Keep focus in place.
+  const close = useRef(onClose)
+  useLayoutEffect(() => { close.current = onClose }, [onClose])
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
@@ -31,9 +34,9 @@ export function Modal({ open, onClose, labelledBy, children, className = '' }: {
     const first = box.current?.querySelector<HTMLElement>('[data-autofocus]') ?? box.current?.querySelector<HTMLElement>('.modal__box > :not(.modal__x) button, input, textarea, a[href]')
     first?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+      if (e.key === 'Escape') { e.stopPropagation(); close.current() }
       if (e.key === 'Tab' && box.current) {
-        const f = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, textarea, a[href]')].filter(x => x.getClientRects().length)
+        const f = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]')].filter(x => x.getClientRects().length)
         if (!f.length) return
         if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus() }
         else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus() }
@@ -41,7 +44,7 @@ export function Modal({ open, onClose, labelledBy, children, className = '' }: {
     }
     addEventListener('keydown', onKey, true)
     return () => { removeEventListener('keydown', onKey, true); document.documentElement.style.overflow = ''; prev?.focus?.() }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return createPortal(
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
@@ -80,6 +83,10 @@ export function HoldButton({ onDone, children, disabled, ms = 1000 }: { onDone: 
   const [p, setP] = useState(0)
   const raf = useRef(0), start = useRef(0), fired = useRef(false)
   const stop = () => { cancelAnimationFrame(raf.current); setP(0); start.current = 0 }
+  useLayoutEffect(() => {
+    if (disabled && start.current) stop()
+    return () => cancelAnimationFrame(raf.current)
+  }, [disabled])
   const go = () => {
     if (disabled || start.current) return
     fired.current = false; start.current = performance.now()
@@ -91,10 +98,18 @@ export function HoldButton({ onDone, children, disabled, ms = 1000 }: { onDone: 
     }
     raf.current = requestAnimationFrame(tick)
   }
-  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+  useEffect(() => {
+    const cancel = () => { if (start.current) stop() }
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', cancel)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
+    }
+  }, [])
   return (
     <button className="btn btn--fire btn--hold" disabled={disabled} style={{ ['--hold' as string]: p }}
-      onPointerDown={go} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onBlur={stop} onPointerDown={go} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
       onKeyDown={e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); go() } }}
       onKeyUp={e => { if (e.key === ' ' || e.key === 'Enter') stop() }}
       onClick={e => e.preventDefault()}>

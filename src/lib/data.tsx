@@ -1,93 +1,178 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { fetchAsset, fetchBonfireTotal, fetchBurns, fetchDailyPayouts, fetchFreeTickets, fetchHolders, fetchPactFarms, fetchPetNotes, fetchPrizePayments, fetchRound, fetchScores, type Burn, type FreeTicket, type Holder, type PactFarm, type PetNote, type PrizePayment, type ScoreTx } from './chain'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { fetchAsset, fetchBonfireTotal, fetchBurns, fetchDailyPayouts, fetchFreeTickets, fetchHolders, fetchPactFarms, fetchPetNotes, fetchPrizePayments, fetchRound, fetchScores } from './chain'
 import { joinScoresAndBurns } from './boards'
-import type { DailyPayout } from './dailyPrize'
+import { useSettled } from './settled'
 
-/* One shared cache of on-chain data for every tab. */
+/* One shared cache of on-chain data for every tab. A component asks for the parts it shows,
+   useChain('holders', 'burned'); each part loads the first time something on screen asks for it, is fetched again
+   while something still shows it and the tab is visible, and is kept for the next component that asks. So a page
+   downloads only what it shows: the gallery never fetches the leaderboards, and Home never fetches the Pact farms. */
 
 interface Slot<T> { data: T | null; error: string | null; loading: boolean }
 const empty = <T,>(): Slot<T> => ({ data: null, error: null, loading: true })
 
-interface ChainData {
-  asset: Slot<Awaited<ReturnType<typeof fetchAsset>>>
-  holders: Slot<Holder[]>
-  burns: Slot<Burn[]>
-  burned: Slot<number>
-  scores: Slot<ScoreTx[]>
-  farms: Slot<PactFarm[]>
-  tickets: Slot<FreeTicket[]>
-  prizes: Slot<PrizePayment[]>
-  pets: Slot<PetNote[]>
-  payouts: Slot<DailyPayout[]>
+const FETCH = {
+  asset: fetchAsset, holders: fetchHolders, burns: fetchBurns, burned: fetchBonfireTotal, scores: fetchScores,
+  farms: fetchPactFarms, tickets: fetchFreeTickets, prizes: fetchPrizePayments, pets: fetchPetNotes, payouts: fetchDailyPayouts,
+}
+export type SlotKey = keyof typeof FETCH
+export type Slots = { [K in SlotKey]: Slot<Awaited<ReturnType<(typeof FETCH)[K]>>> }
+export const SLOT_KEYS = Object.keys(FETCH) as SlotKey[]
+export const emptySlots = () => Object.fromEntries(SLOT_KEYS.map(k => [k, empty()])) as Slots
+
+/** How often a part on screen is fetched again while the tab is visible. The token's own details never change. */
+export const EVERY: Record<SlotKey, number> = {
+  asset: Infinity, holders: 120_000, farms: 120_000,
+  burns: 45_000, burned: 45_000, scores: 45_000, tickets: 45_000, prizes: 45_000, pets: 45_000, payouts: 45_000,
+}
+/** A paid score counts only once the burn in its group is found, and a burn shows the score it paid for
+    (joinScoresAndBurns), so these two always load together. */
+const TOGETHER: Partial<Record<SlotKey, SlotKey[]>> = { scores: ['burns'], burns: ['scores'] }
+/** The live block round, while something shows it. */
+const ROUND_EVERY = 4000
+
+export type ChainKey = SlotKey | 'round'
+type ReloadWhat = 'holders' | 'burns' | 'scores' | 'giveaway' | 'all'
+/** After a burn the holders change too; 'all' is everything. */
+const RELOADS: Record<ReloadWhat, SlotKey[]> = {
+  holders: ['holders'], burns: ['burns', 'burned', 'holders'], scores: ['scores'], giveaway: ['tickets', 'prizes', 'pets', 'payouts'], all: SLOT_KEYS,
+}
+
+export interface ChainData extends Slots {
   round: number | null
-  reload: (what: 'holders' | 'burns' | 'scores' | 'giveaway' | 'all') => void
+  /** Fetch again now what is on screen; anything not on screen is fetched when it next is. */
+  reload: (what: ReloadWhat) => void
 }
 
-const Ctx = createContext<ChainData | null>(null)
+interface Meta { wanted: number; at: number; busy: boolean; stale: boolean; hasData: boolean; seq: number }
 
-function useSlot<T>(fn: () => Promise<T>) {
-  const [slot, set] = useState<Slot<T>>(empty)
-  /** quiet = background refresh: keep showing the old data, no spinner */
-  const load = useCallback((quiet = false) => {
-    if (!quiet) set(s => ({ ...s, loading: true }))
-    fn().then(data => set({ data, error: null, loading: false }),
-      e => set(s => ({ data: s.data, error: e?.message ?? 'Failed to load', loading: false })))
-  }, [fn])
-  return [slot, load] as const
+/** The loading side of the cache: which parts are on screen, when each was last fetched, the round's timer. Plain
+    functions around React's state setters, made once per provider. Exported for tests, which pass their own fetchers. */
+export function createChainLoader(
+  setSlots: (update: (s: Slots) => Slots) => void, setRound: (round: number) => void,
+  { fetchers = FETCH, roundFetcher = fetchRound }: { fetchers?: { [K in SlotKey]: () => Promise<unknown> }; roundFetcher?: () => Promise<number> } = {},
+) {
+  const meta = Object.fromEntries(SLOT_KEYS.map(k => [k, { wanted: 0, at: 0, busy: false, stale: false, hasData: false, seq: 0 }])) as Record<SlotKey, Meta>
+  const round = { wanted: 0, gen: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined }
+  const hidden = () => typeof document !== 'undefined' && document.hidden
+
+  /** quiet = keep showing what we have, no spinner */
+  function load(key: SlotKey, quiet: boolean) {
+    const m = meta[key], seq = ++m.seq
+    m.busy = true; m.stale = false; m.at = Date.now()
+    if (!quiet) setSlots(s => (s[key].loading ? s : { ...s, [key]: { ...s[key], loading: true } }))
+    fetchers[key]().then(
+      data => { if (seq !== m.seq) return; m.busy = false; m.hasData = true; setSlots(s => ({ ...s, [key]: { data, error: null, loading: false } })) },
+      (e: unknown) => {
+        if (seq !== m.seq) return
+        m.busy = false
+        setSlots(s => ({ ...s, [key]: { data: s[key].data, error: (e as Error | undefined)?.message ?? 'Failed to load', loading: false } }))
+      },
+    )
+  }
+  /** Fetch a part someone wants if it was never fetched, is known to be out of date, or is older than its rhythm. */
+  function freshen(key: SlotKey, now: number) {
+    const m = meta[key]
+    if (m.busy) return
+    if (m.at === 0 || m.stale) load(key, false)
+    else if (now - m.at >= EVERY[key]) load(key, m.hasData)
+  }
+
+  function startRound() {
+    const gen = ++round.gen
+    const tick = async () => {
+      if (gen !== round.gen) return
+      if (!hidden()) { try { const r = await roundFetcher(); if (gen === round.gen) setRound(r) } catch { /* retry next tick */ } }
+      if (gen === round.gen) round.timer = setTimeout(tick, ROUND_EVERY)
+    }
+    void tick()
+  }
+  function stopRound() { round.gen++; clearTimeout(round.timer) }
+
+  return {
+    /** Ask for some parts; returns the function that says they're no longer shown. */
+    subscribe(keys: readonly ChainKey[]): () => void {
+      const slots = new Set<SlotKey>()
+      let wantsRound = false
+      for (const k of keys) {
+        if (k === 'round') wantsRound = true
+        else for (const s of [k, ...(TOGETHER[k] ?? [])]) slots.add(s)
+      }
+      const now = Date.now()
+      for (const k of slots) { meta[k].wanted++; freshen(k, now) }
+      if (wantsRound && round.wanted++ === 0) startRound()
+      let done = false
+      return () => {
+        if (done) return
+        done = true
+        for (const k of slots) meta[k].wanted--
+        if (wantsRound && --round.wanted === 0) stopRound()
+      }
+    },
+    reload(what: ReloadWhat) {
+      for (const k of RELOADS[what]) {
+        if (meta[k].wanted > 0) load(k, false)
+        else meta[k].stale = true
+      }
+    },
+    /** Keep what's on screen fresh: run every few seconds. */
+    refresh() {
+      if (hidden()) return
+      const now = Date.now()
+      for (const k of SLOT_KEYS) if (meta[k].wanted > 0) freshen(k, now)
+    },
+    stop() { stopRound() },
+  }
 }
+type ChainLoader = ReturnType<typeof createChainLoader>
+
+const DataCtx = createContext<ChainData | null>(null)
+const LoaderCtx = createContext<ChainLoader | null>(null)
 
 export function ChainDataProvider({ children }: { children: ReactNode }) {
-  const [asset, loadAsset] = useSlot(fetchAsset)
-  const [holders, loadHolders] = useSlot(fetchHolders)
-  const [rawBurns, loadBurns] = useSlot(fetchBurns)
-  const [burned, loadBurned] = useSlot(fetchBonfireTotal)
-  const [rawScores, loadScores] = useSlot(fetchScores)
-  const [farms, loadFarms] = useSlot(fetchPactFarms)
-  const [tickets, loadTickets] = useSlot(fetchFreeTickets)
-  const [prizes, loadPrizes] = useSlot(fetchPrizePayments)
-  const [pets, loadPets] = useSlot(fetchPetNotes)
-  const [payouts, loadPayouts] = useSlot(fetchDailyPayouts)
+  const [slots, setSlots] = useState<Slots>(emptySlots)
   const [round, setRound] = useState<number | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [loader] = useState(() => createChainLoader(setSlots, setRound))
 
-  useEffect(() => { loadAsset(); loadHolders(); loadBurns(); loadBurned(); loadScores(); loadFarms(); loadTickets(); loadPrizes(); loadPets(); loadPayouts() }, [loadAsset, loadHolders, loadBurns, loadBurned, loadScores, loadFarms, loadTickets, loadPrizes, loadPets, loadPayouts])
-
-  useEffect(() => {          // live block round, paused while the tab is hidden
-    let alive = true
-    const tick = async () => {
-      if (!document.hidden) { try { const r = await fetchRound(); if (alive) setRound(r) } catch { /* retry next tick */ } }
-      if (alive) timer.current = setTimeout(tick, 4000)
-    }
-    tick()
-    return () => { alive = false; clearTimeout(timer.current) }
-  }, [])
-
-  useEffect(() => {          // keep boards and the activity ticker fresh while someone's looking
-    const fast = setInterval(() => { if (!document.hidden) { loadBurns(true); loadBurned(true); loadScores(true); loadTickets(true); loadPrizes(true); loadPets(true); loadPayouts(true) } }, 45_000)
-    const slow = setInterval(() => { if (!document.hidden) { loadHolders(true); loadFarms(true) } }, 120_000)
-    return () => { clearInterval(fast); clearInterval(slow) }
-  }, [loadBurns, loadBurned, loadScores, loadHolders, loadFarms, loadTickets, loadPrizes, loadPets, loadPayouts])
-
-  const reload = useCallback((what: 'holders' | 'burns' | 'scores' | 'giveaway' | 'all') => {
-    if (what === 'holders' || what === 'all') loadHolders()
-    if (what === 'burns' || what === 'all') { loadBurns(); loadBurned(); loadHolders() }
-    if (what === 'scores' || what === 'all') loadScores()
-    if (what === 'giveaway' || what === 'all') { loadTickets(); loadPrizes(); loadPets(); loadPayouts() }
-  }, [loadHolders, loadBurns, loadBurned, loadScores, loadTickets, loadPrizes, loadPets, loadPayouts])
+  useEffect(() => {
+    const t = setInterval(loader.refresh, 5000)
+    return () => { clearInterval(t); loader.stop() }
+  }, [loader])
 
   // A paid score only counts once the burn in its transaction group is found (see joinScoresAndBurns).
-  const [scores, burns] = useMemo((): [Slot<ScoreTx[]>, Slot<Burn[]>] => {
+  const { scores: rawScores, burns: rawBurns } = slots
+  const [scores, burns] = useMemo((): [Slots['scores'], Slots['burns']] => {
     if (!rawScores.data || !rawBurns.data) return [{ ...rawScores, data: rawBurns.data || rawBurns.loading ? null : rawScores.data?.filter(x => x.legacy) ?? null }, rawBurns]
     const j = joinScoresAndBurns(rawScores.data, rawBurns.data)
     return [{ ...rawScores, data: j.scores }, { ...rawBurns, data: j.burns }]
   }, [rawScores, rawBurns])
 
-  const value = useMemo(() => ({ asset, holders, burns, burned, scores, farms, tickets, prizes, pets, payouts, round, reload }), [asset, holders, burns, burned, scores, farms, tickets, prizes, pets, payouts, round, reload])
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  const value = useMemo((): ChainData => ({ ...slots, scores, burns, round, reload: loader.reload }), [slots, scores, burns, round, loader])
+  return <LoaderCtx.Provider value={loader}><DataCtx.Provider value={value}>{children}</DataCtx.Provider></LoaderCtx.Provider>
 }
 
-export function useChain() {
-  const c = useContext(Ctx)
-  if (!c) throw new Error('useChain outside ChainDataProvider')
-  return c
+const NONE: readonly ChainKey[] = []
+
+function useChainKeys(wanted: readonly ChainKey[]): ChainData {
+  const data = useContext(DataCtx), loader = useContext(LoaderCtx)
+  if (!data || !loader) throw new Error('useChain outside ChainDataProvider')
+  const id = wanted.join(',')
+  useEffect(() => loader.subscribe(id ? (id.split(',') as ChainKey[]) : NONE), [loader, id])
+  return data
+}
+
+/** The on-chain parts this component shows (and `reload`). Each loads when first asked for. */
+export function useChain<K extends ChainKey>(...keys: K[]): Pick<ChainData, K | 'reload'> {
+  return useChainKeys(keys)
+}
+
+/** Like useChain, but asks only while `when` is true (a wallet's tier, say, only once one is connected). Until then
+    each part reads as loading, unless something else on the page has already loaded it. */
+export function useChainIf<K extends ChainKey>(when: boolean, ...keys: K[]): Pick<ChainData, K | 'reload'> {
+  return useChainKeys(when ? keys : NONE)
+}
+
+/** Like useChain, for what can wait: asks once the page has settled (src/lib/settled.ts), so the first screen loads first. */
+export function useChainWhenSettled<K extends ChainKey>(...keys: K[]): Pick<ChainData, K | 'reload'> {
+  return useChainIf(useSettled(), ...keys)
 }

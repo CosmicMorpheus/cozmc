@@ -11,3 +11,7 @@ export const COZMLING_WALLET_ACCOUNT: boolean = import.meta.env.VITE_COZMLING_WA
 export const COZMC_COMMUNITY_HATCH: boolean = import.meta.env.VITE_COZMC_COMMUNITY_HATCH === '1'
 /** Minting hatched Starprints as NFTs on Algorand TestNet, in preview builds. Off in regular builds. */
 export const COZMC_STARPRINT_MINT: boolean = import.meta.env.VITE_COZMC_STARPRINT_MINT === '1'
+/** Cozmlings left out of the site: on in the live site's builds while COZMLINGS_ON_LIVE (src/config.ts) is false, and in
+    any build made with VITE_COZMLINGS_HIDDEN=1 (vite.config.ts sets it). The Cozmling page then shows a short note
+    instead, nothing starts the Cozmling store, and no saved Cozmling is changed or removed. */
+export const COZMLINGS_HIDDEN: boolean = import.meta.env.VITE_COZMLINGS_HIDDEN === '1'

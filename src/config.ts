@@ -27,15 +27,33 @@ export const SITE_HOST = new URL(SITE_URL).host
     forwards to the same place on it (src/move/move.ts, netlify/functions/save-transfer.mts). Leave cozmc.us here
     for good once SITE_URL is cozmc.live: it is what old links and bookmarks reach. */
 export const FORMER_SITE_URLS = ['https://cozmc.us', 'https://www.cozmc.us'].filter(url => url !== SITE_URL)
+/** Cozmlings on the live site. false (since 21 Dec 2026, the founder's call): every build Netlify makes for cozmc.live
+    leaves them out (no tab, menu entry, Home band or arcade panel; #/cozmling shows a note that live Starprint
+    minting is coming shortly), while previews and local work keep them, so Starprints go on minting on TestNet at
+    cozmc-preview. Nothing anyone saved is touched. Set true, then deploy main, to bring them back (vite.config.ts). */
+export const COZMLINGS_ON_LIVE = false
 export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFMozQpSN'
 
 // ---- the Bonfire (ARC-54 burn app — anything sent here can never leave) ----
 export const BONFIRE_APP_ID = 1257620981
 export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY'
 
+// ---- Slingshot (the house game: contracts/slingshot, SLINGSHOT.md) ----
+/** The Slingshot house app on MainNet. 0 = not opened yet: the page stays out of the menus and says so if visited. */
+export const SLINGSHOT_APP_ID = 3818613583 // opened 20 Dec 2026; see docs/slingshot-go-live.md
+/** Event Horizon in the header, the menu and the footer's list. false = the soft launch: the section works for
+    anyone with its link (#/event-horizon) but nothing on the site points to it. Set true to announce it. */
+export const EVENT_HORIZON_ANNOUNCED = true
+/** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
+export const RANDOMNESS_BEACON_APP_ID = 1615566206
+/** The same beacon program on TestNet, for the Slingshot trial (docs/slingshot-testnet-trial.md). */
+export const TESTNET_RANDOMNESS_BEACON_APP_ID = 600011887
+
 // ---- network ----
 export const ALGOD = 'https://mainnet-api.algonode.cloud'
 export const INDEXER = 'https://mainnet-idx.algonode.cloud'
+/** TestNet: only the Slingshot trial build and the Starprint rehearsal use it. */
+export const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 export const EXPLORER_TX = (id: string) => `https://allo.info/tx/${id}`
 export const EXPLORER_ACCOUNT = (a: string) => `https://allo.info/account/${a}`
 
@@ -58,7 +76,7 @@ export const BURN_GOAL: { amount: number; reward?: string } = { amount: 25_000_0
  */
 export const BURN_MILESTONES: { amount: number; reached: string; unlocked?: string; note?: string; celebrateUntil?: string }[] = [
   // the Bonfire passed 10M with an 88,000 COZMC burn at 12:52 UTC on 19 Dec 2026 (verified on-chain); launched the same day
-  { amount: 10_000_000, reached: '2026-12-19T12:52:00Z', unlocked: 'the next arcade game', note: 'We’ll announce when it’s ready to play.',
+  { amount: 10_000_000, reached: '2026-12-19T12:52:00Z', unlocked: 'the next arcade game', note: 'It’s Reaper Relics: The Eclipse Gate, now in the Arcade.',
     celebrateUntil: '2026-12-27T00:00:00Z' },
 ]
 
@@ -134,6 +152,11 @@ export const DAILY_PRIZES = {
     // Draft launch date: adjust before release if needed. Starts at 00:00 UTC;
     // retain this entry after launch so historical winners keep their game.
     { start: '2026-12-04', rotation: ['stardust-run', 'moon-bounce', 'moonshot', 'brick-by-brick'] },
+    // Reaper Relics joins the prize games at 00:00 UTC on Monday 21 Dec 2026. It takes the
+    // first day and the others keep their order, so Infinity Maze (the prize game on Sunday
+    // 20 Dec) comes round last and no game comes back sooner than it did before.
+    // The Prizes page announces this entry until it starts. Retain it after launch.
+    { start: '2026-12-21', rotation: ['reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run'] },
   ],
   payer: 'KVKJDMESHWEVEVG2YWIL3DGP7KRKFR2FML4RFRSHYDJ5CE62PV4KOEFZYY',   // the prize wallet; pays the prizes and can't win
   /** Wallets that can't win: team wallets, and anyone disqualified for cheating. */

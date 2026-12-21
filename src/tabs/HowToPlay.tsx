@@ -62,7 +62,8 @@ export function HowToPlay() {
           </dl>
           <a className="btn btn--phos btn--block" href={`#/arcade/${STARTER.id}`}><Icon name="play" size={11} /> Play {STARTER.title} free</a>
         </div>
-        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase) and <b>Adrift</b>, the daily word game. All free.</p>
+        <p className="htp__more">Also in the Arcade: <b>Brick by Brick</b> (stack and clear lines), <b>Moonshot</b> (launch an astronaut as far as it’ll go), <b>Infinity Maze</b> (a maze chase that climbs a level at a time until your last life), <b>Reaper Relics</b> (match relic stones in a tray) and <b>Adrift</b>, the word rescue (one shared word a day, or a Rescue Run of five explorers against the clock). All free.</p>
+        <p className="htp__more"><b>Reaper Relics: The Eclipse Gate.</b> Tap a relic with nothing on top and a free left or right side, and it flies to the tray. Two of a kind in the tray clear. Clear the board to finish the level, and the next one is dealt: Level 1, Level 2 and on, each harder than the last, with bigger boards, new relics, veiled relics that show their faces only once they come free, and from Level 6 a tray space sealed by the eclipse. The run ends when a relic fills the tray without its twin, or when no move is left. Each pair scores 100, and quick pairs in a row add a chain bonus of up to 50 each. Each level you clear adds 1,000 and a speed bonus of up to 1,800 (it runs out at three minutes on that level). You start with 2 shuffles and 3 hints at 100 each and 3 undos at 50 each, and each new level gives back a hint and an undo. Pausing covers the board, so it never buys thinking time.</p>
       </section>
 
       {/* 2 ─────────────────────────────────────────────────────────────── */}
@@ -91,9 +92,9 @@ export function HowToPlay() {
           <h3 id="htp-fees">Before you sign: what posting costs</h3>
           <ul>
             <li><b>{SCORE_FEE_ALGO} ALGO per post.</b> It buys COZMC on Pact and burns it in the Bonfire in the same step. Burned tokens are gone for good, so this isn’t refundable.</li>
-            <li><b>Network fees of about 0.01 ALGO or less</b> (usually around 0.006).</li>
+            <li><b>Network fees,</b> shown before you sign: usually 0.006 ALGO (0.007 if your wallet doesn’t hold COZMC yet), or 0.012 to 0.015 ALGO from a quantum (Falcon) account. They can be higher when the network is busy.</li>
             <li><b>First time?</b> If your wallet doesn’t hold COZMC yet, the same signature adds it to your wallet and removes it again, and the small 0.1 ALGO deposit that takes comes back to you.</li>
-            <li><b>One signature.</b> Your wallet shows the whole transaction before you approve. Cancel and nothing is posted or spent.</li>
+            <li><b>Review, then one signature.</b> The site shows your account, what becomes public and every cost first; then your wallet shows the whole transaction. Cancel at either step and nothing is posted or spent.</li>
           </ul>
           <p className="htp__note"><Icon name="trophy" size={11} /> Posting puts your run on the board. It doesn’t win anything by itself; see <a href="#/arcade/prizes">Daily prizes</a> for how prizes work.</p>
         </div>
@@ -155,7 +156,7 @@ export function HowToPlay() {
 
 /** Third-party rewards on Pact, checked live. Shows only farms Pact itself reports as live; never an APR. */
 function PactRewards() {
-  const { farms } = useChain()
+  const { farms } = useChain('farms')
   // farms.data comes from Pact's API, or from a backup list (status 'unknown') when Pact can't be reached: only trust the API
   const fromPact = farms.data?.some(f => f.status !== 'unknown') ?? false
   const live = fromPact ? (farms.data ?? []).filter(f => f.status === 'live') : []

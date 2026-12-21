@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slingshot preview</title>
+<meta name="claude:search" content="A playable preview of Slingshot, a pixel-art arcade game: pick a ring around a black hole, stake pretend COZMC and launch an astronaut. Escape and the stake comes back multiplied by 2, 5, 10 or 100; skim too close and the hole swallows you. Practice mode with pretend tokens and no wallet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600;700&family=Saira:wght@500;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#0b0a0d;--line:#2c2c2c;--line-3:#3d3d3d;--text:#f1efe6;--mist:#a3a199;--dim:#7d7c76;--phos:#8dff6a;--fire:#ff5a1f;--ember:#ffb020;--blood:#ff2d2d;--violet:#b06bff;--ring:#8dff6a;
+  --pixel:'Silkscreen',ui-monospace,monospace;--label:'Saira',system-ui,sans-serif;--mono:'Martian Mono',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 70% 0%,#1a0b2e 0,#000 60%) fixed,#000;color:var(--text);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+h1{margin:0;font:700 40px/1.05 var(--pixel);letter-spacing:.02em;color:var(--text);text-shadow:0 0 22px color-mix(in srgb,var(--ring) 45%,transparent)}
+.note{margin:4px 0 18px;padding:9px 12px;border:2px dashed var(--ember);background:#0c0900;font-size:14px;max-width:62rem}
+.note b{color:var(--ember);font-family:var(--label);text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}h1{font-size:32px}}
+.screen{position:relative;aspect-ratio:4/3;background:#020104;border:2px solid #1b1226;box-shadow:0 0 44px color-mix(in srgb,var(--ring) 18%,transparent);overflow:hidden;transition:box-shadow .3s}
+.screen canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.status{position:absolute;left:12px;top:12px;margin:0;padding:5px 9px;background:rgba(0,0,0,.8);color:var(--phos);font:500 13px/1.4 var(--mono)}
+.status i{color:var(--dim);font-style:normal}
+.blink{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.result{position:absolute;left:0;right:0;bottom:0;display:grid;justify-items:center;gap:8px;padding:30px 16px 18px;text-align:center;background:linear-gradient(180deg,transparent,rgba(0,0,0,.88) 34%)}
+.result p{margin:0}
+.verdict{font:700 32px/1 var(--pixel);text-transform:uppercase;color:var(--blood);text-shadow:0 0 18px rgba(255,45,45,.55)}
+.result.won .verdict{color:var(--ring);text-shadow:0 0 18px color-mix(in srgb,var(--ring) 60%,transparent)}
+.sum b{font:700 1.3rem var(--mono)}.result.won .sum b{color:var(--ring)}
+.why{font-size:13.5px;color:var(--mist);max-width:30rem}
+.hud{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between;margin-bottom:8px;font:600 13px var(--mono);color:var(--mist)}
+.hud b{color:var(--text)}
+.panel{background:var(--panel);border:1px solid var(--line);padding:16px}
+.side{display:grid;gap:16px}
+h2{margin:0 0 10px;font:700 14px/1.4 var(--label);text-transform:uppercase;letter-spacing:.06em;color:var(--mist)}
+#rings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#rings button{display:grid;justify-items:center;gap:2px;min-height:44px;padding:10px 2px 8px;border:2px solid var(--line-3);background:#000;color:var(--mist);cursor:pointer}
+#rings b{font:700 16px/1.2 var(--pixel);color:var(--c)}
+#rings span{font:600 13px var(--mono);color:var(--text)}
+#rings em{font:700 11px var(--label);font-style:normal;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+#rings button[aria-checked=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#000);box-shadow:3px 3px 0 color-mix(in srgb,var(--c) 40%,#000)}
+#rings button:disabled{opacity:.55;cursor:not-allowed}
+label{display:block;margin:14px 0 6px;font:700 12px var(--label);text-transform:uppercase;letter-spacing:.06em;color:var(--mist)}
+label span{float:right;text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim)}
+.field{display:flex;align-items:center;border:2px solid var(--line-3);background:#000}
+.field:focus-within{border-color:var(--ring)}
+.field input{flex:1;height:46px;padding:0 12px;border:0;background:none;font:600 18px var(--mono);outline:none}
+.field em{padding:0 12px;font:700 12px var(--label);font-style:normal;color:var(--dim)}
+.chips{display:flex;gap:6px;margin-top:8px}
+.chips button{flex:1;min-height:36px;border:1px solid var(--line-3);background:#0e0e0e;font:700 13px var(--label);cursor:pointer}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:14px 0;font-size:14px}dt{color:var(--mist)}dd{margin:0;font:600 14px var(--mono);text-align:right}
+#problem{min-height:1.2em;margin:0 0 8px;color:#ff8a7a;font-size:14px}
+.btn{display:block;width:100%;min-height:52px;border:0;font:700 15px/1 var(--label);text-transform:uppercase;letter-spacing:.06em;cursor:pointer;box-shadow:4px 4px 0 #7a2408}
+.btn.fire{background:linear-gradient(180deg,#ff8a3a,var(--fire));color:#1a0500}
+.btn.ghost{width:auto;min-height:44px;padding:0 18px;background:#000;color:var(--text);border:2px solid var(--line-3);box-shadow:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.free p{margin:0 0 10px;font-size:14px;color:var(--mist)}.free p b{color:var(--text)}
+.small{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.small select,.small button{min-height:40px;padding:0 10px;border:1px solid var(--line-3);background:#0e0e0e;font:600 13px var(--label);cursor:pointer}
+#history{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:500 13px var(--mono)}
+#history li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 8px;background:#060507;border-left:3px solid var(--blood)}
+#history li.won{border-color:var(--phos)}#history li.won b{color:var(--phos)}#history li.lost b{color:#ff8a7a}
+#history li.none{display:block;border:0;color:var(--dim)}
+#history small{grid-column:1/-1;color:var(--dim);font-size:12px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.blink{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><h1>Slingshot</h1><div class="small"><button id="mute" aria-pressed="true">Sound on</button></div></div>
+  <p class="note"><b>Practice preview.</b> Pretend COZMC, no wallet. The rings, odds and limits are the real game’s, but each result is rolled in your browser rather than by Algorand’s randomness beacon, and the wait is 6 seconds instead of 15 to 35.</p>
+  <div class="grid">
+    <div>
+      <div class="hud"><span>Your pretend COZMC <b id="balance">10,000</b></span><span>House <b>25M</b></span></div>
+      <div class="screen">
+        <canvas id="screen" aria-label="A black hole with coloured rings, and the astronaut on its launch pad"></canvas>
+        <p class="status" id="status" role="status" aria-live="polite" hidden></p>
+        <div class="result" id="result" role="status" aria-live="polite" hidden></div>
+      </div>
+    </div>
+    <div class="side">
+      <section class="panel" aria-label="Your launch">
+        <h2>How close?</h2>
+        <div id="rings" role="radiogroup" aria-label="Ring"></div>
+        <label for="stake">Stake <span>Chance of escaping <b id="odds"></b></span></label>
+        <div class="field"><input id="stake" inputmode="decimal" placeholder="0" value="100" autocomplete="off"><em>COZMC</em></div>
+        <div class="chips"><button data-v="10">10</button><button data-v="100">100</button><button data-v="1000">1K</button><button data-v="max">Max</button></div>
+        <dl><dt>If you escape, you get</dt><dd id="payout">–</dd></dl>
+        <p id="problem" role="alert"></p>
+        <button class="btn fire" id="go">Launch</button>
+      </section>
+      <section class="panel free">
+        <p><b>Today’s free launch.</b> The faucet gives every wallet 1 COZMC a day, sent straight round the hole on the ring you’ve picked.</p>
+        <button class="btn ghost" id="free">Free launch</button>
+      </section>
+      <section class="panel">
+        <h2>Your launches</h2>
+        <ul id="history"></ul>
+        <div class="small" style="margin-top:12px"><label for="skin" style="margin:0">Helmet</label><select id="skin"></select><button id="refill">Start over</button></div>
+      </section>
+    </div>
+  </div>
+</div>
+<!--SCRIPT-->
+</body>
+</html>

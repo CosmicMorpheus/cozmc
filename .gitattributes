@@ -1,0 +1,3 @@
+# The Guardian NFTs' metadata files are hashed byte for byte (scripts/guardians.ts): keep Unix line endings on
+# every computer, Windows included, or a checkout there no longer matches the hash in the assets.
+public/nft/six-paths/*.json text eol=lf

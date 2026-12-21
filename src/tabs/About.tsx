@@ -30,7 +30,7 @@ const FAQ = [
 ]
 
 export function About() {
-  const { asset } = useChain()
+  const { asset } = useChain('asset')
   const a = asset.data
   const others = Object.entries(SOCIAL).filter(([k, v]) => v && k !== 'discord' && k !== 'x')
   const links = socialLinks()

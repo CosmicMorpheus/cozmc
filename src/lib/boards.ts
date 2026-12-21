@@ -8,7 +8,7 @@ export interface ScoreRow { player: string; score: number; time: number; txid: s
 export function gameBoard(game: ArcadeGame, scores: ScoreTx[], day?: number): ScoreRow[] {
   const best = new Map<string, ScoreRow>()
   for (const s of scores) {
-    if (s.game !== game.id || !plausible(game, s.score, s.ms)) continue
+    if (s.game !== game.id || !plausible(game, s.score, s.ms, s.time)) continue
     if (day != null && s.day !== day) continue
     const cur = best.get(s.player)
     if (!cur) best.set(s.player, { player: s.player, score: s.score, time: s.time, txid: s.txid, runs: 1 })

@@ -21,9 +21,14 @@ export const pitch = {
 }
 export const stage = 'Free to apply. No wallet or crypto required. We’re building our founding playtest community.'
 export const notice = 'Playtests, recognition, member benefits and cosmetics depend on availability and program development. Applying does not guarantee acceptance or a testing assignment.'
+/** Interim wording (North Star review, 18 Dec 2026) until the eligibility rules for private sessions are settled. It adds no gate: the age box was already on the form. */
+export const eligibility = 'You can express interest without a wallet. Applicants must be 18 or older. We’ll share the eligibility rules before the first private session. The host confirms each seat.'
 /** Guardian NFTs are planned, not live: say so wherever they come up. Nothing on the site mints, checks a wallet or opens a channel. */
 export const nftShort = 'If you’re accepted, the COZMC team gives you a Discord role for the Lab’s private channels. Guardian NFTs are planned for later as a free way to recognize accepted members. They aren’t live yet, and you don’t need a wallet or NFT to apply.'
 export const nftFull = 'If you’re accepted, the COZMC team gives you a Discord role by hand that opens the Lab’s private channels. Guardian NFTs are a planned, later way to recognize accepted members and connect them with their chosen paths. We intend to offer them free to eligible members when the system is ready. NFT issuance and wallet verification are not live yet. You do not need a wallet or NFT to apply.'
+/** The same two, once all six Guardians are minted (released in release.ts). */
+export const nftShortReleased = 'If you’re accepted, the COZMC team gives you a Discord role for the Lab’s private channels. Guardian NFTs are separate: holding one opens the Guardian Lounge. You don’t need a wallet or NFT to apply.'
+export const nftFullReleased = 'If you’re accepted, the COZMC team gives you a Discord role by hand that opens the Lab’s private channels. Guardian NFTs are separate: the team sends them free to accepted members, and holding one opens the Guardian Lounge on our Discord, never the Lab’s private channels or a test seat. You do not need a wallet or NFT to apply.'
 /** What someone applying is here for. The Lab's two buttons and each Guardian's Apply button tick one. */
 export const wants = [
   { id: 'test', label: 'Test games' },

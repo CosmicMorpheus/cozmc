@@ -30,7 +30,7 @@ function useDraw(n: number) {
 }
 
 export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
-  const { scores, tickets, pets, prizes, reload } = useChain()
+  const { scores, tickets, pets, prizes, reload } = useChain('scores', 'tickets', 'pets', 'prizes')
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const { openConnect } = useMe()
   const toast = useToast()
@@ -152,7 +152,7 @@ export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
 }
 
 function PastWeek({ n, all }: { n: number; all: Ticket[] }) {
-  const { prizes, reload } = useChain()
+  const { prizes, reload } = useChain('prizes')
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const toast = useToast()
   const draw = useDraw(n)

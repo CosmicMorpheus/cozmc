@@ -10,6 +10,75 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Security headers on every page and file (cozmc.live, cozmc.us and the test projects deployed from this code).
+# tests/headers.browser.mjs (npm run test:browser) serves the built site with these headers, read with Netlify's own
+# parser, and goes through every tab, the music player and the wallets' pop-ups; tests/move-e2e.mjs moves a player
+# from cozmc.us under them.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # No other site may show these pages inside a frame (click-jacking). The move from cozmc.us uses no frames.
+    X-Frame-Options = "DENY"
+    # Browsers use the file type Netlify sends instead of guessing one.
+    X-Content-Type-Options = "nosniff"
+    # Other sites see only this site's address, never the page or its query (such as a one-time ?cozmc-move= code).
+    # Nothing stricter: YouTube's player refuses to play when it can't see the address.
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    # Where pages may load from. REPORT-ONLY for now: browsers block nothing, they only warn in the console
+    # ("... violates the following Content Security Policy directive ... The policy is report-only").
+    # To enforce it, rename the header to Content-Security-Policy, but only once a deploy with this policy shows no
+    # warning while connecting Pera, Defly, Lute and Exodus, playing music and opening a Starprint up to the wallet's
+    # confirmation (then cancel: what happens after signing uses only addresses listed here). Pera and Defly choose
+    # their bridge servers at run time (*.perawallet.app and *.defly.app below are the expected homes); that check
+    # confirms them. Anything new the site loads from elsewhere must be added here first.
+    #   script-src   www.youtube.com: the music player (src/components/Music.tsx)
+    #   style-src    'unsafe-inline': styles set inline by React and the wallets' pop-ups;
+    #                fonts.googleapis.com: Google Fonts, for the site and for Pera's and Defly's pop-ups
+    #   font-src     fonts.gstatic.com: the font files
+    #   img-src      data: and blob:: wallet icons, QR codes, the share picture; https:: gallery artwork may be at
+    #                any https:// address (src/gallery/types.ts)
+    #   media-src    the sounds Pera's and Defly's pop-ups play while they wait for the phone
+    #   connect-src  algonode: chain data (TestNet for the Starprints test project); api.nf.domains: NFD names;
+    #                pact.fi: the liquidity farms on the Community page; data:: Pera's QR code reads its logo;
+    #                *.perawallet.app: Pera's settings and its WalletConnect bridges (wss);
+    #                s3.amazonaws.com/wc.perawallet.app/: Pera's animations; static.defly.app and *.defly.app:
+    #                Defly's bridge list and bridges; the Google Fonts hosts: the offline service worker
+    #                (public/sw.js) fetches fonts for the pages
+    #   frame-src    www.youtube.com: the music player's hidden video
+    #   worker-src   'self': the offline service worker; blob:: the animation library in Pera's and Defly's pop-ups
+    Content-Security-Policy-Report-Only = """\
+      default-src 'self'; \
+      script-src 'self' https://www.youtube.com; \
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+      font-src 'self' https://fonts.gstatic.com; \
+      img-src 'self' data: blob: https:; \
+      media-src 'self' https://s3.amazonaws.com/wc.perawallet.app/ https://defly-walletconnect.s3.eu-central-1.amazonaws.com; \
+      connect-src 'self' data: https://mainnet-api.algonode.cloud https://mainnet-idx.algonode.cloud \
+        https://testnet-api.algonode.cloud https://api.nf.domains https://pact.fi https://*.perawallet.app wss://*.perawallet.app \
+        https://s3.amazonaws.com/wc.perawallet.app/ https://static.defly.app wss://*.defly.app \
+        https://fonts.googleapis.com https://fonts.gstatic.com; \
+      frame-src https://www.youtube.com; \
+      worker-src 'self' blob:; \
+      manifest-src 'self'; \
+      object-src 'none'; \
+      base-uri 'self'; \
+      form-action 'self'; \
+      frame-ancestors 'none'"""
+
+# The Six Paths Guardian NFTs' metadata and original art (src/six-paths/release.ts). Each asset's URL points here
+# forever, and wallets, explorers and marketplaces read these files from their own sites.
+[[headers]]
+  for = "/nft/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Cache-Control = "public, max-age=3600"
+
+# Netlify sends the web app manifest as application/octet-stream unless told otherwise.
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
 # The site lives at cozmc.live (since 7 Dec 2026). www.cozmc.live goes to it at the server: nobody ever saved progress
 # there. cozmc.us and www.cozmc.us are NOT redirected here on purpose: their page (src/move/move.ts) forwards each
 # visitor itself and carries their browser progress along, which a server redirect could not. See

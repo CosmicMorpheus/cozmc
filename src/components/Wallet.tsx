@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { Modal, useToast } from './ui'
 import { TierBadge } from './Pixel'
@@ -8,7 +8,7 @@ import { fmt, short } from '../lib/format'
 import { tierOf } from '../lib/tiers'
 import { EXPLORER_ACCOUNT } from '../config'
 import { prewarmWallets } from '../lib/wallets'
-import { useChain } from '../lib/data'
+import { useChainIf } from '../lib/data'
 
 /* ---------- the connected wallet's COZMC, shared app-wide ----------
    balance = spendable COZMC in the wallet (burns, max buttons)
@@ -25,14 +25,24 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const [balanceError, setBalanceError] = useState(false)   // the node didn't answer: not the same as holding no COZMC
   const [connectOpen, setConnectOpen] = useState(false)
   const [forCozmling, setForCozmling] = useState(false)
+  // Never offer Max from the previous wallet, even when its lookup finishes last.
+  const latest = useRef(0)
   const refresh = useCallback(() => {
+    const id = ++latest.current
     setBalanceError(false)
-    if (!activeAddress) { setBalance(null); return }
+    if (!activeAddress) { setBalance(null); setLoading(false); return }
     setLoading(true)
-    fetchCozmcBalance(activeAddress).then(b => setBalance(b), () => { setBalance(null); setBalanceError(true) }).finally(() => setLoading(false))
+    fetchCozmcBalance(activeAddress).then(
+      b => { if (id === latest.current) setBalance(b) },
+      () => { if (id === latest.current) { setBalance(null); setBalanceError(true) } },
+    ).finally(() => { if (id === latest.current) setLoading(false) })
   }, [activeAddress])
-  useEffect(refresh, [refresh])
-  const { holders } = useChain()
+  useLayoutEffect(() => {
+    setBalance(null)
+    refresh()
+    return () => { latest.current++ }
+  }, [refresh])
+  const { holders } = useChainIf(!!activeAddress, 'holders')   // only a connected wallet's row is read
   const row = activeAddress ? holders.data?.find(h => h.address === activeAddress) : undefined
   const holding = row ? row.amount : balance
   return (
@@ -134,7 +144,7 @@ export function WalletButton() {
       </button>
       {menu && (
         <div className="acct__menu" role="menu">
-          <p className="acct__bal">{holding == null ? (balanceError ? 'Balance unavailable right now' : 'No COZMC yet') : <><b>{fmt(holding, 2)}</b> COZMC{tier && <> · {tier.name}</>}{holding !== balance && <span className="acct__sub">{fmt(balance ?? 0, 2)} in wallet, the rest in Pact LP and farms</span>}</>}</p>
+          <p className="acct__bal">{holding == null ? (balanceError ? 'Balance unavailable right now' : 'No COZMC yet') : <><b>{fmt(holding, 6)}</b> COZMC{tier && <> · {tier.name}</>}{holding !== balance && <span className="acct__sub">{fmt(balance ?? 0, 6)} in wallet, the rest in Pact LP and farms</span>}</>}</p>
           {activeWallet && activeWallet.accounts.length > 1 && activeWallet.accounts.map(a => (
             <button key={a.address} role="menuitem" className={a.address === activeAddress ? 'on' : ''} onClick={() => { activeWallet.setActiveAccount(a.address); setMenu(false) }}>{a.name || short(a.address)}</button>
           ))}

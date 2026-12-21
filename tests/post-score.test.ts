@@ -1,0 +1,55 @@
+/* Posting a score: the review's figures, and telling a refused post from one whose result is unknown. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import algosdk from 'algosdk'
+import { algoSum, atLeast, postCosts } from '../src/lib/postCost'
+import { refusedByNetwork } from '../src/lib/errors'
+import { feeParams, setQuantum } from '../src/lib/pq'
+
+test('the review adds the payment and fees exactly, and keeps the opt-in hold out of the cost', () => {
+  assert.deepEqual(postCosts({ fees: 0.006, optIn: false }), { fees: '0.006', total: '0.106', needed: '0.106' })
+  assert.deepEqual(postCosts({ fees: 0.007, optIn: true }), { fees: '0.007', total: '0.107', needed: '0.207' })
+  assert.deepEqual(postCosts({ fees: 0.012, optIn: false }), { fees: '0.012', total: '0.112', needed: '0.112' })
+  assert.deepEqual(postCosts({ fees: 0.015, optIn: true }), { fees: '0.015', total: '0.115', needed: '0.215' })
+  assert.equal(algoSum(0.1, 0.2), '0.3')                        // not 0.30000000000000004
+  assert.equal(atLeast(1234.5699), '1,234.56')                  // a guaranteed minimum never rounds up
+  assert.equal(atLeast(0.29), '0.29')
+})
+
+test('How to Play states the fees the score group really pays', () => {
+  const sp: algosdk.SuggestedParams = {
+    flatFee: false, fee: 0n, minFee: 1000n, firstValid: 1000n, lastValid: 2000n,
+    genesisID: 'mainnet-v1.0', genesisHash: algosdk.base64ToBytes('wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8='),
+  }
+  // the same transactions, in the same order and with the same fee parameters, as buildBuyAndBurnGroup
+  const groupFees = (sender: string, optIn: boolean) => {
+    const pay = (extra: object) => algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, suggestedParams: feeParams(sp, sender), ...extra })
+    const txns = [
+      ...(optIn ? [pay({})] : []),
+      pay({}),
+      algosdk.makeApplicationNoOpTxnFromObject({ sender, appIndex: 1, suggestedParams: feeParams(sp, sender, 3) }),
+      pay({}),
+    ]
+    return Number(txns.reduce((s, t) => s + t.fee, 0n)) / 1e6
+  }
+  const standard = algosdk.generateAccount().addr.toString()
+  const falcon = algosdk.generateAccount().addr.toString()
+  setQuantum(falcon, true)
+  assert.deepEqual([groupFees(standard, false), groupFees(standard, true)], [0.006, 0.007])
+  assert.deepEqual([groupFees(falcon, false), groupFees(falcon, true)], [0.012, 0.015])
+  const guide = readFileSync('src/tabs/HowToPlay.tsx', 'utf8')
+  assert.match(guide, /usually 0\.006 ALGO \(0\.007 if your wallet doesn’t hold COZMC yet\), or 0\.012 to 0\.015 ALGO from a quantum \(Falcon\) account/)
+  assert.doesNotMatch(guide, /0\.01 ALGO or less/)
+})
+
+test('only a refusal from the node counts as nothing sent', () => {
+  const http = (status: number, text: string) => Object.assign(new Error(`Network request error. Received status ${status} (Bad Request): ${text}`), { response: { status } })
+  assert.equal(refusedByNetwork(http(400, 'TransactionPool.Remember: transaction X: overspend')), true)
+  assert.equal(refusedByNetwork(http(400, 'transaction already in ledger')), false)
+  assert.equal(refusedByNetwork(new Error('Transaction X was rejected with pool error: fee too small')), true)
+  assert.equal(refusedByNetwork(http(429, 'too many requests')), true)      // turned away before it reached the pool
+  // no answer, or a server error: the group may still confirm, so the player is sent to check first
+  for (const unknown of [new Error('timed out'), new Error('Failed to fetch'), http(503, 'unavailable'), 'oops'])
+    assert.equal(refusedByNetwork(unknown), false, String(unknown))
+})

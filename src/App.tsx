@@ -7,7 +7,7 @@ import { MusicButton } from './components/Music'
 import { Ticker } from './components/Ticker'
 import { Unlocks } from './components/Unlocks'
 import { InstallButton } from './components/Install'
-import { CommunityButtons, PactButton, Social } from './components/Community'
+import { CommunityButtons, HaystackLink, PactButton, Social } from './components/Community'
 import { Motto } from './components/Motto'
 import { GiveawayChip } from './components/GiveawayStrip'
 import { DailyChip } from './components/DailyPrize'
@@ -15,19 +15,22 @@ import { dailyLive } from './lib/dailyPrize'
 import { previewAsOf, previewLabel } from './lib/previewDate'
 import { SiteMenu } from './components/SiteMenu'
 import { Home } from './tabs/Home'
-import { ASA_ID, HAYSTACK_INVITE, SOCIAL } from './config'
+import { ASA_ID, EVENT_HORIZON_ANNOUNCED, SOCIAL } from './config'
 import { GAMES } from './arcade/games'
 import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
-import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
+import { COZMLING_WALLET_ACCOUNT, COZMLINGS_HIDDEN } from './cozmling/flags'
+import { CozmlingsResting } from './components/CozmlingsResting'
+import { Recovery } from './components/Recovery'
 import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
 const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
-const Companion = lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
+// (with Cozmlings hidden the Cozmling pages aren't in the build: #/cozmling shows CozmlingsResting)
+const Companion = COZMLINGS_HIDDEN ? null : lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
 const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
 const Leaderboard = lazy(() => import('./tabs/Leaderboard').then(m => ({ default: m.Leaderboard })))
@@ -37,22 +40,24 @@ const Giveaway = lazy(() => import('./tabs/Giveaway').then(m => ({ default: m.Gi
 const Prizes = lazy(() => import('./tabs/Prizes').then(m => ({ default: m.Prizes })))
 const HowToPlay = lazy(() => import('./tabs/HowToPlay').then(m => ({ default: m.HowToPlay })))
 const Adrift = lazy(() => import('./tabs/Adrift').then(m => ({ default: m.Adrift })))
+const Slingshot = lazy(() => import('./slingshot/Slingshot').then(m => ({ default: m.Slingshot })))
 const Philosophy = lazy(() => import('./tabs/Philosophy').then(m => ({ default: m.Philosophy })))
 const Bonfire = lazy(() => import('./tabs/Bonfire').then(m => ({ default: m.Bonfire })))
 const Gallery = lazy(() => import('./tabs/Gallery').then(m => ({ default: m.Gallery })))
 const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })))
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
-const CozmlingV2 = COZMLING_V2 ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
+const CozmlingV2 = COZMLING_V2 && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
-const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
+const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-export type TabId = 'home' | 'cozmling' | 'arcade' | 'community' | 'about'
+export type TabId = 'home' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'cozmling', label: 'Cozmling', icon: 'cozmling' },
   { id: 'arcade', label: 'Arcade', icon: 'arcade' },
+  { id: 'event-horizon', label: 'Event Horizon', icon: 'slingshot' },   // games played for COZMC, kept apart from the free Arcade
   { id: 'community', label: 'Community', icon: 'holders' },
   { id: 'about', label: 'About', icon: 'about' },
 ]
@@ -77,6 +82,10 @@ const SECTIONS: Partial<Record<TabId, Section[]>> = {
     { id: 'card', label: 'Your card', icon: 'card' },
     { id: 'how-to-play', label: 'How to play', icon: 'play' },
   ],
+  // Event Horizon: games played for COZMC. Slingshot is in practice mode (pretend COZMC) until its house contract opens (SLINGSHOT_APP_ID).
+  'event-horizon': [
+    { id: 'slingshot', label: 'Slingshot', icon: 'slingshot' },
+  ],
   community: [
     { id: 'holders', label: 'Holders', icon: 'holders' },
     { id: 'bonfire', label: 'The Bonfire', icon: 'fire' },
@@ -93,7 +102,8 @@ function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   let [t, sub, extra] = location.hash.replace(/^#\/?/, '').split('/')
   if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
   const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
-  return { tab, sub: sub || (tab === 'community' ? 'holders' : null), extra: extra || null }
+  if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
+  return { tab, sub: sub || (tab === 'community' ? 'holders' : tab === 'event-horizon' ? 'slingshot' : null), extra: extra || null }
 }
 /** The section page a route is on ('' for the Arcade floor and the games themselves). */
 const pageOf = (tab: TabId, sub: string | null) => SECTIONS[tab]?.find(s => s.id && s.id === sub)?.id ?? ''
@@ -116,7 +126,8 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
@@ -157,7 +168,7 @@ export function App() {
   const [backgroundPaused, setBackgroundPaused] = useState(() => {
     try { return localStorage.getItem(BACKGROUND_MOTION) === 'paused' } catch { return false }
   })
-  const playingGame = route.tab === 'arcade' && (route.sub === 'adrift' || GAMES.some(game => game.id === route.sub))
+  const playingGame = route.tab === 'event-horizon' || (route.tab === 'arcade' && (route.sub === 'adrift' || GAMES.some(game => game.id === route.sub)))
   // pages with a background of their own (the Star Chart's nebula) follow the same Pause background choice
   useEffect(() => { document.documentElement.toggleAttribute('data-background-paused', backgroundPaused) }, [backgroundPaused])
   const main = useRef<HTMLElement>(null)
@@ -225,11 +236,12 @@ export function App() {
       <header className="top">
         <div className="wrap top__in">
           <SiteMenu currentPath={`${route.tab}${route.sub ? `/${route.sub}` : ''}`} />
+          {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-            {TABS.map(t => (
+            {TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).map(t => (
               <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
+                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
                 </a>
                 {SHORTCUTS.filter(x => x.after === t.id).map(x => (
@@ -254,21 +266,24 @@ export function App() {
         {/* the Bonfire is a section of its own in the header, so it has no Community sub-tabs */}
         {!onBonfire && <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />}
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
+        <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
-        {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
+        {route.tab === 'cozmling' && (COZMLINGS_HIDDEN ? <CozmlingsResting />
+          : CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
             : COZMLING_WALLET_ACCOUNT ? <p role="status">The Cozmling wallet-account preview needs the rebuilt Star Loft.</p>
-              : <Companion />)}
+              : Companion && <Companion />)}
         {route.tab === 'arcade' && (
           route.sub === 'boards' ? <Leaderboard go={go} onBurn={openBurn} />
           : route.sub === 'giveaway' ? <Giveaway go={go} />
           : route.sub === 'prizes' ? <Prizes />
           : route.sub === 'playtest-lab' ? <PlaytestLab hash={location.hash} discord={SOCIAL.discord} />
           : route.sub === 'how-to-play' ? <HowToPlay />
-          : route.sub === 'adrift' ? <Adrift />
+          : route.sub === 'adrift' ? <Adrift mode={route.extra === 'run' ? 'run' : 'daily'} />
           : route.sub === 'card' ? <Card go={go} />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />
         )}
+        {route.tab === 'event-horizon' && <Slingshot />}
         {route.tab === 'community' && (
           route.sub === 'bonfire' ? <Bonfire onBurn={openBurn} />
           : route.sub === 'token' ? <Token />
@@ -277,12 +292,13 @@ export function App() {
           : <Holders />
         )}
         {route.tab === 'about' && <About />}
+        </Recovery>
         </div>
         </Suspense>
       </main>
 
       {/* the motto at the foot of every page, except the Star Chart (its nebula is the page) */}
-      {!(route.tab === 'cozmling' && route.sub === 'sky') && <Motto />}
+      {!(route.tab === 'cozmling' && route.sub === 'sky' && !COZMLINGS_HIDDEN) && <Motto />}
 
       <footer className="foot">
         <div className="wrap foot__in">
@@ -291,7 +307,7 @@ export function App() {
           {SOCIAL.x && <p className="foot__markus"><a className="link" href={SOCIAL.x} target="_blank" rel="noopener">Connect with Markus on X ↗</a></p>}
           <div className="row row--center">
             <CommunityButtons size="sm" />
-            <a className="btn btn--ghost btn--sm" href={HAYSTACK_INVITE} target="_blank" rel="noopener"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</a>
+            <HaystackLink className="btn btn--ghost btn--sm"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</HaystackLink>
             <PactButton />
           </div>
           <nav className="foot__nav" aria-label="Footer">

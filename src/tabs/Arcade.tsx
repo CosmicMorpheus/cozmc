@@ -1,37 +1,41 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { GAMES } from '../arcade/games'
-import type { ArcadeGame, GameHandle, GameHud, TouchButton } from '../arcade/types'
+import type { ArcadeGame, GameHandle, GameHud, GameSize, TouchButton } from '../arcade/types'
 import { plausible } from '../arcade/types'
 import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
 import { LabInvitation } from '../six-paths/Guardian'
 import { gameBoard } from '../lib/boards'
-import { buildScoreGroup, signAndSend } from '../lib/chain'
-import { friendlyError } from '../lib/errors'
+import { PostScore } from '../arcade/PostScore'
 import { fmt, compact } from '../lib/format'
 import { countdown, dailyNo, msToReset, seedFor, utcDay } from '../lib/daily'
-import { gameEvent, liveStreak, recordRun, runBadges, setSkin as saveSkin, todaysDaily, unlock, useProfile } from '../lib/profile'
+import { gameEvent, liveStreak, recordRun, runBadges, setSkin as saveSkin, todaysDaily, useProfile } from '../lib/profile'
 import { TIERS, tierOf } from '../lib/tiers'
 import { Addr, Optional } from '../components/ui'
 import { Icon, TierBadge } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
 import { scoreShare } from '../lib/sharePayloads'
-import { DAILY_PRIZES, EXPLORER_TX, GIVEAWAY, SCORE_FEE_ALGO } from '../config'
+import { DAILY_PRIZES, GIVEAWAY, SCORE_FEE_ALGO } from '../config'
 import { GameThumb } from '../components/GameThumb'
 import { GiveawayStrip } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
 import { AdriftCabinet } from '../adrift/Cabinet'
-import { dailyLive, featuredGame } from '../lib/dailyPrize'
+import { canWin, dailyLive, featuredGame } from '../lib/dailyPrize'
 import { prizeFor, weekOf } from '../lib/giveaway'
 import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
 import { notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
+import { COZMLINGS_HIDDEN } from '../cozmling/flags'
+import { RELICS_RULES, relicsMessage, relicsTools } from '../arcade/games/reapersRelics'
+import { SECRET } from '../arcade/games/reapersRelicsArt'
+import relicsPortrait from '../arcade/games/art/relics-secret.webp'
 
-// the Cozmling art loads with its own chunk (precached for offline play: see vite.config.ts); without it, the cabinet plays on
-const Buddy = lazy(() => import('../companion/Buddy').then(m => ({ default: m.Buddy })))
+// the Cozmling art loads with its own chunk (precached for offline play: see vite.config.ts); without it, the cabinet plays on.
+// Not in the build at all while Cozmlings are hidden.
+const Buddy = COZMLINGS_HIDDEN ? null : lazy(() => import('../companion/Buddy').then(m => ({ default: m.Buddy })))
 
 /** Each finished run cheers up your Cozmling: with the rebuilt Cozmling on, the Starprint you have selected;
     otherwise (or for a first-version Cozmling) the wallet's, or a guest one kept in this browser. */
@@ -74,7 +78,7 @@ function useMinute() {
 
 /* ---------- the arcade floor ---------- */
 function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
-  const { scores } = useChain()
+  const { scores } = useChain('scores')
   const profile = useProfile()
   useMinute()
   const today = utcDay(), streak = liveStreak(profile)
@@ -83,15 +87,9 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
     <>
       <header className="page-head arcade-floor__head">
         <h1>Arcade</h1>
-        <p>{GAMES.length} arcade games plus Adrift, the daily word game. All free to play, no wallet needed: tap a screen to start. To compete on the leaderboard, post a run from a connected wallet for {SCORE_FEE_ALGO} ALGO plus network fees; it buys COZMC and burns it in the Bonfire.</p>
+        <p>{GAMES.length} arcade games plus Adrift, the word rescue. All free to play, no wallet needed: tap a screen to start. To compete on the leaderboard, post a run from a connected wallet for {SCORE_FEE_ALGO} ALGO plus network fees; it buys COZMC and burns it in the Bonfire.</p>
       </header>
-      <section className="daily-strip" aria-label="Daily Challenge">
-        <div className="daily-strip__tag">Daily #{dailyNo()}</div>
-        <p>Every game has one seeded run today, the same for everyone. Play it as often as you like; your best counts. <span className="muted">Resets in {countdown(msToReset())}.</span></p>
-        {streak > 0 && <p className="daily-strip__streak"><b>{streak}</b> day streak</p>}
-      </section>
-      {dailyLive() ? <DailyStrip /> : <><DailyStrip /><GiveawayStrip /></>}
-      <LabInvitation />
+      {/* the games first, so a phone shows one without scrolling; the daily rules, prizes and the Lab follow them */}
       <div className="cabinets">
         {GAMES.map(g => {
           const top = gameBoard(g, scores.data ?? [])[0]
@@ -105,6 +103,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
               </button>
               <div className="cab__body">
                 <h2>{g.title}</h2>
+                {g.subtitle && <p className="cab__subtitle">{g.subtitle}</p>}
                 <p>{g.tagline}</p>
                 <dl className="cab__stats">
                   <div><dt>High score</dt><dd>{top ? <><b>{fmt(top.score)}</b> <Addr address={top.player} /></> : 'Nobody yet. Take the crown.'}</dd></div>
@@ -119,6 +118,15 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
           )
         })}
         <AdriftCabinet />
+      </div>
+      <div className="arcade-after">
+        <section className="daily-strip" aria-label="Daily Challenge">
+          <div className="daily-strip__tag">Daily #{dailyNo()}</div>
+          <p>Every game has one seeded run today, the same for everyone. Play it as often as you like; your best counts. <span className="muted">Resets in {countdown(msToReset())}.</span></p>
+          {streak > 0 && <p className="daily-strip__streak"><b>{streak}</b> day streak</p>}
+        </section>
+        {dailyLive() ? <DailyStrip /> : <><DailyStrip /><GiveawayStrip /></>}
+        <LabInvitation />
       </div>
       {discord && (
         <aside className="arcade-ask">
@@ -176,7 +184,6 @@ function SkinPicker({ game, current, tierIdx, onPick, disabled }: { game: Arcade
 }
 
 /* ---------- a playable cabinet ---------- */
-type Post = 'idle' | 'prep' | 'sign' | 'send' | 'done' | 'error'
 
 function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily: boolean; onExit: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -188,20 +195,25 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [powerSeconds, setPowerSeconds] = useState(0)
   const [gamePaused, setGamePaused] = useState(false)
   const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
+  const relics = game.id === 'reapers-relics'
+  const [relicsStatus, setRelicsStatus] = useState(RELICS_RULES)
+  const [relicsKit, setRelicsKit] = useState(RELICS_KIT)
+  const [relicsPhase, setRelicsPhase] = useState(0)   // 1 in play, 2 between levels, 0 with no run (and in a run's closing moment)
+  const [relicsSecret, setRelicsSecret] = useState(false)   // the hidden relic was found: its dedication shows under the board
+  const relicsScore = useRef(RELICS_SCORE)
+  // a game with more than one shape (Reaper Relics: tall on a phone held upright, wide elsewhere) follows the window
+  const [size, setSize] = useState<GameSize>(() => game.sizeFor?.({ width: innerWidth, height: innerHeight }) ?? { width: game.width, height: game.height })
   const overAt = useRef(0)
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
   const [mode, setModeState] = useState<'free' | 'daily'>(startDaily ? 'daily' : 'free')
   const [phase, setPhase] = useState<'ready' | 'play' | 'over'>('ready')
-  const [result, setResult] = useState<{ score: number; ms: number; day: number | null } | null>(null)
+  const [result, setResult] = useState<{ score: number; ms: number; detail?: string; day: number | null } | null>(null)
   const [newBest, setNewBest] = useState<'' | 'best' | 'daily'>('')
   const [muted, setMuted] = useState(sfx.muted)
-  const [post, setPost] = useState<Post>('idle')
-  const [postErr, setPostErr] = useState('')
-  const [postTx, setPostTx] = useState('')
-  const [postBurn, setPostBurn] = useState(0)
+  const [postedFor, setPostedFor] = useState<typeof result>(null)   // the run whose post confirmed
   const [cheer, setCheer] = useState<RunOutcome | null>(null)
-  const { scores, reload } = useChain()
-  const { activeAddress, algodClient, signTransactions } = useWallet()
+  const { scores, reload } = useChain('scores')
+  const { activeAddress } = useWallet()
   const { openConnect, holding } = useMe()
   const owner = useRef(activeAddress)
   owner.current = activeAddress
@@ -225,12 +237,18 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       onHud(next) { const now = performance.now(); if (now - last > 80) { last = now; setHud(next) } },
       onEvent(type, v) {
         if (type === 'pause') { setGamePaused(!!v); return }
+        if (type === 'relics-status') { setRelicsStatus(relicsMessage(v)); return }
+        if (type === 'relics-tools') { setRelicsKit(relicsTools(v)); return }
+        if (type === 'relics-phase') { setRelicsPhase(v); return }
+        if (RELICS_TALLY.includes(type)) { relicsScore.current = { ...relicsScore.current, [type.slice(7)]: v }; return }
+        if (type === 'relics-secret') { relicsScore.current = { ...relicsScore.current, secret: !!v }; setRelicsSecret(!!v); return }
         if (type === 'supernova-time') { setPowerSeconds(v); return }
         if (type === 'supernova') { setPowerMessage('Supernova activated! Chase the voidlings for bonus points.'); return }
         if (type === 'supernova-ending') { setPowerMessage('Supernova is fading. Get ready to dodge again.'); return }
         if (type === 'supernova-end') { setPowerMessage('Supernova ended. Dodge the voidlings and find another orb.'); return }
         gameEvent(type, v)
       },
+      onStatus(message) { setPowerMessage(message) },
       onOver(r) {
         setGamePaused(false); setPowerSeconds(0); setPowerMessage('Run complete. Your next orbit is waiting.')
         overAt.current = performance.now()
@@ -238,16 +256,22 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         const rec = recordRun(game.id, r.score, day)
         runBadges(day != null, rec.streak)
         setNewBest(day != null ? (rec.newDailyBest ? 'daily' : '') : rec.newBest ? 'best' : '')
-        if (r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
-        setResult({ ...r, day }); setPhase('over'); setPost('idle'); setPostErr(''); setHud(h => ({ ...h, score: r.score, lives: 0 }))
+        if (!COZMLINGS_HIDDEN && r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
+        setResult({ ...r, day }); setPhase('over'); setHud(h => ({ ...h, score: r.score, lives: 0 }))
       },
-    }, { skin })
+    }, { skin, size })
     handle.current = h
     document.fonts.load('700 8px Silkscreen').then(() => { if (handle.current === h) h.setSkin?.(skin) }, () => {})   // repaint the idle screen in the pixel font
     return () => h.destroy()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game])
   useEffect(() => { handle.current?.setSkin?.(skin) }, [skin])
+  useEffect(() => {
+    if (!game.sizeFor) return
+    const fit = () => { const n = game.sizeFor!({ width: innerWidth, height: innerHeight }); setSize(s => s.width === n.width && s.height === n.height ? s : n) }
+    addEventListener('resize', fit); return () => removeEventListener('resize', fit)
+  }, [game])
+  useEffect(() => { handle.current?.setSize?.(size) }, [size])
 
   // the game fills the screen: open with the cabinet at the top, and bring the whole play area into view on start
   useEffect(() => { cab.current?.scrollIntoView({ block: 'start' }) }, [])
@@ -264,7 +288,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     const day = utcDay()
     runDay.current = mode === 'daily' ? day : null
     setPowerSeconds(0); setPowerMessage('Collect a gold infinity orb to turn the chase.')
-    setGamePaused(false)
+    setGamePaused(false); setRelicsKit(RELICS_KIT)
+    relicsScore.current = RELICS_SCORE; setRelicsSecret(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
     handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
   }
@@ -278,22 +303,6 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
 
-  async function postScore() {
-    if (!result || !activeAddress) return
-    setPost('prep'); setPostErr('')
-    try {
-      // one signature: 0.1 ALGO buys COZMC on Pact and the same group burns it (see buildScoreGroup)
-      const g = await buildScoreGroup(algodClient, activeAddress, game.id, result.score, result.ms, result.day ?? undefined)
-      setPost('sign')
-      await signAndSend(algodClient, async t => { const r = await signTransactions(t); setPost('send'); return r }, g.txns)
-      setPostTx(g.scoreTxId); setPostBurn(g.burn); setPost('done'); sfx.level(); unlock('posted'); unlock('burner')
-      setTimeout(() => { reload('scores'); reload('burns') }, 2500)
-    } catch (e: any) {
-      setPostErr(friendlyError(e, { cancelled: 'Signature cancelled. Nothing was posted or spent.', lowAlgo: `This wallet needs a little more ALGO: ${SCORE_FEE_ALGO} to burn plus about 0.01 in fees.`, max: 220 }))
-      setPost('error')
-    }
-  }
-
   const rankIfPosted = result ? board.filter(r => r.score > result.score && r.player !== activeAddress).length + 1 : 0
   const ok = result ? plausible(game, result.score, result.ms) : false
   const dayNo = dailyNo(boardDay ?? today)
@@ -302,12 +311,17 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const prizeGame = dailyLive() && featuredGame(today).id === game.id
   const prizeRun = prizeGame && result?.day === today
   const prizeLine = DAILY_PRIZES.prizes.map(fmt).join(' / ')
+  // said in the posting review: free play, a paid post and today's prize are three different things
+  const prizeNote = !dailyLive() ? `It also earns a ticket in this week’s ${compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway.`
+    : !prizeRun ? `Not a prize entry: only today’s Daily run of ${featuredGame(today).title} counts for the daily prizes.`
+    : activeAddress && !canWin(activeAddress) ? 'This account can’t win the daily prizes, so the post goes on the board only.'
+    : `Counts for today’s prize: the top three Daily scores at 00:00 UTC win ${prizeLine} COZMC.`
 
   return (
-    <div className={`cabinet${phase === 'play' ? ' is-playing' : ''}`} ref={cab}>
+    <div className={`cabinet cabinet--${game.id}${phase === 'play' ? ' is-playing' : ''}`} ref={cab}>
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
-        <h1 className="cabinet__title">{game.title}</h1>
+        <h1 className="cabinet__title">{game.title}{game.subtitle && <span className="cabinet__subtitle">{game.subtitle}</span>}</h1>
         {game.id === 'stardust-run' && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
@@ -326,7 +340,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       </div>
 
       <div className="cabinet__grid">
-        <div className="cabinet__play" ref={playArea}>
+        <div className={`cabinet__play${relics ? ' cabinet__play--relics' : ''}`} ref={playArea} data-shape={size.width < size.height ? 'tall' : 'wide'} style={{ ['--ar' as string]: size.width / size.height }}>
           <div className="hud" aria-live="off">
             <span>Score <b>{String(hud.score).padStart(6, '0')}</b></span>
             {lives > 0 && <span className="hud__lives" role="img" aria-label={`${hud.lives} of ${lives} lives`}>{Array.from({ length: lives }, (_, i) => <span key={i} className={i < hud.lives ? 'on' : ''}><Icon name="heart" size={12} /></span>)}</span>}
@@ -335,7 +349,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
           </div>
           {game.id === 'stardust-run' && <div className={`maze-power${powerSeconds > 0 ? ' is-active' : ''}`}>
             <span className="maze-power__symbol" aria-hidden="true">∞</span>
-            <div><b>{powerSeconds > 0 ? 'Supernova active' : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
+            <div><b>{powerSeconds > 0 ? 'Supernova active' : phase === 'play' ? `Level ${hud.level}` : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
             {powerSeconds > 0 && <strong aria-label={`${powerSeconds} seconds remaining`}>{powerSeconds}s</strong>}
           </div>}
           <div className="screen crt">
@@ -349,38 +363,52 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </div>
             )}
             {phase === 'over' && result && (
-              <div className="screen__overlay screen__overlay--over">
+              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}`}>
                 {result.day != null && <p className="screen__tag">Daily #{dailyNo(result.day)}</p>}
-                <p className="screen__big">Game over</p>
+                <p className="screen__big">{relics ? (relicsScore.current.ending === 2 ? 'No moves left' : 'The tray is full') : 'Game over'}</p>
                 <p className="screen__score">{fmt(result.score)}{newBest && <span className="screen__new">{newBest === 'daily' ? 'Today’s best' : 'New best'}</span>}</p>
+                {result.detail && <p className="screen__detail">{result.detail}</p>}
+                {relics && <RelicsBreakdown {...relicsScore.current} total={result.score} />}
                 {!ok ? (
                   <p className="state state--err">That run is outside this game’s limits, so it can’t be posted.</p>
                 ) : !activeAddress ? (
                   <button className="btn btn--phos" onClick={openConnect}>Connect to post score</button>
-                ) : post === 'done' ? (
-                  <p className="state state--ok">Posted. You’re #{rankIfPosted} on {where}, your post burned {fmt(postBurn)} COZMC{dailyLive() ? (prizeRun ? <>, and you’re on <a href="#/arcade/prizes">today’s prize board</a></> : '') : <>, and you have +1 <a href="#/arcade/giveaway">giveaway ticket</a></>}. <a href={EXPLORER_TX(postTx)} target="_blank" rel="noopener">View ↗</a></p>
-                ) : post === 'prep' ? <p className="state state--load"><span className="blink">▮</span> Getting a price from Pact…</p>
-                  : post === 'sign' ? <p className="state state--load"><span className="blink">▮</span> Approve in your wallet…</p>
-                  : post === 'send' ? <p className="state state--load"><span className="blink">▮</span> Buying, burning and posting…</p>
-                  : (
-                    <>
-                      <button className="btn btn--fire" onClick={postScore}>Post score · {SCORE_FEE_ALGO} ALGO</button>
-                      <p className="screen__fine">Would rank #{rankIfPosted} on {where}. Your {SCORE_FEE_ALGO} ALGO buys COZMC on Pact and burns it in the Bonfire, all in one signature.{dailyLive() ? (prizeRun ? <> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</> : '') : <> It also earns you a ticket in this week’s {compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway{weekOf() === GIVEAWAY.lastWeek ? ', the last weekly one (drawn Monday 00:00 UTC)' : ''}.</>}</p>
-                    </>
-                  )}
-                {post === 'error' && <p className="state state--err">{postErr}</p>}
+                ) : (
+                  <PostScore game={game} run={result} rank={rankIfPosted} where={where} prize={prizeNote}
+                    fine={dailyLive() ? (prizeRun ? <> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</> : '') : <> It also earns you a ticket in this week’s {compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway{weekOf() === GIVEAWAY.lastWeek ? ', the last weekly one (drawn Monday 00:00 UTC)' : ''}.</>}
+                    reward={dailyLive() ? (prizeRun ? <>, and you’re on <a href="#/arcade/prizes">today’s prize board</a></> : '') : <>, and you have +1 <a href="#/arcade/giveaway">giveaway ticket</a></>}
+                    onPosted={() => { setPostedFor(result); setTimeout(() => { reload('scores'); reload('burns') }, 2500) }} />
+                )}
                 <div className="row row--center">
                   <button className="btn btn--ghost" onClick={start}>Play again</button>
                   <ShareBtn label="Share score" className="btn btn--ghost" make={() => {
+                    // the share card shows a 4:3 screen: a taller game gives the middle of its frame
                     const shot = document.createElement('canvas'), src = canvas.current!
-                    shot.width = src.width; shot.height = src.height; shot.getContext('2d')!.drawImage(src, 0, 0)
-                    return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank: ok ? rankIfPosted : undefined, verified: post === 'done', shot, daily: result.day != null ? dailyNo(result.day) : undefined })
+                    const sh = Math.min(src.height, Math.round(src.width * 3 / 4)), sy = Math.round((src.height - sh) / 2)
+                    shot.width = src.width; shot.height = sh; shot.getContext('2d')!.drawImage(src, 0, sy, src.width, sh, 0, 0, src.width, sh)
+                    return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank: ok ? rankIfPosted : undefined, verified: postedFor === result, shot, daily: result.day != null ? dailyNo(result.day) : undefined })
                   }} />
                 </div>
               </div>
             )}
           </div>
           {game.touch && <TouchPad buttons={game.touch} />}
+          {relics && <div className="relics-bar">
+            <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? RELICS_RULES : relicsStatus}</p>
+            <div className="relics-bar__buttons">
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play' || gamePaused || relicsKit.shuffles === 0} onClick={() => handle.current?.command?.('shuffle')}>
+                Shuffle <span>{relicsKit.shuffles} left · −100</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play' || gamePaused || relicsKit.hints === 0} onClick={() => handle.current?.command?.('hint')}>
+                Hint <span>{relicsKit.hints} left · −100</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play' || gamePaused || !relicsKit.canUndo} onClick={() => handle.current?.command?.('undo')}>
+                Undo <span>{relicsKit.undos} left · −50</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase !== 1 || phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>
+                {gamePaused ? 'Resume' : 'Pause'} <span>P key</span></button>
+              <button className="btn btn--ghost relics-bar__btn" disabled={relicsPhase === 0 || phase !== 'play'} onClick={start}>
+                Restart <span>{mode === 'daily' ? 'same board' : 'new deal'}</span></button>
+            </div>
+            {relicsSecret && phase !== 'ready' && <RelicsDedication />}
+          </div>}
         </div>
 
         <div className="cabinet__side">
@@ -392,10 +420,48 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </ol>
             ) : <p className="muted small">{boardDay != null ? 'Nobody’s posted today’s run yet. First on the board wins the morning.' : 'Nobody’s on the board yet.'}</p>}
           </aside>
-          <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>
+          {Buddy && <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>}
           <SkinPicker game={game} current={skin} tierIdx={tierIdx} disabled={phase === 'play'} onPick={id => saveSkin(game.id, id)} />
         </div>
       </div>
     </div>
+  )
+}
+
+/* ---------- Reaper Relics: the rules line, how the score was made, and the hidden relic ---------- */
+const RELICS_KIT = { shuffles: 2, hints: 3, undos: 3, canUndo: false }
+/** How the run's score was made, sent by the game at the end: points by kind, how it ended (1 the tray filled, 2 no
+    moves left), the level it reached, the levels it cleared, and whether the hidden relic was found. */
+const RELICS_SCORE = { pairs: 0, chain: 0, levels: 0, speed: 0, help: 0, ending: 1, reached: 1, cleared: 0, secret: false }
+const RELICS_TALLY = ['pairs', 'chain', 'levels', 'speed', 'help', 'ending', 'reached', 'cleared'].map(k => `relics-${k}`)
+
+function RelicsBreakdown({ pairs, chain, levels, speed, help, reached, cleared, secret, total }: typeof RELICS_SCORE & { total: number }) {
+  const found = pairs / 100
+  return (
+    <>
+      <p className="relics-reached">Level {reached} reached · {cleared} {cleared === 1 ? 'level' : 'levels'} cleared</p>
+      <dl className="relics-score" aria-label="Score breakdown">
+        <div><dt>{fmt(found)} {found === 1 ? 'pair' : 'pairs'}</dt><dd>{fmt(pairs)}</dd></div>
+        <div><dt>Chains</dt><dd>{fmt(chain)}</dd></div>
+        <div><dt>Level bonuses</dt><dd>{fmt(levels)}</dd></div>
+        <div><dt>Speed bonuses</dt><dd>{fmt(speed)}</dd></div>
+        <div><dt>Shuffles, hints, undos</dt><dd>{help ? `−${fmt(help)}` : '0'}</dd></div>
+        <div className="relics-score__total"><dt>Total</dt><dd>{fmt(total)}</dd></div>
+      </dl>
+      {secret && <p className="relics-secret"><img src={relicsPortrait} alt="" width={56} height={56} /><span><b>{SECRET.title}</b> {SECRET.line}</span></p>}
+    </>
+  )
+}
+
+/* The hidden relic's dedication, in full, under the game screen. */
+function RelicsDedication() {
+  return (
+    <section className="relics-dedication" aria-labelledby="relics-dedication-h">
+      <img src={relicsPortrait} alt="" width={96} height={96} />
+      <div>
+        <h3 id="relics-dedication-h">{SECRET.heading}</h3>
+        {SECRET.paragraphs.map(text => <p key={text}>{text}</p>)}
+      </div>
+    </section>
   )
 }

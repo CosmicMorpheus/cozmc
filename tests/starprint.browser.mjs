@@ -62,12 +62,13 @@ async function open({ network = 'testnet', mints = [], onPost, paused = false } 
 const text = page => page.locator('.sl-mint').innerText()
 
 try {
-  // 1. TestNet, nothing minted yet: the fee (same 0.01 as MainNet), what goes public, the name opt-in
+  // 1. TestNet, nothing minted yet: live minting is coming shortly, the fee (same 0.01 as MainNet), what goes public, the name opt-in
   {
     const { page, posts, errors, close } = await open({ onPost: () => row() })
     await page.getByRole('button', { name: 'Mint for 0.01 TestNet ALGO' }).waitFor()
     const t = await text(page)
     assert.match(t, /Starprint NFT \(TestNet\)/)
+    assert.match(t, /Live minting on Algorand MainNet is in the works and coming shortly\. For now Starprints are minted on TestNet only\./)
     assert.match(t, /Mint fee: 0\.01 TestNet ALGO plus a 0\.001 network fee, the same 0\.01 as on MainNet/)
     assert.match(t, /Never its birthplace, birthday, story or anything else about you/)
     await page.getByLabel('Include the name “Orbi”').check()
@@ -88,7 +89,7 @@ try {
     const { page, errors, close } = await open({ network: 'mainnet' })
     await page.getByRole('button', { name: 'Mint for 0.01 ALGO' }).waitFor()
     const t = await text(page)
-    assert.doesNotMatch(t, /TestNet|rehearsal|faucet/)
+    assert.doesNotMatch(t, /TestNet|rehearsal|faucet|coming shortly/)
     assert.match(t, /Mint fee: 0\.01 ALGO, which buys COZMC and burns it, plus about 0\.006 ALGO in network fees/)
     assert.deepEqual(errors, [])
     await close()

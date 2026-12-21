@@ -4,6 +4,8 @@ import { ListIcon } from '@phosphor-icons/react/List'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
 import { XIcon } from '@phosphor-icons/react/X'
 import { GAMES } from '../arcade/games'
+import { EVENT_HORIZON_ANNOUNCED } from '../config'
+import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 import { Icon, type ICONS } from './Pixel'
 
 type Destination = {
@@ -17,8 +19,11 @@ type Destination = {
 
 const PAGES: Destination[] = [
   { path: 'home', label: 'Home', description: 'News from the community', icon: 'home', group: 'Start here', keywords: 'welcome news start' },
-  { path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' },
+  // left out while Cozmlings are hidden (COZMLINGS_HIDDEN)
+  ...(COZMLINGS_HIDDEN ? [] : [{ path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' } satisfies Destination]),
   { path: 'arcade', label: 'Arcade', description: 'Free games & daily challenges', icon: 'arcade', group: 'Start here', keywords: 'games play daily challenge' },
+  // the soft launch: listed once Event Horizon is announced (EVENT_HORIZON_ANNOUNCED in src/config.ts)
+  ...(EVENT_HORIZON_ANNOUNCED ? [{ path: 'event-horizon/slingshot', label: 'Event Horizon', description: 'Slingshot: skim a black hole for COZMC', icon: 'slingshot', group: 'Start here', keywords: 'event horizon slingshot black hole stake bet wager house game chance multiplier practice' } satisfies Destination] : []),
   { path: 'community/holders', label: 'Community', description: 'Holders, ranks & community', icon: 'holders', group: 'Start here', keywords: 'holders rankings tiers people token balance' },
   { path: 'community/bonfire', label: 'The Bonfire', description: 'Burn COZMC and make a wish', icon: 'fire', group: 'Start here', keywords: 'bonfire burn fire wishes goal supply' },
   { path: 'about', label: 'About COZMC', description: 'Our story & official links', icon: 'about', group: 'Start here', keywords: 'algorand asa discord socials contact buy pact liquidity token' },
@@ -35,7 +40,7 @@ const PAGES: Destination[] = [
 const DESTINATIONS: Destination[] = [
   ...PAGES,
   ...GAMES.map(game => ({ path: `arcade/${game.id}`, label: game.title, description: game.tagline, icon: 'arcade' as const, group: 'Games', keywords: `play game ${game.id.replaceAll('-', ' ')}` })),
-  { path: 'arcade/adrift', label: 'Adrift', description: 'Daily word rescue: one word, one shot', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue astronaut letters guess' },
+  { path: 'arcade/adrift', label: 'Adrift', description: 'Word rescue: the daily word, or a five-explorer Rescue Run', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue run astronaut letters guess hangman' },
 ]
 
 /** Searches the site's pages and registered games without loading other tabs or using a service. */
@@ -93,7 +98,7 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
   function destination(item: Destination) {
     const active = currentPath === item.path
     return (
-      <a key={item.path} className={`site-menu__link${item.path === 'cozmling' ? ' site-menu__link--cz' : ''}${item.path === 'community/bonfire' ? ' site-menu__link--fire' : ''}`} href={`#/${item.path}`} aria-current={active ? 'page' : undefined} onClick={() => close(true)}>
+      <a key={item.path} className={`site-menu__link${item.path === 'cozmling' ? ' site-menu__link--cz' : ''}${item.path === 'community/holders' ? ' site-menu__link--community' : ''}${item.path === 'community/bonfire' ? ' site-menu__link--fire' : ''}`} href={`#/${item.path}`} aria-current={active ? 'page' : undefined} onClick={() => close(true)}>
         <span className="site-menu__icon">{item.path === 'community/bonfire' ? <span className="site-menu__emoji" aria-hidden="true">🔥</span> : <Icon name={item.icon} size={18} />}</span>
         <span className="site-menu__copy"><span className="site-menu__label">{item.label}</span><span className="site-menu__description">{item.description}</span></span>
         <ArrowRightIcon className="site-menu__arrow" size={16} aria-hidden="true" />
@@ -130,7 +135,7 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
               <div className="site-menu__group" key={group}><h3>{group}</h3>{results.filter(item => item.group === group).map(destination)}</div>
             ))}
           </nav>
-          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, “Cozmling”, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
+          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, {COZMLINGS_HIDDEN ? '“bonfire”' : '“Cozmling”'}, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
           <div className="site-menu__foot"><span>Community. Philosophy. Play.</span><span><kbd>Esc</kbd> to close</span></div>
         </section>
       )}

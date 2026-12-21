@@ -1,0 +1,99 @@
+/* Slingshot: the house game's page. Built from the site's own parts (cabinet bar, CRT screen,
+   panels, fields, chunky buttons); only what is new to this page lives here.
+   --ring is the colour of the ring the player has picked. */
+.sling { --ring: var(--phos) }
+/* the TestNet trial build's warning (SLINGSHOT_TESTNET), and practice mode's (Practice.tsx) */
+.sling__testnet, .sling__practice { max-width: 46rem; margin: 0 auto 16px; padding: 10px 14px; border: 2px dashed var(--gold); background: #0c0900; color: var(--text); font-size: 14px; line-height: 1.5; text-align: center }
+.sling__testnet b, .sling__practice b { color: var(--gold); text-transform: uppercase; letter-spacing: .04em }
+.sling__testnet a { color: inherit; text-decoration: underline }
+.sling__lede { max-width: 42rem; margin: -6px auto 22px; text-align: center; color: #c9c7be; font-size: 1.02rem; text-wrap: pretty; text-shadow: 0 0 10px #000, 0 0 3px #000 }
+.sling__grid { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 22px; align-items: start }
+.sling__play { min-width: 0; width: 100%; max-width: max(320px, calc((100svh - 96px) * 4 / 3)); margin-inline: auto }
+.sling__side { display: grid; gap: 18px; align-content: start; min-width: 0 }
+.sling__screen { box-shadow: 0 0 0 2px #1b1226, 0 0 44px color-mix(in srgb, var(--ring) 16%, transparent); transition: box-shadow .3s }
+.sling__screen canvas { display: block; width: 100%; height: 100% }
+
+/* what is happening, along the top of the screen */
+.sling__status { position: absolute; left: 0; right: 0; top: 0; z-index: 4; padding: 10px 14px; pointer-events: none }
+.sling__status p { display: inline-block; padding: 5px 9px; background: rgba(0, 0, 0, .78); color: var(--phos); font: 500 13px/1.4 var(--mono); font-stretch: 87.5% }
+
+/* the result, along the bottom: the scene above it stays in view */
+.sling__result { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; justify-items: center; gap: 8px; padding: 26px 16px 18px; text-align: center;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .86) 34%) }
+.sling__verdict { font: 700 32px/1 var(--pixel); text-transform: uppercase; color: var(--blood); text-shadow: 0 0 18px rgba(255, 45, 45, .55) }
+.sling__result.is-won .sling__verdict { color: var(--ring); text-shadow: 0 0 18px color-mix(in srgb, var(--ring) 60%, transparent) }
+.sling__sum { font-size: 1.05rem; color: var(--text) }
+.sling__sum b { font: 700 1.35rem var(--mono); font-stretch: 87.5%; font-variant-numeric: tabular-nums }
+.sling__result.is-won .sling__sum b { color: var(--ring) }
+.sling__why { font-size: 13.5px; color: var(--mist); max-width: 30rem }
+.sling__result .state { margin-top: 0 }
+.sling__err { max-width: 44rem }
+
+/* the rings to choose from */
+.sling__rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; margin-bottom: 4px }
+.sling__ring { display: grid; justify-items: center; gap: 3px; padding: 11px 4px 9px; border: 2px solid var(--line-3); background: #000; color: var(--mist); transition: border-color .15s, color .15s, background-color .15s }
+.sling__ring b { font: 700 16px/1.2 var(--pixel); color: var(--c) }
+.sling__ring span { font: 600 13px var(--mono); font-stretch: 87.5%; color: var(--text) }
+.sling__ring em { font: 700 11px var(--label); font-style: normal; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); white-space: nowrap }
+.sling__ring:hover:not(:disabled) { border-color: var(--mist) }
+.sling__ring[aria-checked="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, #000); box-shadow: 3px 3px 0 color-mix(in srgb, var(--c) 40%, #000) }
+.sling__ring:disabled { opacity: .55; cursor: not-allowed }
+.sling__controls .field__input:focus-within { border-color: var(--ring) }
+.sling__controls .field__label .muted { text-transform: none; letter-spacing: 0; font-weight: 500 }
+.sling__controls .receipt { margin: 14px 0 }
+.sling__go { height: 54px; font-size: 15px }
+
+.sling__free { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line-3); display: grid; gap: 10px; justify-items: start }
+.sling__free p { font-size: 14px; color: var(--mist) }
+.sling__free p b { color: var(--text) }
+
+/* past launches */
+.sling__past { list-style: none; display: grid }
+.sling__past li { display: grid; grid-template-columns: 3.4rem 1fr auto; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line-2); font-size: 14px; font-variant-numeric: tabular-nums }
+.sling__past li:last-child { border-bottom: 0 }
+.sling__past-x { font: 700 16px/1 var(--pixel); color: var(--mist) }
+.sling__past-r { color: #ff8a7a; text-align: right }
+.sling__past li.won .sling__past-r, .sling__past li.won .sling__past-x { color: var(--phos) }
+.sling__past li > .muted { grid-column: 2 / -1; font-size: 12.5px }
+
+/* under the game: how it is decided, and the house's numbers */
+.sling__below { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 22px; margin-top: 26px }
+.sling__steps { display: grid; gap: 10px; padding-left: 1.3em; color: var(--mist); font-size: 14.5px }
+.sling__steps li::marker { color: var(--phos); font-weight: 700 }
+.sling__proof { margin-bottom: 0 }
+.sling__house { margin-top: 0; border-top: 0; padding-top: 0 }
+.sling__below .small a, .sling__free a { color: var(--phos) }
+.sling__fine { display: flex; gap: 8px; align-items: baseline; margin-top: 22px; font-size: 12.5px; color: var(--dim); max-width: 52rem }
+/* wide screens: the screen and, under it, your launches on the left; the controls down the right */
+.sling__play { grid-column: 1; grid-row: 1 }
+.sling__side { grid-column: 2; grid-row: 1 / span 2 }
+.sling__launches { grid-column: 1; grid-row: 2; align-self: start }
+.sling__fine svg { flex: none; translate: 0 1px }
+.sling__fine b { color: var(--ember) }
+.sling__closed { max-width: 40rem; margin-inline: auto; display: grid; gap: 14px; justify-items: start }
+.sling__closed h2 { font: 800 1.9rem/.95 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: 0 }
+.sling__closed p { color: var(--mist) }
+
+/* house controls (the admin wallet only) */
+.sling__admin { margin-top: 26px; border-color: #4a3a14; display: grid; gap: 12px; justify-items: start }
+.sling__admin::before { border-color: var(--ember) }
+.sling__admin .panel__head, .sling__admin .receipt, .sling__admin .field, .sling__admin ul { width: 100%; margin: 0 }
+.sling__admin .field textarea { font: 500 14px/1.6 var(--mono); font-stretch: 87.5%; min-height: 0 }
+.sling__admin .field input { font-size: 16px }
+.sling__admin-h { margin: 10px 0 0 }
+.sling__stuck { list-style: none; display: grid; gap: 10px }
+.sling__stuck li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--line-2); font-size: 14px }
+.sling__admin code { font: 500 12.5px var(--mono); color: var(--mist) }
+
+
+/* one column: the controls come straight after the screen */
+@media (max-width: 980px) {
+  .sling__grid { grid-template-columns: minmax(0, 1fr) }
+  .sling__play, .sling__side, .sling__launches { grid-column: 1; grid-row: auto }
+}
+@media (max-width: 560px) {
+  .sling__verdict { font-size: 24px }
+  .sling__status p { font-size: 12px }
+  .sling__result { padding: 20px 10px 12px; gap: 6px }
+  .sling__why { font-size: 12.5px }
+}
