@@ -1,17 +1,25 @@
 /* ============================================================
    SLINGSHOT, the practice preview: the real scene and the real odds, with pretend COZMC.
    Nothing here touches a wallet or the chain. Each result is rolled in the browser the way the
-   contract rolls it from the beacon (1 to 1,000,000; escape if roll × ring ≤ 970,000), and the
+   contract rolls it from the beacon (1 to 1,000,000; escape if roll × ring ≤ 950,000), and the
    wait is shortened. Built into one page by `npm run slingshot:preview` (scripts/slingshot/build-preview.mjs),
    so the game can be played, and its art judged, before the house contract is open.
    ============================================================ */
 import { createScene, RING_COLORS, type Result } from '../scene'
 import { HELMETS } from '../../arcade/games/space'
 import { sfx } from '../../arcade/sfx'
+// the painted art, built into the page (it has no site to load it from)
+import backdropArt from '../../../public/assets/slingshot/backdrop.webp'
+import padArt from '../../../public/assets/slingshot/pad.png'
+import holeArt from '../../../public/assets/slingshot/hole.png'
+import holeStripArt from '../../../public/assets/slingshot/hole-strip.png'
+import escapedArt from '../../../public/assets/slingshot/escaped.webp'
+import swallowedArt from '../../../public/assets/slingshot/swallowed.webp'
 
-const RTP = 970_000, RANGE = 1_000_000
+const RTP = 950_000, RANGE = 1_000_000   // the live house: 95% return to players (2% of every stake burned)
 const TIERS = [
-  { m: 2, limit: 250_000 }, { m: 5, limit: 100_000 }, { m: 10, limit: 50_000 }, { m: 100, limit: 5_000 },
+  // the live house's limits with its 10M bankroll: no win above 2% of it
+  { m: 2, limit: 100_000 }, { m: 5, limit: 40_000 }, { m: 10, limit: 20_000 }, { m: 100, limit: 2_000 },
 ]
 const START = 10_000, FAUCET = 1
 const WAIT_MS = 6_000           // the real beacon takes 15 to 35 seconds
@@ -39,7 +47,7 @@ function start(saved: Partial<State>) {
   window.claude?.hot?.snapshot?.(() => st)
   sfx.setMuted(st.muted)
 
-  const scene = createScene($<HTMLCanvasElement>('screen'), { skin: st.skin })
+  const scene = createScene($<HTMLCanvasElement>('screen'), { skin: st.skin, art: { backdrop: backdropArt, pad: padArt, hole: holeArt, holeStrip: holeStripArt } })
   scene.setTiers(TIERS.map(t => t.m))
   scene.setChoice(st.choice)
 
@@ -50,7 +58,7 @@ function start(saved: Partial<State>) {
   function renderRings() {
     $('rings').innerHTML = TIERS.map((t, i) => `
       <button role="radio" aria-checked="${t.m === st.choice}" data-m="${t.m}" style="--c:${RING_COLORS[i]}" ${busy ? 'disabled' : ''}>
-        <b>${t.m}×</b><span>${(chance(t.m) * 100).toFixed(t.m >= 100 ? 2 : 1)}%</span><em>max ${short(t.limit)}</em>
+        <b>${t.m}×</b><span>${(chance(t.m) * 100).toFixed(t.m >= 100 ? 2 : 1).replace(/\.0$/, '')}%</span><em>max ${short(t.limit)}</em>
       </button>`).join('')
   }
   function render() {
@@ -63,7 +71,7 @@ function start(saved: Partial<State>) {
       : s > tier().limit ? `The most the house takes on ${st.choice}× is ${fmt(tier().limit)} COZMC.`
       : s > st.balance ? `You hold ${fmt(st.balance)} COZMC.` : null
     $('problem').textContent = problem ?? ''
-    $('odds').textContent = `${(chance(st.choice) * 100).toFixed(st.choice >= 100 ? 2 : 1)}%`
+    $('odds').textContent = `${(chance(st.choice) * 100).toFixed(st.choice >= 100 ? 2 : 1).replace(/\.0$/, '')}%`
     $('payout').textContent = s && !problem ? `${fmt(s * st.choice)} COZMC` : '–'
     const go = $<HTMLButtonElement>('go')
     go.disabled = busy || s == null || !!problem
@@ -127,6 +135,7 @@ function start(saved: Partial<State>) {
     const el = $('result')
     el.className = `result${r.won ? ' won' : ''}`
     el.innerHTML = `
+      <img class="art" src="${r.won ? escapedArt : swallowedArt}" alt="" width="480" height="480">
       <p class="verdict">${r.won ? 'Escaped' : 'Swallowed'}</p>
       <p class="sum">${r.won ? `<b>+${fmt(s * m)}</b> COZMC at ${m}×` : `${free ? 'The free COZMC' : `<b>${fmt(s)}</b> COZMC`} fed the hole`}</p>
       <p class="why">The hole’s pull reached ${pullText(r.pull)}. Your ${m}× ring was ${r.won ? 'outside' : 'inside'} it.</p>

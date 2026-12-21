@@ -8,6 +8,7 @@ const root = new URL('../../', import.meta.url)
 const out = await build({
   entryPoints: [new URL('src/slingshot/demo/demo.ts', root).pathname],
   bundle: true, format: 'iife', target: 'es2020', minify: false, write: false, legalComments: 'none',
+  loader: { '.png': 'dataurl', '.webp': 'dataurl' },   // the art goes inside the page
 })
 const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const html = readFileSync(new URL('src/slingshot/demo/preview.html', root), 'utf8').replace('<!--SCRIPT-->', `<script>\n${js}</script>`)
