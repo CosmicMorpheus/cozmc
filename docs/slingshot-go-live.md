@@ -20,6 +20,11 @@ and who does what.
   It was topped up with 5 ALGO on 20 Dec 2026. C7KP…ZA2Y is unused and holds 4.9 ALGO, recoverable with
   its words. The first test launches settled and paid, the faucet worked, and the keeper sent the first
   1,019.99 COZMC to the Bonfire by itself.
+- **Art and Live burns, 21 Dec 2026.** HumbleShaman's pixel art (backdrop, animated black hole, pad,
+  escaped and swallowed pictures) and the Live burns panel went live with `main` abc1735 (Netlify deploy
+  6b28d8467943b5077fbb69a9), together with the hidden-Cozmlings work already on `main`;
+  `npm run check:live` passed and the page loaded every picture. A flame icon and a burn banner for
+  Live burns are still being drawn (`docs/slingshot-art/BRIEF.md`, items 9 and 10).
 - **House controls can set the odds and the burn** (deploy 6b279bc8, `main` d53eb69). The founder chose a
   95% return to players and a 2% burn, saved from the admin wallet on 20 Dec 2026 (checked on chain): a
   losing stake sends 2% to the Bonfire and 98% to the house, which keeps about 3 of every 100 staked.
