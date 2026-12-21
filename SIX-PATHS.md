@@ -4,7 +4,7 @@ The Lab is recruiting its founding members. Everything public on the site is cop
 
 | Real now (once released) | Planned, not live | Blocked on the owner |
 |---|---|---|
-| Guardian pages and Gallery art | Free Guardian NFTs for accepted members (built, not minted: see Guardian NFT release) | The email address for deletion requests |
+| Guardian pages and Gallery art | Free Guardian NFTs for accepted members (minted 21 Dec 2026: see Guardian NFT release) | The email address for deletion requests |
 | Application form (Netlify Forms) and the Discord message builder | NFT verification and automatic Discord roles | Creating the Lab's private channels and the role that opens them |
 | Manual review of applications, and Discord roles given by hand to accepted members | The Guardian Lounge, cosmetics, member benefits | Who reviews applications, hosts tests, gives and removes roles, and handles deletion |
 
@@ -47,7 +47,16 @@ Until all six asset IDs are filled in (`guardianAssets` in `src/six-paths/releas
 
 ## Guardian NFT release
 
-Built 20 Dec 2026, not yet minted.
+Built 20 Dec 2026. **Minted on MainNet 21 Dec 2026** by the creator wallet COZMC_NFTS (`INPYEDP6NKE6T5ZO64FG2R3LSRXOD3BVJMHW4M5EVFIK7SRZEXDB64WLUE`), which holds all 600 copies until the team sends them. Each asset was checked on chain against the settings below.
+
+| Guardian | Asset ID |
+|---|---|
+| Starrunner | 3819248661 |
+| Skywatcher | 3819248662 |
+| Starsmith | 3819248663 |
+| Nebula Warden | 3819248664 |
+| Beaconcaller | 3819248665 |
+| Glitchbreaker | 3819248666 |
 
 | Part | Where |
 |---|---|
