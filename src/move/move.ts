@@ -15,6 +15,7 @@
    which belong to the old address; players connect their wallet once more on the new one.
    Wallet accounts and their Cozmlings live on the server and are the same on both addresses. */
 import { DB_NAME, openCozmlingDb } from '../cozmling/store/indexedDbRepository'
+import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 
 export const MOVE_PARAM = 'cozmc-move'
 /** Add to an old-address link to hand over again, e.g. after a failed collect: cozmc.us/?cozmc-move-again=1 */
@@ -188,7 +189,7 @@ export async function leave(site: string, former: string[]): Promise<boolean> {
   try { if (!again && storage?.getItem(SENT) === print) { forward(target, hops); return true } } catch { /* hand over */ }
 
   const send = async () => {
-    screen('Bringing your progress along…', `COZMC has moved to ${target.host}. Your Cozmlings, scores and settings are coming with you.`)
+    screen('Bringing your progress along…', `COZMC has moved to ${target.host}. Your ${COZMLINGS_HIDDEN ? '' : 'Cozmlings, '}scores and settings are coming with you.`)   // (Cozmlings come along even while hidden)
     try {
       const res = await fetch('/api/save-transfer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'deposit', bundle }) })
       const { token } = await res.json() as { token?: string }

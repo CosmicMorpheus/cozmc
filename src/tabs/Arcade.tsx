@@ -28,12 +28,14 @@ import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
 import { notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
+import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 import { RELICS_RULES, relicsMessage, relicsTools } from '../arcade/games/reapersRelics'
 import { SECRET } from '../arcade/games/reapersRelicsArt'
 import relicsPortrait from '../arcade/games/art/relics-secret.webp'
 
-// the Cozmling art loads with its own chunk (precached for offline play: see vite.config.ts); without it, the cabinet plays on
-const Buddy = lazy(() => import('../companion/Buddy').then(m => ({ default: m.Buddy })))
+// the Cozmling art loads with its own chunk (precached for offline play: see vite.config.ts); without it, the cabinet plays on.
+// Not in the build at all while Cozmlings are hidden.
+const Buddy = COZMLINGS_HIDDEN ? null : lazy(() => import('../companion/Buddy').then(m => ({ default: m.Buddy })))
 
 /** Each finished run cheers up your Cozmling: with the rebuilt Cozmling on, the Starprint you have selected;
     otherwise (or for a first-version Cozmling) the wallet's, or a guest one kept in this browser. */
@@ -254,7 +256,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         const rec = recordRun(game.id, r.score, day)
         runBadges(day != null, rec.streak)
         setNewBest(day != null ? (rec.newDailyBest ? 'daily' : '') : rec.newBest ? 'best' : '')
-        if (r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
+        if (!COZMLINGS_HIDDEN && r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
         setResult({ ...r, day }); setPhase('over'); setHud(h => ({ ...h, score: r.score, lives: 0 }))
       },
     }, { skin, size })
@@ -418,7 +420,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </ol>
             ) : <p className="muted small">{boardDay != null ? 'Nobody’s posted today’s run yet. First on the board wins the morning.' : 'Nobody’s on the board yet.'}</p>}
           </aside>
-          <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>
+          {Buddy && <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>}
           <SkinPicker game={game} current={skin} tierIdx={tierIdx} disabled={phase === 'play'} onPick={id => saveSkin(game.id, id)} />
         </div>
       </div>
