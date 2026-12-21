@@ -6,7 +6,7 @@
      and the test house's app and token ids, set in its own Netlify project. Never set them on c0zmc.
    (Plain `import.meta.env.X`, never `?.`: the build replaces these exactly, so the live build has none of this.) */
 import algosdk from 'algosdk'
-import { ALGOD, ASA_ID, EXPLORER_ACCOUNT, EXPLORER_TX, RANDOMNESS_BEACON_APP_ID, SLINGSHOT_APP_ID, TESTNET_ALGOD, TESTNET_RANDOMNESS_BEACON_APP_ID } from '../config'
+import { ALGOD, ASA_ID, INDEXER, EXPLORER_ACCOUNT, EXPLORER_TX, RANDOMNESS_BEACON_APP_ID, SLINGSHOT_APP_ID, TESTNET_ALGOD, TESTNET_RANDOMNESS_BEACON_APP_ID } from '../config'
 import type { SlingshotNet } from './core'
 
 export const SLINGSHOT_LOCAL: boolean = import.meta.env.DEV && import.meta.env.VITE_SLINGSHOT_LOCALNET === '1'
@@ -25,6 +25,9 @@ export const SLINGSHOT_LIVE = NET.appId > 0 && NET.assetId > 0
 /** Slingshot's own connection to the chain. */
 export const algod = SLINGSHOT_LOCAL ? new algosdk.Algodv2('a'.repeat(64), 'http://localhost', 4011)
   : new algosdk.Algodv2('', SLINGSHOT_TESTNET ? TESTNET_ALGOD : ALGOD, '')
+
+/** Where the page reads the house's past transactions for its live history; none on a local network. */
+export const INDEXER_URL = SLINGSHOT_LOCAL ? '' : SLINGSHOT_TESTNET ? 'https://testnet-idx.algonode.cloud' : INDEXER
 
 export const APP_ADDRESS = SLINGSHOT_LIVE ? algosdk.getApplicationAddress(NET.appId).toString() : ''
 /** Explorer links (the local network has no explorer; TestNet's are on Lora). */

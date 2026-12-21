@@ -29,6 +29,7 @@ import { HaystackLink } from '../components/Community'
 import './slingshot.css'
 
 import { Practice } from './Practice'
+import { BurnFeed } from './BurnFeed'
 
 const Admin = lazy(() => import('./Admin').then(m => ({ default: m.Admin })))
 
@@ -438,6 +439,7 @@ function Game() {
       </div>
 
       <div className="sling__below">
+        {house && <BurnFeed house={house} />}
         <section className="panel">
           <h2 className="panel__h">How a launch is decided</h2>
           <ol className="sling__steps">
