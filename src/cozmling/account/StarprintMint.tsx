@@ -174,6 +174,8 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
   return (
     <details className="panel sl-share sl-mint">
       <summary>Starprint NFT{net === 'testnet' ? ' (TestNet)' : ''}</summary>
+      {/* (once the server has said which network it mints on: no flash of this before a MainNet answer) */}
+      {mint !== undefined && net === 'testnet' && <p className="sl-fine"><strong>Live minting on Algorand MainNet is in the works and coming shortly.</strong> For now Starprints are minted on TestNet only.</p>}
       {mint === undefined && <p className="sl-fine" role="status">Checking…</p>}
 
       {mint?.status === 'confirmed' && (

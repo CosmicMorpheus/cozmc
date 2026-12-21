@@ -1,10 +1,52 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { SITE_URL } from './src/config'
+import { COZMLINGS_ON_LIVE, SITE_URL } from './src/config'
 
 /** Fills %COZMC_SITE_URL% in index.html (the link-preview tags and the canonical link) from SITE_URL in src/config.ts. */
 function siteUrl(): Plugin {
   return { name: 'cozmc-site-url', transformIndexHtml: (html) => html.replaceAll('%COZMC_SITE_URL%', SITE_URL) }
+}
+
+/** The Netlify project that serves cozmc.live (c0zmc). Netlify sets SITE_ID in every build it makes. */
+export const LIVE_SITE_ID = 'e7ab8d5b-45c4-4182-8bcf-efc3ed4e3609'
+/** Cozmlings are left out of the live site's builds while COZMLINGS_ON_LIVE (src/config.ts) is false, and out of any
+    build made with VITE_COZMLINGS_HIDDEN=1 (the tests build the live site that way). Previews and local work keep them.
+    tests/cozmlings-hidden.test.ts checks this. */
+export const cozmlingsHidden = (env: Record<string, string | undefined>) =>
+  env.VITE_COZMLINGS_HIDDEN === '1' || (env.SITE_ID === LIVE_SITE_ID && !COZMLINGS_ON_LIVE)
+const COZMLINGS_HIDDEN = cozmlingsHidden(process.env)
+
+/** With Cozmlings hidden, the page's descriptions and the app manifest (its description and its "My Cozmling" shortcut)
+    don't offer them either. The build fails if a mention is left, so new wording can't slip past. */
+export function hideCozmlings(hidden: boolean): Plugin {
+  const reword = (text: string) => text
+    .replace('Adopt a Cozmling with a real birth chart and daily stories, play', 'Play')
+    .replaceAll('Cozmlings, a free arcade,', 'A free arcade,')
+  const mentions = (text: string) => /cozmling/i.test(text)
+  let publicDir = ''
+  return {
+    name: 'cozmc-hide-cozmlings',
+    apply: 'build',
+    configResolved(config) { publicDir = config.publicDir },
+    transformIndexHtml(html) {
+      if (!hidden) return
+      const out = reword(html)
+      const left = out.match(/<meta [^>]*description[^>]*>/g)?.filter(mentions) ?? []
+      if (left.length) throw new Error(`index.html still offers Cozmlings in a build that hides them: ${left.join(' ')}. Reword it in hideCozmlings (vite.config.ts).`)
+      return out
+    },
+    generateBundle() {
+      if (!hidden) return
+      const manifest = JSON.parse(readFileSync(join(publicDir, 'manifest.webmanifest'), 'utf8'))
+      manifest.description = reword(manifest.description)
+      manifest.shortcuts = manifest.shortcuts.filter((s: { url: string }) => !s.url.includes('cozmling'))
+      const source = JSON.stringify(manifest, null, 2) + '\n'
+      if (mentions(source)) this.error('manifest.webmanifest still offers Cozmlings in a build that hides them. Reword it in hideCozmlings (vite.config.ts).')
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source })
+    },
+  }
 }
 
 /** The chunk holding src/boot.tsx (its facadeModuleId isn't always set, so look at its modules). */
@@ -105,8 +147,9 @@ function galleryDemoGuard(mode: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), precacheManifest(), siteUrl(), preloadApp(), galleryDemoGuard(mode)],
-  define: { global: 'globalThis' },
+  plugins: [react(), precacheManifest(), siteUrl(), hideCozmlings(COZMLINGS_HIDDEN), preloadApp(), galleryDemoGuard(mode)],
+  // the hiding switch reaches the code as import.meta.env.VITE_COZMLINGS_HIDDEN (src/cozmling/flags.ts)
+  define: { global: 'globalThis', 'import.meta.env.VITE_COZMLINGS_HIDDEN': JSON.stringify(COZMLINGS_HIDDEN ? '1' : '') },
   build: {
     target: 'es2022',
     assetsDir: 'static',

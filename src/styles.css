@@ -173,9 +173,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .page-head h1, .hero__title { font: 800 clamp(2.6rem, 6vw, 4.6rem)/.88 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: -.01em }
 .page-head p { color: var(--mist); margin-top: 14px; font-size: 1.05rem; text-wrap: pretty }
 /* a page that failed to draw (components/Recovery.tsx) */
-.recovery { max-width: 40rem; margin: clamp(24px, 6vw, 64px) auto; padding: clamp(20px, 4vw, 32px); background: var(--bg-1); border: 2px solid var(--line-3); box-shadow: 6px 6px 0 #000 }
-.recovery h1 { font: 800 clamp(1.8rem, 5vw, 2.6rem)/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
-.recovery p { color: var(--mist); margin: 12px 0 18px; text-wrap: pretty }
+.recovery, .resting { max-width: 40rem; margin: clamp(24px, 6vw, 64px) auto; padding: clamp(20px, 4vw, 32px); background: var(--bg-1); border: 2px solid var(--line-3); box-shadow: 6px 6px 0 #000 }
+.recovery h1, .resting h1 { font: 800 clamp(1.8rem, 5vw, 2.6rem)/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
+.recovery p, .resting p { color: var(--mist); margin: 12px 0 18px; text-wrap: pretty }
+.resting p b { color: var(--text) }
 .recovery .small { margin: 16px 0 0 }
 .recovery--whole { margin-inline: 16px }
 @media (min-width: 720px) { .recovery--whole { margin-inline: auto } }

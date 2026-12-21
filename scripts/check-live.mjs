@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-/* After a deploy: does the live site still have the wallet fixes that older copies of the code lack?
+/* After a deploy: does the live site still have the wallet fixes that older copies of the code lack, and are Cozmlings
+   hidden or shown as COZMLINGS_ON_LIVE in src/config.ts says?
    npm run check:live            (checks https://cozmc.live)
    npm run check:live -- <url>   (checks another deploy, e.g. a permalink)
    Exits 1 if anything is missing, which usually means the deploy came from an out-of-date copy. */
 import { addressFromPQKey, FALCON_1024_SCHEME } from 'algosdk'
 import { generateKey } from 'falcon-1024'
+import { readFileSync } from 'node:fs'
 
 const site = new URL(process.argv[2] ?? 'https://cozmc.live').origin
 const results = []
@@ -42,6 +44,15 @@ check('the sign-in server accepts quantum (Falcon) accounts', scheme === 'falcon
 let transfer = 0
 try { transfer = (await fetch(new URL('/api/save-transfer', site), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status } catch { /* reported below */ }
 check('the progress hand-over server (cozmc.us to cozmc.live) is there', transfer === 403, `answered ${transfer || 'nothing'}: netlify/functions/save-transfer.mts is missing`)
+
+// Cozmlings are on the live site only when COZMLINGS_ON_LIVE (src/config.ts) is true: otherwise its builds leave them out
+// (vite.config.ts knows the live site's build by Netlify's SITE_ID), which shows in the app manifest and the page's description
+const switchedOn = readFileSync(new URL('../src/config.ts', import.meta.url), 'utf8').match(/export const COZMLINGS_ON_LIVE = (true|false)\b/)?.[1]
+if (!switchedOn) throw new Error('src/config.ts has no COZMLINGS_ON_LIVE = true or false')
+const offered = (await text('/manifest.webmanifest')).includes('/#/cozmling') || /cozmling/i.test(html.match(/<meta name="description"[^>]*>/)?.[0] ?? '')
+if (switchedOn === 'true') check('Cozmlings are on the site (COZMLINGS_ON_LIVE is true)', offered, 'the app manifest has no Cozmling shortcut: the deploy came from a copy that still hides them')
+else check('Cozmlings are hidden (COZMLINGS_ON_LIVE is false)', !offered,
+  'the app manifest or the page\'s description offers Cozmlings: the build didn\'t see the live site\'s SITE_ID (vite.config.ts), or the deploy came from an older copy')
 
 // the security headers netlify.toml sets on every page (an upload from an older copy would drop them without a sound)
 const home = await fetch(new URL('/', site))
