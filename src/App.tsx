@@ -20,7 +20,8 @@ import { GAMES } from './arcade/games'
 import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
-import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
+import { COZMLING_WALLET_ACCOUNT, COZMLINGS_HIDDEN } from './cozmling/flags'
+import { CozmlingsResting } from './components/CozmlingsResting'
 import { Recovery } from './components/Recovery'
 import './six-paths/six-paths.css'
 
@@ -28,7 +29,8 @@ const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'ar
 const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
-const Companion = lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
+// (with Cozmlings hidden the Cozmling pages aren't in the build: #/cozmling shows CozmlingsResting)
+const Companion = COZMLINGS_HIDDEN ? null : lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
 const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
 const Leaderboard = lazy(() => import('./tabs/Leaderboard').then(m => ({ default: m.Leaderboard })))
@@ -45,9 +47,9 @@ const Gallery = lazy(() => import('./tabs/Gallery').then(m => ({ default: m.Gall
 const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })))
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
-const CozmlingV2 = COZMLING_V2 ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
+const CozmlingV2 = COZMLING_V2 && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
-const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
+const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
 export type TabId = 'home' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about'
 type IconName = keyof typeof ICONS
@@ -124,7 +126,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
   ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
@@ -237,7 +239,7 @@ export function App() {
           {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-            {TABS.filter(t => t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED).map(t => (
+            {TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).map(t => (
               <Fragment key={t.id}>
                 <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
@@ -266,10 +268,11 @@ export function App() {
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
-        {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
+        {route.tab === 'cozmling' && (COZMLINGS_HIDDEN ? <CozmlingsResting />
+          : CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
             : COZMLING_WALLET_ACCOUNT ? <p role="status">The Cozmling wallet-account preview needs the rebuilt Star Loft.</p>
-              : <Companion />)}
+              : Companion && <Companion />)}
         {route.tab === 'arcade' && (
           route.sub === 'boards' ? <Leaderboard go={go} onBurn={openBurn} />
           : route.sub === 'giveaway' ? <Giveaway go={go} />
@@ -295,7 +298,7 @@ export function App() {
       </main>
 
       {/* the motto at the foot of every page, except the Star Chart (its nebula is the page) */}
-      {!(route.tab === 'cozmling' && route.sub === 'sky') && <Motto />}
+      {!(route.tab === 'cozmling' && route.sub === 'sky' && !COZMLINGS_HIDDEN) && <Motto />}
 
       <footer className="foot">
         <div className="wrap foot__in">

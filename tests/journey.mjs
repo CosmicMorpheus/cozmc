@@ -44,8 +44,9 @@ async function visitor(size, { reducedMotion = false, storageOff = false, chainP
   await ctx.route('**/src/lib/wallets.ts*', async route => {
     const res = await route.fetch()
     let js = await res.text()
-    assert.match(js, /wallets: \[pera\([^)]*\)[^\]]*\]/)
-    js = js.replace(/import \{ NetworkConfigBuilder,/, 'import { custom, NetworkConfigBuilder,').replace(/wallets: \[pera\([^)]*\)[^\]]*\]/, 'wallets: [custom({ provider: window.__testWallet, metadata: { name: "Test wallet", icon: "data:," } })]')
+    // every wallet list (the MainNet one the site uses, and the Slingshot TestNet trial's), each on one line
+    assert.match(js, /wallets: \[pera\(.*\]/)
+    js = js.replace(/import \{ NetworkConfigBuilder,/, 'import { custom, NetworkConfigBuilder,').replace(/wallets: \[pera\(.*\]/g, 'wallets: [custom({ provider: window.__testWallet, metadata: { name: "Test wallet", icon: "data:," } })]')
     await route.fulfill({ response: res, body: js })
   })
   // every outside host is answered here
