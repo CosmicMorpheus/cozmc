@@ -1,0 +1,7 @@
+US	90210	Beverly Hills	California	CA					34.0901	-118.4065	4
+US	78701	Austin	Texas	TX					30.2713	-97.7426	4
+GB	SW1A	London	England	ENG					51.5	-0.1333	4
+FR	75001	Paris 01	Île-de-France	11					48.8592	2.3417	4
+FR	75001	Paris 01 Louvre	Île-de-France	11					48.8606	2.3376	4
+CA	K1A	Ottawa	Ontario	ON					45.4166	-75.7	4
+US	00000	Nowhere							0	0	4

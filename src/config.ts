@@ -39,6 +39,10 @@ export const SLINGSHOT_APP_ID = 3818613583 // opened 20 Dec 2026; see docs/sling
 /** Event Horizon in the header, the menu and the footer's list. false = the soft launch: the section works for
     anyone with its link (#/event-horizon) but nothing on the site points to it. Set true to announce it. */
 export const EVENT_HORIZON_ANNOUNCED = true
+/** Cozmlings in the header, the menu, Home, the arcade (its companion and the cheer after a run) and the giveaway page.
+    false while they are reworked (from Dec 2026): Starprints take their place in the header, and the Cozmling page
+    still opens for anyone with its link (#/cozmling), with every saved Cozmling kept as it is. Set true to bring them back. */
+export const COZMLINGS_SHOWN = false
 /** Algorand's randomness beacon on MainNet (ARC-21): one VRF output every 8 rounds. Slingshot's results come from it. */
 export const RANDOMNESS_BEACON_APP_ID = 1615566206
 /** The same beacon program on TestNet, for the Slingshot trial (docs/slingshot-testnet-trial.md). */

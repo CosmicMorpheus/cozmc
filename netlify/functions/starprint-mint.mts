@@ -9,7 +9,7 @@ export const config: Config = { path: '/api/starprint-mint' }
 
 /* Starprint NFTs, for the wallet that owns them. Off unless the mint switch (COZMC_STARPRINT_MINT=1) is on where
    the wallet account runs: previews, and the live site once production is configured (see runtime.mjs). GET: the issuer and this wallet's mints.
-   POST { companionId, publicName? }: start minting that hatched Starprint; the reply says what fee to pay.
+   POST { starprintId, publicName?: true }: start minting that Starprint (src/starprints/); the reply says what fee to pay.
    POST { companionId, feeTxid }: once the fee payment has confirmed, mint it (or carry on minting it).
    POST { companionId, action: 'deliver' }: send the minted Starprint to the wallet, once it has opted in.
    TestNet unless COZMC_STARPRINT_NETWORK=mainnet AND COZMC_STARPRINT_MAINNET=1 (Mark's switch), with the issuer
@@ -34,8 +34,10 @@ export default async function starprintMint(request: Request, context: Context) 
     if (request.method === 'GET') return response({ ...(await mints.info()), feeMicro: FEE_MICRO, paused, ...(wallet ? await mints.list(wallet) : { mints: [] }) })
     if (!wallet) return response({ error: 'wallet_required' }, 401)
     const body = await readBody(request)
-    if (body.action === 'deliver') return response({ mint: await mints.deliver(wallet, body.companionId) })
-    return response({ mint: await mints.mint(wallet, body.companionId, { publicName: body.publicName ?? null, feeTxid: body.feeTxid ?? null }) })
+    // starprintId (the Starprints page); companionId is the same field's earlier name
+    const id = body.starprintId ?? body.companionId
+    if (body.action === 'deliver') return response({ mint: await mints.deliver(wallet, id) })
+    return response({ mint: await mints.mint(wallet, id, { publicName: body.publicName ?? null, feeTxid: body.feeTxid ?? null }) })
   } catch (error) {
     return requestError(error)
   }

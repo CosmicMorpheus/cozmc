@@ -1,0 +1,5 @@
+#ISO	ISO3	ISO-Numeric	fips	Country	Capital
+US	USA	840	US	United States	Washington
+GB	GBR	826	UK	United Kingdom	London
+FR	FRA	250	FR	France	Paris
+CA	CAN	124	CA	Canada	Ottawa

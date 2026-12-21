@@ -1,13 +1,39 @@
 # Starprint NFTs: review, costs and Mark's MainNet checklist
 
-Branch `starprints-launch`. Status on Nov 17, 2026: the minting path is built and tested and runs on
-Algorand **TestNet** on the preview (https://cozmc-preview.netlify.app). MainNet is built but **switched off**.
 Every MainNet signature, funding action and switch belongs to Mark.
+
+## Starprints on their own (Dec 21, 2026, branch `feature/starprints-front`)
+
+Starprints are now separate from Cozmlings, and have the header tab Cozmlings had (`#/starprints`). Cozmlings are
+hidden while they're reworked (`COZMLINGS_SHOWN` in `src/config.ts`; `#/cozmling` still opens by direct link).
+Hatched Cozmlings don't become Starprints and can no longer be minted: everyone starts fresh.
+
+- **What a Starprint is:** a birth chart for a birthday the player chooses (theirs, a friend's, any day), with a
+  birth time (or "I don't know the time") and a birthplace, cast from the real sky (`src/starprints/`).
+  - With an unknown time the chart is cast for midday and leaves out the Rising sign, the Midheaven and the houses,
+    which depend on the minute.
+  - A Starprint never changes once made. Until it's minted, its owner can remove it.
+- **Where it's kept:** the `starprints` table (migration `20261221000000_starprints.sql`, schema 9), up to 10 per
+  wallet (`COZMC_STARPRINTS_PER_WALLET`). The server casts the chart itself; a chart sent by the page is ignored.
+  API: `/api/starprints` (`netlify/functions/starprints.mts`, `netlify/cozmling/starprints.mjs`).
+- **The NFT's picture** is the birth chart, drawn by the server as a 1000×1000 PNG at
+  `/api/starprint-image/<serial>.png` (`netlify/functions/starprint-image.mts`, `src/starprints/image.tsx`). It
+  shows the serial, the name if the player chose to include it, the chart wheel, the Sun, Moon and Rising signs,
+  the element and the archetype. Never the birthday, time or birthplace.
+- **Weekly Star Chart:** only for the wallet that holds the Starprint's NFT. The page checks the holding on chain
+  (algonode), then shows the next seven days of the real sky read against the birth chart, in the player's time
+  zone.
+- **Switch:** `COZMC_STARPRINTS_ENABLED=1` on the live site lets players make and remove Starprints (off by
+  default in production; on in previews unless set to `0`). Reading them needs only the wallet switch.
+- **Tests:** `tests/starprints.test.ts` (casting, the service on real PostgreSQL, the picture),
+  `tests/starprint-mint.test.ts` (minting Starprints, refusing Cozmlings) and `tests/starprints.browser.mjs` (the
+  page in Chrome).
 
 ## What a player does
 
-1. On a hatched Starprint saved to their verified wallet, they open **Starprint NFT** in the Star Loft.
-2. They see the fee, what goes public, and an optional checkbox to include the Starprint's name.
+1. They connect and verify their wallet on the Starprints tab, then make a Starprint.
+2. On the Starprint's page they open **Starprint NFT** and see the fee, what goes public, and an optional checkbox
+   to include its name.
 3. **Mint**: their wallet asks them to approve the **0.01 ALGO** fee.
    - TestNet: a 0.01 TestNet ALGO payment to the COZMC issuer.
    - MainNet: the same group as posting a score. The 0.01 ALGO is paid to the Pact Vault, swapped for COZMC,
@@ -17,12 +43,13 @@ Every MainNet signature, funding action and switch belongs to Mark.
    "Starprint #N", no freeze or clawback, not frozen by default, and a manager that is a different account
    from the issuer.
 5. **Receive in my wallet**: their wallet asks them to accept the asset (an opt-in), then the issuer sends it.
+6. Holding it opens the **Weekly Star Chart**.
 
 ## What's public
 
-On the asset and its metadata: the serial number, the Star Chart's Sun sign, element and archetype, and the
-Starprint's name only if the player ticked the box. Never the birthplace, birthday, care, story or anything
-else about the player. A test checks this.
+On the asset and its metadata: the serial number, the Sun, Moon and Rising signs, element and archetype, the
+picture of the birth chart, and the Starprint's name only if the player ticked the box. Never the birthplace,
+birthday, birth time or anything about the player. A test checks this.
 
 ## Safeguards (all covered by tests on a real PostgreSQL database with a simulated Algorand node)
 
@@ -34,7 +61,7 @@ else about the player. A test checks this.
   payment pays for one mint only.
 - **Delivery**: only to the owning wallet, only after it opts in, and with a supply of 1 it can only ever be
   sent once.
-- **Ownership and limits**: only the verified owner of a hatched Starprint can mint it, with a daily cap
+- **Ownership and limits**: only the verified owner of a Starprint can mint it (a Starprint being minted can't be removed), with a daily cap
   (`COZMC_STARPRINT_DAILY_CAP`, default 20). A payment that was already made always gets its mint, even if
   the cap is reached in the meantime.
 - **Keys**: the TestNet issuer key is made by the preview database and never leaves it. The MainNet issuer key
@@ -156,7 +183,8 @@ game and mint route answers "disabled".
 | `COZMC_ACCOUNT_ORIGIN` | `https://cozmc.live` (set 7 Dec 2026) | `https://cozmc.us` is also accepted, for a rollback; anything else refuses to start. MainNet minting needs `https://cozmc.live`. |
 | (database) | **nothing to set** | cozmc.us uses its own **Netlify Database**, which Netlify has already created for the live site (separate from the preview's) and connects automatically (`NETLIFY_DB_URL`). On first use it is bound to cozmc.us, so no other site can use it. Set `DATABASE_URL` only to use an outside PostgreSQL instead. |
 | `COZMC_ACCOUNT_SESSION_SECRET` | 32 random bytes, base64url (secret) | Signs sign-in sessions. Required in production. |
-| `COZMC_GAME_ENABLED` | `1` to turn on | **Game switch**: adoption, saves and the Grove. Off: Starprints can still be read and exported. |
+| `COZMC_STARPRINTS_ENABLED` | `1` to turn on | **Starprints switch**: making and removing Starprints. Off: they can still be read and minted. |
+| `COZMC_GAME_ENABLED` | `1` to turn on | **Game switch** (Cozmlings): adoption, saves and the Grove. Not needed for Starprints. |
 | `COZMC_STARPRINT_MINT` | `1` to turn on | **Mint switch**: TestNet unless the two MainNet settings are also set. |
 | `COZMC_STARPRINT_DAILY_CAP` | `1`, then `20` | Mints a day across everyone. |
 | `COZMC_STARPRINT_MONTHLY_BUDGET_ALGO` | for example `60` | Refuses a new mint that would take the month past this (0.102 ALGO each). |
@@ -202,7 +230,8 @@ Starprints kept only in a browser still hatch in the browser; they can't be mint
    takes one automatically on every publish.
 3. **Set the production settings with the game and mint switches off**, and deploy. Check that the site works and
    that wallet sign-in works.
-4. **Turn the game on**: set `COZMC_GAME_ENABLED=1`, redeploy, then create a Starprint with your own wallet.
+4. **Turn Starprints on**: set `COZMC_STARPRINTS_ENABLED=1`, redeploy (the deploy applies schema 9), then make a
+   Starprint with your own wallet.
 5. **Turn minting on, on TestNet first**: set `COZMC_STARPRINT_MINT=1` and run a TestNet mint on the live site.
 6. **MainNet**: follow "Mark's MainNet checklist" and "How the launch runs" above. Cap of 1, your own first mint,
    then 20.
@@ -222,7 +251,7 @@ Starprints kept only in a browser still hatch in the browser; they can't be mint
   While paused, nothing new is started, signed or sent. Anything queued or already paid for is kept and carries
   on when minting resumes. Starprint descriptions and the rest of the site keep working.
 - **With a redeploy:** set `COZMC_STARPRINT_PAUSED=1`. Or turn a whole part off: `COZMC_STARPRINT_MINT`, then
-  `COZMC_GAME_ENABLED`, then `COZMC_ACCOUNT_ENABLED` (everything account-related off; the site works as today).
+  `COZMC_STARPRINTS_ENABLED`, then `COZMC_ACCOUNT_ENABLED` (everything account-related off; the site works as today).
 - Keep `COZMC_ACCOUNT_ENABLED` on once Starprints exist. Their descriptions are served by the site, so turning
   it off hides them until it's back on. IPFS metadata (ARC-19) would remove this dependency.
 

@@ -15,7 +15,7 @@ import { dailyLive } from './lib/dailyPrize'
 import { previewAsOf, previewLabel } from './lib/previewDate'
 import { SiteMenu } from './components/SiteMenu'
 import { Home } from './tabs/Home'
-import { ASA_ID, EVENT_HORIZON_ANNOUNCED, SOCIAL } from './config'
+import { ASA_ID, COZMLINGS_SHOWN, EVENT_HORIZON_ANNOUNCED, SOCIAL } from './config'
 import { GAMES } from './arcade/games'
 import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
@@ -44,16 +44,19 @@ const Bonfire = lazy(() => import('./tabs/Bonfire').then(m => ({ default: m.Bonf
 const Gallery = lazy(() => import('./tabs/Gallery').then(m => ({ default: m.Gallery })))
 const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })))
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
+// Starprints: a birth chart of a chosen birthday, kept in a verified wallet and minted as an NFT (src/starprints/)
+const Starprints = lazy(() => import('./starprints/StarprintsPage').then(m => ({ default: m.StarprintsPage })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
 const CozmlingV2 = COZMLING_V2 ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
 const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-export type TabId = 'home' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about'
+export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'cozmling', label: 'Cozmling', icon: 'cozmling' },
+  { id: 'starprints', label: 'Starprints', icon: 'starprint' },
+  { id: 'cozmling', label: 'Cozmling', icon: 'cozmling' },   // in the header only while COZMLINGS_SHOWN (src/config.ts)
   { id: 'arcade', label: 'Arcade', icon: 'arcade' },
   { id: 'event-horizon', label: 'Event Horizon', icon: 'slingshot' },   // games played for COZMC, kept apart from the free Arcade
   { id: 'community', label: 'Community', icon: 'holders' },
@@ -124,7 +127,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['starprints', 'Starprints'], ...(COZMLINGS_SHOWN ? [['cozmling', 'Cozmling'] as [string, string]] : []), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
   ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
@@ -237,9 +240,9 @@ export function App() {
           {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
           <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-            {TABS.filter(t => t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED).map(t => (
+            {TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && (t.id !== 'cozmling' || COZMLINGS_SHOWN)).map(t => (
               <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
+                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'starprints' ? ' tabs__tab--sp' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
                 </a>
                 {SHORTCUTS.filter(x => x.after === t.id).map(x => (
@@ -266,6 +269,7 @@ export function App() {
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
+        {route.tab === 'starprints' && <Starprints sub={route.sub} extra={route.extra} />}
         {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
             : COZMLING_WALLET_ACCOUNT ? <p role="status">The Cozmling wallet-account preview needs the rebuilt Star Loft.</p>

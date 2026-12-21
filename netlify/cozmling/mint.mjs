@@ -1,4 +1,5 @@
-/* Starprint NFTs on Algorand TestNet: one asset per hatched Starprint, minted by the COZMC issuer.
+/* Starprint NFTs: one asset per Starprint (starprints.mjs; before Dec 2026, per hatched Cozmling), minted by the COZMC
+   issuer. In starprint_mints, companion_id holds the Starprint's id.
 
    TestNet by default (the rehearsal). MainNet only when the caller passes `mainnet: true` with an issuer key
    from Netlify's secret storage and Mark's separate manager address: the function does that only when
@@ -9,8 +10,9 @@
      signs a new transaction once the old one can no longer confirm. So it never makes a second asset.
    - The asset: supply 1, no decimals, unit name STAR, named "Starprint #<serial>", no freeze or clawback,
      not frozen by default, the manager a separate address from the issuer.
-   - Public: the serial, its Star Chart's Sun sign, element and archetype, and its name only if the
-     player chose to include it. Never its birthplace, birthday, care, story or anything about the player.
+   - Public: the serial, its Sun, Moon and Rising signs, element and archetype, its name only if the player chose
+     to include it, and its image: the birth chart wheel (which shows the moment it was cast for: a chosen birthday,
+     never the player's). Never its birthplace's name or coordinates, or anything about the player.
    - The player pays a mint fee first (FEE_MICRO: 0.01 ALGO, Mark's price). On TestNet it's a payment of
      0.01 TestNet ALGO to the issuer, with the note cozmc:starprint:v1:fee:<mintRef>, checked on chain
      before anything is minted; each payment pays for one mint. A player who paid on another device isn't asked
@@ -79,30 +81,32 @@ export function publicMetadata(row, origin) {
   const main = row.network === 'mainnet'
   return {
     name: `Starprint #${row.serial}`,
-    description: main ? 'A COZMC Starprint: a one-of-one record of a hatched Starprint and its Star Chart.'
+    description: main ? 'A COZMC Starprint: a one-of-one birth chart, cast from real astronomy for a chosen birthday.'
       : 'A COZMC Starprint, minted on Algorand TestNet as a rehearsal for the MainNet launch. It has no value.',
-    image: `${origin}/assets/card-face.webp`,
-    image_mimetype: 'image/webp',
-    external_url: `${origin}/#/cozmling`,
+    // its own birth chart, drawn by the server (netlify/functions/starprint-image.mts)
+    image: `${origin}/api/starprint-image/${row.serial}.png`,
+    image_mimetype: 'image/png',
+    external_url: `${origin}/#/starprints`,
     properties: {
       serial: Number(row.serial),
       edition: main ? 'MainNet' : 'TestNet rehearsal',   // Genesis naming waits on Mark's Genesis policy
       network: main ? 'mainnet' : 'testnet',
       ...(row.public_name ? { public_name: row.public_name } : {}),
-      star_chart: { sun_sign: traits.sunSign ?? null, element: traits.element ?? null, archetype: traits.archetype ?? null },
+      star_chart: { sun_sign: traits.sunSign ?? null, moon_sign: traits.moonSign ?? null, rising_sign: traits.risingSign ?? null, element: traits.element ?? null, archetype: traits.archetype ?? null },
     },
   }
 }
 
 const SIGNS = new Set(['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'])
 
-/** The public Star Chart traits of a hatched Starprint, read from its saved record. */
+/** The public Star Chart traits of a Starprint, read from its saved record (src/starprints/model.ts): its Sun, Moon and
+    Rising signs (no Rising when the time of birth isn't known), element and archetype. Never its birthplace or name. */
 export function publicTraits(record) {
-  const sunSign = record?.celestial?.bodies?.find?.(b => b.body === 'sun')?.sign ?? record?.starprint?.coreSign
+  const sign = s => (SIGNS.has(s) ? s : null)
   return {
-    sunSign: SIGNS.has(sunSign) ? sunSign : null,
-    element: typeof record?.starprint?.element === 'string' ? record.starprint.element : null,
-    archetype: typeof record?.starprint?.archetype === 'string' ? record.starprint.archetype : null,
+    sunSign: sign(record?.sun), moonSign: sign(record?.moon), risingSign: sign(record?.rising),
+    element: typeof record?.element === 'string' ? record.element : null,
+    archetype: typeof record?.archetype === 'string' ? record.archetype : null,
   }
 }
 
@@ -275,10 +279,11 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
         if (existing.wallet_address !== wallet) throw new CozmlingRequestError('companion_missing', 404)
         return existing
       }
-      const { rows: [owned] } = await client.query('SELECT snapshot FROM cozmling_account_companions WHERE wallet_address = $1 AND companion_id = $2', [wallet, companionId])
-      const record = owned?.snapshot?.record
-      if (!record) throw new CozmlingRequestError('companion_missing', 404)
-      if (record.kind !== 'adventurer' || record.hatch?.status !== 'hatched') throw new CozmlingRequestError('not_hatched', 409)
+      // a Starprint this wallet keeps (starprints.mjs; Cozmlings aren't minted since Starprints became their own thing).
+      // FOR UPDATE: the same row lock a removal takes, so a Starprint can't be removed while its mint is starting
+      const { rows: [owned] } = await client.query('SELECT record FROM starprints WHERE wallet_address = $1 AND starprint_id = $2 FOR UPDATE', [wallet, companionId])
+      const record = owned?.record
+      if (!record?.chart) throw new CozmlingRequestError('companion_missing', 404)
       const { rows: [{ today }] } = await client.query(`SELECT count(*)::int AS today FROM starprint_mints
         WHERE network = $1 AND status <> 'awaiting_fee' AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, [net.network])
       if (today >= dailyCap) throw new CozmlingRequestError('daily_cap_reached', 429)
@@ -290,7 +295,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       // before the player is asked to pay: can the issuer afford this mint and its delivery right now?
       const free = await spendable(address)
       if (free == null || free < ISSUER_COST_MICRO) throw new CozmlingRequestError('issuer_low', 503)
-      const name = typeof publicName === 'string' && publicName.trim() ? publicName.trim().slice(0, 40) : null
+      // the player may put the Starprint's own name on the NFT, and nothing else
+      const name = publicName ? (typeof record.name === 'string' && record.name.trim() ? record.name.trim().slice(0, 40) : null) : null
       const { rows: [made] } = await client.query(`INSERT INTO starprint_mints (network, companion_id, wallet_address, mint_ref, status, public_name, traits)
         VALUES ($1, $2, $3, $4, $7, $5, $6) RETURNING *`, [net.network, companionId, wallet, randomBytes(12).toString('hex'), name, publicTraits(record), feeMicro > 0 ? 'awaiting_fee' : 'queued'])
       return made

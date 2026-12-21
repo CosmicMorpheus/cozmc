@@ -18,6 +18,8 @@ export const MAINNET_ALGOD = 'https://mainnet-api.algonode.cloud'
 function switchesFrom(env, production) {
   return {
     game: production ? env.COZMC_GAME_ENABLED === '1' : env.COZMC_GAME_ENABLED !== '0',
+    // making Starprints (/api/starprints): production COZMC_STARPRINTS_ENABLED=1; previews on unless it is 0
+    starprints: production ? env.COZMC_STARPRINTS_ENABLED === '1' : env.COZMC_STARPRINTS_ENABLED !== '0',
     mint: env.COZMC_STARPRINT_MINT === '1',
     mintPaused: env.COZMC_STARPRINT_PAUSED === '1',
   }

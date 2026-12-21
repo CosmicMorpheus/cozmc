@@ -5,6 +5,11 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# A minted Starprint's image (netlify/functions/starprint-image.mts) draws its chart with the WebAssembly renderer and
+# the DejaVu Sans font (it has every zodiac and planet symbol), shipped with that function.
+[functions.starprint-image]
+  included_files = ["node_modules/@resvg/resvg-wasm/index_bg.wasm", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf"]
+
 [[headers]]
   for = "/static/*"
   [headers.values]

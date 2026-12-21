@@ -17,7 +17,7 @@ import { Icon, TierBadge } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
 import { scoreShare } from '../lib/sharePayloads'
-import { DAILY_PRIZES, GIVEAWAY, SCORE_FEE_ALGO } from '../config'
+import { COZMLINGS_SHOWN, DAILY_PRIZES, GIVEAWAY, SCORE_FEE_ALGO } from '../config'
 import { GameThumb } from '../components/GameThumb'
 import { GiveawayStrip } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
@@ -254,7 +254,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         const rec = recordRun(game.id, r.score, day)
         runBadges(day != null, rec.streak)
         setNewBest(day != null ? (rec.newDailyBest ? 'daily' : '') : rec.newBest ? 'best' : '')
-        if (r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
+        if (COZMLINGS_SHOWN && r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
         setResult({ ...r, day }); setPhase('over'); setHud(h => ({ ...h, score: r.score, lives: 0 }))
       },
     }, { skin, size })
@@ -418,7 +418,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </ol>
             ) : <p className="muted small">{boardDay != null ? 'Nobody’s posted today’s run yet. First on the board wins the morning.' : 'Nobody’s on the board yet.'}</p>}
           </aside>
-          <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>
+          {COZMLINGS_SHOWN && <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>}
           <SkinPicker game={game} current={skin} tierIdx={tierIdx} disabled={phase === 'play'} onPick={id => saveSkin(game.id, id)} />
         </div>
       </div>

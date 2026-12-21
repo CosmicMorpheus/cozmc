@@ -18,9 +18,9 @@ test('production runs on cozmc.us only with every production setting, and its sw
   assert.equal(config.origin, 'https://cozmc.us')
   assert.equal(config.production, true)
   assert.equal(config.walletSecret.length, 32)
-  assert.deepEqual(config.switches, { game: false, mint: false, mintPaused: false }, 'game and minting off until switched on')
-  assert.deepEqual(readConfig('production', { ...prod, COZMC_GAME_ENABLED: '1', COZMC_STARPRINT_MINT: '1', COZMC_STARPRINT_PAUSED: '1' }, LIVE_SITE).switches,
-    { game: true, mint: true, mintPaused: true })
+  assert.deepEqual(config.switches, { game: false, starprints: false, mint: false, mintPaused: false }, 'game, Starprints and minting off until switched on')
+  assert.deepEqual(readConfig('production', { ...prod, COZMC_GAME_ENABLED: '1', COZMC_STARPRINTS_ENABLED: '1', COZMC_STARPRINT_MINT: '1', COZMC_STARPRINT_PAUSED: '1' }, LIVE_SITE).switches,
+    { game: true, starprints: true, mint: true, mintPaused: true })
 })
 
 test('production can also run at cozmc.live, on the same database, so the move keeps every account', () => {

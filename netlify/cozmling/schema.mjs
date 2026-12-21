@@ -141,7 +141,7 @@ ALTER TABLE starprint_mints ADD CONSTRAINT starprint_mints_network_check CHECK (
 /** Which tables the database has. Production stops with database_not_migrated until scripts/db-migrate.mjs has
     applied at least this version. Raise it whenever the SQL above changes, and keep changes additive, so the
     previous code still runs on the new tables (that is what makes a site rollback safe). */
-export const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 const VERSION_SCHEMA = `
 -- hatching decided by the server: when each egg may hatch, and when it did (both by the server's clock, set once)
 ALTER TABLE cozmling_account_companions ADD COLUMN IF NOT EXISTS hatch_eligible_at timestamptz;
@@ -173,6 +173,16 @@ CREATE TABLE IF NOT EXISTS cozmc_runtime_flags (
   value boolean NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Starprints, separate from the Cozmlings (version 9): a birth chart for a chosen birthday, cast once by the server
+-- when it is made and never changed. starprint_mints.companion_id holds a Starprint's id for these.
+CREATE TABLE IF NOT EXISTS starprints (
+  starprint_id text PRIMARY KEY CHECK (starprint_id ~ '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'),
+  wallet_address text NOT NULL CHECK (wallet_address ~ '^[A-Z2-7]{58}$'),
+  record jsonb NOT NULL CHECK (jsonb_typeof(record) = 'object'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS starprints_by_wallet ON starprints (wallet_address, created_at);
 
 CREATE TABLE IF NOT EXISTS cozmc_schema_version (
   singleton boolean PRIMARY KEY DEFAULT TRUE CHECK (singleton),

@@ -7,7 +7,7 @@ import { Flame, Icon } from '../components/Pixel'
 import { BonfireStats } from '../components/Burn'
 import { useChainWhenSettled } from '../lib/data'
 import { GAMES } from '../arcade/games'
-import { ASA_ID } from '../config'
+import { ASA_ID, COZMLINGS_SHOWN } from '../config'
 import type { TabId } from '../App'
 import { GiveawayBanner } from '../components/GiveawayStrip'
 import { DailyStrip } from '../components/DailyPrize'
@@ -41,7 +41,8 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
           <p className="hero__lead">Play free arcade games, help test an indie game or meet the community on Discord. COZMC is a community on Algorand of players, builders and creators, and what it turns into is something we decide together.</p>
           <div className="row hero__actions">
             <button className="btn btn--phos" onClick={() => go('arcade')}><Icon name="play" size={10} /> Play free</button>
-            <a className="btn btn--ghost" href="#/cozmling">Meet the Cozmlings</a>
+            {COZMLINGS_SHOWN ? <a className="btn btn--ghost" href="#/cozmling">Meet the Cozmlings</a>
+              : <a className="btn btn--ghost" href="#/starprints"><Icon name="starprint" size={11} /> Make your Starprint</a>}
           </div>
           <p className="hero__links">
             <a className="hero__lab" href="#/arcade/playtest-lab"><Icon name="lab" size={13} /> Help test a game in the Playtest Lab <span aria-hidden="true">→</span></a>
@@ -81,7 +82,7 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
         <div className="bf__panel"><BonfireStats onBurn={onBurn} /></div>
       </section>
 
-      <Optional><Suspense fallback={<div className="spot spot--wait" aria-hidden="true" />}><Spotlight /></Suspense></Optional>
+      {COZMLINGS_SHOWN && <Optional><Suspense fallback={<div className="spot spot--wait" aria-hidden="true" />}><Spotlight /></Suspense></Optional>}
 
       <section className="paths" aria-label="Start here">
         <a className="path path--join" href={discord?.url ?? '#/about'} target={discord ? '_blank' : undefined} rel="noopener">

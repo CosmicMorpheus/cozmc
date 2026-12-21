@@ -18,6 +18,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
+/** Cozmlings are hidden from Home and the arcade while they're reworked (COZMLINGS_SHOWN in src/config.ts). */
+const COZMLINGS_SHOWN = /export const COZMLINGS_SHOWN = true/.test(readFileSync(new URL('../src/config.ts', import.meta.url), 'utf8'))
 const { chromium } = createRequire(import.meta.url)('playwright')
 const SITE = process.env.SITE || 'http://localhost:5200'
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
@@ -54,7 +56,7 @@ try {
 
   async function cabinetWorks(game, how, panel = true) {
     await shows('.cabinet', `${game} opens ${how}`)
-    if (panel) await shows('.cabinet__side .buddy', `${game} shows its Cozmling panel ${how}`)
+    if (panel && COZMLINGS_SHOWN) await shows('.cabinet__side .buddy', `${game} shows its Cozmling panel ${how}`)
     await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
     await shows('.cabinet.is-playing', `Start begins a run of ${game} ${how}`)
   }
@@ -70,7 +72,8 @@ try {
   }
 
   await fresh('home')
-  await shows('section.spot', 'Home shows its Cozmling band')
+  if (COZMLINGS_SHOWN) await shows('section.spot', 'Home shows its Cozmling band')
+  else await shows('.hero', 'Home opens (without its Cozmling band while Cozmlings are hidden)')
 
   // the Cozmling page: the first version; the rebuilt one, where a visitor adopts in the browser; or the rebuilt one
   // with wallet accounts, as on the live site, where adopting needs a wallet sign-in (so the network)
@@ -130,9 +133,11 @@ try {
   await fresh('arcade')
   const first = page.locator('button.cab__screen').first()
   const game = (await first.getAttribute('aria-label')).replace(/^Play /, '')
-  const failed = page.waitForEvent('console', { predicate: m => m.type() === 'error' && /Buddy-[\w-]+\.js/.test(m.text()), timeout: 8000 })
-  await first.click()
-  await failed.catch(() => assert.fail(`offline, ${game} tried to load its missing Cozmling panel`))
+  if (COZMLINGS_SHOWN) {                                  // (while they're hidden, the arcade never asks for the panel)
+    const failed = page.waitForEvent('console', { predicate: m => m.type() === 'error' && /Buddy-[\w-]+\.js/.test(m.text()), timeout: 8000 })
+    await first.click()
+    await failed.catch(() => assert.fail(`offline, ${game} tried to load its missing Cozmling panel`))
+  } else await first.click()
   await cabinetWorks(game, 'without its Cozmling panel', false)
   assert.equal(await page.locator('.buddy').count(), 0, 'the panel whose code is missing is left out')
 

@@ -69,7 +69,7 @@ try {
     const t = await text(page)
     assert.match(t, /Starprint NFT \(TestNet\)/)
     assert.match(t, /Mint fee: 0\.01 TestNet ALGO plus a 0\.001 network fee, the same 0\.01 as on MainNet/)
-    assert.match(t, /Never its birthplace, birthday, story or anything else about you/)
+    assert.match(t, /its Sun, Moon and Rising signs, element and archetype, and a picture of its birth chart\. Never its birthplace or anything about you/)
     await page.getByLabel('Include the name “Orbi”').check()
     await page.getByRole('button', { name: 'Mint for 0.01 TestNet ALGO' }).click()
     await page.getByRole('alert').waitFor()

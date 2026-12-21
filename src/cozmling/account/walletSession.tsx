@@ -122,13 +122,20 @@ export function useWalletVerification(address: string | null, signData?: SignDat
   return { verified, busy, problem, sessionSignal, revocationPending, verify, signOut, invalidate: () => setSession(false) }
 }
 
+/** The words of the wallet account panel, for the Cozmlings (the default) or another part of the site (Starprints). */
+export interface AccessWords { purpose: 'cozmling' | 'starprints'; title: string; connect: string; verify: string; signOut: string; signIn: string }
+const COZMLING_WORDS: AccessWords = {
+  purpose: 'cozmling', title: 'Cozmling wallet account', connect: 'Connect your Algorand wallet to adopt a Cozmling and open your account.',
+  verify: 'Verify your wallet to adopt. It signs a message and costs nothing.', signOut: 'Sign out of Cozmlings', signIn: 'Use Pera or Lute to sign in to Cozmlings.',
+}
+
 export function WalletAccess({
-  address, canSign, state,
-}: { address: string | null; canSign: boolean; state: ReturnType<typeof useWalletVerification> }) {
+  address, canSign, state, words = COZMLING_WORDS,
+}: { address: string | null; canSign: boolean; state: ReturnType<typeof useWalletVerification>; words?: AccessWords }) {
   const { openConnect } = useMe()
   return (
-    <section className="panel" aria-label="Cozmling wallet account">
-      <header className="panel__head"><h2>Cozmling wallet account</h2></header>
+    <section className="panel" aria-label={words.title}>
+      <header className="panel__head"><h2>{words.title}</h2></header>
       {state.revocationPending ? (
         <div className="wallet-access">
           <p>One more step to finish closing your account session.</p>
@@ -137,21 +144,21 @@ export function WalletAccess({
       ) : state.verified ? (
         <div className="wallet-access">
           <p>Wallet verified.</p>
-          <button className="btn btn--ghost btn--sm" disabled={state.busy} onClick={() => void state.signOut()}>Sign out of Cozmlings</button>
+          <button className="btn btn--ghost btn--sm" disabled={state.busy} onClick={() => void state.signOut()}>{words.signOut}</button>
         </div>
       ) : !address ? (
         <div className="wallet-access">
-          <p>Connect your Algorand wallet to adopt a Cozmling and open your account.</p>
-          <button className="btn btn--phos" onClick={() => openConnect('cozmling')}>Connect wallet</button>
+          <p>{words.connect}</p>
+          <button className="btn btn--phos" onClick={() => openConnect(words.purpose)}>Connect wallet</button>
         </div>
       ) : !canSign ? (
         <div className="wallet-access">
-          <p>Use Pera or Lute to sign in to Cozmlings.</p>
-          <button className="btn btn--ghost btn--sm" onClick={() => openConnect('cozmling')}>Choose another wallet</button>
+          <p>{words.signIn}</p>
+          <button className="btn btn--ghost btn--sm" onClick={() => openConnect(words.purpose)}>Choose another wallet</button>
         </div>
       ) : (
         <div className="wallet-access">
-          <p>Verify your wallet to adopt. It signs a message and costs nothing.</p>
+          <p>{words.verify}</p>
           <button className="btn btn--phos" disabled={state.busy} onClick={() => void state.verify()}>{state.busy ? 'Checking wallet…' : 'Verify wallet'}</button>
         </div>
       )}

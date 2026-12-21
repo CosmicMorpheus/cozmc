@@ -45,7 +45,11 @@ const reason = (error: unknown, net: Net) => {
 }
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-export function StarprintMintPanel({ companion, wallet }: { companion: AdventurerCompanion; wallet: string }) {
+/** companion: a Starprint (src/starprints/: its id and name), or, on the Cozmling page, a hatched Cozmling.
+    open: shown open (the Starprints page). onMint: told the mint's state whenever it changes (the weekly chart's key). */
+export function StarprintMintPanel({ companion, wallet, open = false, onMint }: {
+  companion: Pick<AdventurerCompanion, 'companionId' | 'name'>; wallet: string; open?: boolean; onMint?: (mint: StarprintMint | null, network: Net) => void
+}) {
   const { activeAddress, signTransactions, algodClient } = useWallet()
   const [mint, setMint] = useState<StarprintMint | null | undefined>(undefined)
   const [net, setNet] = useState<Net>('testnet')
@@ -71,6 +75,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
   }, [wallet, id, net])
 
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
+  useEffect(() => { if (mint !== undefined) onMint?.(mint, net) }, [mint, net, onMint])
   // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it
   useEffect(() => {
     if (mint?.status !== 'submitted' && mint?.status !== 'queued' && mint?.delivery?.status !== 'sending') return
@@ -172,7 +177,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
   const assetLink = mint?.assetId ? (mint.explorer ? <a className="link" href={mint.explorer} target="_blank" rel="noreferrer">{mint.assetId}</a> : mint.assetId) : null
 
   return (
-    <details className="panel sl-share sl-mint">
+    <details className="panel sl-share sl-mint" open={open || undefined}>
       <summary>Starprint NFT{net === 'testnet' ? ' (TestNet)' : ''}</summary>
       {mint === undefined && <p className="sl-fine" role="status">Checking…</p>}
 
@@ -203,7 +208,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
           {!mint?.feeFound && (net === 'testnet'
             ? <p className="sl-fine">Mint fee: <strong>{fee} TestNet ALGO</strong> plus a {feeText(wallet)} network fee, the same {fee} as on MainNet. Set your wallet to TestNet first; TestNet ALGO is free from the <a className="link" href={TESTNET_FAUCET} target="_blank" rel="noreferrer">TestNet faucet</a>.</p>
             : <p className="sl-fine">Mint fee: <strong>{fee} ALGO</strong>, which buys COZMC and burns it, plus about {feeText(wallet, 3, 3)} ALGO in network fees.</p>)}
-          <p className="sl-fine">Public on the asset: a serial number and its Star Chart’s Sun sign, element and archetype. Never its birthplace, birthday, story or anything else about you.</p>
+          <p className="sl-fine">Public on the asset: a serial number, its Sun, Moon and Rising signs, element and archetype, and a picture of its birth chart. Never its birthplace or anything about you.</p>
           {mint === null && (
             <div className="sl-share__opts">
               <label><input type="checkbox" checked={includeName} onChange={event => setIncludeName(event.target.checked)} /> Include the name “{companion.name}”</label>

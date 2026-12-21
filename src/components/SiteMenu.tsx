@@ -4,7 +4,7 @@ import { ListIcon } from '@phosphor-icons/react/List'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
 import { XIcon } from '@phosphor-icons/react/X'
 import { GAMES } from '../arcade/games'
-import { EVENT_HORIZON_ANNOUNCED } from '../config'
+import { COZMLINGS_SHOWN, EVENT_HORIZON_ANNOUNCED } from '../config'
 import { Icon, type ICONS } from './Pixel'
 
 type Destination = {
@@ -18,7 +18,9 @@ type Destination = {
 
 const PAGES: Destination[] = [
   { path: 'home', label: 'Home', description: 'News from the community', icon: 'home', group: 'Start here', keywords: 'welcome news start' },
-  { path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' },
+  { path: 'starprints', label: 'Starprints', description: 'A birth chart of your own, minted on Algorand', icon: 'starprint', group: 'Start here', keywords: 'starprint star chart birth chart zodiac astrology horoscope sign rising moon nft mint weekly' },
+  // hidden while Cozmlings are reworked (COZMLINGS_SHOWN in src/config.ts)
+  ...(COZMLINGS_SHOWN ? [{ path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' } satisfies Destination] : []),
   { path: 'arcade', label: 'Arcade', description: 'Free games & daily challenges', icon: 'arcade', group: 'Start here', keywords: 'games play daily challenge' },
   // the soft launch: listed once Event Horizon is announced (EVENT_HORIZON_ANNOUNCED in src/config.ts)
   ...(EVENT_HORIZON_ANNOUNCED ? [{ path: 'event-horizon/slingshot', label: 'Event Horizon', description: 'Slingshot: skim a black hole for COZMC', icon: 'slingshot', group: 'Start here', keywords: 'event horizon slingshot black hole stake bet wager house game chance multiplier practice' } satisfies Destination] : []),
@@ -133,7 +135,7 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
               <div className="site-menu__group" key={group}><h3>{group}</h3>{results.filter(item => item.group === group).map(destination)}</div>
             ))}
           </nav>
-          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, “Cozmling”, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
+          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, “Starprints”, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
           <div className="site-menu__foot"><span>Community. Philosophy. Play.</span><span><kbd>Esc</kbd> to close</span></div>
         </section>
       )}

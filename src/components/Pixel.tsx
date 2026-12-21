@@ -23,6 +23,7 @@ export function PixelArt({ rows, palette, size = 22, className, title }: {
 
 export const ICONS = {
   cozmling: COZMLING_ROWS,
+  starprint: ['....a....', '...aaa...', 'aaaaaaaaa', '.aaaaaaa.', '..aaaaa..', '.aaaaaaa.', '.aa...aa.', 'a.......a', '.........'],   // a five-pointed star
   home: ['....a....', '...aaa...', '..aaaaa..', '.aaaaaaa.', 'aaaaaaaaa', '.a.....a.', '.a.aaa.a.', '.a.a.a.a.', '.a.a.a.a.'],
   arcade: ARCADE_ROWS,
   leaderboard: ['aaaaaaaaa', 'a.aaaaa.a', 'a.aaaaa.a', '.aaaaaaa.', '..aaaaa..', '...aaa...', '....a....', '...aaa...', '..aaaaa..'],

@@ -1212,6 +1212,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 
 /* ============ Cozmling (companion) ============ */
 .tabs__tab--cz svg { color: #ff8ad8 }
+.tabs__tab--sp svg { color: #00bffe }
 .cz { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 22px; align-items: start }
 .cz__screen { position: relative; border: 2px solid var(--line-3); background: #000; box-shadow: 8px 8px 0 #141414; transition: border-color .4s }
 .cz__screen.is-night { border-color: #232a42 }

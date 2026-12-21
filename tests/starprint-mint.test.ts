@@ -25,13 +25,18 @@ test('the asset: supply 1, no decimals, STAR, an ASCII name in 32 bytes, no free
   assert.equal(txn.assetConfig.total, 1n)
 })
 
-test('the public description: serial and Star Chart traits only, never the birthplace or the player', () => {
-  const record = { kind: 'adventurer', starprint: { coreSign: 'leo', element: 'fire', archetype: 'The Performer', birthplace: { name: 'Lima', latitude: -12 }, chosenBirthday: '2026-08-01' },
-    celestial: { bodies: [{ body: 'sun', sign: 'virgo' }] } }
+test('the public description: serial, Star Chart traits and its chart image only, never the birthplace or the player', () => {
+  const record = { starprintId: 'x', name: 'Orbi', birthday: '1994-08-01', birthTime: '14:05', sun: 'leo', moon: 'pisces', rising: 'virgo', element: 'fire', archetype: 'Radiant Heart',
+    birthplace: { name: 'Lima', place: 'Lima, Peru', latitude: -12.04, longitude: -77.03, timeZone: 'America/Lima' }, chart: { bodies: {} } }
   const traits = publicTraits(record)
-  assert.deepEqual(traits, { sunSign: 'virgo', element: 'fire', archetype: 'The Performer' }, 'the sky-read Sun sign wins over the calendar one')
-  const json = JSON.stringify(publicMetadata({ serial: '7', traits, public_name: null }, origin))
-  for (const secret of ['Lima', '-12', '2026-08-01', 'latitude', 'birth', 'wallet']) assert.ok(!json.includes(secret), secret)
+  assert.deepEqual(traits, { sunSign: 'leo', moonSign: 'pisces', risingSign: 'virgo', element: 'fire', archetype: 'Radiant Heart' })
+  assert.equal(publicTraits({ ...record, rising: null }).risingSign, null, 'no Rising sign when the time of birth isn’t known')
+  const meta = publicMetadata({ serial: '7', traits, public_name: null }, origin)
+  const json = JSON.stringify(meta)
+  for (const secret of ['Lima', 'Peru', '-12', '-77', '1994', '14:05', 'latitude', 'Orbi', 'wallet']) assert.ok(!json.includes(secret), secret)
+  assert.equal(meta.image, `${origin}/api/starprint-image/7.png`, 'its own birth chart, drawn by the server')
+  assert.equal(meta.image_mimetype, 'image/png')
+  assert.equal(meta.external_url, `${origin}/#/starprints`)
   assert.equal(publicMetadata({ serial: '7', traits, public_name: 'Orbi' }, origin).properties.public_name, 'Orbi', 'a name only when the player chose to include it')
 })
 
@@ -130,17 +135,24 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
   try {
     await db.query(SCHEMA)
     const owner = addr(), other = addr()
-    const companion = async (wallet: string, status: 'egg' | 'hatched') => {
+    // a Starprint (src/starprints/), or, for the refusal, a hatched Cozmling: Cozmlings aren't minted any more
+    const companion = async (wallet: string, kind: 'starprint' | 'cozmling' = 'starprint') => {
       const id = randomUUID()
-      const record = { kind: 'adventurer', companionId: id, hatch: { status }, starprint: { coreSign: 'aries', element: 'fire', archetype: 'The Pioneer' } }
-      await db.query(`INSERT INTO cozmling_account_companions (wallet_address, companion_id, source, snapshot) VALUES ($1, $2, 'ordinary', $3)`, [wallet, id, { record, events: [] }])
+      if (kind === 'cozmling') {
+        const record = { kind: 'adventurer', companionId: id, hatch: { status: 'hatched' }, starprint: { coreSign: 'aries', element: 'fire', archetype: 'The Pioneer' } }
+        await db.query(`INSERT INTO cozmling_account_companions (wallet_address, companion_id, source, snapshot) VALUES ($1, $2, 'ordinary', $3)`, [wallet, id, { record, events: [] }])
+        return id
+      }
+      const record = { starprintId: id, name: 'Orbi', chart: { companionId: id }, sun: 'aries', moon: 'leo', rising: null, element: 'fire', archetype: 'Pathfinder' }
+      await db.query('INSERT INTO starprints (starprint_id, wallet_address, record) VALUES ($1, $2, $3)', [id, wallet, record])
       return id
     }
+    const ownerOf = async (id: string) => (await db.query('SELECT wallet_address FROM starprints WHERE starprint_id = $1', [id])).rows[0].wallet_address
 
     // 1. a mint, and the same mint asked for again: one asset
     const node = fakeNode()
     const svc = createMintService({ db, origin, algod: node, indexer: noIndexer, dailyCap: 10, feeMicro: 0 })
-    const first = await companion(owner, 'hatched')
+    const first = await companion(owner)
     const a = await svc.mint(owner, first, { publicName: 'Orbi' })
     assert.equal(a.status, 'confirmed'); assert.ok(a.assetId)
     assert.deepEqual(await svc.mint(owner, first), a, 'asking again changes nothing')
@@ -149,7 +161,7 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     assert.match(info.issuer, /^[A-Z2-7]{58}$/); assert.notEqual(info.issuer, info.manager)
 
     // 2. two requests at the same moment for another wallet's Starprint: still one asset
-    const second = await companion(other, 'hatched')
+    const second = await companion(other)
     const [x, y] = await Promise.all([svc.mint(other, second), svc.mint(other, second)])
     assert.equal(node.created.length, 2)
     assert.equal(x.serial, y.serial)
@@ -157,8 +169,8 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     // 3. a timeout after sending (the node got it, the answer was lost): the retry re-sends the same bytes
     const n3 = fakeNode({ dropAnswer: 1 })
     const s3 = createMintService({ db, origin, algod: n3, indexer: noIndexer, dailyCap: 10, feeMicro: 0 })
-    const third = await companion(owner === other ? addr() : addr(), 'hatched')
-    const thirdOwner = (await db.query('SELECT wallet_address FROM cozmling_account_companions WHERE companion_id = $1', [third])).rows[0].wallet_address
+    const third = await companion(addr())
+    const thirdOwner = await ownerOf(third)
     const pending = await s3.mint(thirdOwner, third)
     assert.equal(pending.status, 'submitted', 'not reported as minted before the chain says so')
     n3.advance(3)
@@ -169,8 +181,8 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     // 4. the send never arrives and its window closes: only then is a fresh transaction signed
     const n4 = fakeNode({ lose: 1 })
     const s4 = createMintService({ db, origin, algod: n4, indexer: noIndexer, dailyCap: 10, feeMicro: 0 })
-    const fourth = await companion(addr(), 'hatched')
-    const fourthOwner = (await db.query('SELECT wallet_address FROM cozmling_account_companions WHERE companion_id = $1', [fourth])).rows[0].wallet_address
+    const fourth = await companion(addr())
+    const fourthOwner = await ownerOf(fourth)
     const lost = await s4.mint(fourthOwner, fourth)
     assert.equal(lost.status, 'submitted')
     n4.pool.clear()                              // nothing reached the node
@@ -181,22 +193,21 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     const done = await s4.mint(fourthOwner, fourth)
     assert.equal(done.status, 'confirmed'); assert.equal(n4.created.length, 1, 'still one asset')
 
-    // 5. refusals: someone else's Starprint, an egg, and the daily cap
+    // 5. refusals: someone else's Starprint, a Cozmling (not a Starprint), and the daily cap
     await assert.rejects(svc.mint(other, first), /companion_missing/)
-    await assert.rejects(svc.mint(owner, await companion(owner === owner ? addr() : owner, 'hatched')), /companion_missing/)
-    const egg = await companion(addr(), 'egg')
-    const eggOwner = (await db.query('SELECT wallet_address FROM cozmling_account_companions WHERE companion_id = $1', [egg])).rows[0].wallet_address
-    await assert.rejects(svc.mint(eggOwner, egg), /not_hatched/)
+    await assert.rejects(svc.mint(owner, await companion(addr())), /companion_missing/)
+    const pet = addr()
+    await assert.rejects(svc.mint(pet, await companion(pet, 'cozmling')), /companion_missing/, 'a hatched Cozmling is never minted')
     const capped = createMintService({ db, origin, algod: fakeNode(), indexer: noIndexer, dailyCap: 4, feeMicro: 0 })
-    const fifth = await companion(addr(), 'hatched')
-    const fifthOwner = (await db.query('SELECT wallet_address FROM cozmling_account_companions WHERE companion_id = $1', [fifth])).rows[0].wallet_address
+    const fifth = await companion(addr())
+    const fifthOwner = await ownerOf(fifth)
     await assert.rejects(capped.mint(fifthOwner, fifth), /daily_cap_reached/)
 
     // 6. the 0.01 ALGO fee: nothing is minted until the player's payment has confirmed, with this mint's note
     const n6 = fakeNode()
     const s6 = createMintService({ db, origin, algod: n6, indexer: noIndexer, dailyCap: 100 })
     const payer = algosdk.generateAccount(), payerAddr = payer.addr.toString()
-    const sixth = await companion(payerAddr, 'hatched')
+    const sixth = await companion(payerAddr)
     const asked = await s6.mint(payerAddr, sixth)
     assert.equal(asked.status, 'awaiting_fee')
     assert.deepEqual([asked.fee.amountMicro, asked.fee.network], [10_000, 'testnet'])
@@ -220,8 +231,7 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     const paidMint = await s6.mint(payerAddr, sixth, { feeTxid: good })
     assert.equal(paidMint.status, 'confirmed'); assert.equal(paidMint.feeTxid, good); assert.equal(n6.created.length, 1)
     // the same payment can't pay for a second Starprint
-    await db.query('DELETE FROM cozmling_account_companions WHERE companion_id = $1', [sixth])   // room for another Starprint on this wallet
-    const seventh = await companion(payerAddr, 'hatched')
+    const seventh = await companion(payerAddr)
     await s6.mint(payerAddr, seventh)
     await assert.rejects(s6.mint(payerAddr, seventh, { feeTxid: good }), /fee_invalid/)
     assert.equal(n6.created.length, 1)
@@ -229,7 +239,7 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     // 6b. paid on one device, finishing on another: the server finds the payment on chain by its note, so the
     // player is never asked to pay twice; a payment that doesn't pass the checks is never picked up
     const s6b = createMintService({ db, origin, algod: n6, indexer: n6.indexer, dailyCap: 100 })
-    const otherDevice = await companion(payerAddr, 'hatched')
+    const otherDevice = await companion(payerAddr)
     const askB = await s6b.mint(payerAddr, otherDevice)
     assert.equal(askB.status, 'awaiting_fee')
     assert.equal(askB.feeFound, undefined, 'nothing paid yet')
@@ -267,7 +277,7 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     const sm = createMintService({ db, origin: 'https://cozmc.live', algod: nm, indexer: nm.indexer, dailyCap: 100, mainnet: true,
       issuerMnemonic: algosdk.secretKeyToMnemonic(issuerM.sk), managerAddress: addr() })
     const player = algosdk.generateAccount(), playerAddr = player.addr.toString()
-    const eighth = await companion(playerAddr, 'hatched')
+    const eighth = await companion(playerAddr)
     const askM = await sm.mint(playerAddr, eighth)
     const vault = algosdk.getApplicationAddress(PACT_VAULT_APP).toString()
     assert.deepEqual([askM.fee.network, askM.fee.receiver, askM.fee.burnsCozmc, askM.fee.amountMicro], ['mainnet', vault, true, 10_000])
@@ -292,8 +302,8 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
 
     // 9. budget and balance limits, all checked before the player is asked to pay
     const poor = createMintService({ db, origin, algod: fakeNode({ balance: 150_000 }), indexer: noIndexer, dailyCap: 100 })
-    const ninth = await companion(addr(), 'hatched')
-    const ninthOwner = (await db.query('SELECT wallet_address FROM cozmling_account_companions WHERE companion_id = $1', [ninth])).rows[0].wallet_address
+    const ninth = await companion(addr())
+    const ninthOwner = await ownerOf(ninth)
     await assert.rejects(poor.mint(ninthOwner, ninth), /issuer_low/, 'an issuer that cannot afford the mint never asks the player for a fee')
     assert.equal((await db.query('SELECT count(*)::int AS n FROM starprint_mints WHERE companion_id = $1', [ninth])).rows[0].n, 0)
     const low = await createMintService({ db, origin, algod: fakeNode({ balance: 1_500_000 }), indexer: noIndexer, lowBalanceAlgo: 2 }).info()
