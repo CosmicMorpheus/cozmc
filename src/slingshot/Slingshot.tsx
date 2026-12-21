@@ -138,6 +138,8 @@ function Game() {
   const tierIdx = activeAddress ? TIERS.indexOf(tierOf(holding ?? 0)) : 0
   const skin = TIER_SKINS[Math.max(0, tierIdx)]?.id ?? 'classic'
   useEffect(() => { const s = createScene(canvas.current!, { skin }); scene.current = s; return () => { s.destroy(); scene.current = null } }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  // fetch the result pictures ahead, so they are there the moment a launch lands
+  useEffect(() => { for (const f of ['escaped.webp', 'swallowed.webp']) { const i = new Image(); i.src = `/assets/slingshot/${f}` } }, [])
   useEffect(() => { scene.current?.setSkin(skin) }, [skin])
   const tiers = house?.tiers ?? []
   const multipliers = tiers.map(t => t.multiplier).join(',')
@@ -353,6 +355,7 @@ function Game() {
             </div>
             {phase === 'done' && shown && (
               <div className={`sling__result${shown.won ? ' is-won' : ''}`} role="status" aria-live="polite">
+                <img className="sling__result-art" src={shown.won ? '/assets/slingshot/escaped.webp' : '/assets/slingshot/swallowed.webp'} alt="" width={480} height={480} decoding="async" onError={e => { e.currentTarget.hidden = true }} />
                 <p className="sling__verdict">{shown.won ? 'Escaped' : 'Swallowed'}</p>
                 <p className="sling__sum">{shown.won
                   ? <><b>+{cozmc(shown.payout)}</b> COZMC at {shown.multiplier}×</>

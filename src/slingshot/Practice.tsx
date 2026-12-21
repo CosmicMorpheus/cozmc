@@ -123,7 +123,7 @@ export function Practice({ banner }: { banner?: React.ReactNode }) {
       <div className="sling__grid">
         <div className="sling__play">
           <div className="hud" aria-live="off">
-            <span>House <b>25M</b></span>
+            <span>House <b>10M</b></span>
             <span>You <b>{compact(Math.floor(saved.balance))}</b> <span className="muted">pretend</span></span>
           </div>
           <div className="screen crt sling__screen">
@@ -135,6 +135,7 @@ export function Practice({ banner }: { banner?: React.ReactNode }) {
             </div>
             {phase === 'done' && shown && (
               <div className={`sling__result${shown.won ? ' is-won' : ''}`} role="status" aria-live="polite">
+                <img className="sling__result-art" src={shown.won ? '/assets/slingshot/escaped.webp' : '/assets/slingshot/swallowed.webp'} alt="" width={480} height={480} decoding="async" onError={e => { e.currentTarget.hidden = true }} />
                 <p className="sling__verdict">{shown.won ? 'Escaped' : 'Swallowed'}</p>
                 <p className="sling__sum">{shown.won
                   ? <><b>+{fmt(shown.stake * shown.m, 2)}</b> pretend COZMC at {shown.m}×</>

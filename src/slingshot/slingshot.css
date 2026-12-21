@@ -20,6 +20,7 @@
 /* the result, along the bottom: the scene above it stays in view */
 .sling__result { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; justify-items: center; gap: 8px; padding: 26px 16px 18px; text-align: center;
   background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .86) 34%) }
+.sling__result-art { width: clamp(76px, 12vw, 128px); height: auto; aspect-ratio: 1; margin-bottom: -6px; filter: drop-shadow(0 0 14px rgba(0, 0, 0, .8)) }
 .sling__verdict { font: 700 32px/1 var(--pixel); text-transform: uppercase; color: var(--blood); text-shadow: 0 0 18px rgba(255, 45, 45, .55) }
 .sling__result.is-won .sling__verdict { color: var(--ring); text-shadow: 0 0 18px color-mix(in srgb, var(--ring) 60%, transparent) }
 .sling__sum { font-size: 1.05rem; color: var(--text) }

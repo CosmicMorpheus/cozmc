@@ -50,11 +50,46 @@ const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 
-export function createScene(canvas: HTMLCanvasElement, opts: { skin?: string; cover?: boolean } = {}): SceneHandle {
+/* ---------------- artwork ----------------
+   Painted layers that replace the code-drawn starfield, launch pad and black hole once they have loaded.
+   Each is drawn at the game's own 256 × 192 scale from art made at 4× in 4 × 4 blocks, so nearest-neighbour
+   sampling keeps it crisp. If one fails to load, that layer stays drawn by code. */
+export interface SceneArt { backdrop?: string; pad?: string; hole?: string; holeStrip?: string }
+export const SCENE_ART: SceneArt = {
+  backdrop: '/assets/slingshot/backdrop.webp',   // 1024 × 768
+  pad: '/assets/slingshot/pad.png',              // 128 × 64; the deck touches down at (64, 16)
+  hole: '/assets/slingshot/hole.png',            // 192 × 192, centred; the still, and the reduced-motion version
+  holeStrip: '/assets/slingshot/hole-strip.png', // 8 frames of 192 × 192 in a row, turning clockwise at 8 a second
+}
+const loaded = new Map<string, { img: HTMLImageElement; ok: boolean; waiting: Set<() => void> }>()
+function artImage(url: string | undefined, onReady: () => void): HTMLImageElement | null {
+  if (!url || typeof Image === 'undefined') return null
+  let entry = loaded.get(url)
+  if (!entry) {
+    const img = new Image(), e = { img, ok: false, waiting: new Set<() => void>() }
+    loaded.set(url, e)
+    img.decoding = 'async'
+    img.onload = () => { e.ok = img.naturalWidth > 0; e.waiting.forEach(f => f()); e.waiting.clear() }
+    img.onerror = () => { e.waiting.clear() }
+    img.src = url
+    entry = e
+  }
+  if (entry.ok) return entry.img
+  entry.waiting.add(onReady)
+  return null
+}
+
+export function createScene(canvas: HTMLCanvasElement, opts: { skin?: string; cover?: boolean; art?: SceneArt } = {}): SceneHandle {
   canvas.width = W; canvas.height = H
   const ctx = canvas.getContext('2d')!
   ctx.imageSmoothingEnabled = false
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const urls = opts.art ?? SCENE_ART
+  const redraw = () => { if (opts.cover) draw() }        // the animated scene picks new art up on its next frame
+  const art = () => ({
+    backdrop: artImage(urls.backdrop, redraw), pad: artImage(urls.pad, redraw),
+    hole: artImage(urls.hole, redraw), strip: still ? null : artImage(urls.holeStrip, redraw),
+  })
 
   let tiers = [2, 5, 10, 100], choice = 2, skin = opts.skin ?? 'classic'
   let phase: Phase = 'idle', phaseT = 0, clock = 0
@@ -167,14 +202,39 @@ export function createScene(canvas: HTMLCanvasElement, opts: { skin?: string; co
     ctx.fillStyle = col; ctx.fillText(s, Math.round(ax), Math.round(ay))
   }
 
-  function draw() {
-    ctx.fillStyle = '#020104'; ctx.fillRect(0, 0, W, H)
-    for (const s of stars) {
-      const tw = 0.5 + 0.5 * Math.sin(clock * (0.6 + s.f * 2) + s.f * 40)
-      ctx.globalAlpha = 0.25 + 0.6 * tw * s.f
-      px(s.f > 0.8 ? '#bff3ff' : '#f1efe6', s.x, s.y, s.big ? 2 : 1, 1)
+  /** The black hole as drawn before the painted one: a rotating speckle, hot inside, round a black horizon. */
+  function drawDisc() {
+    const hot = ['#fff4c2', '#ffd13a', '#ff8ad8', '#ff8ad8', '#b06bff', '#b06bff', '#5b2a99', '#3a1a66', '#3a1a66']
+    for (let r = HORIZON + 1; r < HORIZON + 10; r++) {
+      const n = 26 + r * 2, turn = Math.floor(clock * (34 - r * 2))
+      for (let i = 0; i < n; i++) {
+        if ((i * 7 + r * 13 + turn) % 11 > 4 + (r - HORIZON) * 0.45) continue
+        const a = (i / n) * Math.PI * 2
+        px(hot[r - HORIZON - 1], CX + Math.cos(a) * r, CY + Math.sin(a) * r * 0.86)
+      }
     }
-    ctx.globalAlpha = 1
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(CX, CY, HORIZON, 0, Math.PI * 2); ctx.fill()
+    circle(HORIZON, '#b06bff', 1.4, 0, 0.9)
+  }
+  /** The launch pad as drawn before the painted one, with its running lights. */
+  function drawPad() {
+    px('#3d3833', PAD_X - 14, PAD_Y, 28, 3); px('#6e655c', PAD_X - 12, PAD_Y - 1, 24, 1); px('#8dff6a', PAD_X - 14, PAD_Y + 3, 2, 6); px('#8dff6a', PAD_X + 12, PAD_Y + 3, 2, 6)
+    for (let i = 0; i < 6; i++) px(Math.floor(clock * 4 + i) % 6 === 0 ? '#8dff6a' : '#2c6b1f', PAD_X - 10 + i * 4, PAD_Y + 1, 2, 1)
+  }
+
+  function draw() {
+    const img = art()
+    ctx.imageSmoothingEnabled = false
+    if (img.backdrop) ctx.drawImage(img.backdrop, 0, 0, W, H)
+    else {
+      ctx.fillStyle = '#020104'; ctx.fillRect(0, 0, W, H)
+      for (const s of stars) {
+        const tw = 0.5 + 0.5 * Math.sin(clock * (0.6 + s.f * 2) + s.f * 40)
+        ctx.globalAlpha = 0.25 + 0.6 * tw * s.f
+        px(s.f > 0.8 ? '#bff3ff' : '#f1efe6', s.x, s.y, s.big ? 2 : 1, 1)
+      }
+      ctx.globalAlpha = 1
+    }
 
     // the holding orbit, faint
     circle(PARK, '#2c2c2c', 5, clock * 0.05)
@@ -200,23 +260,14 @@ export function createScene(canvas: HTMLCanvasElement, opts: { skin?: string; co
       label(`${m}×`, CX + Math.cos(LABELS) * r - 3, CY + Math.sin(LABELS) * r - 4, on ? colorOf(i) : '#a3a199', 'right')
     })
 
-    // the accretion disc: a rotating speckle, hot inside
-    const hot = ['#fff4c2', '#ffd13a', '#ff8ad8', '#ff8ad8', '#b06bff', '#b06bff', '#5b2a99', '#3a1a66', '#3a1a66']
-    for (let r = HORIZON + 1; r < HORIZON + 10; r++) {
-      const n = 26 + r * 2, turn = Math.floor(clock * (34 - r * 2))
-      for (let i = 0; i < n; i++) {
-        if ((i * 7 + r * 13 + turn) % 11 > 4 + (r - HORIZON) * 0.45) continue
-        const a = (i / n) * Math.PI * 2
-        px(hot[r - HORIZON - 1], CX + Math.cos(a) * r, CY + Math.sin(a) * r * 0.86)
-      }
-    }
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(CX, CY, HORIZON, 0, Math.PI * 2); ctx.fill()
-    circle(HORIZON, '#b06bff', 1.4, 0, 0.9)
+    // the black hole: the painted one, turning (or still), else the accretion disc drawn here
+    if (img.strip) ctx.drawImage(img.strip, (Math.floor(clock * 8) % 8) * 192, 0, 192, 192, CX - 24, CY - 24, 48, 48)
+    else if (img.hole) ctx.drawImage(img.hole, CX - 24, CY - 24, 48, 48)
+    else drawDisc()
 
     // the pad
-    px('#3d3833', PAD_X - 14, PAD_Y, 28, 3); px('#6e655c', PAD_X - 12, PAD_Y - 1, 24, 1); px('#8dff6a', PAD_X - 14, PAD_Y + 3, 2, 6); px('#8dff6a', PAD_X + 12, PAD_Y + 3, 2, 6)
-    for (let i = 0; i < 6; i++) px(Math.floor(clock * 4 + i) % 6 === 0 ? '#8dff6a' : '#2c6b1f', PAD_X - 10 + i * 4, PAD_Y + 1, 2, 1)
-
+    if (img.pad) ctx.drawImage(img.pad, PAD_X - 16, PAD_Y - 4, 32, 16)
+    else drawPad()
     // where the launch will go: dots from the pad up to the holding orbit
     if (phase === 'idle' || phase === 'armed') {
       const ex = CX + Math.cos(ENTRY) * PARK, ey = CY + Math.sin(ENTRY) * PARK

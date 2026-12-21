@@ -8,6 +8,13 @@
 import { createScene, RING_COLORS, type Result } from '../scene'
 import { HELMETS } from '../../arcade/games/space'
 import { sfx } from '../../arcade/sfx'
+// the painted art, built into the page (it has no site to load it from)
+import backdropArt from '../../../public/assets/slingshot/backdrop.webp'
+import padArt from '../../../public/assets/slingshot/pad.png'
+import holeArt from '../../../public/assets/slingshot/hole.png'
+import holeStripArt from '../../../public/assets/slingshot/hole-strip.png'
+import escapedArt from '../../../public/assets/slingshot/escaped.webp'
+import swallowedArt from '../../../public/assets/slingshot/swallowed.webp'
 
 const RTP = 950_000, RANGE = 1_000_000   // the live house: 95% return to players (2% of every stake burned)
 const TIERS = [
@@ -40,7 +47,7 @@ function start(saved: Partial<State>) {
   window.claude?.hot?.snapshot?.(() => st)
   sfx.setMuted(st.muted)
 
-  const scene = createScene($<HTMLCanvasElement>('screen'), { skin: st.skin })
+  const scene = createScene($<HTMLCanvasElement>('screen'), { skin: st.skin, art: { backdrop: backdropArt, pad: padArt, hole: holeArt, holeStrip: holeStripArt } })
   scene.setTiers(TIERS.map(t => t.m))
   scene.setChoice(st.choice)
 
@@ -128,6 +135,7 @@ function start(saved: Partial<State>) {
     const el = $('result')
     el.className = `result${r.won ? ' won' : ''}`
     el.innerHTML = `
+      <img class="art" src="${r.won ? escapedArt : swallowedArt}" alt="" width="480" height="480">
       <p class="verdict">${r.won ? 'Escaped' : 'Swallowed'}</p>
       <p class="sum">${r.won ? `<b>+${fmt(s * m)}</b> COZMC at ${m}×` : `${free ? 'The free COZMC' : `<b>${fmt(s)}</b> COZMC`} fed the hole`}</p>
       <p class="why">The hole’s pull reached ${pullText(r.pull)}. Your ${m}× ring was ${r.won ? 'outside' : 'inside'} it.</p>
