@@ -62,8 +62,12 @@ for(const width of [1366,390,320]){
    await page.waitForFunction(()=>document.activeElement?.id==='sp-guardian')
    assert.equal(await el('.sp-chips input:checked').count(),0)
    assert.match(await el('#sp-guardian').innerText(),new RegExp(id.replace('-',' '),'i'))
-   // the Guardian's page links nowhere but back to the six; no loop back to the Gallery
-   assert.deepEqual(await el('.sp-detail a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),[lab])
+   // the Guardian's page links nowhere but back to the six; no loop back to the Gallery. Once the Guardian NFTs
+   // are released (src/six-paths/release.ts), it also links its own asset on the block explorer, in a new tab.
+   const links=await el('.sp-detail a').evaluateAll(a=>a.map(x=>[x.getAttribute('href'),x.getAttribute('target')]))
+   assert.deepEqual(links[0],[lab,null])
+   assert.ok(links.length<=2,JSON.stringify(links))
+   if(links[1]){ assert.match(links[1][0],/^https:\/\/allo\.info\/asset\/\d+$/); assert.equal(links[1][1],'_blank') }
    // each Guardian's full write-up
    assert.equal(await el('.sp-detail .sp-brief').count(),1)
    assert.doesNotMatch(await el('.sp-detail').innerText(),/reward/i)
