@@ -2216,7 +2216,7 @@ html:has(.cabinet--stardust-run) { background: #03040b }
 .plogo__seamed { opacity: 0; animation: plogo-seamed 11s infinite }
 .plogo__solid { opacity: 0; animation: plogo-solid 11s infinite }
 .plogo__shine { mix-blend-mode: overlay;
-  -webkit-mask: url(/assets/cozmc-puzzle/solid.webp) center / 100% 100% no-repeat; mask: url(/assets/cozmc-puzzle/solid.webp) center / 100% 100% no-repeat;
+  -webkit-mask: url(/assets/cozmc-wordmark-v2-912.webp) center / 100% 100% no-repeat; mask: url(/assets/cozmc-wordmark-v2-912.webp) center / 100% 100% no-repeat;
   background: linear-gradient(105deg, transparent 38%, #fff6d8 46%, #fff 50%, #fff6d8 54%, transparent 62%) 150% 0 / 300% 100% no-repeat;
   animation: plogo-shine 11s infinite }
 .plogo::after { content: ''; position: absolute; inset: 4% 0; z-index: -1; pointer-events: none; opacity: 0;

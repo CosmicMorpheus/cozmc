@@ -3,8 +3,10 @@ import { useState, type CSSProperties } from 'react'
 // The COZMC puzzle logo, animated after the founder's video (Dec 2026), on an 11 s loop:
 // loose pieces drift into place, gather and fuse into the solid lettering (seams first, then smooth), a gleam
 // runs across it, it holds, cracks along the seams, bursts apart and drifts back in. Click to start it over.
-// Pieces are cut from the logo still; the seamed and solid lettering from two frames of the video. Each piece row is
-// [file, left, top, width, height] in percent of the pieces logo; FUSED is where the lettering sits in that box.
+// Pieces are cut from the logo still and the seamed lettering from a frame of the video; the solid lettering is the
+// official wordmark (brand/README.md). Each piece row is [file, left, top, width, height] in percent of the pieces logo;
+// FUSED is where the seamed lettering sits in that box, and WORDMARK where the official one lines up with it, letter for
+// letter, at its own proportions (912 x 241).
 const BASE = '/assets/cozmc-puzzle/'
 const PIECES: [string, number, number, number, number][] = [
   ['p16.webp', 0.0, 56.923, 8.611, 23.462],
@@ -33,6 +35,7 @@ const PIECES: [string, number, number, number, number][] = [
   ['p04.webp', 81.944, 6.154, 18.056, 40.769],
 ]
 const FUSED = { x: 6.853, y: 19.66, w: 87.281, h: 64.428 }
+const WORDMARK = { x: 6.571, y: 20.09, w: 86.858, h: 63.562 }
 
 // a fixed scatter per piece, so the loop looks the same every time: loose (where it drifts in from) and wide (the
 // burst), both pushed away from the middle of the logo, in percent of the piece's own size
@@ -49,7 +52,7 @@ const box = (b: { x: number; y: number; w: number; h: number }): CSSProperties =
 
 export function PuzzleLogo({ className = '' }: { className?: string }) {
   const [run, setRun] = useState(0)
-  const fused = box(FUSED)
+  const fused = box(FUSED), wordmark = box(WORDMARK)
   return (
     <div key={run} className={`plogo ${className}`} role="img" aria-label="COZMC" title="Play again" onClick={() => setRun(n => n + 1)}
       style={{ '--gx': `${FUSED.x + FUSED.w / 2}%`, '--gy': `${FUSED.y + FUSED.h / 2}%` } as CSSProperties}>
@@ -60,8 +63,8 @@ export function PuzzleLogo({ className = '' }: { className?: string }) {
         ))}
       </div>
       <img className="plogo__seamed" src={BASE + 'seamed.webp'} alt="" draggable={false} style={fused} />
-      <img className="plogo__solid" src={BASE + 'solid.webp'} alt="" draggable={false} style={fused} />
-      <span className="plogo__shine" aria-hidden="true" style={fused} />
+      <img className="plogo__solid" src="/assets/cozmc-wordmark-v2-912.webp" alt="" draggable={false} style={wordmark} />
+      <span className="plogo__shine" aria-hidden="true" style={wordmark} />
     </div>
   )
 }
