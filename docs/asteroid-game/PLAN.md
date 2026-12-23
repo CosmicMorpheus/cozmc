@@ -1,0 +1,238 @@
+# A PlayStation-style asteroid shooter for the COZMC arcade: plan
+
+Draft of 23 Dec 2026, by Claude (Claude Code) for Markus. Nothing here is built, merged or live. The companion file
+`NORTHSTAR-HANDOFF.md` asks North Star AI to review this plan and do its own GitHub search.
+
+Working title: **Belt Breaker** (id `belt-breaker`). Both are placeholders until Markus picks them; the id is
+permanent once the first score is posted, because it is written into every score.
+
+## The short version
+
+1. **Make our own game in the genre, not a copy.** The 1998 PlayStation *Asteroids* is the inspiration for the
+   feel: 3D rocks and ships, zones, power-ups, a boss at the end of each zone. Its name, ships, zones, power-up
+   names, music and look stay with it. Ours gets its own name, art, sound and levels, set in the COZMC world.
+2. **Unreal Engine cannot yet be trusted to put a game inside the arcade.** Running Unreal in a browser is
+   experimental, it probably cannot be done from the Epic Games Launcher install, and an Unreal build cannot plug
+   into the things that make an arcade game count for prizes (the same seeded run for everyone, score limits,
+   wallet score posting, offline play). Details and what I could not confirm are in "Unreal in a browser".
+3. **Recommended: two tracks.**
+   - **Track A, the game that goes live:** a 3D game built for the web inside the existing arcade, in the same
+     TypeScript the other five games use, drawn with WebGL (Three.js). It joins the Daily Challenge, the
+     leaderboards and the Daily prizes the same way Reaper Relics did.
+   - **Track B, Unreal:** use the Unreal download for look and feel (lighting, ship and rock models, effects) and
+     for one measured test of Unreal's browser export on a test site. If the test passes the checks below, an
+     Unreal edition becomes a real option later. If it fails, nothing is lost: the models still feed Track A.
+4. **Prizes:** the game becomes a sixth **prize game** in the **Daily prizes** rotation. No new prize money: still
+   9,000 COZMC a day (5,000 / 3,000 / 1,000) to the top three on that day's Daily Challenge board.
+
+The choice between "Track A plus an Unreal test" and "Unreal only" is Markus's. This plan recommends the first.
+
+## What "PlayStation-style arcade" means here
+
+The current games are pixel-art cabinets. This one should feel like the step from an arcade board to a 1998
+console disc:
+
+| Part | Today's arcade | This game |
+|---|---|---|
+| Graphics | 2D pixel sprites | Lit 3D models seen from above, drawn at a low 4:3 resolution (640 × 480) and scaled up sharp, the way a PlayStation looked on a TV |
+| Opening | Cover art, press start | A short attract sequence, title screen, ship select |
+| Structure | One endless climb | Zones with a title card each, a boss to close each zone, then the climb continues |
+| Effects | Pixel bursts | Glow, sparks, debris that tumbles, screen shake, engine trails |
+| Sound | Chip effects | Punchier effects plus a music track that builds with the zone |
+| Controls | Keyboard, touch buttons | Keyboard, touch, and a game controller (a PlayStation pad works in browsers through the standard Gamepad feature) |
+
+### The game, in the COZMC world
+
+- **You fly** the COZMC astronaut's ship: turn, thrust, fire, with the ship carrying its speed and the screen
+  wrapping at the edges. That much is the genre and is free to use.
+- **Six zones named after the holder tiers:** Stardust, Comet, Moon, Planet, Star, Black Hole (`TIERS` in
+  `src/lib/tiers.ts`). Each has its own sky, rock type and hazard. The Black Hole zone bends flight paths, as
+  black holes already do in Moonshot and Slingshot.
+- **Rocks break into smaller rocks.** Zone rocks add a twist each: ice that slides, ore that takes several hits,
+  ember rocks that burst.
+- **Voidlings** (the Infinity Maze enemies) fly in to hunt a player who stalls, so camping never pays.
+- **Pickups** with our own names and designs: a spread shot, a shield, a helper drone, a clear-the-screen burst.
+- **A boss closes each zone.** After the sixth, the zones loop faster and harder, so a run has no last level.
+- **Skins:** the six tier skins (`TIER_SKINS`) change the ship, as they change the astronaut elsewhere.
+- **Scoring:** points for rocks and enemies, a chain multiplier for hits without a miss, a bonus for each zone
+  cleared. Three lives, an extra one at a score milestone.
+
+## Unreal in a browser: what I found
+
+| Route | What it is | State |
+|---|---|---|
+| Epic's own web export | Reported as new in Unreal Engine 5.9 (10 Dec 2026), marked experimental. Reports say it needs the engine built from source code, a C++ project, the mobile renderer, Chrome with WebGPU, and special isolation headers on the host | **Not confirmed.** I only saw search summaries: the pages and Epic's documentation are blocked from this session's network |
+| [SpeculativeCoder/UnrealEngine-HTML5-ES3](https://github.com/SpeculativeCoder/UnrealEngine-HTML5-ES3) | A community fork of the old Unreal 4.27 that exports to WebGL 2. Built on Windows with Visual Studio. Best in Firefox and Chrome on Windows; phones are experimental | Active (updated Nov 2026). Needs a GitHub account linked to an Epic account. Old engine version |
+| [PooyaEimandar/UnrealEngine-WebGPU](https://github.com/PooyaEimandar/UnrealEngine-WebGPU) | A fork of Unreal 5.8.3 that adds WebGPU and a browser target | Access to the fork is restricted. Its page says it is a modified engine, "not a plugin you can install into the standard Epic Games Launcher build" |
+| Pixel streaming | The game runs on a rented graphics server and is sent to the browser as video | Works, but costs money per player-hour and cannot work offline. Not suitable for a free arcade |
+
+Why this matters for the arcade, whichever route is used:
+
+- **The Launcher install is probably not enough.** Every route above needs an engine built from source. The
+  Launcher download is still the right first step: it gives the editor for design work, and it shows whether the
+  computer copes with Unreal at all.
+- **Size.** An Unreal game is a large download. One Unreal asteroid game on GitHub is 134 MiB as a Windows build.
+  The arcade works offline as an installed app because its games are small; a game of tens of megabytes cannot
+  be stored that way.
+- **Prizes need the same run for everyone.** The Daily Challenge hands each game one seed a day so every player
+  gets the identical run. That needs game rules that behave the same on every device. The arcade's games do this
+  with a fixed-step rules engine; Unreal's physics does not promise it, so the rules would have to be written by
+  hand inside Unreal as well.
+- **Checking winners.** A rules engine in TypeScript can replay a posted run on a server to prove the score. An
+  Unreal build cannot be replayed that cheaply.
+- **Phones.** Much of the arcade's play is on phones. Browser Unreal on iPhone is the least certain part.
+- **Site safety.** If the isolation headers are needed, they must apply only to the game's own address. Applied
+  to the whole site they could break wallet pop-ups and the music player.
+
+### The Unreal test (Track B) and its pass marks
+
+Build the smallest possible thing in Unreal (one ship, ten rocks, a score), export it to the browser, put it on a
+test site (never cozmc.live), and measure:
+
+| Check | Pass mark |
+|---|---|
+| Loads and plays in Chrome, Edge, Safari and Firefox on a computer | All four, or a clear message where it cannot |
+| Loads and plays on an iPhone and an Android phone | Both |
+| Download size | Small enough to wait for on a phone connection: target under 30 MB |
+| Time from tap to playing, on a mid-range phone | Under 15 seconds |
+| Can report a score and a duration to the page around it | Yes |
+| Same seed gives the same run on two different devices | Yes |
+| Needs no header that changes the rest of the site | Yes, or the game lives at its own address |
+
+All seven pass: an Unreal edition is worth planning. Any fail: Unreal stays the design tool and Track A is the game.
+
+## Downloading Unreal with the Epic Games Launcher
+
+1. Get the Epic Games Launcher from Epic's Unreal Engine download page, install it, and sign in with an Epic
+   account (free).
+2. In the Launcher, choose **Unreal Engine** on the left, then the **Library** tab.
+3. Press the **+** beside **Engine Versions** and pick the newest 5.9 release.
+4. Before installing, open **Options**. It shows the download and installed sizes. Untick platforms that aren't
+   needed (Android, iOS, Linux) to save space. Expect tens of gigabytes; people report needing well over 100 GB
+   free while it installs.
+5. Press **Install**, then **Launch** when it finishes. Start from the **Top Down** or **Blank** template, as a
+   **C++** project (the browser export reportedly needs C++).
+
+For the browser test only, later: link the Epic account to a GitHub account (Epic account settings, "Apps and
+accounts") to reach Epic's engine source code, and install Visual Studio with "Game development with C++".
+
+## What others have built (GitHub)
+
+Found by searching GitHub on 23 Dec 2026. "No licence" means it can be read for ideas but its code and art
+cannot be reused.
+
+**Unreal asteroid games**
+
+| Project | What it shows | Licence |
+|---|---|---|
+| [RayOfDaylon/SpaceRox](https://github.com/RayOfDaylon/SpaceRox) ("Stellar Mayhem") | The fullest one: Unreal 5.1+, power-ups, scavenger enemies, shielded minibosses, keyboard, gamepad and arcade-stick input. Drawn entirely with Unreal's 2D interface tools. Windows build 134 MiB | Unclear |
+| [FelipeBSM/AsteroidsUnrealRemake](https://github.com/FelipeBSM/AsteroidsUnrealRemake), [SenalKaranda/UE5-Asteroids](https://github.com/SenalKaranda/UE5-Asteroids), [Archer2/3D-Asteroids](https://github.com/Archer2/3D-Asteroids), [alin-corodescu/AsteroidsGame](https://github.com/alin-corodescu/AsteroidsGame) | Small C++ learning projects: how the ship, rocks and wrap-around are set up in Unreal | None |
+| [Thorwaldl/Asteroid_Unreal](https://github.com/Thorwaldl/Asteroid_Unreal), [lsmith24/UnrealEngineAsteroidsBP](https://github.com/lsmith24/UnrealEngineAsteroidsBP) | The same done with Blueprints (Unreal's visual scripting) | None |
+
+None of them runs in a browser.
+
+**Browser games worth studying**
+
+| Project | What it shows | Licence |
+|---|---|---|
+| [amoreo140/cinderbelt](https://github.com/amoreo140/cinderbelt) | Top-down 3D space game in TypeScript: ships with weight and drift, a universe generated from a seed, models made by Blender scripts, music written as code | MIT |
+| [VictorZakharov/void-harvest-game](https://github.com/VictorZakharov/void-harvest-game) | Three.js shooter with real lighting, many objects on screen, touch sticks on phones, leaderboards. Has an architecture write-up | MIT |
+| [nearbycoder/geowars](https://github.com/nearbycoder/geowars) | Three.js neon shooter: keyboard, gamepad and phone controls in one game, black holes that bend the playfield | None |
+| [Jovinull/Asteroids](https://github.com/Jovinull/Asteroids) | The genre in our exact stack (TypeScript, Vite, canvas): fixed-step loop, power-ups, combo scoring, game modes | MIT |
+| [jpvelasco/cosmic-assault](https://github.com/jpvelasco/cosmic-assault) | "Glossy neon arcade space shooter for desktop and phone: five Dimensions, thirty galaxies, five bosses". Zones-and-bosses structure. Read from its description only | MIT |
+| [lukereichold/Asteroids-3D](https://github.com/lukereichold/Asteroids-3D) | A small 3D take in Three.js | MIT |
+
+## Tools
+
+| Job | Tool | Note |
+|---|---|---|
+| Drawing 3D in the browser | Three.js (MIT) | Ships inside the site's own code, so the security policy needs no new address. Its glow effect is modelled on Unreal's. Size to be measured: roughly 150 to 200 KB compressed, loaded only when this cabinet opens |
+| Look, lighting, models | Unreal Editor (the Launcher download) | Design the ship, rocks and effects, then export models as glTF, the standard 3D format browsers read |
+| Models | Blender (free) | Rocks can also be generated by script, so every rock is ours |
+| Shrinking models | glTF Transform with Meshopt (MIT) | Keeps the whole game small enough to store for offline play |
+| Sound effects | The arcade's own `src/arcade/sfx.ts`, plus jsfxr (free) for designing effects | No sound files borrowed |
+| Controller | The browser's Gamepad feature | Nothing to install |
+| Checking | The existing test tools (`npm test`, `npm run test:browser`) | Same as the other games |
+
+Other engines considered: Babylon.js and PlayCanvas (similar to Three.js, larger), and Godot (exports to the web,
+but as a large separate program with the same prize and offline problems as Unreal).
+
+## How it fits the arcade
+
+A game here is one object that follows `ArcadeGame` in `src/arcade/types.ts` and is added to `GAMES` in
+`src/arcade/games/index.ts`. It then gets a cabinet, leaderboard tab, Daily Challenge, wallet score posting,
+badges and share cards with no further work. For this game:
+
+- `beltBreakerEngine.ts`: the rules, fixed-step and seeded, with no drawing code, like `stardustRunEngine.ts`.
+  Every gameplay random number comes from `rng(seed)` in `src/lib/daily.ts`.
+- `beltBreakerArt.ts` and models in `src/arcade/games/art/`: the 3D drawing. That folder is stored for offline
+  play, so the game works offline like the others.
+- `beltBreaker.ts`: the cabinet: title, controls, `maxScore`, `maxPerSecond`, skins, touch buttons.
+- Small additions to the arcade itself: new touch buttons (`fire`, `thrust`, `shield`) in `TouchButton`, and
+  controller support. Both would be available to every game.
+- To check early: the cabinet's share picture copies the game's canvas (`src/tabs/Arcade.tsx`), which needs a
+  setting on a WebGL canvas, and `drawCover` still paints a 2D cover.
+- Tests: `tests/belt-breaker.test.ts` (seeded runs repeat exactly, every zone can be cleared, the score ceiling
+  holds), cabinet checks in `tests/site.browser.mjs`, the offline check, and the rotation test.
+
+## How a high score wins: Daily prizes
+
+The names the site already uses: **Daily prizes**, **prize game**, **prize day**, **Daily Challenge**, **prize
+wallet**. No new term is needed.
+
+How it would work, unchanged from today's rules (`src/lib/dailyPrize.ts`):
+
+1. Each UTC day has one prize game. With this game added, the rotation has six, so each is the prize game every
+   sixth day.
+2. On its prize day, everyone plays the **same run**: the same rocks, the same pickups, the same boss patterns,
+   from that day's seed. Play as often as you like.
+3. Posting a score costs 0.1 ALGO, which buys COZMC and burns it. Each wallet's best posted run that day counts.
+   Ties go to whoever posted first.
+4. The top three win **5,000 / 3,000 / 1,000 COZMC**. The day is reviewed for a day, then paid automatically at
+   00:05 UTC from the prize wallet.
+
+What has to be done for this game to join:
+
+- One new entry in `DAILY_PRIZES.rotationUpdates` in `src/config.ts` with its start date, keeping every earlier
+  entry so past prize days never change. As with Reaper Relics, the new game takes the first day and the others
+  keep their order.
+- `maxScore` and `maxPerSecond` set from the engine's own fastest possible scoring, with a test that proves it,
+  so impossible scores are left off the board.
+- Scoring that rewards skill over time spent: the chain multiplier, the zone bonuses, and voidlings that punish
+  stalling.
+- A release note (`RELEASE-BELT-BREAKER.md`), the Home banner (`NEW_GAMES` in `NewGameBanner.tsx`), the Prizes
+  page announcement and the Discord notice, as for Reaper Relics.
+
+One improvement to consider, for every prize game and not only this one: because the rules engine is separate
+and seeded, the game can record the player's inputs, and a small server job could replay the top three runs
+during the review day to confirm their scores. The README already names this as the next step if cheating ever
+matters. It is not needed to launch.
+
+## Stages
+
+| Stage | What | Result |
+|---|---|---|
+| 0 | Markus: install Unreal. North Star AI: review this plan. Decide the name, the id and the track | Decisions recorded here |
+| 1 | Rules engine and tests, with plain 2D drawing | A playable, seeded, tested game with placeholder looks |
+| 2 | Look and feel in Unreal and Blender: ship, rocks, six skies, effects. Export to glTF | The art set |
+| 3 | 3D drawing, glow, attract sequence, title cards, sound and music | The PlayStation feel |
+| 4 | Touch buttons, controller, phone layout, offline check | Plays everywhere the arcade does |
+| 5 | Score limits, badges, cover art, share card, release note | Ready for a test site |
+| 6 | Markus's go-ahead: merge to `main`, deploy, then the prize rotation entry on a chosen date | Live, then a prize game |
+| Side | The Unreal browser test (Track B), any time after stage 0 | A yes or no on an Unreal edition |
+
+## Decisions for Markus
+
+1. Track A plus the Unreal test (recommended), or Unreal only and accept that it may not reach the arcade or the
+   prizes.
+2. The name and the permanent id.
+3. Whether the first prize day follows the launch by a week of free play (as a shake-down) or starts at once.
+4. Whether to build replay checking of winners now or leave it for later.
+
+## What I could not confirm
+
+- Everything about Unreal 5.9's browser export comes from search summaries. Epic's documentation and the
+  articles were unreachable from this session. Check Epic's release notes before relying on any of it.
+- Download sizes and loading times for browser Unreal: no measured numbers found. The test in Track B produces them.
+- The size Three.js adds: an estimate until it is built.
+- I read each GitHub project's front page, not its code.
