@@ -139,13 +139,15 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
 }
 
 /* ---------- on-screen controls: they press the same keys a keyboard would ---------- */
-const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ' }
-const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP' }
+const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown' }
+const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD' }
 function TouchPad({ buttons }: { buttons: TouchButton[] }) {
   const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
   const directional = buttons.length === 4 && buttons.includes('up')
+  // a ship's controls: turn under the left thumb, thrust, shield and fire under the right
+  const flight = buttons.includes('thrust') && buttons.includes('fire')
   return (
-    <div className={`pad${directional ? ' pad--directional' : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
+    <div className={`pad${directional ? ' pad--directional' : ''}${flight ? ' pad--flight' : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
       {buttons.map(b => (
         <button key={b} className={`pad__btn pad__btn--${b}`} aria-label={b}
           onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); press(KEY[b], true) }}
@@ -322,7 +324,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
         <h1 className="cabinet__title">{game.title}{game.subtitle && <span className="cabinet__subtitle">{game.subtitle}</span>}</h1>
-        {game.id === 'stardust-run' && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
+        {game.pauseButton && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
 

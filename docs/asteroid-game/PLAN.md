@@ -1,10 +1,26 @@
 # A PlayStation-style asteroid shooter for the COZMC arcade: plan
 
-Draft of 23 Dec 2026, by Claude (Claude Code) for Markus. Nothing here is built, merged or live. The companion file
+By Claude (Claude Code) for Markus, 23 Dec 2026. Nothing here is merged or live. The companion file
 `NORTHSTAR-HANDOFF.md` asks North Star AI to review this plan and do its own GitHub search.
 
 Working title: **Belt Breaker** (id `belt-breaker`). Both are placeholders until Markus picks them; the id is
 permanent once the first score is posted, because it is written into every score.
+
+## Where it stands
+
+**Decided by Markus, 23 Dec 2026:** the web build plus the Unreal test, and the game must work inside the
+current website.
+
+**Built (stage 1):** a first playable version, in the arcade as a cabinet like the others, with stand-in 2D
+graphics. It has the six zones, the wardens, voidlings, four pickups, shields, the chain multiplier, keyboard
+and phone touch controls, skins, pause and sound. Its rules engine is seeded and tested.
+
+**How to see it:** `npm run dev`, then Arcade, then Belt Breaker. It is in no ordinary build and can never be in
+the live site's build (README, "A game still being built"). A test site can show it with
+`VITE_GAMES_IN_THE_WORKS=1`.
+
+**Not done:** the 3D look, the attract sequence, music, controller support, badges, cover art, the release
+note, and anything to do with prizes. Difficulty and scoring are first guesses that need people playing it.
 
 ## The short version
 
@@ -54,8 +70,11 @@ console disc:
 - **Pickups** with our own names and designs: a spread shot, a shield, a helper drone, a clear-the-screen burst.
 - **A boss closes each zone.** After the sixth, the zones loop faster and harder, so a run has no last level.
 - **Skins:** the six tier skins (`TIER_SKINS`) change the ship, as they change the astronaut elsewhere.
-- **Scoring:** points for rocks and enemies, a chain multiplier for hits without a miss, a bonus for each zone
-  cleared. Three lives, an extra one at a score milestone.
+- **Scoring:** points for rocks, voidlings and wardens, a chain multiplier (up to ×4) for kills in quick
+  succession, a bonus for each wave and zone cleared. Three lives, an extra one every 30,000 points.
+- **Nothing pays for waiting or for the easy way out.** A shield ram or a Nova destroys rocks for no points, and
+  voidlings that arrive because a wave was left unfinished carry no bounty. A wave holds a fixed number of points,
+  so the best run wins, not the longest.
 
 ## Unreal in a browser: what I found
 
@@ -86,8 +105,10 @@ Why this matters for the arcade, whichever route is used:
 
 ### The Unreal test (Track B) and its pass marks
 
-Build the smallest possible thing in Unreal (one ship, ten rocks, a score), export it to the browser, put it on a
-test site (never cozmc.live), and measure:
+Build the smallest possible thing in Unreal (one ship, ten rocks, a score), export it to the browser, and run it
+**inside an arcade cabinet page on a COZMC test site** (never cozmc.live), the way a player would meet it: with
+the site's header, score bar, wallet button and music around it. A copy that only runs as a page of its own does
+not count. Then measure:
 
 | Check | Pass mark |
 |---|---|
@@ -97,9 +118,10 @@ test site (never cozmc.live), and measure:
 | Time from tap to playing, on a mid-range phone | Under 15 seconds |
 | Can report a score and a duration to the page around it | Yes |
 | Same seed gives the same run on two different devices | Yes |
-| Needs no header that changes the rest of the site | Yes, or the game lives at its own address |
+| Runs inside the cabinet page with the wallet pop-ups and the music player still working | Yes |
+| Needs no header that changes the rest of the site | Yes |
 
-All seven pass: an Unreal edition is worth planning. Any fail: Unreal stays the design tool and Track A is the game.
+All eight pass: an Unreal edition is worth planning. Any fail: Unreal stays the design tool and Track A is the game.
 
 ## Downloading Unreal with the Epic Games Launcher
 
@@ -163,17 +185,18 @@ A game here is one object that follows `ArcadeGame` in `src/arcade/types.ts` and
 `src/arcade/games/index.ts`. It then gets a cabinet, leaderboard tab, Daily Challenge, wallet score posting,
 badges and share cards with no further work. For this game:
 
-- `beltBreakerEngine.ts`: the rules, fixed-step and seeded, with no drawing code, like `stardustRunEngine.ts`.
-  Every gameplay random number comes from `rng(seed)` in `src/lib/daily.ts`.
-- `beltBreakerArt.ts` and models in `src/arcade/games/art/`: the 3D drawing. That folder is stored for offline
-  play, so the game works offline like the others.
-- `beltBreaker.ts`: the cabinet: title, controls, `maxScore`, `maxPerSecond`, skins, touch buttons.
-- Small additions to the arcade itself: new touch buttons (`fire`, `thrust`, `shield`) in `TouchButton`, and
-  controller support. Both would be available to every game.
-- To check early: the cabinet's share picture copies the game's canvas (`src/tabs/Arcade.tsx`), which needs a
-  setting on a WebGL canvas, and `drawCover` still paints a 2D cover.
-- Tests: `tests/belt-breaker.test.ts` (seeded runs repeat exactly, every zone can be cleared, the score ceiling
-  holds), cabinet checks in `tests/site.browser.mjs`, the offline check, and the rotation test.
+- `beltBreakerEngine.ts` (built): the rules, fixed-step and seeded, with no drawing code, like
+  `stardustRunEngine.ts`. Its random numbers come from the arcade's own generator.
+- `beltBreakerArt.ts` (built as a 2D stand-in): to become the 3D drawing, with models in
+  `src/arcade/games/art/`. That folder is stored for offline play, so the game works offline like the others.
+- `beltBreaker.ts` (built): the cabinet: title, controls, `maxScore`, `maxPerSecond`, skins, touch buttons.
+- Additions to the arcade itself: new touch buttons (`fire`, `thrust`, `shield`) and a flight layout for them
+  (built), a Pause button any game can ask for (built), and controller support (stage 4).
+- To check when the 3D drawing arrives: the cabinet's share picture copies the game's canvas
+  (`src/tabs/Arcade.tsx`), which needs a setting on a WebGL canvas, and `drawCover` still paints a 2D cover.
+- Tests: `tests/belt-breaker.test.ts` (built: seeded runs repeat exactly, a bot clears every zone, the score
+  ceiling holds). Still to add at release: cabinet checks in `tests/site.browser.mjs`, the offline check, and
+  the rotation test.
 
 ## How a high score wins: Daily prizes
 
@@ -212,8 +235,8 @@ matters. It is not needed to launch.
 
 | Stage | What | Result |
 |---|---|---|
-| 0 | Markus: install Unreal. North Star AI: review this plan. Decide the name, the id and the track | Decisions recorded here |
-| 1 | Rules engine and tests, with plain 2D drawing | A playable, seeded, tested game with placeholder looks |
+| 0 | Markus: install Unreal. North Star AI: review this plan. Decide the name and the id | Track decided 23 Dec; the rest open |
+| 1 | Rules engine and tests, with plain 2D drawing | **Done 23 Dec:** a playable, seeded, tested game with placeholder looks |
 | 2 | Look and feel in Unreal and Blender: ship, rocks, six skies, effects. Export to glTF | The art set |
 | 3 | 3D drawing, glow, attract sequence, title cards, sound and music | The PlayStation feel |
 | 4 | Touch buttons, controller, phone layout, offline check | Plays everywhere the arcade does |
@@ -223,8 +246,8 @@ matters. It is not needed to launch.
 
 ## Decisions for Markus
 
-1. Track A plus the Unreal test (recommended), or Unreal only and accept that it may not reach the arcade or the
-   prizes.
+1. ~~Track A plus the Unreal test, or Unreal only.~~ Decided 23 Dec: Track A plus the Unreal test, inside the
+   current website.
 2. The name and the permanent id.
 3. Whether the first prize day follows the launch by a week of free play (as a shake-down) or starts at once.
 4. Whether to build replay checking of winners now or leave it for later.

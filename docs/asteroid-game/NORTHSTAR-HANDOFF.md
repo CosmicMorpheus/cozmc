@@ -9,7 +9,9 @@ Markus will pass this to you. Your reply goes back to Markus; he decides what ha
 2. **Search GitHub yourself** for tools and earlier work, starting from the gaps listed under "GitHub search".
    Markus asked for a second, independent search, so please don't limit yourself to what I found.
 
-Nothing is built yet. This is the moment when changing direction is cheap.
+Markus has chosen the direction (the web build plus an Unreal test, inside the current website), and a first
+playable version with stand-in graphics exists on a branch. Nothing is merged or live, the look is not started,
+and the rules and scoring are first guesses, so this is still the moment when changing things is cheap.
 
 ## Background you need
 
@@ -42,8 +44,9 @@ Epic Games Launcher), launch the game in the arcade, and have a high score win D
      drawn in 3D with Three.js at a low 4:3 resolution for the PlayStation look. Six zones named after the holder
      tiers (Stardust, Comet, Moon, Planet, Star, Black Hole), a boss per zone, pickups, controller support.
    - **Track B:** use Unreal for look and feel and for model export (glTF), and run one measured test of Unreal's
-     browser export on a test site, with seven pass marks (browsers, phones, size under 30 MB, loading under 15
-     seconds, score reporting, same-seed-same-run, no site-wide headers).
+     browser export inside an arcade cabinet page on a test site, with eight pass marks (browsers, phones, size
+     under 30 MB, loading under 15 seconds, score reporting, same-seed-same-run, working beside the wallet and
+     the music player, no site-wide headers).
 3. **Prizes:** the game joins the Daily prizes rotation as a sixth prize game, under today's rules and today's
    9,000 COZMC a day.
 
@@ -63,8 +66,10 @@ same run on every device; and an Unreal build can't be replayed on a server to c
 4. **The PlayStation feel.** What would you add or cut from the table in the plan (low 4:3 resolution, lit 3D
    models, attract sequence, zone cards, bosses, building music, controller)? What makes a browser game read as
    "1998 console" and not merely "3D"?
-5. **Fair daily competition.** Does the scoring idea (chain multiplier, zone bonuses, hunters that punish
-   stalling) keep a prize day about skill? What would you change so that the best run wins and not the longest?
+5. **Fair daily competition.** As built: a chain multiplier (up to ×4) for kills in quick succession, a bonus per
+   wave and per zone, and every wave holding a fixed number of points. A shield ram or a Nova pickup destroys
+   rocks for no points, and enemies that arrive because the player stalled carry no bounty. Does that keep a
+   prize day about skill? What would you change so that the best run wins and not the longest?
 6. **Phones.** Turn, thrust, fire and shield on a touch screen: buttons, two sticks, or something better?
 7. **Cheating.** Is replaying the top three runs on a server during the review day worth building before this
    game is a prize game, or after?

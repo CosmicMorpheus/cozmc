@@ -339,6 +339,17 @@ It automatically gets a cabinet, a leaderboard tab and on-chain score posting. P
 
 It also works offline once the site has loaded, as long as anything it loads on demand (`import()`) lives in `src/arcade/games/art/`: that folder is precached with the app (`PRECACHED_ON_DEMAND` in `vite.config.ts`). To check, `npm run test:browser -- offline` opens every cabinet offline in a real browser (`tests/offline-arcade.browser.mjs`).
 
+### A game still being built
+
+A game that isn't ready goes in `IN_THE_WORKS` in `src/arcade/games/index.ts`, not in the released list. It then shows only in local work (`npm run dev`) and in a build made with `VITE_GAMES_IN_THE_WORKS=1` for a test site. An ordinary build has none of its code, and the live site's builds never take it, whatever is set (`gamesInTheWorks` in `vite.config.ts`). To release it, move it into the released list and add its entry to `DAILY_PRIZES.rotationUpdates`.
+
+**Belt Breaker** (a working title) is there now: an asteroid shooter with six zones named after the holder tiers, each three waves of rocks and then a warden. The plan, the stages and what is decided are in `docs/asteroid-game/PLAN.md`.
+- `src/arcade/games/beltBreakerEngine.ts`: the fixed-step, seeded rules (no DOM). What a wave holds comes from the run's seed and the wave's number alone, so a Daily Challenge is the same climb for everyone. Gameplay numbers use only + - * / and square roots, with directions from a rounded table, so a run replays the same on any device.
+- `src/arcade/games/beltBreakerArt.ts`: stand-in 2D drawing, to be replaced by the 3D look.
+- `src/arcade/games/beltBreaker.ts`: the cabinet. Its `maxPerSecond` comes from the engine's `MAX_RATE`.
+- Points come only from the player's shots and the drone's. A shield ram or a Nova scores nothing, and voidlings that arrive because a wave was left unfinished carry no bounty, so stalling never pays.
+- Tests: `tests/belt-breaker.test.ts` (a bot, `tests/beltBot.ts`, clears all six zones on several seeds).
+
 ## Files
 
 ```

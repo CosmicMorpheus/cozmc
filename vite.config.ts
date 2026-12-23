@@ -17,6 +17,10 @@ export const LIVE_SITE_ID = 'e7ab8d5b-45c4-4182-8bcf-efc3ed4e3609'
 export const cozmlingsHidden = (env: Record<string, string | undefined>) =>
   env.VITE_COZMLINGS_HIDDEN === '1' || (env.SITE_ID === LIVE_SITE_ID && !COZMLINGS_ON_LIVE)
 const COZMLINGS_HIDDEN = cozmlingsHidden(process.env)
+/** Games still being built (IN_THE_WORKS in src/arcade/games/index.ts) are shown by `npm run dev` and by a build made
+    with VITE_GAMES_IN_THE_WORKS=1 for a test site. The live site's builds never show them, whatever is set. */
+export const gamesInTheWorks = (env: Record<string, string | undefined>, command: string) =>
+  env.SITE_ID !== LIVE_SITE_ID && (command === 'serve' ? env.VITE_GAMES_IN_THE_WORKS !== '0' : env.VITE_GAMES_IN_THE_WORKS === '1')
 
 /** With Cozmlings hidden, the page's descriptions and the app manifest (its description and its "My Cozmling" shortcut)
     don't offer them either. The build fails if a mention is left, so new wording can't slip past. */
@@ -146,10 +150,14 @@ function galleryDemoGuard(mode: string): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   plugins: [react(), precacheManifest(), siteUrl(), hideCozmlings(COZMLINGS_HIDDEN), preloadApp(), galleryDemoGuard(mode)],
   // the hiding switch reaches the code as import.meta.env.VITE_COZMLINGS_HIDDEN (src/cozmling/flags.ts)
-  define: { global: 'globalThis', 'import.meta.env.VITE_COZMLINGS_HIDDEN': JSON.stringify(COZMLINGS_HIDDEN ? '1' : '') },
+  // and the games still being built as __GAMES_IN_THE_WORKS__ (src/arcade/games/index.ts)
+  define: {
+    global: 'globalThis', 'import.meta.env.VITE_COZMLINGS_HIDDEN': JSON.stringify(COZMLINGS_HIDDEN ? '1' : ''),
+    __GAMES_IN_THE_WORKS__: JSON.stringify(gamesInTheWorks(process.env, command)),
+  },
   build: {
     target: 'es2022',
     assetsDir: 'static',

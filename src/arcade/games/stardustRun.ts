@@ -21,7 +21,7 @@ export const stardustRun: ArcadeGame = {
   controls: ['Arrow keys, WASD or swipe to steer', 'Clear every star to climb a level', 'Gold orbs turn the voidlings: catch them', 'Lives: 3, +1 at 10,000 · Space to pause'],
   width: W, height: H, maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND,
   limitsBefore: [{ until: Date.parse(`${MAZE_LEVELS_FROM}T00:00:00Z`) / 1000, maxScore: 75_000, maxPerSecond: 600 }],
-  maxLives: 5, levelLabel: 'Level', touch: ['left', 'up', 'down', 'right'], skins: TIER_SKINS,
+  maxLives: 5, levelLabel: 'Level', touch: ['left', 'up', 'down', 'right'], skins: TIER_SKINS, pauseButton: true,
   drawCover(ctx) { drawCover(ctx, createStardustState(3739851986)) },
   create(canvas: HTMLCanvasElement, hooks: GameHooks, opts) {
     const ctx = canvas.getContext('2d')!

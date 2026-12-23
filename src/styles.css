@@ -343,6 +343,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pad--directional .pad__btn--left { grid-column: 1; grid-row: 2 }
 .pad--directional .pad__btn--down { grid-column: 2; grid-row: 2 }
 .pad--directional .pad__btn--right { grid-column: 3; grid-row: 2 }
+.pad--flight { grid-template-columns: repeat(4, 1fr); grid-template-areas: "left right thrust fire" "left right shield fire" }
+.pad--flight .pad__btn { height: auto; min-height: 56px }
+.pad--flight .pad__btn--left { grid-area: left }
+.pad--flight .pad__btn--right { grid-area: right }
+.pad--flight .pad__btn--thrust { grid-area: thrust }
+.pad--flight .pad__btn--shield { grid-area: shield }
+.pad--flight .pad__btn--fire { grid-area: fire; background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
+.pad--flight .pad__btn--thrust, .pad--flight .pad__btn--shield { font-size: 13px }
 .maze-power { min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin: 0 0 12px; border: 1px solid #67517a; background: linear-gradient(110deg,#19132a,#0b1720); color: #eee7f8 }
 .maze-power__symbol { font-size: 36px; line-height: 1; color: var(--gold) }
 .maze-power b { font: 700 14px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }
