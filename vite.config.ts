@@ -86,13 +86,13 @@ function preloadApp(): Plugin {
 }
 
 /** The code loaded on demand that is precached with the app shell (each entry a folder or a file): every tab, the games'
-    art, the Cozmling panels beside each cabinet and on Home (src/companion/: Buddy, Spotlight), and the rebuilt Cozmling
+    art, the 3D scene of a game in the works (only a build that shows those games has it), the Cozmling panels beside each cabinet and on Home (src/companion/: Buddy, Spotlight), and the rebuilt Cozmling
     page with its store, its observatory and the sky engine, and the arcade's Starprint cheer (src/cozmling/). Left out:
     the list of real places for choosing a birthplace (120 KB compressed: offline the picker says it can't load it and
     keeps the COZMC default), the preview tools, and what NOT_PRECACHED names. Anything else a page loads on demand is
     missing offline until it has been fetched online, so the page must cope without it. */
 const PRECACHED_ON_DEMAND = [
-  '/src/tabs/', '/src/arcade/games/art/', '/src/companion/',
+  '/src/tabs/', '/src/arcade/games/art/', '/src/arcade/games/salvageScene.ts', '/src/companion/',
   '/src/cozmling/screens/', '/src/cozmling/core.ts', '/src/cozmling/celestial/ui/', '/src/cozmling/celestial/engine.ts', '/src/cozmling/domain/',
 ]
 /** What a chunk loaded on demand is made from: its facade module, or, when Rollup has merged it with other modules and

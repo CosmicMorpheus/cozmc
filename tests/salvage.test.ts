@@ -1,0 +1,288 @@
+/* Nightshift Salvage (working title; inside the team, Space Debris), first mission Last Ferry
+   (docs/asteroid-game/PLAN.md): its rules, its bounded score, its recordings, and the switch that keeps it out of
+   ordinary builds. `npm test`. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import {
+  CARGO_MAX, CARGO_RADIUS, CRUISE, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, HULL, LANE, LIMIT_TICKS, LOOSE_TICKS, MAX_RATE, MAX_SCORE,
+  MIN_FINISH_TICKS, MODULES, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
+  ahead, cleanBonus, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
+  tickSalvage, verify, type Input, type SalvageEvent, type SalvageState,
+} from '../src/arcade/games/salvageEngine'
+import { salvage, MAX_PER_SECOND } from '../src/arcade/games/salvage'
+import { DEMO } from '../src/arcade/games/salvageDemo'
+import { CAM, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
+import { GAMES, IN_THE_WORKS } from '../src/arcade/games'
+import { plausible } from '../src/arcade/types'
+import { rng } from '../src/lib/daily'
+import { DAILY_PRIZES } from '../src/config'
+import { botInput } from './salvageBot'
+
+const SEEDS = [1, 2, 3, 7, 99, 555, 12345, 20261223]
+/** Fly a run with a pilot, collecting what happens. */
+function fly(seed: number, pilot: (s: SalvageState) => Input = botInput, until = Infinity) {
+  const s = createSalvageState(seed), rec = recorder(seed), events: (SalvageEvent & { tick: number })[] = []
+  while (!s.over && s.tick < until) { const input = pilot(s); rec.note(s, input); for (const e of tickSalvage(s, input)) events.push({ ...e, tick: s.tick }) }
+  return { s, events, run: rec.finish(s) }
+}
+/** Put the tug just short of a module, on its line. */
+function atModule(seed = 1, id = 0) {
+  const s = createSalvageState(seed), m = s.modules[id]
+  s.tug.z = m.z - 10; s.tug.x = m.x; s.tug.y = m.y
+  return s
+}
+const run = (s: SalvageState, ticks: number, input: Input = {}) => { const events: SalvageEvent[] = []; for (let i = 0; i < ticks && !s.over; i++) events.push(...tickSalvage(s, input)); return events }
+
+test('seeded numbers are the arcade’s own generator', () => {
+  const a = { seed: 20261223 }, b = rng(20261223)
+  for (let i = 0; i < 50; i++) assert.equal(draw(a), b())
+})
+
+test('the rules use only arithmetic every browser agrees on', () => {
+  const source = readFileSync(new URL('../src/arcade/games/salvageEngine.ts', import.meta.url), 'utf8')
+  const used = new Set([...source.matchAll(/Math\.(\w+)/g)].map(m => m[1]))
+  for (const name of used) assert.ok(['sqrt', 'floor', 'ceil', 'round', 'imul', 'max'].includes(name), `Math.${name} may differ between devices`)
+  assert.ok(!/Date\.|performance\.|localStorage|document\.|window\./.test(source), 'no clocks, storage or page in the rules')
+})
+
+test('a seed lays the lane out the same every time, and another seed differently', () => {
+  assert.deepEqual(layout(42), layout(42))
+  assert.notDeepEqual(layout(42), layout(43))
+  assert.deepEqual(createSalvageState(42).hazards, layout(42).hazards)
+})
+
+test('every lane can be flown: things sit inside it, and each module is clear of the wreckage', () => {
+  for (const seed of [...SEEDS, ...Array.from({ length: 200 }, (_, i) => i * 7919 + 11)]) {
+    const lane = layout(seed)
+    assert.equal(lane.modules.length, MODULES); assert.equal(lane.gates.length, MODULES)
+    for (const h of lane.hazards) {
+      assert.ok(Math.abs(h.x) + HAZARD_RADIUS[h.kind] <= LANE.halfWidth && Math.abs(h.y) + HAZARD_RADIUS[h.kind] <= LANE.halfHeight, 'wreckage inside the lane')
+      assert.ok(h.z > 100 || h.z > LANE.leg, 'nothing in the tug’s face at the start')
+    }
+    for (const g of lane.gates) assert.ok(Math.abs(g.x) + GATE_RADIUS <= LANE.halfWidth && Math.abs(g.y) + GATE_RADIUS <= LANE.halfHeight, 'a whole ring inside the lane')
+    for (const m of lane.modules) for (const h of lane.hazards) {
+      const d = Math.hypot(m.x - h.x, m.y - h.y, m.z - h.z)
+      assert.ok(d > HAZARD_RADIUS[h.kind] + CARGO_RADIUS + TETHER, 'room to latch a module before the next wreckage')
+    }
+  }
+})
+
+test('the lane is a loop: distances go the short way round', () => {
+  assert.equal(lapZ(LANE.lap + 5), 5)
+  assert.equal(ahead(10, LANE.lap - 20), 30)
+  assert.equal(ahead(LANE.lap - 20, 10), -30)
+})
+
+test('the tug cruises on its own, flies where it is pointed and steadies when let go', () => {
+  const s = createSalvageState(1)
+  run(s, 60)
+  assert.ok(Math.abs(s.tug.z - 60 * CRUISE) < 1e-9); assert.equal(s.tug.x, 0)
+  run(s, 60, { x: 1, y: -1 })
+  assert.ok(s.tug.x > 15 && s.tug.y < -15)
+  run(s, 120)
+  assert.ok(Math.abs(s.tug.vx) < 1e-4 && Math.abs(s.tug.vy) < 1e-4, 'it comes to rest across the lane')
+  run(s, 400, { x: 1, y: 1 })
+  assert.ok(s.tug.x <= LANE.halfWidth && s.tug.y <= LANE.halfHeight, 'and stays inside it')
+})
+
+test('the tow button latches only a module that is lined up, once a press', () => {
+  const far = createSalvageState(1)
+  assert.equal(lockable(far), null)
+  assert.deepEqual(run(far, 1, { tow: true }), [])
+  const s = atModule()
+  assert.equal(lockable(s), s.modules[0]); assert.equal(nextModule(s), s.modules[0])
+  assert.deepEqual(run(s, 1, { tow: true }), [{ type: 'latch', id: 0 }])
+  assert.equal(s.towing, 0); assert.equal(s.modules[0].state, 'towed')
+  assert.deepEqual(run(s, 30, { tow: true }).filter(e => e.type !== 'taut'), [], 'holding the button does nothing more')
+  run(s, 1)
+  assert.deepEqual(run(s, 1, { tow: true }), [{ type: 'release', id: 0 }])
+  assert.equal(s.towing, -1); assert.equal(s.modules[0].state, 'loose')
+})
+
+test('the load stays on its tether, swings wide and settles behind the tug', () => {
+  const s = atModule()
+  run(s, 1, { tow: true })
+  let widest = 0
+  const check = () => {
+    const m = s.modules[0], d = Math.hypot(m.x - s.tug.x, m.y - s.tug.y, m.z - (s.tug.z - 1.2))
+    assert.ok(d <= TETHER + 1e-6, 'never beyond the tether')
+    assert.ok(Math.hypot(m.vx, m.vy, m.vz) <= CARGO_MAX + 1e-9, 'never faster than a load can go')
+    widest = Math.max(widest, Math.abs(m.x - s.tug.x))
+  }
+  for (let i = 0; i < 90; i++) { tickSalvage(s); check() }
+  widest = 0
+  for (let i = 0; i < 50; i++) { tickSalvage(s, { x: -1 }); check() }
+  for (let i = 0; i < 30; i++) { tickSalvage(s); check() }
+  assert.ok(widest > 5, `a hard turn leaves the load ${widest.toFixed(1)} wide of the tug`)
+  for (let i = 0; i < 200; i++) { tickSalvage(s); check() }
+  const m = s.modules[0]
+  assert.ok(Math.hypot(m.x - s.tug.x, m.y - s.tug.y) < 2.5, 'left alone it comes in behind')
+  assert.ok(m.z < s.tug.z - TETHER * 0.8)
+})
+
+test('a module through a recycler ring is delivered once: 200, and up to 50 for how true it went', () => {
+  // fly it by hand: hold the tug on the ring's middle
+  const t = atModule(), gate = t.gates[0]
+  run(t, 1, { tow: true })
+  const seen: SalvageEvent[] = []
+  while (t.delivered === 0 && t.tick < 3000) seen.push(...tickSalvage(t, { x: Math.sign(Math.round(gate.x - t.tug.x)), y: Math.sign(Math.round(gate.y - t.tug.y)) }))
+  const d = seen.find(e => e.type === 'deliver')
+  assert.ok(d && d.type === 'deliver')
+  assert.equal(d.points, POINTS.module); assert.ok(d.precision >= 0 && d.precision <= POINTS.precision)
+  assert.equal(t.score, POINTS.module + d.precision); assert.equal(t.towing, -1); assert.equal(t.modules[0].state, 'delivered')
+  const score = t.score
+  run(t, 600)
+  assert.equal(t.score, score, 'and nothing more for it afterwards')
+  assert.equal(nextModule(t), t.modules[1])
+})
+
+test('wide of the ring is a miss: the load stays in tow for the next one', () => {
+  const s = atModule(1), gate = s.gates[0]
+  run(s, 1, { tow: true })
+  const away = gate.x > 0 ? -1 : 1, seen: SalvageEvent[] = []
+  while (ahead(gate.z, s.modules[0].z) > -5 && s.tick < 3000) {
+    const input = { x: Math.sign(Math.round(away * (LANE.halfWidth - 6) - s.tug.x)), y: 0 }
+    // keep clear of wreckage by brute force: this test is about the ring
+    s.tug.safe = 5; s.modules[0].safe = 5
+    seen.push(...tickSalvage(s, input))
+  }
+  assert.ok(seen.some(e => e.type === 'miss')); assert.equal(s.delivered, 0); assert.equal(s.towing, 0); assert.equal(s.score, 0)
+})
+
+test('a module let go drifts, settles in the lane and can be latched again', () => {
+  const s = atModule()
+  run(s, 1, { tow: true }); run(s, 60); run(s, 1, { tow: true })
+  assert.equal(s.modules[0].state, 'loose')
+  const events = run(s, LOOSE_TICKS + 5)
+  assert.ok(events.some(e => e.type === 'settle'))
+  const m = s.modules[0]
+  assert.equal(m.state, 'adrift'); assert.ok(m.z >= 0 && m.z < LANE.lap); assert.equal(Math.hypot(m.vx, m.vy, m.vz), 0)
+  assert.equal(nextModule(s)?.id === 0 || nextModule(s)?.id === 1, true)
+})
+
+test('wreckage costs the tug a point of hull; the third ends the shift with what was earned', () => {
+  const s = createSalvageState(1), h = s.hazards[0]
+  s.tug.x = h.x; s.tug.y = h.y; s.tug.z = h.z - 12
+  const first = run(s, 40)
+  assert.deepEqual(first.filter(e => e.type === 'bump'), [{ type: 'bump', who: 'tug', kind: h.kind }])
+  assert.equal(s.hull, HULL - 1); assert.equal(s.bumps, 1); assert.equal(s.tug.safe > 0, true)
+  assert.equal(cleanBonus(s), POINTS.clean - POINTS.bump)
+  for (let hit = 2; hit <= HULL; hit++) {
+    run(s, SAFE_TICKS + 1)
+    const next = s.hazards.find(x => ahead(x.z, s.tug.z) > 20)!
+    s.tug.x = next.x; s.tug.y = next.y; s.tug.z = s.tug.z + ahead(next.z, s.tug.z) - 12
+    run(s, 40)
+  }
+  assert.equal(s.over, true); assert.equal(s.reason, 'hull'); assert.equal(s.score, 0)
+  assert.deepEqual(tickSalvage(s), [], 'nothing happens after the end')
+})
+
+test('a load that swings into wreckage costs clean-flying points, not hull', () => {
+  const s = atModule()
+  run(s, 1, { tow: true }); run(s, 80)
+  const m = s.modules[0], h = s.hazards.find(x => ahead(x.z, m.z) > 10)!
+  // carry tug and load up to the wreckage, the load on its line and the tug well clear to one side
+  const shift = ahead(h.z, m.z) - 6
+  s.tug.z += shift; m.z += shift; m.x = h.x; m.y = h.y; s.tug.x = h.x + (h.x > 0 ? -1 : 1) * 10; s.tug.y = h.y; m.vx = 0; m.vy = 0
+  const events = run(s, 40)
+  assert.ok(events.some(e => e.type === 'bump' && e.who === 'cargo'))
+  assert.equal(s.hull, HULL); assert.ok(s.bumps >= 1); assert.ok(cleanBonus(s) < POINTS.clean)
+})
+
+test('with the lane clear the ferry crosses, and the contract pays in full, once', () => {
+  for (const seed of SEEDS) {
+    const { s, events } = fly(seed)
+    assert.equal(s.reason, 'ferry', `seed ${seed}`)
+    const delivered = events.filter(e => e.type === 'deliver'), clear = events.find(e => e.type === 'lane-clear')!, over = events.at(-1)!
+    assert.equal(delivered.length, MODULES)
+    assert.equal(over.type, 'over'); assert.equal(over.tick - clear.tick, FERRY_TICKS - 1)
+    const precision = delivered.reduce((sum, e) => sum + (e.type === 'deliver' ? e.precision : 0), 0)
+    assert.equal(s.score, MODULES * POINTS.module + precision + POINTS.ferry + cleanBonus(s))
+    assert.ok(s.score <= MAX_SCORE)
+    assert.ok(s.tick >= MIN_FINISH_TICKS, 'no run finishes sooner than the rules allow')
+    delivered.forEach((e, i) => assert.ok(e.tick >= minDeliverTicks(i), `delivery ${i + 1} at tick ${e.tick}`))
+    assert.ok(s.score / (s.tick / 60) <= MAX_RATE)
+  }
+})
+
+test('nothing pays for waiting: an idle shift ends on time with what it earned', () => {
+  const s = createSalvageState(5)
+  s.tug.x = LANE.halfWidth - 2; s.tug.y = LANE.halfHeight - 2   // parked in a corner of the lane, clear of everything
+  const quiet = (st: SalvageState) => { st.tug.safe = 2; return {} }
+  while (!s.over) tickSalvage(s, quiet(s))
+  assert.equal(s.reason, 'time'); assert.equal(s.tick, LIMIT_TICKS); assert.equal(s.score, 0)
+  // and a shift that runs out with modules delivered keeps them, without the ferry or the clean-flying bonus
+  const part = fly(7, botInput, 2400).s
+  assert.ok(part.delivered >= 1 && !part.over)
+  const score = part.score
+  while (!part.over) { part.tug.safe = 2; if (part.towing >= 0) part.modules[part.towing].safe = 2; tickSalvage(part, { x: Math.sign(Math.round(LANE.halfWidth - 3 - part.tug.x)), y: Math.sign(Math.round(LANE.halfHeight - 3 - part.tug.y)) }) }
+  assert.equal(part.reason, 'time'); assert.ok(part.score >= score && part.score <= MODULES * (POINTS.module + POINTS.precision))
+})
+
+test('the board’s limits sit above every real run, and not far above', () => {
+  assert.equal(salvage.maxScore, MAX_SCORE); assert.equal(MAX_SCORE, 1850)
+  assert.ok(MAX_RATE <= MAX_PER_SECOND && MAX_PER_SECOND < MAX_RATE + 1)
+  for (const seed of SEEDS) { const { s } = fly(seed); assert.ok(plausible(salvage, s.score, s.tick * TICK_MS), `seed ${seed}`) }
+  // the fastest finish the rules allow, and the fastest each delivery can come
+  assert.ok(plausible(salvage, MAX_SCORE, MIN_FINISH_TICKS * TICK_MS))
+  for (let i = 0; i < MODULES; i++) assert.ok(plausible(salvage, (i + 1) * (POINTS.module + POINTS.precision), minDeliverTicks(i) * TICK_MS))
+  assert.equal(plausible(salvage, MAX_SCORE + 1, 10 * 60_000), false)
+  assert.equal(plausible(salvage, MAX_SCORE, 20_000), false, 'a full contract in 20 seconds is not possible')
+})
+
+test('a run’s inputs replay to the same end, tick for tick', () => {
+  for (const seed of SEEDS.slice(0, 4)) {
+    const { s, run } = fly(seed)
+    assert.equal(run.rules, RULES); assert.equal(run.ticks, s.tick); assert.equal(run.score, s.score)
+    const again = replay(run)
+    assert.deepEqual(again, s); assert.equal(fingerprint(again), fingerprint(s))
+    assert.deepEqual(verify(run), { ok: true, score: s.score, ticks: s.tick, why: '' })
+    assert.deepEqual(JSON.parse(JSON.stringify(run)), run, 'a recording is plain data')
+  }
+})
+
+test('a recording that claims more than it flew does not verify', () => {
+  const { run } = fly(3)
+  assert.equal(verify({ ...run, score: run.score + 50 }).ok, false)
+  assert.equal(verify({ ...run, ticks: run.ticks - 400 }).ok, false)
+  assert.equal(verify({ ...run, rules: RULES + 1 }).ok, false)
+  assert.equal(verify({ ...run, seed: run.seed + 1 }).ok, false, 'another day’s lane')
+  assert.equal(verify({ ...run, changes: run.changes.filter(c => c[3] === 0) }).ok, false, 'without its latches')
+})
+
+test('the cabinet’s demo is a whole contract that still replays under these rules', () => {
+  // if this fails after a change to the rules: raise RULES in salvageEngine.ts and run  npx tsx tests/makeSalvageDemo.ts
+  assert.equal(DEMO.rules, RULES)
+  const end = replay(DEMO)
+  assert.equal(verify(DEMO).ok, true); assert.equal(end.reason, 'ferry'); assert.equal(fingerprint(end), DEMO.fingerprint)
+})
+
+test('the instruments line up with the chase camera', () => {
+  const eye = { x: 0, y: CAM.up }
+  const tug = project(eye, 0, 0, 0)!
+  assert.ok(Math.abs(tug.x - W / 2) < 1e-9 && tug.y > H / 2 && tug.y < H * 0.8, 'the tug sits below the middle of the screen')
+  const far = project(eye, 0, 0, 500)!
+  assert.ok(far.y < tug.y && far.scale < tug.scale, 'the lane runs up the screen and away')
+  assert.ok(project(eye, 10, 0, 50)!.x > W / 2)
+  assert.equal(project(eye, 0, 0, -CAM.back - 5), null, 'nothing behind the camera is drawn')
+  const s = createSalvageState(1), h = s.hazards[0]
+  s.tug.x = h.x; s.tug.y = h.y; s.tug.z = h.z - 40
+  assert.equal(threat(s, h), 'tug'); s.tug.x = h.x > 0 ? h.x - 25 : h.x + 25
+  assert.equal(threat(s, h), '')
+  assert.equal(ferryPose(s).crossing, 0)
+  assert.ok(Math.abs(ferryPose(s).x) > LANE.halfWidth, 'the ferry waits outside the lane')
+  assert.ok(nextGate(s, 0).distance > 0)
+})
+
+test('it is a game in the works: in no ordinary build, and in no prize rotation', () => {
+  assert.ok(IN_THE_WORKS.includes(salvage)); assert.equal(salvage.playtest, true)
+  assert.ok(!GAMES.includes(salvage), 'tests run as an ordinary build does')
+  for (const r of [DAILY_PRIZES.rotation, ...DAILY_PRIZES.rotationUpdates.map(u => u.rotation)]) assert.ok(!(r as readonly string[]).includes(salvage.id))
+})
+
+test('the cabinet: a stick and a tow button, three points of hull, a 4:3 screen', () => {
+  assert.equal(salvage.id, 'salvage-preview')
+  assert.deepEqual(salvage.touch, ['stick', 'tow']); assert.equal(salvage.maxLives, HULL)
+  assert.equal(salvage.width / salvage.height, 4 / 3); assert.equal(salvage.pauseButton, true)
+})

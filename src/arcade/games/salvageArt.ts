@@ -1,0 +1,262 @@
+/** Nightshift Salvage: everything drawn in 2D. The chase camera's arithmetic (shared with the 3D scene, so the
+ * instruments line up with it), the instruments themselves, drawn sharp over the low-resolution 3D picture, and a
+ * plain 2D view of the lane, used for the cabinet's cover, while the 3D scene loads, and on a device that
+ * can't draw it. Nothing here changes the game: it only reads the state. */
+import {
+  CARGO_RADIUS, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, LANE, LIMIT_TICKS, MODULES, TUG_RADIUS, GATE_AT,
+  ahead, createSalvageState, lockable, nextGate, nextModule, tickSalvage, type Hazard, type Module, type SalvageState,
+} from './salvageEngine'
+
+export const W = 640, H = 480
+export const PHOS = '#5dfc8a', AMBER = '#ffb347', CYAN = '#5fe3ff', RED = '#ff5d6c', WHITE = '#f1ecff', GOLD = '#f2c45c', DIM = '#8f88ad'
+
+/** The chase camera: behind and above the tug, tipped down a little, never rolling (the horizon stays level). */
+export const CAM = { back: 26, up: 9, pitch: 0.2, focal: 416 } as const
+const SIN = Math.sin(CAM.pitch), COS = Math.cos(CAM.pitch)
+/** Where the camera is across the lane. It follows the tug loosely (the cabinet eases it). */
+export interface Eye { x: number; y: number }
+export interface Dot { x: number; y: number; scale: number; depth: number }
+/** A point in the lane, `dz` ahead of the tug, as a point on the 640 × 480 screen (null: behind the camera). */
+export function project(eye: Eye, x: number, y: number, dz: number): Dot | null {
+  const dx = x - eye.x, dy = y - eye.y, back = dz + CAM.back
+  const depth = back * COS - dy * SIN
+  if (depth < 0.6) return null
+  const scale = CAM.focal / depth
+  return { x: W / 2 + dx * scale, y: H / 2 - (dy * COS + back * SIN) * scale, scale, depth }
+}
+/** How far ahead of the tug a module is, wherever it is. */
+export const moduleAhead = (s: SalvageState, m: Module) => m.state === 'adrift' ? ahead(m.z, s.tug.z) : m.z - s.tug.z
+/** Where the ferry is: waiting beside the lane, then crossing it once the lane is clear. */
+export function ferryPose(s: SalvageState): { x: number; y: number; dz: number; crossing: number } {
+  const side = s.seed & 1 ? 1 : -1, wait = LANE.halfWidth + 12
+  if (s.ferry === 0) return { x: side * wait, y: 6, dz: ahead(LANE.leg * (MODULES - 1) + GATE_AT - 25, s.tug.z), crossing: 0 }
+  const t = s.ferry / FERRY_TICKS
+  // it comes up from behind, close alongside, and is a little way ahead when the shift ends
+  return { x: side * (wait - (wait - 15) * Math.min(1, t * 3)), y: 6 - 2 * Math.min(1, t * 3), dz: -50 + t * 95, crossing: t }
+}
+
+export interface Message { text: string; color: string; life: number }
+export interface View {
+  eye: Eye
+  /** seconds, for things that only move for show */
+  time: number
+  reduced: boolean
+  running: boolean
+  paused: boolean
+  /** the words for the tow control on this device: 'SPACE', 'TOW' or a pad's button */
+  prompt: string
+  message?: Message
+  /** a line for the bottom of the screen: the view's size, the rules check */
+  foot?: string
+}
+
+export function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left') {
+  ctx.font = `700 ${size}px Silkscreen, ui-monospace, monospace`; ctx.textAlign = align; ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#000a'; ctx.fillText(value, x + 1, y + 1)
+  ctx.fillStyle = color; ctx.fillText(value, x, y)
+}
+
+/* ---------- the instruments ---------- */
+
+const VIEW_AHEAD = 520
+function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, width = 2) {
+  const c = Math.max(4, r * 0.45)
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath()
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    ctx.moveTo(x + sx * r, y + sy * (r - c)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - c), y + sy * r)
+  }
+  ctx.stroke()
+}
+function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath()
+  ctx.moveTo(x - size, y - size * 0.6); ctx.lineTo(x, y + size * 0.4); ctx.lineTo(x + size, y - size * 0.6); ctx.stroke()
+}
+const clock = (ticks: number) => { const s = Math.max(0, Math.ceil(ticks / 60)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+
+/** Is this wreckage about to be in the way of the tug, or of what it tows? */
+export function threat(s: SalvageState, h: Hazard): 'tug' | 'cargo' | '' {
+  const dz = ahead(h.z, s.tug.z), r = HAZARD_RADIUS[h.kind]
+  if (dz < 2 || dz > 75) return ''
+  const dx = s.tug.x - h.x, dy = s.tug.y - h.y, reach = r + TUG_RADIUS + 2
+  if (dx * dx + dy * dy < reach * reach) return 'tug'
+  if (s.towing >= 0) {
+    const m = s.modules[s.towing], cx = m.x - h.x, cy = m.y - h.y, room = r + CARGO_RADIUS + 2
+    if (cx * cx + cy * cy < room * room) return 'cargo'
+  }
+  return ''
+}
+
+export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View) {
+  const tug = s.tug, playing = v.running && !s.over
+  ctx.save()
+  if (playing && s.ferry === 0) {
+    /* wreckage in the way: amber, with a chevron (a shape as well as a colour) */
+    for (const h of s.hazards) {
+      const who = threat(s, h); if (!who) continue
+      const p = project(v.eye, h.x, h.y, ahead(h.z, tug.z)); if (!p) continue
+      const r = Math.max(10, HAZARD_RADIUS[h.kind] * p.scale)
+      brackets(ctx, p.x, p.y, r + 4, AMBER)
+      chevron(ctx, p.x, p.y - r - 14, 8, AMBER)
+      if (who === 'cargo') text(ctx, 'LOAD', p.x, p.y - r - 30, 10, AMBER, 'center')
+    }
+    if (s.towing < 0) {
+      /* the next module: a cyan ring until it can be latched, then green brackets and the control to press */
+      const m = nextModule(s), lock = lockable(s)
+      if (m) {
+        const dz = moduleAhead(s, m), p = dz > 0 && dz < VIEW_AHEAD ? project(v.eye, m.x, m.y, dz) : null
+        if (p) {
+          const r = Math.max(9, CARGO_RADIUS * 1.6 * p.scale)
+          if (lock === m) { brackets(ctx, p.x, p.y, r, PHOS, 3); text(ctx, `${v.prompt}: LATCH`, p.x, p.y - r - 12, 12, PHOS, 'center') }
+          else { ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke(); text(ctx, `${Math.round(dz)}`, p.x, p.y - r - 10, 10, CYAN, 'center') }
+        } else text(ctx, dz > 0 ? `NEXT MODULE ${Math.round(dz)} AHEAD` : 'NEXT MODULE: NEXT TIME ROUND', W / 2, 44, 10, CYAN, 'center')
+      }
+    } else {
+      /* the gate to bring the load through */
+      const { gate, distance } = nextGate(s, tug.z), p = distance < VIEW_AHEAD ? project(v.eye, gate.x, gate.y, distance) : null
+      if (p) {
+        const r = GATE_RADIUS * p.scale
+        ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(6, r), 0, 7); ctx.stroke(); ctx.setLineDash([])
+        ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y); ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5); ctx.stroke()
+        text(ctx, `RECYCLER ${Math.round(distance)}`, p.x, p.y - Math.max(6, r) - 10, 10, CYAN, 'center')
+      }
+      scope(ctx, s)
+    }
+  }
+  /* the contract: modules cleared, and the time left on the shift */
+  for (let i = 0; i < MODULES; i++) {
+    ctx.fillStyle = i < s.delivered ? PHOS : '#0009'; ctx.strokeStyle = i < s.delivered ? PHOS : DIM; ctx.lineWidth = 2
+    ctx.fillRect(14 + i * 20, 12, 13, 13); ctx.strokeRect(14 + i * 20, 12, 13, 13)
+  }
+  text(ctx, s.ferry > 0 ? 'LANE CLEAR' : `MODULES ${s.delivered}/${MODULES}`, 14 + MODULES * 20 + 4, 19, 11, s.ferry > 0 ? PHOS : WHITE)
+  const left = LIMIT_TICKS - s.tick
+  text(ctx, `SHIFT ${clock(left)}`, W - 14, 19, 11, left < 30 * 60 && s.ferry === 0 ? AMBER : WHITE, 'right')
+  if (playing && s.bumps > 0) text(ctx, `BUMPS ${s.bumps}`, W - 14, 36, 10, AMBER, 'right')
+
+  if (v.message && v.message.life > 0) {
+    ctx.globalAlpha = Math.min(1, v.message.life * 2)
+    text(ctx, v.message.text, W / 2, 86, 18, v.message.color, 'center')
+    ctx.globalAlpha = 1
+  }
+  if (v.running && v.paused) {
+    ctx.fillStyle = '#040410cc'; ctx.fillRect(0, 0, W, H)
+    text(ctx, 'PAUSED', W / 2, H / 2 - 14, 28, GOLD, 'center')
+    text(ctx, 'P OR TAP TO PLAY ON', W / 2, H / 2 + 18, 11, WHITE, 'center')
+  }   // (before and after a run the cabinet lays its own dark panel over the screen)
+  if (v.foot) text(ctx, v.foot, W / 2, H - 10, 10, WHITE, 'center')
+  ctx.restore()
+}
+
+/** The load scope: the tug in the middle, seen from behind; the dot is the load, the ring the gate coming up.
+ * It answers "will the load clear it?" when the load has swung out of sight. */
+function scope(ctx: CanvasRenderingContext2D, s: SalvageState) {
+  const m = s.modules[s.towing], tug = s.tug, cx = W - 62, cy = H - 70, half = 46, unit = half / 22
+  const strain = s.tension > 0.6
+  ctx.fillStyle = '#05060fcc'; ctx.fillRect(cx - half, cy - half, half * 2, half * 2)
+  ctx.strokeStyle = strain ? AMBER : DIM; ctx.lineWidth = 2; ctx.strokeRect(cx - half, cy - half, half * 2, half * 2)
+  ctx.save(); ctx.beginPath(); ctx.rect(cx - half, cy - half, half * 2, half * 2); ctx.clip()
+  const { gate, distance } = nextGate(s, tug.z)
+  const mx = (m.x - tug.x) * unit, my = -(m.y - tug.y) * unit
+  let through = false
+  if (distance < 260) {
+    const gx = (gate.x - tug.x) * unit, gy = -(gate.y - tug.y) * unit, r = GATE_RADIUS * unit
+    through = (mx - gx) * (mx - gx) + (my - gy) * (my - gy) < r * r
+    ctx.strokeStyle = through ? PHOS : CYAN; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx + gx, cy + gy, r, 0, 7); ctx.stroke()
+  }
+  ctx.strokeStyle = strain ? AMBER : DIM; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + mx, cy + my); ctx.stroke()
+  ctx.fillStyle = WHITE; ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx + 5, cy + 4); ctx.lineTo(cx - 5, cy + 4); ctx.fill()
+  ctx.fillStyle = through ? PHOS : GOLD; ctx.fillRect(cx + mx - 4, cy + my - 4, 8, 8)
+  ctx.restore()
+  text(ctx, 'LOAD', cx - half, cy - half - 9, 9, strain ? AMBER : DIM)
+  if (strain) { chevron(ctx, cx + half - 10, cy - half - 10, 5, AMBER) }
+  // tension, as a bar under the scope
+  ctx.fillStyle = '#0009'; ctx.fillRect(cx - half, cy + half + 4, half * 2, 5)
+  ctx.fillStyle = strain ? AMBER : PHOS; ctx.fillRect(cx - half, cy + half + 4, half * 2 * Math.min(1, s.tension), 5)
+}
+
+/* ---------- the plain 2D view of the lane ---------- */
+
+const STARS = (() => { const o = { seed: 77 }, list: [number, number, number][] = []; const next = () => { o.seed = (Math.imul(o.seed, 1664525) + 1013904223) >>> 0; return o.seed / 4294967296 }; for (let i = 0; i < 110; i++) list.push([next() * W, next() * H * 0.8, next()]); return list })()
+export const HAZARD_COLOR: Record<Hazard['kind'], string> = { booster: '#c9c4d6', asteroid: '#7d6f66', truss: '#9aa0b5', fragment: '#d9b25a' }
+
+function sky(ctx: CanvasRenderingContext2D, v: View) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05050f'); g.addColorStop(1, '#0a1024')
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+  for (const [x, y, b] of STARS) { ctx.fillStyle = b > 0.8 ? '#ffffff' : '#8d93b8'; ctx.fillRect(Math.round((x - v.eye.x * 0.6 + W) % W), Math.round(y + v.eye.y * 0.4), b > 0.9 ? 2 : 1, b > 0.9 ? 2 : 1) }
+  // Earth's limb, low in the frame: it barely moves, which is what makes the rest feel fast
+  const ex = W * 0.3 - v.eye.x * 1.2, ey = H + 560 + v.eye.y * 1.2
+  const e = ctx.createRadialGradient(ex, ey, 600, ex, ey, 700); e.addColorStop(0, '#16407a'); e.addColorStop(0.93, '#2d7fd0'); e.addColorStop(1, '#9ad8ff00')
+  ctx.fillStyle = e; ctx.beginPath(); ctx.arc(ex, ey, 700, 0, 7); ctx.fill()
+}
+
+export function drawWire(ctx: CanvasRenderingContext2D, s: SalvageState, v: View) {
+  sky(ctx, v)
+  const tug = s.tug, things: { depth: number; draw: () => void }[] = []
+  const add = (p: Dot | null, draw: (p: Dot) => void) => { if (p && p.x > -200 && p.x < W + 200) things.push({ depth: p.depth, draw: () => draw(p) }) }
+  /* lane lights: red until the lane is clear, then green */
+  const first = Math.floor(tug.z / 40) * 40
+  for (let z = first - 40; z < first + VIEW_AHEAD; z += 40) for (const side of [-1, 1]) {
+    for (const edge of [-1, 1]) add(project(v.eye, side * LANE.halfWidth, edge * LANE.halfHeight, z - tug.z), p => { ctx.fillStyle = s.ferry > 0 ? PHOS : '#d0524f'; const r = Math.max(1, 0.5 * p.scale); ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2) })
+  }
+  for (const g of s.gates) {
+    const dz = ahead(g.z, tug.z); if (dz < -10 || dz > VIEW_AHEAD) continue
+    add(project(v.eye, g.x, g.y, dz), p => { ctx.strokeStyle = CYAN; ctx.lineWidth = Math.max(2, 0.7 * p.scale); ctx.beginPath(); ctx.arc(p.x, p.y, GATE_RADIUS * p.scale, 0, 7); ctx.stroke() })
+  }
+  for (const h of s.hazards) {
+    const dz = ahead(h.z, tug.z); if (dz < -15 || dz > VIEW_AHEAD) continue
+    add(project(v.eye, h.x, h.y, dz), p => {
+      const r = HAZARD_RADIUS[h.kind] * p.scale, spin = v.time * 0.5 + h.z
+      ctx.fillStyle = HAZARD_COLOR[h.kind]; ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath()
+      const sides = h.kind === 'booster' ? 4 : h.kind === 'fragment' ? 3 : h.kind === 'truss' ? 4 : 7
+      for (let i = 0; i < sides; i++) {
+        const a = spin + (i / sides) * Math.PI * 2, squash = h.kind === 'booster' || h.kind === 'truss' ? (i % 2 ? 0.45 : 1) : 0.85 + ((i * 37) % 10) / 40
+        ctx.lineTo(p.x + Math.cos(a) * r * squash, p.y + Math.sin(a) * r * squash)
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke()
+    })
+  }
+  for (const m of s.modules) {
+    if (m.state === 'delivered') continue
+    const dz = moduleAhead(s, m); if (dz < -CAM.back || dz > VIEW_AHEAD) continue
+    add(project(v.eye, m.x, m.y, dz), p => {
+      const r = CARGO_RADIUS * p.scale
+      ctx.fillStyle = '#2c5fae'; ctx.fillRect(p.x - r * 2.1, p.y - r * 0.35, r * 4.2, r * 0.7)
+      ctx.fillStyle = GOLD; ctx.fillRect(p.x - r * 0.7, p.y - r * 0.7, r * 1.4, r * 1.4)
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(p.x - r * 0.7, p.y - r * 0.7, r * 1.4, r * 1.4)
+    })
+  }
+  const f = ferryPose(s)
+  if (f.dz > -CAM.back && f.dz < VIEW_AHEAD) add(project(v.eye, f.x, f.y, f.dz), p => {
+    const w = 5 * p.scale, h = 4 * p.scale
+    ctx.fillStyle = '#d8d6e6'; ctx.fillRect(p.x - w, p.y - h, w * 2, h * 2)
+    ctx.fillStyle = GOLD; for (let i = -2; i <= 2; i++) ctx.fillRect(p.x + i * w * 0.36 - w * 0.1, p.y - h * 0.3, w * 0.2, h * 0.4)
+  })
+  const t = project(v.eye, tug.x, tug.y, 0)
+  if (s.towing >= 0 && t) {
+    const m = s.modules[s.towing], c = project(v.eye, m.x, m.y, m.z - tug.z)
+    if (c) things.push({ depth: (t.depth + c.depth) / 2, draw: () => { ctx.strokeStyle = s.tension > 0.6 ? AMBER : '#c9c4d6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(c.x, c.y); ctx.stroke() } })
+  }
+  add(t, p => {
+    const r = TUG_RADIUS * p.scale, lean = v.reduced ? 0 : tug.vx * 0.9
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(lean)
+    ctx.fillStyle = tug.safe > 0 && Math.floor(v.time * 12) % 2 ? '#ffffff' : '#d5d2e2'
+    ctx.fillRect(-r * 1.2, -r * 0.5, r * 2.4, r)                                   // the broad hull, from behind
+    ctx.fillStyle = PHOS; ctx.fillRect(-r * 0.9, -r * 0.2, r * 1.8, r * 0.22)        // the stern stripe
+    ctx.fillStyle = '#ff9d4a'; ctx.fillRect(-r * 0.95, r * 0.15, r * 0.5, r * 0.3); ctx.fillRect(r * 0.45, r * 0.15, r * 0.5, r * 0.3)   // engines
+    ctx.restore()
+  })
+  things.sort((a, b) => b.depth - a.depth).forEach(thing => thing.draw())
+}
+
+/** The cabinet's thumbnail: the tug bringing a module up on a gate, the wreckage it has just threaded behind the title. */
+export function drawCover(ctx: CanvasRenderingContext2D) {
+  const s = createSalvageState(20261223)
+  // put the tug on a module, latch it, and fly on until the load is swinging behind and the ring is coming up
+  s.tug.z = s.modules[0].z - 12; s.tug.x = s.modules[0].x; s.tug.y = s.modules[0].y
+  tickSalvage(s, { tow: true })
+  for (let i = 0; i < 420; i++) tickSalvage(s, { x: Math.sign(s.gates[0].x + 6 - s.tug.x) * (Math.abs(s.gates[0].x + 6 - s.tug.x) > 1 ? 1 : 0), y: i < 60 ? 1 : i > 330 ? -1 : 0 })
+  const v: View = { eye: { x: s.tug.x * 0.8, y: s.tug.y * 0.8 + CAM.up }, time: 3, reduced: false, running: true, paused: false, prompt: 'SPACE' }
+  drawWire(ctx, s, v)
+  ctx.fillStyle = '#05050fb0'; ctx.fillRect(0, 22, W, 92)
+  text(ctx, 'NIGHTSHIFT SALVAGE', W / 2, 58, 34, GOLD, 'center')
+  text(ctx, 'LAST FERRY', W / 2, 92, 14, WHITE, 'center')
+}

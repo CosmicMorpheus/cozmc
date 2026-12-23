@@ -397,7 +397,7 @@ test('no wave can score faster than the game’s maxPerSecond, and real runs pas
 /* ---------- not released yet ---------- */
 
 test('Belt Breaker is in the works: no ordinary build, and never the live site’s, shows it', () => {
-  assert.deepEqual(IN_THE_WORKS.map(g => g.id), ['belt-breaker'])
+  assert.ok(IN_THE_WORKS.some(g => g.id === 'belt-breaker'))
   assert.ok(!GAMES.some(g => g.id === 'belt-breaker'), 'not among the released games')
   assert.equal(gamesInTheWorks({}, 'build'), false)
   assert.equal(gamesInTheWorks({ VITE_GAMES_IN_THE_WORKS: '1' }, 'build'), true, 'a test site’s build can ask for it')

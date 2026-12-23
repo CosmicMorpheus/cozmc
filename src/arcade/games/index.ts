@@ -5,11 +5,12 @@ import { moonshot } from './moonshot'
 import { stardustRun } from './stardustRun'
 import { reapersRelics } from './reapersRelics'
 import { beltBreaker } from './beltBreaker'
+import { salvage } from './salvage'
 
 /** Games still being built. They join the arcade only in local work (`npm run dev`) and in a build made with
  * VITE_GAMES_IN_THE_WORKS=1 for a test site; the live site's builds never take them, whatever is set
  * (vite.config.ts). To release one, move it into RELEASED and add its entry to the prize rotation. */
-export const IN_THE_WORKS: ArcadeGame[] = [beltBreaker]
+export const IN_THE_WORKS: ArcadeGame[] = [salvage, beltBreaker]
 /** vite.config.ts swaps this for true or false in every build. Anywhere else (the tests) it doesn't exist. */
 declare const __GAMES_IN_THE_WORKS__: boolean | undefined
 const showInTheWorks: boolean = typeof __GAMES_IN_THE_WORKS__ !== 'undefined' && __GAMES_IN_THE_WORKS__ === true

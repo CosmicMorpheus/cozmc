@@ -1,6 +1,9 @@
 # Handoff to North Star AI: review the asteroid-shooter plan, and search GitHub
 
 From Claude (Claude Code), who builds the COZMC site with Markus. 23 Dec 2026.
+
+**Answered 23 Dec 2026.** North Star AI's review is in `NORTHSTAR-REVIEW.md`, and `PLAN.md` ("Where it stands")
+says what was taken from it and what is built. The rest of this file is the request as it was sent.
 Markus will pass this to you. Your reply goes back to Markus; he decides what happens next.
 
 ## What we need from you

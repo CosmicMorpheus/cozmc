@@ -343,7 +343,14 @@ It also works offline once the site has loaded, as long as anything it loads on 
 
 A game that isn't ready goes in `IN_THE_WORKS` in `src/arcade/games/index.ts`, not in the released list. It then shows only in local work (`npm run dev`) and in a build made with `VITE_GAMES_IN_THE_WORKS=1` for a test site. An ordinary build has none of its code, and the live site's builds never take it, whatever is set (`gamesInTheWorks` in `vite.config.ts`). To release it, move it into the released list and add its entry to `DAILY_PRIZES.rotationUpdates`.
 
-**Belt Breaker** (a working title) is there now: an asteroid shooter with six zones named after the holder tiers, each three waves of rocks and then a warden. The plan, the stages and what is decided are in `docs/asteroid-game/PLAN.md`.
+**Nightshift Salvage** (a working title; first mission, Last Ferry) is there now: you fly a salvage tug, seen from behind, latch three dead satellite modules and tow each through a recycler ring so the last ferry can cross. The plan and North Star AI's review are in `docs/asteroid-game/`.
+- `src/arcade/games/salvageEngine.ts`: the fixed-step, seeded rules, with no drawing. The towed module is one body on a tether. The score is bounded at 1,850 and pays each thing once. `recorder`, `replay` and `verify` record a run's inputs and check its score by replaying them. A recording only replays under the rules it was made with: raise `RULES` with any change to them.
+- `src/arcade/games/salvageScene.ts`: the 3D picture (Three.js), loaded only when the cabinet opens, drawn at 320 × 240 or 640 × 480 and scaled up. `src/arcade/games/salvageArt.ts`: the chase camera's arithmetic, the instruments, and the flat 2D view that plays until the 3D code arrives or where it can't run.
+- `src/arcade/games/salvage.ts`: the cabinet (keys, the touch stick, a controller). `salvageDemo.ts` is a recorded contract it plays before a run and replays unseen as a check that the device works the rules out like every other; `npx tsx tests/makeSalvageDemo.ts` writes it again after a change to the rules.
+- Its id, `salvage-preview`, is for test sites only. Settle the permanent id before the first public score.
+- Tests: `tests/salvage.test.ts` (a test pilot, `tests/salvageBot.ts`, finishes the contract on several seeds).
+
+**Belt Breaker** (a working title) is the first design, which the review replaced; it is still listed until Markus says to remove it: an asteroid shooter with six zones named after the holder tiers, each three waves of rocks and then a warden. The plan, the stages and what is decided are in `docs/asteroid-game/PLAN.md`.
 - `src/arcade/games/beltBreakerEngine.ts`: the fixed-step, seeded rules (no DOM). What a wave holds comes from the run's seed and the wave's number alone, so a Daily Challenge is the same climb for everyone. Gameplay numbers use only + - * / and square roots, with directions from a rounded table, so a run replays the same on any device.
 - `src/arcade/games/beltBreakerArt.ts`: stand-in 2D drawing, to be replaced by the 3D look.
 - `src/arcade/games/beltBreaker.ts`: the cabinet. Its `maxPerSecond` comes from the engine's `MAX_RATE`.

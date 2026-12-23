@@ -1,26 +1,100 @@
-# A PlayStation-style asteroid shooter for the COZMC arcade: plan
+# A PlayStation-style space game for the COZMC arcade: plan
 
-By Claude (Claude Code) for Markus, 23 Dec 2026. Nothing here is merged or live. The companion file
-`NORTHSTAR-HANDOFF.md` asks North Star AI to review this plan and do its own GitHub search.
+By Claude (Claude Code) for Markus, 23 Dec 2026. Nothing here is merged or live. `NORTHSTAR-HANDOFF.md` asked
+North Star AI to review this plan; its review is in `NORTHSTAR-REVIEW.md`, and this page now follows it.
 
-Working title: **Belt Breaker** (id `belt-breaker`). Both are placeholders until Markus picks them; the id is
-permanent once the first score is posted, because it is written into every score.
+Working title: **Nightshift Salvage** (inside the team: Space Debris), first mission **Last Ferry**. Test-site id
+`salvage-preview`. The public name and the permanent id are Markus's to pick, before the first public score:
+the id is written into every score.
 
 ## Where it stands
 
-**Decided by Markus, 23 Dec 2026:** the web build plus the Unreal test, and the game must work inside the
-current website.
+**Decided by Markus, 23 Dec 2026:** build it for the web inside the current website, with instant play from an
+arcade cabinet and a camera behind the ship. Unreal is the place to find the look, and gets one measured
+browser test.
 
-**Built (stage 1):** a first playable version, in the arcade as a cabinet like the others, with stand-in 2D
-graphics. It has the six zones, the wardens, voidlings, four pickups, shields, the chain multiplier, keyboard
-and phone touch controls, skins, pause and sound. Its rules engine is seeded and tested.
+**What North Star's review changed.** It agreed with the web build and asked for a different game. The first
+design (Belt Breaker: a wrapping field, splitting rocks, gun pickups, a boss per zone) sat too close to the
+genre's best-known game, and its name is already a space shooter on itch.io. The game is now a salvage job seen
+from behind the tug:
 
-**How to see it:** `npm run dev`, then Arcade, then Belt Breaker. It is in no ordinary build and can never be in
-the live site's build (README, "A game still being built"). A test site can show it with
+- You fly a salvage tug down the old Earth departure lane. Three dead satellite modules sit in it.
+- Latch a module and it trails on a tether, swinging wide behind you. Thread it past the wreckage and through a
+  recycler ring.
+- With all three gone the lane lights turn green and the last ferry crosses.
+- The score is bounded: 200 a module, up to 50 for how true it went through the ring, 1,000 for the ferry and up
+  to 100 for clean flying. 1,850 at most. Nothing pays for waiting.
+
+**Built: Last Ferry, a first playable version** (`src/arcade/games/salvage*.ts`):
+
+| Asked for in the review | What is built |
+|---|---|
+| Rules once, in plain TypeScript; Three.js only draws | `salvageEngine.ts` has no drawing in it. `salvageScene.ts` reads the state and draws it |
+| The tow as one weighted body on a tether, on the same fixed step as everything else | Done. The same inputs give the same swing every time |
+| A chase camera that never rolls; the tug banks | Done. Hull low in frame, the next gap above it |
+| 320 × 240 beside 640 × 480 on the same phone | Both. `V`, or pause and tap the bottom strip, switches |
+| Instruments at screen sharpness; green latch, amber chevron for strain, cyan ring for approach | Done, plus a load scope that shows the load against the ring when it swings out of sight |
+| One thumb to fly, one to tow; left-handed placement | A round thumb pad and a TOW button, with "Swap sides" |
+| Controller: stick and face button, pause, rumble if the pad has it | Written from the standard. **No physical pad has been tried** |
+| Load the 3D code when the cabinet opens | Done: 137 KB compressed (550 KB unpacked), in its own file. Until it arrives, and on a device that can't draw 3D, a flat 2D view plays |
+| Offline | The 3D file is in the offline list of a build that shows the game. **Not yet tried offline in a browser** |
+| Record inputs from the first build | Every run's inputs are recorded and kept on the device. `verify()` replays a recording with nothing drawn and checks its score |
+| One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK f40f2c9d OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |
+| An attract sequence | The same recorded contract plays on the screen before a run |
+| "In playtest" on the shelf | Its card says so |
+| A clean frame of the ferry for the share card | The last frame has the ferry alongside under green lights. **The share card itself has not been made and looked at** |
+| A temporary id on staging | `salvage-preview` |
+
+**How to see it:** `npm run dev`, then Arcade, then Nightshift Salvage. It is in no ordinary build and can never
+be in the live site's build (README, "A game still being built"). A test site shows it with
 `VITE_GAMES_IN_THE_WORKS=1`.
 
-**Not done:** the 3D look, the attract sequence, music, controller support, badges, cover art, the release
-note, and anything to do with prizes. Difficulty and scoring are first guesses that need people playing it.
+**Not done:**
+
+- Real models. Everything is boxes, tubes and a lumpy ball. North Star's order is right: models come after a new
+  pilot can judge a gap, latch and deliver.
+- A person playing it. The test pilot (a small program) finishes the contract in 70 seconds with 1,816 to 1,835
+  of 1,850 on every seed tried. That bunching near the top is what the review warned about: scores will tie
+  unless precision counts for more, or the lane gets harder.
+- Timings on a real phone: cold download, tap to first control, frame rate after ten minutes.
+- The cutter, the other five sectors, music, badges, the release note, replay checking on the server side, and
+  anything to do with prizes.
+- The Unreal browser test.
+
+**Belt Breaker** is still on the branch and still shows in local work, beside the new game. It was reviewed
+out; whether to delete it is Markus's call.
+
+**One thing added to the site's code:** the library Three.js (MIT, pinned at 0.188.0). It loads only when this
+cabinet opens. `tests/cosmic-vortex.test.ts` lists the site's libraries and now names it.
+
+**What I checked of the review's GitHub list:** all nine projects I looked up exist under the names given.
+GitHub's own listing shows no detected licence for jfxr and an unrecognised one for Space Pirates, where the
+review says BSD-3-Clause and Apache-2.0: read each LICENSE file before using either. Nothing from any of them is
+in the build.
+
+Everything below this line is the first plan, kept for the record. Where it describes Belt Breaker's rules, the
+review and the table above replace it. The sections on Unreal, the arcade and Daily prizes still apply, with the
+corrections under "Unreal: what North Star confirmed".
+
+## Unreal: what North Star confirmed
+
+My first notes on Unreal 5.9 came from search summaries. North Star read Epic's pages (links in its review):
+
+- The browser export is real and **experimental**: WebAssembly and WebGPU.
+- For 5.9, Epic's announcement says a source build and a C++ project are needed; its packaging guide also
+  accepts the Launcher's Windows copy. So: try the Launcher copy first with a small C++ project, the Visual
+  Studio C++ workload and Emscripten 6.0.10, and look under Platforms, SDK Management, Wasm. Fall back to a
+  source build only if the target is missing.
+- It needs its own address with special headers (COOP and COEP), which the main site must not send. So the
+  Unreal test lives on a separate preview address and reports its score to the page that holds it.
+- Sizes: Epic's own small example is 26 MB compressed for the engine file alone. Published builds measured
+  74 to 353 MB. The review's target for a public cabinet is 5 MB or less to first control, which the web build
+  meets many times over and Unreal, on these numbers, does not.
+
+**Now that Unreal is installed (Markus, 23 Dec):** the useful first job is not the browser export. It is
+building the one stretch of lane (tug, satellite, booster, asteroid, recycler, ferry) with a camera on a Spring
+Arm behind the tug, to settle camera distance, lighting and scale. Those numbers go straight into `CAM` in
+`salvageArt.ts`. The models themselves are made in Blender and exported once as GLB for both.
 
 ## The short version
 
@@ -236,7 +310,7 @@ matters. It is not needed to launch.
 | Stage | What | Result |
 |---|---|---|
 | 0 | Markus: install Unreal. North Star AI: review this plan. Decide the name and the id | Track decided 23 Dec; the rest open |
-| 1 | Rules engine and tests, with plain 2D drawing | **Done 23 Dec:** a playable, seeded, tested game with placeholder looks |
+| 1 | Rules engine and tests, with plain 2D drawing | **Done 23 Dec**, then redone the same day as Last Ferry after the review, with a first 3D view |
 | 2 | Look and feel in Unreal and Blender: ship, rocks, six skies, effects. Export to glTF | The art set |
 | 3 | 3D drawing, glow, attract sequence, title cards, sound and music | The PlayStation feel |
 | 4 | Touch buttons, controller, phone layout, offline check | Plays everywhere the arcade does |
@@ -248,14 +322,18 @@ matters. It is not needed to launch.
 
 1. ~~Track A plus the Unreal test, or Unreal only.~~ Decided 23 Dec: Track A plus the Unreal test, inside the
    current website.
-2. The name and the permanent id.
-3. Whether the first prize day follows the launch by a week of free play (as a shake-down) or starts at once.
-4. Whether to build replay checking of winners now or leave it for later.
+2. The public name and the permanent id. North Star's candidate is "COZMC Nightshift Salvage", subject to a
+   name check. Both first names (Space Debris, Belt Breaker) are already games.
+3. The first prize day. North Star recommends a week of free play first, and no prize day until winners' runs
+   can be replayed and checked. I agree.
+4. ~~Whether to build replay checking now or later.~~ Recording is built in from this first version. The
+   checking side (replaying the top runs before a payout) is still to build.
+5. Whether to delete Belt Breaker from the branch.
 
 ## What I could not confirm
 
-- Everything about Unreal 5.9's browser export comes from search summaries. Epic's documentation and the
-  articles were unreachable from this session. Check Epic's release notes before relying on any of it.
+- Unreal 5.9's browser export: I could not reach Epic's pages from this session. North Star did, and its
+  findings are under "Unreal: what North Star confirmed". I have not read those pages myself.
 - Download sizes and loading times for browser Unreal: no measured numbers found. The test in Track B produces them.
-- The size Three.js adds: an estimate until it is built.
+- ~~The size Three.js adds.~~ Measured: 137 KB compressed for the whole 3D file.
 - I read each GitHub project's front page, not its code.

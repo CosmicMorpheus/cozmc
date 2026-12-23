@@ -351,6 +351,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pad--flight .pad__btn--shield { grid-area: shield }
 .pad--flight .pad__btn--fire { grid-area: fire; background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
 .pad--flight .pad__btn--thrust, .pad--flight .pad__btn--shield { font-size: 13px }
+.pad--tug { grid-template-columns: 1fr 1fr; align-items: center; max-width: 480px; margin-inline: auto }
+.pad--tug.pad--swap .pad__btn--tow { order: -1 }
+.pad__stick { position: relative; width: min(100%, 168px); aspect-ratio: 1; justify-self: center; display: grid; place-items: center; border: 2px solid var(--line-3); border-radius: 50%; background: var(--bg-2); box-shadow: 4px 4px 0 #000; touch-action: none }
+.pad__nub { width: 40%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--text); background: var(--line-3); pointer-events: none }
+.pad--tug .pad__btn--tow { height: auto; min-height: 120px; font-size: 20px; background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
+.pad__swap { grid-column: 1 / -1; justify-self: center; padding: 6px 12px; border: 1px solid var(--line-3); background: none; color: var(--muted, #9a93b5); font: 700 11px var(--label); text-transform: uppercase; letter-spacing: .06em }
+.cab__tag { display: inline-block; margin-left: 10px; padding: 2px 7px; border: 1px solid var(--gold); color: var(--gold); font: 700 10px var(--label); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle }
 .maze-power { min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin: 0 0 12px; border: 1px solid #67517a; background: linear-gradient(110deg,#19132a,#0b1720); color: #eee7f8 }
 .maze-power__symbol { font-size: 36px; line-height: 1; color: var(--gold) }
 .maze-power b { font: 700 14px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }

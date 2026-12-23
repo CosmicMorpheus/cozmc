@@ -1,0 +1,215 @@
+import type { ArcadeGame, GameHooks, StartOptions } from '../types'
+import { notForTheGame } from '../keys'
+import { sfx } from '../sfx'
+import {
+  HULL, MAX_RATE, MAX_SCORE, MODULES, RULES, TICK_MS, cleanBonus, createSalvageState, fingerprint, recorder, replay, tickSalvage,
+  type Input, type SalvageEvent, type SalvageState,
+} from './salvageEngine'
+import { AMBER, CAM, CYAN, H, PHOS, RED, W, drawCover, drawHud, drawWire, type Message, type View } from './salvageArt'
+import { DEMO } from './salvageDemo'
+import type { SalvageScene } from './salvageScene'
+
+/** The board's limits: the whole contract is worth MAX_SCORE, and nothing can earn faster than finishing it in
+ * the shortest time the rules allow (MAX_RATE; tests/salvage.test.ts checks both against real runs). */
+export const MAX_PER_SECOND = Math.ceil(MAX_RATE)
+
+const VIEW_KEY = 'cozmc-salvage-view', RUN_KEY = 'cozmc-salvage-last-run'
+const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
+
+/** Nightshift Salvage is a working title (inside the team: Space Debris) and this is its first mission, Last Ferry,
+ * built from simple shapes (docs/asteroid-game/PLAN.md). It is listed under IN_THE_WORKS in ./index.ts, so no
+ * ordinary build shows it. The id is written into every score: this one is for test sites only, and the permanent
+ * one is settled before the first public score, never after. */
+export const salvage: ArcadeGame = {
+  id: 'salvage-preview', title: 'Nightshift Salvage', subtitle: 'Last Ferry', playtest: true,
+  tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
+  controls: ['Arrows or W A S D to fly. The tug cruises on its own', 'Space latches the module in the brackets, and lets it go', 'Tow it through the recycler ring: it swings wide behind you', 'A controller works too. V changes the picture’s sharpness'],
+  width: W, height: H, maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND,
+  maxLives: HULL, levelLabel: 'Cleared', touch: ['stick', 'tow'], pauseButton: true,
+  drawCover,
+  create(canvas: HTMLCanvasElement, hooks: GameHooks) {
+    const ctx = canvas.getContext('2d')!
+    canvas.width = W; canvas.height = H
+    let state = createSalvageState(DEMO.seed), rec = recorder(DEMO.seed)
+    let running = false, played = false, paused = false, destroyed = false, raf = 0, last = 0, accumulator = 0, time = 0
+    let message: Message | undefined, runCode = ''
+    let scene: SalvageScene | null = null, sharp = read(VIEW_KEY) === '640'
+    const eye = { x: 0, y: CAM.up }
+    const held = new Set<string>()
+    const motionQuery = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)')
+    const reduced = () => motionQuery.matches
+
+    /* the demo: the recorded contract, played before the first run, and replayed unseen once as a check of this device */
+    const sound = fingerprint(replay(DEMO)) === DEMO.fingerprint
+    let demo = createSalvageState(DEMO.seed), demoNext = 0, demoInput: Input = {}
+    function demoTick() {
+      if (demo.over) { demo = createSalvageState(DEMO.seed); demoNext = 0; demoInput = {} }
+      while (demoNext < DEMO.changes.length && DEMO.changes[demoNext][0] <= demo.tick) { const c = DEMO.changes[demoNext++]; demoInput = { x: c[1], y: c[2], tow: c[3] === 1 } }
+      tickSalvage(demo, demoInput)
+    }
+    const shown = () => (played ? state : demo)
+
+    /* the 3D scene arrives a moment after the cabinet opens; until then, and on a device that can't draw it, the 2D view plays */
+    const size = () => scene?.setSize(sharp ? 640 : 320, sharp ? 480 : 240)
+    import('./salvageScene').then(m => {
+      if (destroyed) return
+      try { scene = m.createScene(); size() } catch { scene = null; hooks.onStatus?.('This device can’t draw the 3D view, so the lane is shown flat.') }
+    }, () => { /* offline before the 3D code was ever fetched: the 2D view stays */ })
+
+    /* controls: keys (the touch stick and button press the same keys) and a controller */
+    let source: 'keys' | 'pad' = 'keys', padKind = 'A', padTow = false, padPauseHeld = false
+    function pad(): Input | null {
+      let pads: (Gamepad | null)[] = []
+      try { pads = navigator.getGamepads?.() ?? [] } catch { return null }   // a page without permission for controllers
+      for (const p of pads) {
+        if (!p?.connected) continue
+        const b = (i: number) => !!p.buttons[i]?.pressed, ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0
+        const x = b(14) || ax < -0.35 ? -1 : b(15) || ax > 0.35 ? 1 : 0, y = b(12) || ay < -0.35 ? 1 : b(13) || ay > 0.35 ? -1 : 0
+        const pause = b(9)
+        if (pause && !padPauseHeld && running) setPaused(!paused)
+        padPauseHeld = pause; padTow = b(0)
+        if (x || y || padTow) { source = 'pad'; padKind = /054c|dualsense|dualshock|playstation/i.test(p.id) ? '✕' : 'A' }
+        return { x, y, tow: padTow }
+      }
+      return null
+    }
+    function rumble(strength: number, ms: number) {
+      if (source !== 'pad' || reduced()) return
+      try { for (const p of navigator.getGamepads?.() ?? []) (p as any)?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 })?.catch?.(() => {}) } catch { /* no rumble here */ }
+    }
+    const input = (): Input => {
+      const p = pad()
+      const kx = (held.has('arrowright') || held.has('d') ? 1 : 0) - (held.has('arrowleft') || held.has('a') ? 1 : 0)
+      const ky = (held.has('arrowup') || held.has('w') ? 1 : 0) - (held.has('arrowdown') || held.has('s') ? 1 : 0)
+      return { x: kx || p?.x || 0, y: ky || p?.y || 0, tow: held.has(' ') || !!p?.tow }
+    }
+    const prompt = () => source === 'pad' ? padKind : coarse.matches ? 'TOW' : 'SPACE'
+
+    const hud = () => hooks.onHud({ score: state.score, lives: Math.max(0, state.hull), level: state.delivered })
+    const status = (text: string) => hooks.onStatus?.(text)
+    const say = (text: string, color: string, life = 2.2) => { message = { text, color, life } }
+    const GAME_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', ' '])
+
+    function setPaused(value: boolean) {
+      if (!running || paused === value) return
+      paused = value; accumulator = 0; last = performance.now(); held.clear()
+      hooks.onEvent?.('pause', Number(paused))
+      status(paused ? 'Paused. The lane is covered. Press P or tap to play on.' : 'Playing.')
+    }
+    function changeView() { sharp = !sharp; write(VIEW_KEY, sharp ? '640' : '320'); size(); status(`The picture is ${sharp ? '640 by 480' : '320 by 240'}.`) }
+    const key = (e: KeyboardEvent) => {
+      if (notForTheGame(e)) return
+      const k = e.key.toLowerCase()
+      if (k === 'v' && !e.repeat) { changeView(); return }
+      if (!running) return
+      if (k === 'p' || k === 'escape') { if (!e.repeat && (k === 'p' || paused)) setPaused(!paused); return }
+      if (!GAME_KEYS.has(k)) return
+      if (k === ' ' && (e.target as HTMLElement | null)?.closest?.('button, a')) return
+      e.preventDefault()
+      if (paused) { if (!e.repeat && k === ' ') setPaused(false); return }
+      held.add(k); source = 'keys'
+    }
+    const release = (e: KeyboardEvent) => { held.delete(e.key.toLowerCase()) }
+    const visibility = () => { accumulator = 0; last = performance.now(); held.clear(); if (document.hidden) setPaused(true) }
+    const blur = () => { held.clear() }
+    // while paused: a tap on the bottom strip changes the picture's size, a tap anywhere else plays on
+    const tap = (e: PointerEvent) => { if (!running || !paused) return; if (e.offsetY > canvas.clientHeight * 0.85) changeView(); else setPaused(false) }
+
+    function effects(events: SalvageEvent[]) {
+      for (const e of events) {
+        switch (e.type) {
+          case 'latch': sfx.tone(880, 0.05); setTimeout(() => sfx.tone(1320, 0.07), 50); say('LATCHED', PHOS); status('Latched. Tow it through the recycler ring ahead.'); break
+          case 'release': sfx.tone(520, 0.15, 'triangle', 0.05, -260); say('LET GO', AMBER, 1.4); status('You let the module go. It drifts, then settles in the lane.'); break
+          case 'taut': sfx.tone(260, 0.16, 'sawtooth', 0.035, 420); rumble(0.5, 120); break   // the winch, rising as the line pulls tight
+          case 'deliver':
+            sfx.level(); say(`RECYCLED +${e.points}   TRUE +${e.precision}`, PHOS, 2.6)
+            hooks.onEvent?.('salvage-deliver', state.delivered)
+            status(`Module recycled: ${e.points} points, and ${e.precision} for how true it went through. ${MODULES - state.delivered} to go.`)
+            break
+          case 'miss': sfx.tone(200, 0.3, 'sawtooth', 0.05, -60); say('WIDE OF THE RING', AMBER); status('The module went wide of the recycler ring. Bring it through the next one.'); break
+          case 'bump':
+            sfx.hit(); rumble(1, 220); say(e.who === 'tug' ? 'HULL HIT' : 'THE LOAD HIT WRECKAGE', RED)
+            status(e.who === 'tug' ? `The tug hit ${e.kind === 'asteroid' ? 'an asteroid' : 'wreckage'}. Hull ${Math.max(0, state.hull)} of ${HULL}.` : 'The load swung into wreckage. That costs some of the clean-flying bonus.')
+            break
+          case 'settle': status('The module you let go has settled in the lane. It is still in the way.'); break
+          case 'lane-clear': sfx.start(); say('LANE CLEAR. THE FERRY IS CROSSING', PHOS, 4.5); status('The lane is clear. The lights turn green and the last ferry crosses.'); break
+          case 'over': break
+        }
+      }
+      if (events.length) hud()
+    }
+    function finish() {
+      running = false; accumulator = 0; held.clear(); hud()
+      const run = rec.finish(state)
+      runCode = fingerprint(state)
+      write(RUN_KEY, JSON.stringify(run))   // the inputs of the run, kept on this device so it can be replayed and checked
+      const got = `${state.delivered} of ${MODULES} modules recycled`
+      const detail = state.reason === 'ferry' ? `The ferry crossed · clean flying +${cleanBonus(state)}` : state.reason === 'hull' ? `Hull breached · ${got}` : `The shift ended · ${got}`
+      if (state.reason === 'ferry') { hooks.onEvent?.('salvage-ferry', 1); setTimeout(() => { if (!destroyed) sfx.start() }, 250) } else sfx.over()
+      status(`${state.reason === 'ferry' ? 'Contract complete.' : 'The shift is over.'} ${detail.replace(' · ', '. ')}.`)
+      hooks.onOver({ score: state.score, ms: Math.round(state.tick * TICK_MS), detail })
+    }
+    function draw() {
+      const s = shown()
+      const foot = running && paused ? `PICTURE ${sharp ? '640 × 480' : '320 × 240'} · V OR TAP HERE TO CHANGE`
+        : !running ? (played ? `RULES ${RULES} · RUN ${runCode}` : `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}`) : undefined
+      const view: View = { eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, foot }
+      let drawn = false
+      if (scene) {
+        try { scene.render(s, view); ctx.imageSmoothingEnabled = false; ctx.drawImage(scene.canvas, 0, 0, W, H); drawn = true }
+        catch { scene.dispose(); scene = null }   // the graphics context was lost: fall back to the 2D view
+      }
+      if (!drawn) drawWire(ctx, s, view)
+      drawHud(ctx, s, view)
+    }
+    function frame(now: number) {
+      if (destroyed) return
+      raf = requestAnimationFrame(frame)
+      const dt = Math.max(0, Math.min(50, now - last || 0)); last = now
+      const live = running && !paused, attract = !played && !reduced()
+      if ((live || attract) && !document.hidden) {
+        accumulator += dt; time += dt / 1000
+        let steps = 0
+        while (accumulator >= TICK_MS && steps < 4) {
+          accumulator -= TICK_MS; steps++
+          if (!live) { demoTick(); continue }
+          const now = input()
+          rec.note(state, now)
+          effects(tickSalvage(state, now))
+          if (state.over) { finish(); break }
+        }
+        if (message) message.life -= dt / 1000
+      } else pad()   // still listen for a controller's pause button
+      // the camera follows the tug loosely, and hardly at all for someone who asked for less motion
+      const s = shown(), follow = reduced() ? 0.55 : 0.8, ease = Math.min(1, dt / 140)
+      eye.x += (s.tug.x * follow - eye.x) * ease; eye.y += (s.tug.y * follow + CAM.up - eye.y) * ease
+      draw()
+    }
+    addEventListener('keydown', key); addEventListener('keyup', release); addEventListener('blur', blur)
+    document.addEventListener('visibilitychange', visibility)
+    canvas.addEventListener('pointerdown', tap)
+    last = performance.now(); draw(); raf = requestAnimationFrame(frame)
+    return {
+      start(o?: StartOptions) {
+        const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
+        state = createSalvageState(seed); rec = recorder(seed)
+        running = true; played = true; paused = false; held.clear(); message = undefined; runCode = ''
+        accumulator = 0; last = performance.now(); hud()
+        say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
+        status(`Last Ferry. ${MODULES} dead satellite modules are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide.`)
+        sfx.start()
+      },
+      destroy() {
+        destroyed = true; running = false; cancelAnimationFrame(raf)
+        removeEventListener('keydown', key); removeEventListener('keyup', release); removeEventListener('blur', blur)
+        document.removeEventListener('visibilitychange', visibility)
+        canvas.removeEventListener('pointerdown', tap)
+        scene?.dispose(); scene = null
+      },
+      setMuted(muted: boolean) { sfx.setMuted(muted) },
+      setPaused,
+      setSkin() { draw() },   // (the cabinet calls this once the pixel font has loaded: repaint)
+    }
+  },
+}

@@ -9,7 +9,7 @@
 
 export interface GameHud { score: number; lives: number; level: number }
 
-export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap' | 'thrust' | 'fire' | 'shield'
+export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap' | 'thrust' | 'fire' | 'shield' | 'stick' | 'tow'
 
 export interface GameHooks {
   /** call whenever the score/lives change (cheap; the cabinet throttles rendering) */
@@ -72,9 +72,12 @@ export interface ArcadeGame {
   levelLabel?: string
   /** hearts shown in the HUD (default 3, 0 hides them) */
   maxLives?: number
+  /** still being playtested: its card on the arcade's shelf says so */
+  playtest?: boolean
   /** show a Pause button in the cabinet's bar (the game must have setPaused and report 'pause' through onEvent) */
   pauseButton?: boolean
-  /** on-screen buttons for touch screens, in display order; they press the same keys as a keyboard */
+  /** on-screen buttons for touch screens, in display order; they press the same keys as a keyboard
+   * ('stick' is a round pad under one thumb that presses the four arrow keys) */
   touch?: TouchButton[]
   /** cosmetic skins, first one is the default */
   skins?: Skin[]

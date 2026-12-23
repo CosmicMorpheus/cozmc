@@ -102,7 +102,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
                 <span className="cab__attract" aria-hidden="true">Press start</span>
               </button>
               <div className="cab__body">
-                <h2>{g.title}</h2>
+                <h2>{g.title}{g.playtest && <span className="cab__tag">In playtest</span>}</h2>
                 {g.subtitle && <p className="cab__subtitle">{g.subtitle}</p>}
                 <p>{g.tagline}</p>
                 <dl className="cab__stats">
@@ -139,22 +139,54 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
 }
 
 /* ---------- on-screen controls: they press the same keys a keyboard would ---------- */
-const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown' }
-const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD' }
+const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown', stick: '', tow: ' ' }
+const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD', stick: '', tow: 'TOW' }
+const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
+/** A round pad for one thumb: where the thumb is from the middle holds the arrow keys down, two at once on a diagonal. */
+function Stick() {
+  const held = useRef(new Set<string>()), down = useRef(false)
+  const [at, setAt] = useState<[number, number]>([0, 0])
+  const hold = (want: Set<string>) => {
+    held.current.forEach(k => { if (!want.has(k)) press(k, false) })
+    want.forEach(k => { if (!held.current.has(k)) press(k, true) })
+    held.current = want
+  }
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1
+    const want = new Set<string>()
+    if (x < -0.28) want.add('ArrowLeft'); if (x > 0.28) want.add('ArrowRight'); if (y < -0.28) want.add('ArrowUp'); if (y > 0.28) want.add('ArrowDown')
+    hold(want); setAt([Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))])
+  }
+  const end = () => { down.current = false; hold(new Set()); setAt([0, 0]) }
+  useEffect(() => () => hold(new Set()), [])
+  return (
+    <div className="pad__stick" role="group" aria-label="Fly: slide your thumb"
+      onPointerDown={e => { e.preventDefault(); down.current = true; try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* a pointer that can't be captured still steers */ } move(e) }}
+      onPointerMove={e => { if (down.current) move(e) }}
+      onPointerUp={end} onPointerCancel={end} onContextMenu={e => e.preventDefault()}>
+      <span className="pad__nub" style={{ transform: `translate(${at[0] * 60}%, ${at[1] * 60}%)` }} />
+    </div>
+  )
+}
+const SWAP_KEY = 'cozmc-pad-swap'
 function TouchPad({ buttons }: { buttons: TouchButton[] }) {
-  const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
+  // one thumb flies, the other tows: either way round
+  const tug = buttons.includes('stick')
+  const [swapped, setSwapped] = useState(() => { try { return localStorage.getItem(SWAP_KEY) === '1' } catch { return false } })
+  const swap = () => setSwapped(s => { try { localStorage.setItem(SWAP_KEY, s ? '0' : '1') } catch { /* private mode */ } return !s })
   const directional = buttons.length === 4 && buttons.includes('up')
   // a ship's controls: turn under the left thumb, thrust, shield and fire under the right
   const flight = buttons.includes('thrust') && buttons.includes('fire')
   return (
-    <div className={`pad${directional ? ' pad--directional' : ''}${flight ? ' pad--flight' : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
-      {buttons.map(b => (
+    <div className={`pad${directional ? ' pad--directional' : ''}${flight ? ' pad--flight' : ''}${tug ? ` pad--tug${swapped ? ' pad--swap' : ''}` : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
+      {buttons.map(b => b === 'stick' ? <Stick key={b} /> : (
         <button key={b} className={`pad__btn pad__btn--${b}`} aria-label={b}
           onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); press(KEY[b], true) }}
           onPointerUp={() => press(KEY[b], false)} onPointerCancel={() => press(KEY[b], false)} onContextMenu={e => e.preventDefault()}>
           {LABEL[b]}
         </button>
       ))}
+      {tug && <button className="pad__swap" onClick={swap}>Swap sides</button>}
     </div>
   )
 }
