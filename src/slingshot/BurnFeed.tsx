@@ -1,6 +1,6 @@
 /* The live history on the Slingshot page: every recent launch, who played it, how it ended and what it
    burned, with the transfers to the Bonfire in between. Read from the chain every 20 seconds. */
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { loadFeed, type FeedItem } from './feed'
 import { APP_ADDRESS, INDEXER_URL, NET, accountLink, txLink } from './config'
 import type { House } from './core'
@@ -8,6 +8,15 @@ import { useNfd } from '../lib/nfd'
 import { ago, compact, fmt, short, toWhole } from '../lib/format'
 
 const cozmc = (base: bigint) => fmt(toWhole(base), 2)
+
+/** HumbleShaman's pixel flame (public/assets/slingshot/flame.png). Decorative: the amount beside it is the text. */
+const Flame = ({ total }: { total?: boolean }) => <span className={total ? 'burn-flame burn-flame--total' : 'burn-flame'} aria-hidden="true" />
+
+/** A long total. At large text sizes it may wrap after a thousands comma, never inside a group of digits (as in the Bonfire). */
+function Digits({ text }: { text: string }) {
+  const [first, ...groups] = text.split(',')
+  return <span className="exact">{first}{groups.map((g, i) => <Fragment key={i}>,<wbr />{g}</Fragment>)}</span>
+}
 
 function Wallet({ address }: { address: string }) {
   const name = useNfd(address)
@@ -21,7 +30,7 @@ function Row({ item }: { item: FeedItem }) {
   const when = <a className="muted" href={link} target="_blank" rel="noopener" title={new Date(item.at * 1000).toLocaleString()}>{ago(item.at)}</a>
   if (item.kind === 'bonfire') return (
     <li className="sling__feed-fire">
-      <span className="sling__feed-burn">🔥 {cozmc(item.amount)}</span>
+      <span className="sling__feed-burn"><Flame /> {cozmc(item.amount)}</span>
       <span>sent to the <a href="#/community/bonfire">Bonfire</a> and burned for good</span>
       {when}
     </li>
@@ -32,7 +41,7 @@ function Row({ item }: { item: FeedItem }) {
   const flying = item.kind === 'flight'
   return (
     <li className={item.kind === 'launch' && item.won ? 'won' : ''}>
-      <span className="sling__feed-burn" title="Set aside for the Bonfire from this launch">🔥 {cozmc(item.burn)}</span>
+      <span className="sling__feed-burn" title="Set aside for the Bonfire from this launch"><Flame /> {cozmc(item.burn)}</span>
       <span>
         <Wallet address={item.player} /> <span className="muted">{item.free ? 'free launch' : `${compact(toWhole(item.stake))} COZMC`} at</span> <b className="sling__feed-x">{item.multiplier}×</b>
         {' '}{flying ? <span className="muted blink">in flight</span>
@@ -68,8 +77,11 @@ export function BurnFeed({ house }: { house: House }) {
   return (
     <section className="panel sling__feed" aria-label="Live burns">
       <header className="panel__head"><h2>Live burns</h2><span className="muted small">every launch, read from the chain</span></header>
+      {/* the total on the burn banner; the flame stays with the first digits (no-break space) */}
+      <dl className="sling__burned">
+        <div><dt>Burned by Slingshot</dt><dd className="sling__feed-total"><Flame total />{'\u00a0'}<Digits text={cozmc(total)} /> <small>COZMC</small></dd></div>
+      </dl>
       <dl className="sling__feed-stats">
-        <div><dt>Burned by Slingshot</dt><dd className="sling__feed-total">🔥 {cozmc(total)} <small>COZMC</small></dd></div>
         <div><dt>Launches</dt><dd>{fmt(house.bets)}</dd></div>
         <div><dt>Staked</dt><dd>{compact(toWhole(house.wagered))}</dd></div>
         <div><dt>Burn per launch</dt><dd>{house.burnBps / 100}%</dd></div>

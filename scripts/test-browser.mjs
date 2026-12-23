@@ -46,6 +46,7 @@ const TESTS = {
   'starprint.browser.mjs': ['node'],
   'starprints.browser.mjs': ['node'],
   'bonfire.browser.mjs': ['node'],
+  'slingshot-burns.browser.mjs': ['node'],
   'post-score.browser.mjs': ['node'],
   'six-paths.browser.mjs': ['dist'],
   'recovery.browser.mjs': ['dist'],
