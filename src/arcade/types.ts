@@ -25,6 +25,8 @@ export interface GameHooks {
 export interface StartOptions {
   /** when set, every random gameplay choice comes from this seed (the Daily Challenge) */
   seed?: number
+  /** the UTC day number of that Daily Challenge, for a game that records its runs */
+  day?: number
 }
 
 export interface GameHandle {

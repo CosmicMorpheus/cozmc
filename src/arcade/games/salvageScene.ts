@@ -14,6 +14,8 @@ import { CAM, H, W, ferryPose, moduleAhead, type View } from './salvageArt'
 
 export interface SalvageScene {
   canvas: HTMLCanvasElement
+  /** the device has taken the graphics away (phones do, in the background): nothing can be drawn until it gives them back */
+  lost(): boolean
   /** the picture's size in pixels: 320 × 240, or 640 × 480 */
   setSize(width: number, height: number): void
   render(s: SalvageState, v: View): void
@@ -148,6 +150,7 @@ export function createScene(): SalvageScene {
 
   return {
     canvas: renderer.domElement,
+    lost: () => renderer.getContext().isContextLost(),
     setSize(width, height) { renderer.setSize(width, height, false) },
     render(s, v) {
       if (built !== s.seed || hazards.length !== s.hazards.length) build(s)
@@ -182,7 +185,7 @@ export function createScene(): SalvageScene {
       tug.group.position.set(t.x, t.y, 0)
       // the tug banks into its turns and noses up and down; the camera does not
       tug.group.rotation.set(v.reduced ? 0 : (t.vy / STEER) * 0.22, 0, v.reduced ? 0 : -(t.vx / STEER) * 0.42)
-      tug.group.visible = !(t.safe > 0 && Math.floor(v.time * 12) % 2 === 0)
+      tug.group.visible = !(!s.over && t.safe > 0 && Math.floor(v.time * 12) % 2 === 0)
       const burn = 0.8 + 0.4 * Math.abs(Math.sin(v.time * 30))
       tug.flames.forEach(f => f.scale.set(1, 1, v.reduced ? 1 : burn))
 

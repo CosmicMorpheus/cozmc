@@ -4,7 +4,7 @@
  * can't draw it. Nothing here changes the game: it only reads the state. */
 import {
   CARGO_RADIUS, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, LANE, LIMIT_TICKS, MODULES, TUG_RADIUS, GATE_AT,
-  ahead, createSalvageState, lockable, nextGate, nextModule, tickSalvage, type Hazard, type Module, type SalvageState,
+  ahead, createSalvageState, gateAhead, lockable, nextModule, tickSalvage, type Hazard, type Module, type SalvageState,
 } from './salvageEngine'
 
 export const W = 640, H = 480
@@ -112,12 +112,12 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
       }
     } else {
       /* the gate to bring the load through */
-      const { gate, distance } = nextGate(s, tug.z), p = distance < VIEW_AHEAD ? project(v.eye, gate.x, gate.y, distance) : null
+      const { gate, distance } = gateAhead(s), p = distance < VIEW_AHEAD ? project(v.eye, gate.x, gate.y, distance) : null
       if (p) {
         const r = GATE_RADIUS * p.scale
         ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(6, r), 0, 7); ctx.stroke(); ctx.setLineDash([])
         ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y); ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5); ctx.stroke()
-        text(ctx, `RECYCLER ${Math.round(distance)}`, p.x, p.y - Math.max(6, r) - 10, 10, CYAN, 'center')
+        text(ctx, distance > 0 ? `RECYCLER ${Math.round(distance)}` : 'BRING THE LOAD THROUGH', p.x, p.y - Math.max(6, r) - 10, 10, CYAN, 'center')
       }
       scope(ctx, s)
     }
@@ -154,7 +154,7 @@ function scope(ctx: CanvasRenderingContext2D, s: SalvageState) {
   ctx.fillStyle = '#05060fcc'; ctx.fillRect(cx - half, cy - half, half * 2, half * 2)
   ctx.strokeStyle = strain ? AMBER : DIM; ctx.lineWidth = 2; ctx.strokeRect(cx - half, cy - half, half * 2, half * 2)
   ctx.save(); ctx.beginPath(); ctx.rect(cx - half, cy - half, half * 2, half * 2); ctx.clip()
-  const { gate, distance } = nextGate(s, tug.z)
+  const { gate, distance } = gateAhead(s)
   const mx = (m.x - tug.x) * unit, my = -(m.y - tug.y) * unit
   let through = false
   if (distance < 260) {
@@ -238,7 +238,7 @@ export function drawWire(ctx: CanvasRenderingContext2D, s: SalvageState, v: View
   add(t, p => {
     const r = TUG_RADIUS * p.scale, lean = v.reduced ? 0 : tug.vx * 0.9
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(lean)
-    ctx.fillStyle = tug.safe > 0 && Math.floor(v.time * 12) % 2 ? '#ffffff' : '#d5d2e2'
+    ctx.fillStyle = !s.over && tug.safe > 0 && Math.floor(v.time * 12) % 2 ? '#ffffff' : '#d5d2e2'
     ctx.fillRect(-r * 1.2, -r * 0.5, r * 2.4, r)                                   // the broad hull, from behind
     ctx.fillStyle = PHOS; ctx.fillRect(-r * 0.9, -r * 0.2, r * 1.8, r * 0.22)        // the stern stripe
     ctx.fillStyle = '#ff9d4a'; ctx.fillRect(-r * 0.95, r * 0.15, r * 0.5, r * 0.3); ctx.fillRect(r * 0.45, r * 0.15, r * 0.5, r * 0.3)   // engines

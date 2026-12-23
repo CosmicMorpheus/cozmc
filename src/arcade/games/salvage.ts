@@ -13,7 +13,7 @@ import type { SalvageScene } from './salvageScene'
  * the shortest time the rules allow (MAX_RATE; tests/salvage.test.ts checks both against real runs). */
 export const MAX_PER_SECOND = Math.ceil(MAX_RATE)
 
-const VIEW_KEY = 'cozmc-salvage-view', RUN_KEY = 'cozmc-salvage-last-run'
+const VIEW_KEY = 'cozmc-salvage-view', RUN_KEY = 'cozmc-salvage-last-run', DAILY_KEY = 'cozmc-salvage-daily-run'
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
 
@@ -33,10 +33,11 @@ export const salvage: ArcadeGame = {
     canvas.width = W; canvas.height = H
     let state = createSalvageState(DEMO.seed), rec = recorder(DEMO.seed)
     let running = false, played = false, paused = false, destroyed = false, raf = 0, last = 0, accumulator = 0, time = 0
-    let message: Message | undefined, runCode = ''
+    let message: Message | undefined
     let scene: SalvageScene | null = null, sharp = read(VIEW_KEY) === '640'
     const eye = { x: 0, y: CAM.up }
     const held = new Set<string>()
+    let tapped = false   // a tow press that came and went between two frames still counts
     const motionQuery = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)')
     const reduced = () => motionQuery.matches
 
@@ -82,7 +83,9 @@ export const salvage: ArcadeGame = {
       const p = pad()
       const kx = (held.has('arrowright') || held.has('d') ? 1 : 0) - (held.has('arrowleft') || held.has('a') ? 1 : 0)
       const ky = (held.has('arrowup') || held.has('w') ? 1 : 0) - (held.has('arrowdown') || held.has('s') ? 1 : 0)
-      return { x: kx || p?.x || 0, y: ky || p?.y || 0, tow: held.has(' ') || !!p?.tow }
+      const tow = tapped || held.has(' ') || !!p?.tow
+      tapped = false
+      return { x: kx || p?.x || 0, y: ky || p?.y || 0, tow }
     }
     const prompt = () => source === 'pad' ? padKind : coarse.matches ? 'TOW' : 'SPACE'
 
@@ -93,7 +96,7 @@ export const salvage: ArcadeGame = {
 
     function setPaused(value: boolean) {
       if (!running || paused === value) return
-      paused = value; accumulator = 0; last = performance.now(); held.clear()
+      paused = value; accumulator = 0; last = performance.now(); held.clear(); tapped = false
       hooks.onEvent?.('pause', Number(paused))
       status(paused ? 'Paused. The lane is covered. Press P or tap to play on.' : 'Playing.')
     }
@@ -108,6 +111,7 @@ export const salvage: ArcadeGame = {
       if (k === ' ' && (e.target as HTMLElement | null)?.closest?.('button, a')) return
       e.preventDefault()
       if (paused) { if (!e.repeat && k === ' ') setPaused(false); return }
+      if (k === ' ' && !e.repeat) tapped = true
       held.add(k); source = 'keys'
     }
     const release = (e: KeyboardEvent) => { held.delete(e.key.toLowerCase()) }
@@ -137,12 +141,15 @@ export const salvage: ArcadeGame = {
           case 'over': break
         }
       }
-      if (events.length) hud()
     }
     function finish() {
       running = false; accumulator = 0; held.clear(); hud()
       const run = rec.finish(state)
-      runCode = fingerprint(state)
+      if (run.day != null) {   // the day's best run has its own place, so playing on doesn't lose the one that was posted
+        let best: { day?: number; score?: number; rules?: number } = {}
+        try { best = JSON.parse(read(DAILY_KEY) ?? '{}') ?? {} } catch { /* unreadable: replaced */ }
+        if (best.day !== run.day || best.rules !== run.rules || run.score > (best.score ?? -1)) write(DAILY_KEY, JSON.stringify(run))
+      }
       write(RUN_KEY, JSON.stringify(run))   // the inputs of the run, kept on this device so it can be replayed and checked
       const got = `${state.delivered} of ${MODULES} modules recycled`
       const detail = state.reason === 'ferry' ? `The ferry crossed · clean flying +${cleanBonus(state)}` : state.reason === 'hull' ? `Hull breached · ${got}` : `The shift ended · ${got}`
@@ -152,13 +159,14 @@ export const salvage: ArcadeGame = {
     }
     function draw() {
       const s = shown()
+      // (nothing over the last frame of a run: the share card is made from it)
       const foot = running && paused ? `PICTURE ${sharp ? '640 × 480' : '320 × 240'} · V OR TAP HERE TO CHANGE`
-        : !running ? (played ? `RULES ${RULES} · RUN ${runCode}` : `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}`) : undefined
+        : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}` : undefined
       const view: View = { eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, foot }
       let drawn = false
-      if (scene) {
+      if (scene && !scene.lost()) {   // graphics taken away: the 2D view plays until they come back
         try { scene.render(s, view); ctx.imageSmoothingEnabled = false; ctx.drawImage(scene.canvas, 0, 0, W, H); drawn = true }
-        catch { scene.dispose(); scene = null }   // the graphics context was lost: fall back to the 2D view
+        catch { scene.dispose(); scene = null }
       }
       if (!drawn) drawWire(ctx, s, view)
       drawHud(ctx, s, view)
@@ -180,6 +188,7 @@ export const salvage: ArcadeGame = {
           if (state.over) { finish(); break }
         }
         if (message) message.life -= dt / 1000
+        if (live && running) hud()   // every frame: the cabinet drops updates that come too close together
       } else pad()   // still listen for a controller's pause button
       // the camera follows the tug loosely, and hardly at all for someone who asked for less motion
       const s = shown(), follow = reduced() ? 0.55 : 0.8, ease = Math.min(1, dt / 140)
@@ -193,8 +202,8 @@ export const salvage: ArcadeGame = {
     return {
       start(o?: StartOptions) {
         const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
-        state = createSalvageState(seed); rec = recorder(seed)
-        running = true; played = true; paused = false; held.clear(); message = undefined; runCode = ''
+        state = createSalvageState(seed); rec = recorder(seed, o?.day)
+        running = true; played = true; paused = false; held.clear(); message = undefined; tapped = false
         accumulator = 0; last = performance.now(); hud()
         say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
         status(`Last Ferry. ${MODULES} dead satellite modules are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide.`)

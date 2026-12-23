@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import {
   CARGO_MAX, CARGO_RADIUS, CRUISE, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, HULL, LANE, LIMIT_TICKS, LOOSE_TICKS, MAX_RATE, MAX_SCORE,
   MIN_FINISH_TICKS, MODULES, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
-  ahead, cleanBonus, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
+  ahead, cleanBonus, gateAhead, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
   tickSalvage, verify, type Input, type SalvageEvent, type SalvageState,
 } from '../src/arcade/games/salvageEngine'
 import { salvage, MAX_PER_SECOND } from '../src/arcade/games/salvage'
@@ -106,7 +106,7 @@ test('the load stays on its tether, swings wide and settles behind the tug', () 
   let widest = 0
   const check = () => {
     const m = s.modules[0], d = Math.hypot(m.x - s.tug.x, m.y - s.tug.y, m.z - (s.tug.z - 1.2))
-    assert.ok(d <= TETHER + 1e-6, 'never beyond the tether')
+    assert.ok(d <= s.line + 1e-6, 'never beyond the line that is out')
     assert.ok(Math.hypot(m.vx, m.vy, m.vz) <= CARGO_MAX + 1e-9, 'never faster than a load can go')
     widest = Math.max(widest, Math.abs(m.x - s.tug.x))
   }
@@ -119,6 +119,33 @@ test('the load stays on its tether, swings wide and settles behind the tug', () 
   const m = s.modules[0]
   assert.ok(Math.hypot(m.x - s.tug.x, m.y - s.tug.y) < 2.5, 'left alone it comes in behind')
   assert.ok(m.z < s.tug.z - TETHER * 0.8)
+})
+
+test('latching far ahead does not snatch the module back: the winch takes the line in', () => {
+  const s = atModule(); s.tug.z = s.modules[0].z - 19.5
+  let at = { ...s.modules[0] }
+  tickSalvage(s, { tow: true })
+  assert.ok(s.line > TETHER + 5, 'the line starts as long as the module is far')
+  for (let i = 0; i < 200; i++) {
+    const m = s.modules[0], moved = Math.hypot(m.x - at.x, m.y - at.y, m.z - at.z)
+    assert.ok(moved < 1, `it moved ${moved.toFixed(1)} in one tick`)
+    at = { ...m }; const line = s.line
+    tickSalvage(s); assert.ok(s.line <= line)
+  }
+  assert.equal(s.line, TETHER)
+})
+
+test('the instruments stay on the ring until the load is through it, not just the tug', () => {
+  const s = createSalvageState(20261223); let between = 0
+  while (!s.over) {
+    if (s.towing >= 0) {
+      const { gate, distance } = gateAhead(s), m = s.modules[s.towing]
+      assert.equal(gate, nextGate(s, m.z).gate)
+      if (distance < 0) { between++; assert.ok(s.tug.vz < CRUISE * 0.8, 'and the tug stays slow') }
+    }
+    tickSalvage(s, botInput(s))
+  }
+  assert.ok(between > 30, 'the tug is through well before the load')
 })
 
 test('a module through a recycler ring is delivered once: 200, and up to 50 for how true it went', () => {

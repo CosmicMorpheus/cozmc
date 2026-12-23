@@ -38,8 +38,8 @@ from behind the tug:
 | Controller: stick and face button, pause, rumble if the pad has it | Written from the standard. **No physical pad has been tried** |
 | Load the 3D code when the cabinet opens | Done: 137 KB compressed (550 KB unpacked), in its own file. Until it arrives, and on a device that can't draw 3D, a flat 2D view plays |
 | Offline | The 3D file is in the offline list of a build that shows the game. **Not yet tried offline in a browser** |
-| Record inputs from the first build | Every run's inputs are recorded and kept on the device. `verify()` replays a recording with nothing drawn and checks its score |
-| One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK f40f2c9d OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |
+| Record inputs from the first build | Every run's inputs are recorded; the device keeps the last run and the day's best Daily run. Sending a posted run's recording to be checked is not built. `verify()` replays a recording with nothing drawn and checks its score |
+| One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK 8c142985 OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |
 | An attract sequence | The same recorded contract plays on the screen before a run |
 | "In playtest" on the shelf | Its card says so |
 | A clean frame of the ferry for the share card | The last frame has the ferry alongside under green lights. **The share card itself has not been made and looked at** |
@@ -53,7 +53,7 @@ be in the live site's build (README, "A game still being built"). A test site sh
 
 - Real models. Everything is boxes, tubes and a lumpy ball. North Star's order is right: models come after a new
   pilot can judge a gap, latch and deliver.
-- A person playing it. The test pilot (a small program) finishes the contract in 70 seconds with 1,816 to 1,835
+- A person playing it. The test pilot (a small program) finishes the contract in 71 seconds with 1,800 to 1,825
   of 1,850 on every seed tried. That bunching near the top is what the review warned about: scores will tie
   unless precision counts for more, or the lane gets harder.
 - Timings on a real phone: cold download, tap to first control, frame rate after ten minutes.

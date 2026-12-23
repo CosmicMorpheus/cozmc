@@ -229,6 +229,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [powerSeconds, setPowerSeconds] = useState(0)
   const [gamePaused, setGamePaused] = useState(false)
   const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
+  const [announced, setAnnounced] = useState('')   // what a game without a message bar of its own last told screen readers
   const relics = game.id === 'reapers-relics'
   const [relicsStatus, setRelicsStatus] = useState(RELICS_RULES)
   const [relicsKit, setRelicsKit] = useState(RELICS_KIT)
@@ -282,7 +283,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         if (type === 'supernova-end') { setPowerMessage('Supernova ended. Dodge the voidlings and find another orb.'); return }
         gameEvent(type, v)
       },
-      onStatus(message) { setPowerMessage(message) },
+      onStatus(message) { setPowerMessage(message); setAnnounced(message) },
       onOver(r) {
         setGamePaused(false); setPowerSeconds(0); setPowerMessage('Run complete. Your next orbit is waiting.')
         overAt.current = performance.now()
@@ -325,7 +326,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     setGamePaused(false); setRelicsKit(RELICS_KIT)
     relicsScore.current = RELICS_SCORE; setRelicsSecret(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
-    handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
+    handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day), day } : undefined)
   }
   useEffect(() => {
     // Enter/Space starts a run, but not in the first moment after dying (mashing jump shouldn't restart)
@@ -386,6 +387,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
             <div><b>{powerSeconds > 0 ? 'Supernova active' : phase === 'play' ? `Level ${hud.level}` : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
             {powerSeconds > 0 && <strong aria-label={`${powerSeconds} seconds remaining`}>{powerSeconds}s</strong>}
           </div>}
+          {game.id !== 'stardust-run' && announced && <p className="sr-only" role="status" aria-live="polite">{announced}</p>}
           <div className="screen crt">
             <canvas ref={canvas} tabIndex={0} aria-label={`${game.title} game screen`} />
             {phase === 'ready' && (

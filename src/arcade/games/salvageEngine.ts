@@ -16,7 +16,7 @@
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 1
+export const RULES = 2
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
@@ -26,6 +26,8 @@ export const CRUISE = 0.5, APPROACH = 0.3, APPROACH_FROM = 110
 export const STEER = 0.42, RESPONSE = 0.12, TOW_RESPONSE = 0.085
 export const TUG_RADIUS = 1.6, CARGO_RADIUS = 2.2
 export const TETHER = 11
+/** A module is latched on a line as long as it is far away; the winch then takes it in at least this much a tick, down to TETHER. */
+export const REEL = 0.1
 /** The winch holds a towed module back by this much, which draws it in behind the tug in a second or two; and how much of its sideways swing it keeps each tick. */
 export const WINCH_LAG = 0.12, SWING_KEPT = 0.988
 /** The fastest a module can ever move, in tow or let go. */
@@ -117,6 +119,8 @@ export interface SalvageState {
   tug: Tug
   /** the id of the module in tow, or -1 */
   towing: number
+  /** how much line is out: long at the latch, wound in to TETHER */
+  line: number
   modules: Module[]
   hazards: Hazard[]
   gates: Gate[]
@@ -151,7 +155,7 @@ export function createSalvageState(seed = 1): SalvageState {
   return {
     seed: seed >>> 0, tick: 0, score: 0, hull: HULL,
     tug: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: CRUISE, safe: 0 },
-    towing: -1,
+    towing: -1, line: TETHER,
     modules: lane.modules.map((m, id) => ({ id, state: 'adrift', ...m, vx: 0, vy: 0, vz: 0, safe: 0, loose: 0 })),
     hazards: lane.hazards, gates: lane.gates,
     delivered: 0, precision: 0, bumps: 0, tension: 0, towHeld: false, ferry: 0, over: false, reason: '',
@@ -197,6 +201,13 @@ export function nextGate(s: SalvageState, z: number): { gate: Gate; distance: nu
   for (const g of s.gates) { const d = ahead(g.z, z), far = d < 0 ? d + LANE.lap : d; if (far < nearest) { nearest = far; best = g } }
   return { gate: best, distance: nearest }
 }
+/** The gate that matters now: the next one for the load when there is one, since it reaches the ring well after the tug.
+ * The distance is from the tug, and goes below zero while the ring is between the two. */
+export function gateAhead(s: SalvageState): { gate: Gate; distance: number } {
+  if (s.towing < 0) return nextGate(s, s.tug.z)
+  const m = s.modules[s.towing], next = nextGate(s, m.z)
+  return { gate: next.gate, distance: next.distance + m.z - s.tug.z }
+}
 /** Points for clean flying, as it stands. Paid only when the ferry crosses. */
 export const cleanBonus = (s: SalvageState) => Math.max(0, POINTS.clean - POINTS.bump * s.bumps)
 
@@ -217,7 +228,8 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
   if (tug.x < -wide || tug.x > wide) { tug.x = clamp(tug.x, -wide, wide); tug.vx = 0 }
   if (tug.y < -tall || tug.y > tall) { tug.y = clamp(tug.y, -tall, tall); tug.vy = 0 }
   // the approach beacon slows a loaded tug as it comes up on a gate, so there is time to line up
-  const slow = s.towing >= 0 && nextGate(s, tug.z).distance < APPROACH_FROM
+  // (and keeps it slow until the load, which trails behind it, is through)
+  const slow = s.towing >= 0 && gateAhead(s).distance < APPROACH_FROM
   tug.vz += ((slow ? APPROACH : CRUISE) - tug.vz) * 0.05
   tug.z += tug.vz
   if (tug.safe > 0) tug.safe--
@@ -232,6 +244,8 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
       const m = lockable(s)
       if (m) {
         m.z = tug.z + ahead(m.z, tug.z); m.vx = 0; m.vy = 0; m.vz = 0; m.state = 'towed'; s.towing = m.id
+        const dx = m.x - tug.x, dy = m.y - tug.y, dz = m.z - (tug.z - 1.2)
+        s.line = Math.max(TETHER, Math.sqrt(dx * dx + dy * dy + dz * dz))
         ev.push({ type: 'latch', id: m.id })
       }
     }
@@ -250,9 +264,10 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
       const ax = tug.x, ay = tug.y, az = tug.z - 1.2   // the tow point, at the tug's stern
       const dx = m.x - ax, dy = m.y - ay, dz = m.z - az, d = Math.sqrt(dx * dx + dy * dy + dz * dz)
       let pullNow = 0
-      if (d > TETHER) {
+      s.line = Math.max(TETHER, s.line - REEL < d ? s.line - REEL : d)
+      if (d > s.line) {
         const nx = dx / d, ny = dy / d, nz = dz / d
-        m.x = ax + nx * TETHER; m.y = ay + ny * TETHER; m.z = az + nz * TETHER
+        m.x = ax + nx * s.line; m.y = ay + ny * s.line; m.z = az + nz * s.line
         const outward = (m.vx - tug.vx) * nx + (m.vy - tug.vy) * ny + (m.vz - tug.vz) * nz
         if (outward > 0) { m.vx -= nx * outward; m.vy -= ny * outward; m.vz -= nz * outward; pullNow = outward }
       }
