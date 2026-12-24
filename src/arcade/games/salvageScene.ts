@@ -145,7 +145,7 @@ function tugModel(look: Look) {
       .add(hull, box(0.85, 0.85, 1.9, 0.2), s * 1.05, 0, 0.7).add(gold, box(0.87, 0.2, 0.3, 0.05), s * 1.05, 0.02, 0.1).add(dark, box(0.55, 0.12, 1.0), s * 1.05, 0.45, 0.8)
       .add(bell, new CylinderGeometry(0.24, 0.40, 0.5, 28, 1, true), s * 1.05, 0, 1.85, Math.PI / 2, 0, 0).add(look.glow(0xffb070, 6), new CylinderGeometry(0.26, 0.26, 0.04, 20), s * 1.05, 0, 1.72, Math.PI / 2, 0, 0)
   }
-  p.add(look.glow(0x4dff8a, 2.6), box(1.1, 0.09, 0.05, 0.02), 0, 0.62, 1.07)
+  p.add(look.glow(0x8dff6a, 2.6), box(1.1, 0.09, 0.05, 0.02), 0, 0.62, 1.07)
   g.add(p.build())
   const flames = [-1, 1].map(s => { const f = new Mesh(new ConeGeometry(0.2, 1.1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.55), look.glow(0x7ab8ff, 5)); f.position.set(s * 1.05, 0, 1.75); g.add(f); return f })
   g.scale.setScalar(1.36)   // about as wide as what counts as a hit (TUG_RADIUS)
@@ -191,7 +191,7 @@ export function createScene(coarse = false): SalvageScene {
 
   /* the lane's lights along its four edges, and dust that shows how fast you are going: both repeat every STEP, so they slide and wrap */
   const slide = new Group(); scene.add(slide)
-  const lampRed = look.glow(0xff4238, 2.6), lampGreen = look.glow(0x4dff8a, 2.6), spot = new Matrix4()
+  const lampRed = look.glow(0xff4238, 2.6), lampGreen = look.glow(0x8dff6a, 2.6), spot = new Matrix4()
   const lamps = new InstancedMesh(box(0.9, 0.9, 0.9, 0.2), lampRed, ROWS * 4); lamps.frustumCulled = false
   for (let i = 0; i < ROWS * 4; i++) lamps.setMatrixAt(i, spot.makeTranslation((i % 2 ? 1 : -1) * LANE.halfWidth, (i % 4 < 2 ? -1 : 1) * LANE.halfHeight, STEP - Math.floor(i / 4) * STEP))
   const DUST = 14, dust = new InstancedMesh(new BoxGeometry(0.07, 0.07, 0.07), look.glow(0x9fb4d8, 0.5), DUST * 5); dust.frustumCulled = false
@@ -212,7 +212,7 @@ export function createScene(coarse = false): SalvageScene {
     markers = MARKERS.flatMap(([, colour]) => Array.from({ length: MODULES }, () => { const p = new Parts(), glow = look.glow(new Color(colour).getHex(), 2.4); for (const side of [-1, 1]) p.add(glow, box(0.8, 12, 0.8, 0.2), side * MARKER_X, 0, 0, 0, 0, 0, 0); return p.build(false) }))
     gates = s.gates.map(() => {
       const p = new Parts(), metal = look.surface('metal', 0x8f97ab), paint = look.surface('paint', 0x4f6fa8)
-      p.add(metal, new TorusGeometry(GATE_RADIUS + 0.75, 0.55, 14, 72)).add(look.glow(0x46d8ff, 2.8), new TorusGeometry(GATE_RADIUS, 0.2, 8, 72), 0, 0, 0, 0, 0, 0, 0)
+      p.add(metal, new TorusGeometry(GATE_RADIUS + 0.75, 0.55, 14, 72)).add(look.glow(0x59e6ff, 2.8), new TorusGeometry(GATE_RADIUS, 0.2, 8, 72), 0, 0, 0, 0, 0, 0, 0)
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8, k = GATE_RADIUS + 1.3; p.add(i % 2 ? metal : paint, i % 2 ? box(0.9, 1.3, 1.6, 0.15) : box(1.8, 2.2, 2.6, 0.25), Math.cos(a) * k, Math.sin(a) * k, 0, 0, 0, a) }
       return p.build()
     })
@@ -224,7 +224,7 @@ export function createScene(coarse = false): SalvageScene {
   const tug = tugModel(look); scene.add(tug.group)
   const ferry = ferryModel(look); scene.add(ferry)
   /* the laser's shots, and the bits of what it breaks */
-  const pulses = new InstancedMesh(new CapsuleGeometry(0.16, 1.7, 4, 8).rotateX(Math.PI / 2), look.glow(0x5dff9a, 5), 24), bolt = new InstancedMesh(new CapsuleGeometry(0.55, 3.4, 6, 12).rotateX(Math.PI / 2), look.glow(0x8dffbc, 7), 2)
+  const pulses = new InstancedMesh(new CapsuleGeometry(0.16, 1.7, 4, 8).rotateX(Math.PI / 2), look.glow(0x8dff6a, 5), 24), bolt = new InstancedMesh(new CapsuleGeometry(0.55, 3.4, 6, 12).rotateX(Math.PI / 2), look.glow(0x8dffbc, 7), 2)
   const bitsHot = new InstancedMesh(new BoxGeometry(0.5, 0.5, 0.5), look.glow(0xffb45c, 4), 80), bitsGreen = new InstancedMesh(new BoxGeometry(0.3, 0.3, 0.3), look.glow(0x74ffb0, 4), 40)
   const loose = [pulses, bolt, bitsHot, bitsGreen], still = new Quaternion(), where = new Vector3(), big = new Vector3()
   for (const m of loose) { m.frustumCulled = false; m.count = 0; m.layers.set(1); scene.add(m) }   // (layer 1: they move too fast for the last frame to be any guide to this one)
@@ -232,7 +232,7 @@ export function createScene(coarse = false): SalvageScene {
   const wireAt = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wireWas = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wireOut = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wire = new BufferGeometry()
   const order: number[] = []; for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + (j + 1) % SIDES; order.push(a, b, a + SIDES, b, b + SIDES, a + SIDES) }
   wire.setAttribute('position', wireAt); wire.setAttribute('was', wireWas); wire.setAttribute('normal', wireOut); wire.setAttribute('uv', new BufferAttribute(new Float32Array(RINGS * SIDES * 2).map((_, i) => i % 2 ? (i >> 1) % SIDES / SIDES : Math.floor((i >> 1) / SIDES)), 2)); wire.setIndex(order)
-  const wireCalm = look.glow(0x74ffb0, 0.9), wireTight = look.glow(0xffa53a, 3), tether = new Mesh(wire, wireCalm); tether.frustumCulled = false; tether.castShadow = true; scene.add(tether)
+  const wireCalm = look.glow(0x8dff6a, 0.9), wireTight = look.glow(0xffb020, 3), tether = new Mesh(wire, wireCalm); tether.frustumCulled = false; tether.castShadow = true; scene.add(tether)
 
   function size() {
     if (picture !== 'full') { lines = picture === 640 ? 480 : 240; pipeline.setSize(picture, lines, false); shadow(512); return }

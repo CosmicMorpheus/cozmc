@@ -61,6 +61,12 @@ be in the live site's build (README, "A game still being built"). A test site sh
 - Reflections are of the sky, Earth and sun. Objects do not reflect each other.
 - The frame rate is **not measured**: no real graphics chip has run it yet, only a software one.
 - On a phone held sideways the stick and TOW are now either side of the picture.
+- **North Star's third handoff, the introduction and the wording** (rules still 7; simulated runs come out the same):
+  - From North Star: clearer firing prompts, a recoil arrow, a DETACH button, a stick and buttons that survive a pause, a preview of the board place before posting (earlier posts win ties), and a local check of a Daily recording (`salvageDaily.ts`; nothing is sent).
+  - The founder's standing rule: everything follows the COZMC brand kit (`brand/`): its colours, Silkscreen for big words only, Saira for the rest.
+  - The founder asked for sharp, easy-to-read wording. The words are drawn at the screen's own sharpness in every picture setting and grow on small screens; this game has no scanlines.
+  - The founder asked for an introduction. Six pages, each acted out by part of the recorded contract, open the first time and from "How to play".
+  - Not yet tried on a real phone or with a real controller.
 - **Waylight and the speeds (rules 7),** from North Star's second handoff, with changes agreed by the founder:
   - Three tiers of salvage laser: Rivet Spark (a straight pulse), Riverfork (two more to the sides), Farbank Bell (held until
     the ring closes, it splits a marked asteroid). F, the left mouse button, FIRE on a touchscreen, or X / □ / the right trigger.

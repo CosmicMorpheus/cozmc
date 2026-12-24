@@ -215,7 +215,7 @@ export type SalvageEvent =
   | { type: 'miss' }
   | { type: 'bump'; who: 'tug' | 'cargo'; kind: HazardKind }
   | { type: 'settle'; id: number }
-  | { type: 'fire'; big: boolean }
+  | { type: 'fire'; big: boolean; recoil?: -1 | 1 }
   | { type: 'charged' }
   | { type: 'burst' | 'crack' | 'split' | 'shrug'; kind: HazardKind | 'module'; x: number; y: number; z: number }
   | { type: 'lane-clear' }
@@ -287,7 +287,7 @@ export function targetSpeed(s: SalvageState): number {
   return along >= STRAIGHT_AT && along < EASE_AT ? s.fast ? SPEED.fast : SPEED.straight : 1
 }
 /** The first thing a shot from (x, y, z) would meet on its way to `reach` further on, going straight. */
-function meets(s: SalvageState, x: number, y: number, z: number, reach: number): Hazard | Module | null {
+export function meets(s: SalvageState, x: number, y: number, z: number, reach: number): Hazard | Module | null {
   let best: Hazard | Module | null = null, nearest = Infinity
   const look = (o: Hazard | Module, r: number) => {
     const dz = ahead(o.z, z), dx = o.x - x, dy = o.y - y, room = r + WAYLIGHT.aim
@@ -334,9 +334,13 @@ function waylight(s: SalvageState, held: boolean, ev: SalvageEvent[]) {
   else if (held) { if (s.cool === 0 && s.charge < WAYLIGHT.charge && ++s.charge === WAYLIGHT.charge) ev.push({ type: 'charged' }) }
   else if (s.fireHeld) {
     if (s.charge >= WAYLIGHT.charge) {
-      s.cool = WAYLIGHT.cool; shoot(0, true); ev.push({ type: 'fire', big: true })
+      s.cool = WAYLIGHT.cool; shoot(0, true)
       // the price of it: the recoil swings the load out, further to the side it is already on
-      if (s.towing >= 0) { const m = s.modules[s.towing]; m.vx += m.x < tug.x ? -WAYLIGHT.recoil : WAYLIGHT.recoil }
+      if (s.towing >= 0) {
+        const m = s.modules[s.towing], recoil = m.x < tug.x ? -1 : 1
+        m.vx += recoil * WAYLIGHT.recoil
+        ev.push({ type: 'fire', big: true, recoil })
+      } else ev.push({ type: 'fire', big: true })
     } else pulse()
     s.charge = 0
   }

@@ -17,6 +17,8 @@ export function notForTheGame(e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'al
 
 /** What the round touch pad sends as the thumb moves: { x, y }, each -1 to 1 from its middle (y is down, as on the screen). */
 export const STICK_EVENT = 'cozmc-stick'
+/** Touch input was interrupted. Unlike a deliberate release, this must not fire the laser. */
+export const FIRE_CANCEL_EVENT = 'cozmc-fire-cancel'
 /** How hard one direction of a stick steers: nothing near the middle, gentle for a small tilt, all of it from about 70%
  * out, so a stick pushed into a corner goes as fast both ways as two held keys. */
 export function tilt(v: number): number {

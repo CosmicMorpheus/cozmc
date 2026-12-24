@@ -3,11 +3,12 @@
  * plain 2D view of the lane, used for the cabinet's cover, while the 3D scene loads, and on a device that
  * can't draw it. Nothing here changes the game: it only reads the state. */
 import {
-  sighted, WAYLIGHT, STRAIGHT_AT, PULSES, LASER, CRUISE, APPROACH_FROM, CARGO_RADIUS, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, LANE, LIMIT_TICKS, MODULES, TUG_RADIUS, GATE_AT, ahead, createSalvageState, gateAhead, lockable, nextModule, tickSalvage, type Hazard, type Module, type SalvageState,
+  meets, sighted, WAYLIGHT, STRAIGHT_AT, PULSES, LASER, CRUISE, APPROACH_FROM, CARGO_RADIUS, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, LANE, LIMIT_TICKS, MODULES, TUG_RADIUS, GATE_AT, ahead, createSalvageState, gateAhead, lockable, nextModule, tickSalvage, type Hazard, type Module, type SalvageState,
 } from './salvageEngine'
 
 export const W = 640, H = 480
-export const PHOS = '#5dfc8a', AMBER = '#ffb347', CYAN = '#5fe3ff', RED = '#ff5d6c', WHITE = '#f1ecff', GOLD = '#f2c45c', DIM = '#8f88ad'
+/* the brand kit's own colours (brand/brand-kit.html): --phos, --ember, --cyan, --blood, --text, --gold and --dim in src/styles.css */
+export const PHOS = '#8dff6a', AMBER = '#ffb020', CYAN = '#59e6ff', RED = '#ff2d2d', WHITE = '#f1efe6', GOLD = '#f2c45c', DIM = '#7d7c76'
 
 /** The chase camera: behind and above the tug, tipped down a little, never rolling (the horizon stays level). */
 export const CAM = { back: 26, up: 9, pitch: 0.2, focal: 416 } as const
@@ -51,6 +52,7 @@ export const solidity = (cover: number) => 1 - 0.76 * cover
 export interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; hot: boolean }
 
 export interface Message { text: string; color: string; life: number }
+export interface Recoil { direction: -1 | 1; life: number }
 export interface View {
   eye: Eye
   /** seconds, for things that only move for show */
@@ -62,20 +64,36 @@ export interface View {
   prompt: string
   /** and for the laser: 'F', 'FIRE' or a pad's button */
   fire?: string
+  /** Controls were interrupted with a charge in progress. Press again before releasing. */
+  carry?: boolean
   /** bits of what the laser has just broken, where they are in the lane (z as the tug's) and how much longer they glow, 1 to 0 */
   sparks?: readonly Spark[]
   message?: Message
+  /** The impulse at release, even if the shot goes wide. */
+  recoil?: Recoil
   /** the radio line showing now */
   radio?: { speaker: string; text: string; life: number }
   /** what to do next, for a pilot who has yet to deliver anything */
   hint?: string
+  /** page pixels to one unit of the layout (see `reading`) */
+  reading?: number
+  /** only what is out in the lane: no counters, scope or messages (the introduction's clips) */
+  bare?: boolean
+  /** the highest line of the layout still in sight, when the picture is moved up behind the introduction */
+  top?: number
   /** a line for the bottom of the screen: the view's size, the rules check */
   foot?: string
 }
 
+/** How many of the page's pixels one unit of the 640 × 480 layout covers just now: about 0.6 on an upright phone, 1.4 on a computer. */
+let reading = 1.4
+/** The size a label is drawn at. On a small screen it grows, so the least of them stays about 12 pixels tall on the page. */
+export const sized = (size: number) => size >= 24 ? Math.round(size / 8) * 8 : size < 14 ? Math.max(size + 3, Math.min(20, 11.5 / reading)) : Math.max(size, Math.min(24, 14 / reading))
+/** The brand kit's two faces: Silkscreen for the few big words only, on its 8-pixel grid, and Saira for every label. */
+export const font = (size: number) => `700 ${sized(size)}px ${size >= 24 ? 'Silkscreen, ui-monospace, monospace' : 'Saira, system-ui, sans-serif'}`
 export function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left') {
-  ctx.font = `700 ${size}px Silkscreen, ui-monospace, monospace`; ctx.textAlign = align; ctx.textBaseline = 'middle'
-  ctx.fillStyle = '#000a'; ctx.fillText(value, x + 1, y + 1)
+  ctx.font = font(size); ctx.textAlign = align; ctx.textBaseline = 'middle'
+  ctx.strokeStyle = '#000c'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeText(value, x, y)   // a dark edge, so words read over rock, Earth and stars alike
   ctx.fillStyle = color; ctx.fillText(value, x, y)
 }
 
@@ -85,7 +103,13 @@ export function text(ctx: CanvasRenderingContext2D, value: string, x: number, y:
 export function lesson(s: SalvageState, prompt: string, fire = 'F'): string {
   if (s.over || s.ferry > 0) return ''
   const small = s.towing < 0 && s.delivered === 0 ? s.hazards.find(h => h.kind === 'rock' && !h.gone && h.z < LANE.leg) : undefined
-  if (small) { const dz = ahead(small.z, s.tug.z); if (dz > 6 && dz < 130) return s.shots.length || sighted(s)?.at === small ? `TAP ${fire} TO BURST THE ROCK` : 'LINE UP WITH THE SMALL ROCK' }
+  if (small) {
+    const dz = ahead(small.z, s.tug.z)
+    if (dz > 6 && dz < 130) {
+      const tap = fire === 'LEFT MOUSE' ? 'CLICK' : `TAP ${fire}`
+      return s.shots.length || sighted(s)?.at === small ? `${tap} TO BURST ROCK · OPTIONAL` : 'OPTIONAL · AIM AT THE SMALL ROCK'
+    }
+  }
   if (s.towing >= 0) {
     const { distance } = gateAhead(s)
     return distance > 150 ? 'LATCHED. IT SWINGS WIDE BEHIND YOU' : distance > 0 ? 'SMALL TURNS: AIM FOR THE BLUE RING' : 'HOLD STEADY: BRING THE LOAD THROUGH'
@@ -127,7 +151,10 @@ export function threat(s: SalvageState, h: Hazard): 'tug' | 'cargo' | '' {
 }
 
 export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View) {
-  const tug = s.tug, playing = v.running && !s.over
+  reading = v.reading ?? 1.4
+  const tug = s.tug, playing = v.running && !s.over, small = sized(11), large = sized(18)
+  const row = 19 + small * 1.2, top = row + small, clear = small * 0.7 + 1   // the second row; where the lesson goes; a label's distance from what it names
+  const inSight = (y: number) => Math.max(y, (v.top ?? 0) + clear)   // a label never leaves the top of the picture
   ctx.save()
   const aim = playing ? sighted(s) : null, marked = aim && (aim.takes === 'tap' || aim.at.kind === 'marked') ? aim.at : null   // what the sights point out themselves
   if (playing && s.ferry === 0) {
@@ -139,7 +166,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
       const r = Math.max(10, HAZARD_RADIUS[h.kind] * p.scale)
       brackets(ctx, p.x, p.y, r + 4, AMBER)
       chevron(ctx, p.x, p.y - r - 14, 8, AMBER)
-      if (who === 'cargo') text(ctx, 'LOAD', p.x, p.y - r - 30, 10, AMBER, 'center')
+      if (who === 'cargo') text(ctx, 'LOAD', p.x, p.y - r - 20 - clear, 10, AMBER, 'center')
     }
     if (s.towing < 0) {
       /* the next module: a cyan ring until it can be latched, then green brackets and the control to press */
@@ -148,9 +175,9 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
         const dz = moduleAhead(s, m), p = dz > 0 && dz < VIEW_AHEAD ? project(v.eye, m.x, m.y, dz) : null
         if (p) {
           const r = Math.max(9, CARGO_RADIUS * 1.6 * p.scale)
-          if (lock === m) { brackets(ctx, p.x, p.y, r, PHOS, 3); text(ctx, `${v.prompt}: LATCH`, p.x, p.y - r - 12, 12, PHOS, 'center') }
-          else { ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke(); text(ctx, `${Math.round(dz)}`, p.x, p.y - r - 10, 10, CYAN, 'center') }
-        } else text(ctx, dz > 0 ? `NEXT MODULE ${Math.round(dz)} AHEAD` : 'NEXT MODULE: NEXT TIME ROUND', W / 2, 44, 10, CYAN, 'center')
+          if (lock === m) { brackets(ctx, p.x, p.y, r, PHOS, 3); text(ctx, `${v.prompt}: LATCH`, p.x, inSight(p.y - r - clear), 12, PHOS, 'center') }
+          else { ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.stroke(); text(ctx, `${Math.round(dz)}`, p.x, inSight(p.y - r - clear), 10, CYAN, 'center') }
+        } else text(ctx, dz > 0 ? `NEXT SATELLITE ${Math.round(dz)} AHEAD` : 'NEXT SATELLITE: NEXT TIME ROUND', W / 2, top + small / 2, 10, CYAN, 'center')
       }
     } else {
       /* the gate to bring the load through */
@@ -159,82 +186,114 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
         const r = GATE_RADIUS * p.scale
         ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(6, r), 0, 7); ctx.stroke(); ctx.setLineDash([])
         ctx.beginPath(); ctx.moveTo(p.x - 5, p.y); ctx.lineTo(p.x + 5, p.y); ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5); ctx.stroke()
-        text(ctx, distance > 0 ? `RECYCLER ${Math.round(distance)}` : 'BRING THE LOAD THROUGH', p.x, p.y - Math.max(6, r) - 10, 10, CYAN, 'center')
+        text(ctx, distance > 0 ? `RECYCLER ${Math.round(distance)}` : 'BRING THE LOAD THROUGH', p.x, inSight(p.y - Math.max(6, r) - clear), 10, CYAN, 'center')
       }
-      scope(ctx, s)
+      if (!v.bare) scope(ctx, s, v.recoil)
     }
   }
+  if (v.bare) { ctx.restore(); return }
   /* the contract: modules cleared, and the time left on the shift */
   for (let i = 0; i < MODULES; i++) {
     ctx.fillStyle = i < s.delivered ? PHOS : '#0009'; ctx.strokeStyle = i < s.delivered ? PHOS : DIM; ctx.lineWidth = 2
     ctx.fillRect(14 + i * 20, 12, 13, 13); ctx.strokeRect(14 + i * 20, 12, 13, 13)
   }
-  text(ctx, s.ferry > 0 ? 'LANE CLEAR' : `MODULES ${s.delivered}/${MODULES}`, 14 + MODULES * 20 + 4, 19, 11, s.ferry > 0 ? PHOS : WHITE)
-  if (playing && s.ferry === 0) text(ctx, `${LASER[s.tier].toUpperCase()} · SPEED ${Math.round(s.tug.vz / CRUISE * 100)}%`, 14, 36, 10, WHITE)
+  text(ctx, s.ferry > 0 ? 'LANE CLEAR' : `SATELLITES ${s.delivered}/${MODULES}`, 14 + MODULES * 20 + 4, 19, 11, s.ferry > 0 ? PHOS : WHITE)
+  if (playing && s.ferry === 0) text(ctx, `${LASER[s.tier].toUpperCase()} · SPEED ${Math.round(s.tug.vz / CRUISE * 100)}%`, 14, row, 10, WHITE)
   const left = LIMIT_TICKS - s.tick
   text(ctx, `SHIFT ${clock(left)}`, W - 14, 19, 11, left < 30 * 60 && s.ferry === 0 ? AMBER : WHITE, 'right')
-  if (playing && s.bumps > 0) text(ctx, `BUMPS ${s.bumps}`, W - 14, 36, 10, AMBER, 'right')
+  if (playing && s.bumps > 0) text(ctx, `BUMPS ${s.bumps}`, W - 14, row, 10, AMBER, 'right')
 
   if (playing && v.hint) {
-    ctx.font = '700 18px Silkscreen, ui-monospace, monospace'
+    ctx.font = font(18)
     const wide = ctx.measureText(v.hint).width + 24
-    ctx.fillStyle = '#05060fb0'; ctx.fillRect((W - wide) / 2, 50, wide, 30)
-    text(ctx, v.hint, W / 2, 65, 18, GOLD, 'center')
+    ctx.fillStyle = '#000000b0'; ctx.fillRect((W - wide) / 2, top, wide, large + 12)
+    text(ctx, v.hint, W / 2, top + large / 2 + 6, 18, GOLD, 'center')
   }
   if (v.message && v.message.life > 0) {
     ctx.globalAlpha = Math.min(1, v.message.life * 2)
-    text(ctx, v.message.text, W / 2, v.hint ? 100 : 86, 18, v.message.color, 'center')
+    text(ctx, v.message.text, W / 2, top + large * (v.hint ? 2 : 1.5) + (v.hint ? 14 : 8), 18, v.message.color, 'center')
     ctx.globalAlpha = 1
   }
   if (v.radio && v.radio.life > 0 && playing) {
     ctx.globalAlpha = Math.min(1, v.radio.life * 2)
     // large enough to read on a phone, where 640 becomes about 390; every line said during a tow ends short of the load scope
-    text(ctx, v.radio.text, 14, H - 30, 18, WHITE)
-    ctx.fillStyle = '#05060fb0'; ctx.fillRect(6, H - 72, ctx.measureText(v.radio.text).width + 16, 58)
-    text(ctx, v.radio.speaker, 14, H - 57, 14, CYAN); text(ctx, v.radio.text, 14, H - 30, 18, WHITE)
+    const said = H - 14 - large * 0.9, name = said - large * 1.4
+    ctx.font = font(18); ctx.fillStyle = '#000000b0'; ctx.fillRect(6, name - large * 0.8, ctx.measureText(v.radio.text).width + 16, large * 3)
+    text(ctx, v.radio.speaker, 14, name, 14, CYAN); text(ctx, v.radio.text, 14, said, 18, WHITE)
     ctx.globalAlpha = 1
   }
   if (v.running && v.paused) {
-    ctx.fillStyle = '#040410cc'; ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = '#000c'; ctx.fillRect(0, 0, W, H)
     text(ctx, 'PAUSED', W / 2, H / 2 - 14, 28, GOLD, 'center')
-    text(ctx, 'P OR TAP TO PLAY ON', W / 2, H / 2 + 18, 11, WHITE, 'center')
+    text(ctx, 'P OR TAP TO PLAY ON', W / 2, H / 2 + 6 + small, 14, WHITE, 'center')
   }   // (before and after a run the cabinet lays its own dark panel over the screen)
-  if (v.foot) text(ctx, v.foot, W / 2, H - 10, 10, WHITE, 'center')
+  if (v.foot) text(ctx, v.foot, W / 2, H - small * 0.75, 10, WHITE, 'center')
   ctx.restore()
 }
 
-/** What to do about the marked asteroid ahead. It only says to shoot while there is still time for the pieces to part before the load gets there. */
-export function advice(s: SalvageState, h: Hazard, fire: string, sightedNow: boolean): string {
+// Keep the existing 38-unit release margin. Compare at impact, since a bolt moves on its
+// release tick, then spends several more ticks in flight while the tug keeps approaching.
+const RELEASE_MARGIN = 38
+const flightTicks = (dz: number) => Math.max(1, Math.ceil((dz - HAZARD_RADIUS.marked) / WAYLIGHT.speed))
+const IMPACT_MARGIN = RELEASE_MARGIN - (flightTicks(RELEASE_MARGIN) - 1) * CRUISE
+
+/** At impact this is a warning about the time left for the halves to part, never a promise of safe passage. */
+export function lateSplit(s: SalvageState, z: number, ticksToImpact = 0): boolean {
+  return ahead(z, s.tug.z) - ticksToImpact * s.tug.vz < IMPACT_MARGIN
+}
+
+/** The shot keeps its own aim as the tug moves. Only a charged bolt with a clear path to this rock supersedes the normal guidance. */
+export function advice(s: SalvageState, h: Hazard, fire: string, sightedNow: boolean, carry = false): string {
   const dz = ahead(h.z, s.tug.z), room = HAZARD_RADIUS.marked + WAYLIGHT.aim, x = h.x - s.tug.x, y = h.y - s.tug.y
+  for (const b of s.shots) {
+    if (b.big && meets(s, b.x, b.y, b.z, b.left) === h) {
+      return lateSplit(s, h.z, flightTicks(ahead(h.z, b.z))) ? 'LATE SHOT' : 'ON TARGET'
+    }
+  }
   if (s.towing < 0 && dz > WAYLIGHT.range) return ''   // there is a satellite to latch first
   if (s.tier < 3) return 'GO WIDE'
-  const need = 38 + (s.cool + WAYLIGHT.charge - s.charge) * s.tug.vz + (s.charge ? 0 : 12)   // units: the pieces' own, the charge still to come, and a moment to react
+  // The tug moves before it fires. Leave room for the release tick and the full flight.
+  const need = IMPACT_MARGIN + (s.cool + WAYLIGHT.charge - s.charge + flightTicks(RELEASE_MARGIN)) * s.tug.vz + (s.charge ? 0 : 12)
   if (dz < need) return 'GO WIDE'
   if (s.cool) return 'COOLING'
-  if (!s.charge) return fire === 'FIRE' ? 'HOLD THE FIRE BUTTON' : `HOLD ${fire}`   // ("hold fire" means don't shoot)
-  if (s.charge < WAYLIGHT.charge) return 'CHARGING'
-  return sightedNow ? `LET GO OF ${fire}` : x * x + y * y < room * room ? 'WAIT' : 'LINE UP'
+  if (carry) return fire === 'FIRE' ? 'PRESS FIRE AGAIN' : fire === 'LEFT MOUSE' ? 'HOLD MOUSE AGAIN' : `HOLD ${fire} AGAIN`
+  if (!s.charge) return fire === 'FIRE' ? 'HOLD DOWN FIRE' : `HOLD ${fire}`
+  if (s.charge < WAYLIGHT.charge) return 'KEEP HOLDING'
+  if (sightedNow) return fire === 'FIRE' ? 'LIFT OFF FIRE' : fire === 'LEFT MOUSE' ? 'RELEASE MOUSE' : `LET GO OF ${fire}`
+  if (x * x + y * y > room * room) return 'AIM AT ROCK'
+  return dz > WAYLIGHT.range + HAZARD_RADIUS.marked ? 'KEEP HOLDING' : 'GO WIDE'
 }
 
 /** Waylight's sights: a small cross straight ahead of the tug, a mark on whatever it would hit and what that takes, and the ring that
  * closes as a shot charges. A shape and a word for each, so none of it needs colour or sound. */
 function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: ReturnType<typeof sighted>) {
   const tug = s.tug, fire = v.fire ?? 'F', full = s.charge >= WAYLIGHT.charge
+  const labels: { word: string; colour: string; at: number; y: number }[] = []
   /* the marked asteroid ahead is always pointed out, in the sights or not */
   for (const h of s.hazards) {
     if (h.gone || h.kind !== 'marked') continue
     const dz = ahead(h.z, tug.z), p = dz > 6 && dz < 210 ? project(v.eye, h.x, h.y, dz) : null; if (!p) continue
     const r = HAZARD_RADIUS.marked * p.scale + 5
-    const word = advice(s, h, fire, aim?.at === h), colour = word === 'GO WIDE' ? AMBER : PHOS
+    const word = advice(s, h, fire, aim?.at === h, v.carry), colour = word === 'GO WIDE' || word === 'LATE SHOT' ? AMBER : PHOS
     brackets(ctx, p.x, p.y, r, colour)
-    if (word) text(ctx, word, p.x, p.y + r + 13, 14, colour, 'center')
+    if (word) labels.push({ word, colour, at: p.x, y: p.y + r + 16 })
   }
   if (aim && aim.takes === 'tap') {
     const p = project(v.eye, aim.at.x, aim.at.y, ahead(aim.at.z, tug.z)), left = (PULSES[aim.at.kind] ?? 1) - aim.at.hits
-    if (p) { const r = Math.max(10, HAZARD_RADIUS[aim.at.kind] * p.scale + 4); brackets(ctx, p.x, p.y, r, PHOS); text(ctx, left > 1 ? `${fire} ×${left}` : fire, p.x, p.y + r + 12, 12, PHOS, 'center') }
+    if (p) { const r = Math.max(10, HAZARD_RADIUS[aim.at.kind] * p.scale + 4); brackets(ctx, p.x, p.y, r, PHOS); text(ctx, left > 1 ? `${fire} ×${left}` : fire, p.x, p.y + r + sized(12) * 0.85, 12, PHOS, 'center') }
   }
-  const c = project(v.eye, tug.x, tug.y, 80); if (!c) return
-  ctx.strokeStyle = aim && aim.takes !== 'nothing' ? PHOS : '#ffffffb0'; ctx.lineWidth = 2; ctx.beginPath()
+  const c = project(v.eye, tug.x, tug.y, 80)
+  if (c) cross(ctx, s, c, aim, full)
+  for (const { word, colour, at, y } of labels) {   // last, so the closing ring never runs through the words
+    ctx.font = font(15)
+    const width = ctx.measureText(word).width + 14, x = Math.max(width / 2, Math.min(W - width / 2, at))
+    ctx.fillStyle = '#000000db'; ctx.fillRect(x - width / 2, y - sized(15) * 0.75, width, sized(15) * 1.5)
+    text(ctx, word, x, y, 15, colour, 'center')
+  }
+}
+/** The cross straight ahead of the tug, with the ring that closes as a shot charges, or how far the laser has cooled. */
+function cross(ctx: CanvasRenderingContext2D, s: SalvageState, c: { x: number; y: number }, aim: ReturnType<typeof sighted>, full: boolean) {
+  ctx.strokeStyle = aim && aim.takes !== 'nothing' ? PHOS : '#f1efe6b0'; ctx.lineWidth = 2; ctx.beginPath()
   for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(c.x + x * 5, c.y + y * 5); ctx.lineTo(c.x + x * 11, c.y + y * 11) }
   ctx.stroke()
   if (s.charge) {
@@ -245,10 +304,10 @@ function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: Re
 
 /** The load scope: the tug in the middle, seen from behind; the dot is the load, the ring the gate coming up.
  * It answers "will the load clear it?" when the load has swung out of sight. */
-function scope(ctx: CanvasRenderingContext2D, s: SalvageState) {
+function scope(ctx: CanvasRenderingContext2D, s: SalvageState, recoil?: Recoil) {
   const m = s.modules[s.towing], tug = s.tug, cx = W - 62, cy = H - 70, half = 46, unit = half / 22
   const strain = s.tension > 0.6
-  ctx.fillStyle = '#05060fcc'; ctx.fillRect(cx - half, cy - half, half * 2, half * 2)
+  ctx.fillStyle = '#000000cc'; ctx.fillRect(cx - half, cy - half, half * 2, half * 2)
   ctx.strokeStyle = strain ? AMBER : DIM; ctx.lineWidth = 2; ctx.strokeRect(cx - half, cy - half, half * 2, half * 2)
   ctx.save(); ctx.beginPath(); ctx.rect(cx - half, cy - half, half * 2, half * 2); ctx.clip()
   const { gate, distance } = gateAhead(s)
@@ -263,8 +322,19 @@ function scope(ctx: CanvasRenderingContext2D, s: SalvageState) {
   ctx.fillStyle = WHITE; ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx + 5, cy + 4); ctx.lineTo(cx - 5, cy + 4); ctx.fill()
   ctx.fillStyle = through ? PHOS : GOLD; ctx.fillRect(cx + mx - 4, cy + my - 4, 8, 8)
   ctx.restore()
-  text(ctx, `LOAD ${Math.round(m.condition * 100)}%`, cx - half, cy - half - 10, 11, strain || m.condition < 0.6 ? AMBER : WHITE)
-  if (strain) { chevron(ctx, cx + half - 10, cy - half - 10, 5, AMBER) }
+  text(ctx, `LOAD ${Math.round(m.condition * 100)}%`, cx + half, cy - half - sized(11) * 0.7, 11, strain || m.condition < 0.6 ? AMBER : WHITE, 'right')
+  if (strain) { chevron(ctx, cx + half - 10, cy - half + 10, 5, AMBER) }
+  // A brief, stationary arrow ties the sideways kick to the shot, separate from cable strain.
+  if (recoil && recoil.life > 0) {
+    const d = recoil.direction, y = cy - half - 16 - sized(11) * 1.3, x = cx + d * 47
+    ctx.save(); ctx.globalAlpha = Math.min(1, recoil.life * 5)
+    ctx.fillStyle = '#000000eb'; ctx.fillRect(cx - 56, y - 13, 112, 26)
+    text(ctx, 'RECOIL', cx - d * 15, y, 13, AMBER, 'center')
+    ctx.strokeStyle = AMBER; ctx.lineWidth = 3; ctx.beginPath()
+    ctx.moveTo(x - d * 18, y); ctx.lineTo(x, y)
+    ctx.moveTo(x - d * 7, y - 6); ctx.lineTo(x, y); ctx.lineTo(x - d * 7, y + 6)
+    ctx.stroke(); ctx.restore()
+  }
   // tension, as a bar under the scope
   ctx.fillStyle = '#0009'; ctx.fillRect(cx - half, cy + half + 4, half * 2, 5)
   ctx.fillStyle = strain ? AMBER : PHOS; ctx.fillRect(cx - half, cy + half + 4, half * 2 * Math.min(1, s.tension), 5)
@@ -274,7 +344,7 @@ function scope(ctx: CanvasRenderingContext2D, s: SalvageState) {
 
 /** Pairs of tall lights either side of the lane: where the open straight begins, and where the slowdown for a gate does. */
 export const MARKER_X = 31
-export const MARKERS: readonly (readonly [number, string])[] = [[STRAIGHT_AT, '#bfe4ff'], [GATE_AT - APPROACH_FROM, '#ffa53a']]
+export const MARKERS: readonly (readonly [number, string])[] = [[STRAIGHT_AT, '#bfe4ff'], [GATE_AT - APPROACH_FROM, AMBER]]
 const STARS = (() => { const o = { seed: 77 }, list: [number, number, number][] = []; const next = () => { o.seed = (Math.imul(o.seed, 1664525) + 1013904223) >>> 0; return o.seed / 4294967296 }; for (let i = 0; i < 110; i++) list.push([next() * W, next() * H * 0.8, next()]); return list })()
 export const HAZARD_COLOR: Record<Hazard['kind'], string> = { booster: '#c9c4d6', asteroid: '#7d6f66', truss: '#9aa0b5', fragment: '#d9b25a', rock: '#8f8378', marked: '#8a7466', half: '#8a7466' }
 

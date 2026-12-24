@@ -20,6 +20,18 @@ export function gameBoard(game: ArcadeGame, scores: ScoreTx[], day?: number): Sc
   return [...best.values()].sort((a, b) => b.score - a.score || a.time - b.time || (a.txid < b.txid ? -1 : a.txid > b.txid ? 1 : 0))
 }
 
+/** An existing equal or better score keeps the wallet's actual position. Otherwise a new
+ * post would follow all earlier ties. Recompute from gameBoard after the post is indexed. */
+export interface RankProjection { rank: number; best?: ScoreRow }
+export function projectRank(board: readonly ScoreRow[], score: number, player?: string | null): RankProjection {
+  for (let i = 0; i < board.length; i++) {
+    const row = board[i]
+    if (row.score < score) return { rank: i + 1 }
+    if (row.player === player) return { rank: i + 1, best: row }
+  }
+  return { rank: board.length + 1 }
+}
+
 /**
  * A paid score only counts once the burn in its transaction group is found; that burn gets
  * tagged with the run it paid for. Early free scores (legacy) count as they are.
