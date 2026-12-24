@@ -176,9 +176,19 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       let reading = null
       fixedIssuer = async () => {
         reading ??= (async () => {
-          let signer = null
-          try { signer = await (await import('../../scripts/phrase.ts')).fromTwentyFour(words, target) } catch { signer = null }
-          if (!signer || signer.addr !== target) { reading = null; throw setupError('The 24 words don\'t give the issuer address.', 'mint_setup_issuer_key_not_this_address') }
+          let signer = null, problem = null
+          try {
+            const phrase = await import('../../scripts/phrase.ts')
+            signer = await phrase.fromTwentyFour(words, target)
+            // why not, by name only: a typo, words that fail their own check, or a valid phrase for another wallet
+            if (!signer && !phrase.seedFromTwentyFour(words)) problem = phrase.twentyFourProblem(words)
+          } catch { signer = null }
+          if (!signer || signer.addr !== target) {
+            reading = null
+            if (problem === 'unknown_word') throw setupError('A word of the 24 is not in the standard word list.', 'mint_setup_issuer_key_unknown_word')
+            if (problem === 'checksum') throw setupError('The 24 words fail their own check (a word is wrong or out of place).', 'mint_setup_issuer_key_checksum')
+            throw setupError('The 24 words don\'t give the issuer address.', 'mint_setup_issuer_key_not_this_address')
+          }
           return { address: target, sign: txn => signer.sign(txn), manager: managerAddress }
         })()
         return reading

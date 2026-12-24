@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPublicKey, randomBytes, verify } from 'node:crypto'
 import algosdk from 'algosdk'
-import { bip39Seed, curve, fromTwentyFour, readPhrase, seedFromTwentyFour, signExtended, slip10, tidyPhrase, rootKey, derive } from '../scripts/phrase'
+import { bip39Seed, twentyFourProblem, curve, fromTwentyFour, readPhrase, seedFromTwentyFour, signExtended, slip10, tidyPhrase, rootKey, derive } from '../scripts/phrase'
 
 /** The Algorand Foundation's published test phrase for ARC-52 (xhd-wallet-api): m/44'/283'/0'/0/0 must give this address. */
 const OFFICIAL = 'salon zoo engage submit smile frost later decide wing sight chaos renew lizard rely canal coral scene hobby scare step bus leaf tobacco slice'
@@ -101,4 +101,13 @@ test('a phrase that cannot be read says why, and never repeats a word of it', as
   const one = faults(), two = faults()
   for (let i = 0; i < one.length; i++) assert.equal(await said(...one[i]), await said(...two[i]))
   await assert.rejects(readPhrase(words(24), PRIZE), /none of the usual wallet methods/)
+})
+
+test('24 words: which problem, never which words', () => {
+  assert.equal(twentyFourProblem(OFFICIAL), null, 'the official phrase is valid BIP-39')
+  assert.equal(twentyFourProblem(ABANDON_ART), null, 'the standard test phrase too')
+  const w = OFFICIAL.split(' ')
+  assert.equal(twentyFourProblem([...w.slice(0, 23), 'zzzz'].join(' ')), 'unknown_word')
+  assert.equal(twentyFourProblem([w[1], w[0], ...w.slice(2)].join(' ')), 'checksum')
+  assert.equal(twentyFourProblem(Array(24).fill('abandon').join(' ')), 'checksum')
 })

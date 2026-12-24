@@ -151,6 +151,9 @@ test('MainNet setup: a newer wallet\'s 24-word key, read only for the issuer add
   assert.equal((await make(numbered, OFFICIAL_ADDR).info()).issuer, OFFICIAL_ADDR, 'the 24 words give the named wallet')
   assert.equal(await code(() => make(OFFICIAL, null)), 'mint_setup_24_words_need_issuer_address', 'never a guess at which account')
   assert.equal(await code(() => make(OFFICIAL, addr()).info()), 'mint_setup_issuer_key_not_this_address', 'a phrase for another wallet is refused')
+  const w = OFFICIAL.split(' ')
+  assert.equal(await code(() => make([...w.slice(0, 23), 'notaword'].join(' '), OFFICIAL_ADDR).info()), 'mint_setup_issuer_key_unknown_word', 'a typo')
+  assert.equal(await code(() => make([w[1], w[0], ...w.slice(2)].join(' '), OFFICIAL_ADDR).info()), 'mint_setup_issuer_key_checksum', 'two words swapped')
   assert.equal(await code(() => make(OFFICIAL, 'cozmc.algo')), 'mint_setup_bad_issuer_address')
   assert.equal(await code(() => make(OFFICIAL, OFFICIAL_ADDR, OFFICIAL_ADDR)), 'mint_setup_manager_is_issuer')
   // a 25-word key with an issuer address: the address is checked
