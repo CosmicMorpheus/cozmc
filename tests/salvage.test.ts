@@ -379,7 +379,7 @@ test('the first satellite is the lesson: a pilot who never steers can latch it, 
 
 test('the lesson says one thing at a time, in the order it is needed', () => {
   const s = createSalvageState(3), said: string[] = []
-  while (s.delivered === 0) { const now = lesson(s, 'SPACE'); if (now && now !== said.at(-1)) said.push(now); tickSalvage(s, { ...botInput(s), fire: now.startsWith('TAP') }) }
+  while (s.delivered === 0) { const now = lesson(s, 'SPACE'); if (now && now !== said.at(-1)) said.push(now); const r = s.hazards.find(h => h.kind === 'rock')!, at = /ROCK/.test(now); tickSalvage(s, at ? { x: (r.x - s.tug.x) / 4, y: (r.y - s.tug.y) / 4, fire: now.startsWith('TAP') && s.tick % 10 < 4 } : botInput(s)) }
   assert.deepEqual(said, ['LINE UP WITH THE SMALL ROCK', 'TAP F TO BURST THE ROCK', 'STEER TO THE BLUE CIRCLE', 'GET READY TO PRESS SPACE', 'PRESS SPACE TO LATCH IT', 'LATCHED. IT SWINGS WIDE BEHIND YOU', 'SMALL TURNS: AIM FOR THE BLUE RING', 'HOLD STEADY: BRING THE LOAD THROUGH'])
   assert.ok(said.every(x => x.length <= 38))
 })
