@@ -54,6 +54,11 @@ same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both;
   moment: "Player Card #<serial>", unit `COZCARD`, its own serials (not shared with Starprints). A player can mint
   again later, after a new tier or best, and collect each edition. One card waits for its fee per wallet: pressing
   Mint again before paying re-takes that same card with the latest stats; once the payment is handed in, it's fixed.
+- **One card a week per wallet** (the founder's call, 24 Dec 2026). A wallet can start a new card only 7 days after
+  its last paid one, per network; the server refuses earlier with `card_weekly` (429) and the time it may mint next
+  (`nextMintAt`, also in the GET list), and the page's button says when. The week runs from when the fee was handed
+  in (a card's `created_at` is set then), however long ago the card was first taken. The check runs before the player
+  is asked to pay, so a fee already paid is always honoured, never refused. No database change.
 - **Everything the card shows** goes on it: the name on the card (NFD or short address), tier, holding, holder rank,
   burned, daily streak, each game's best (whatever games the card lists, so new games like Nightshift Salvage come
   along without a change here) and badges earned. The server checks the shape, that the tier is the one the holding

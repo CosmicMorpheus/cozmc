@@ -130,11 +130,13 @@ export type CardSnapshotInput = {
 /** A card mint: companionId is the snapshot's id, publicName the name on the card. */
 export type CardMint = StarprintMint
 
-/** signedIn: false once the wallet session has ended (the page asks to verify again). */
-export async function cardMints(address: string, signal: AbortSignal): Promise<StarprintMintInfo & { signedIn?: boolean }> {
+/** signedIn: false once the wallet session has ended (the page asks to verify again). nextMintAt: when this wallet
+    may mint its next card (one a week), or null if it may now. */
+export type CardMintInfo = StarprintMintInfo & { signedIn?: boolean; nextMintAt?: string | null }
+export async function cardMints(address: string, signal: AbortSignal): Promise<CardMintInfo> {
   const reply = object(await request(CARD_MINT_ENDPOINT, signal, undefined, address))
   if (!reply || !Array.isArray(reply.mints)) throw new Error('The player card mint service did not answer.')
-  return reply as StarprintMintInfo & { signedIn?: boolean }
+  return reply as CardMintInfo
 }
 
 export async function mintCard(address: string, cardId: string, extra: { card?: CardSnapshotInput; feeTxid?: string }, signal: AbortSignal): Promise<CardMint> {

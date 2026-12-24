@@ -117,7 +117,9 @@ export const ISSUER_COST_MICRO = 100_000 + 2 * 1000
    (the same columns as starprint_mints, its own serials), its asset's name, unit and notes, and how a new mint starts:
    prepare(client, wallet, id, options) checks the wallet may mint it, inside the mint's transaction, and returns its
    public traits (and a public name, or null). refresh(client, row, options), if a kind has it, may update a mint that
-   is still waiting for its fee. On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
+   is still waiting for its fee. Also optional: beforeFee(db, row) may refuse an unpaid mint just before the player is
+   asked to pay (never once a fee is found or handed in); stampPaid sets created_at to when the fee is handed in;
+   listed(rows) adds fields to a wallet's list. On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
    the key a service is given (mint-runtime.mjs). */
 export const STARPRINT_KIND = {
   id: 'starprint', table: 'starprint_mints', unit: 'STAR', label: 'Starprint', note: 'cozmc:starprint:v1', metaPath: 'starprint-meta',
@@ -306,7 +308,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     // awaiting its fee: has the player already paid it, perhaps on another device? Then the page finishes the mint
     // with that payment instead of asking for a second one
     const look = async r => r.status === 'submitted' ? settle(r) : r.status === 'awaiting_fee' ? { ...r, found_fee: await findFee(r, issuerAddress) } : r
-    return { network: net.network, mints: await Promise.all(rows.map(async r => view(await look(r)))) }
+    return { network: net.network, ...(kind.listed ? kind.listed(rows) : {}), mints: await Promise.all(rows.map(async r => view(await look(r)))) }
   }
 
   /** Has this transaction confirmed? From the node while it remembers it, otherwise from the indexer. */
@@ -433,12 +435,15 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     if (row.status === 'awaiting_fee') {
       // no payment named: it may already be on chain (paid on another device), found by this mint's note
       if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address)
-      if (!feeTxid) return view(row)
+      if (!feeTxid) {
+        if (kind.beforeFee) await kind.beforeFee(db, row)   // a kind's last check before the player is asked to pay
+        return view(row)
+      }
       const paid = await feePaid(feeTxid, row, address)
       if (paid === null) throw new CozmlingRequestError('fee_pending', 409)
       if (!paid) throw new CozmlingRequestError('fee_invalid', 402)
       try {
-        const { rows: [next] } = await db.query(`UPDATE ${T} SET status = 'queued', fee_txid = $3, updated_at = now()
+        const { rows: [next] } = await db.query(`UPDATE ${T} SET status = 'queued', fee_txid = $3, updated_at = now()${kind.stampPaid ? ', created_at = now()' : ''}
           WHERE network = $1 AND companion_id = $2 AND status = 'awaiting_fee' RETURNING *`, [net.network, companionId, feeTxid])
         row = next ?? (await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])).rows[0]
       } catch (error) {
