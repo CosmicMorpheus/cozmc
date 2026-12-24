@@ -187,6 +187,8 @@ function TouchPad({ buttons }: { buttons: TouchButton[] }) {
         </button>
       ))}
       {tug && <button className="pad__swap" onClick={swap}>Swap sides</button>}
+      {/* on its side a phone has no room for the bar the Pause button is on */}
+      {tug && <button className="pad__swap pad__pause" onClick={() => { press('p', true); press('p', false) }}>Pause</button>}
     </div>
   )
 }

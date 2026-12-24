@@ -32,7 +32,7 @@ from behind the tug:
 | Rules once, in plain TypeScript; Three.js only draws | `salvageEngine.ts` has no drawing in it. `salvageScene.ts` reads the state and draws it |
 | The tow as one weighted body on a tether, on the same fixed step as everything else | Done. The same inputs give the same swing every time |
 | A chase camera that never rolls; the tug banks | Done. Hull low in frame, the next gap above it |
-| 320 × 240 beside 640 × 480 on the same phone | Both. `V`, or pause and tap the bottom strip, switches |
+| 320 × 240 beside 640 × 480 on the same phone | Both, as the classic picture. The full picture (below) is now what opens. `V`, or pause and tap the bottom strip, goes round all three |
 | Instruments at screen sharpness; green latch, amber chevron for strain, cyan ring for approach | Done, plus a load scope that shows the load against the ring when it swings out of sight |
 | One thumb to fly, one to tow; left-handed placement | A round thumb pad and a TOW button, with "Swap sides" |
 | Controller: stick and face button, pause, rumble if the pad has it | Written from the standard. **No physical pad has been tried** |
@@ -49,9 +49,22 @@ from behind the tug:
 be in the live site's build (README, "A game still being built"). A test site shows it with
 `VITE_GAMES_IN_THE_WORKS=1`.
 
+**The full picture (24 Dec 2026),** asked for by Markus, on every object in the scene:
+
+- `salvageLook.ts`: physically based materials (colour, normal, occlusion/roughness/metalness maps, generated when the
+  cabinet opens, so nothing is downloaded), lit by one sun and a half-float sky panorama filtered for each roughness.
+- `salvagePipeline.ts`: motion and depth, contact shadows and occlusion, the shadow-mapped HDR picture with haze, temporal
+  anti-aliasing, bloom, motion blur per object, the ACES film curve. A finished model joins with `fit(material, shared)`:
+  tried with the art packet's textured models outside the repo, and they work unchanged.
+- `salvagePace.ts`: five settings, moving down on a slow device, then to the classic picture. About 73 draws and
+  100,000 triangles a frame, counting every pass.
+- Reflections are of the sky, Earth and sun. Objects do not reflect each other.
+- The frame rate is **not measured**: no real graphics chip has run it yet, only a software one.
+- On a phone held sideways the stick and TOW are now either side of the picture.
+
 **Not done:**
 
-- Real models. Everything is boxes, tubes and a lumpy ball. North Star's order is right: models come after a new
+- Real models. Everything is still built from simple shapes, now bevelled and textured. North Star's order is right: models come after a new
   pilot can judge a gap, latch and deliver.
 - **Scoring, reworked 24 Dec 2026** as North Star suggested, spread over three modules. On 100 lanes the test pilot scores
   1,643 to 1,765 (before: 1,800 to 1,825 on eight). The same pilot with slowed reactions scores 1,391 to 1,563 and finishes

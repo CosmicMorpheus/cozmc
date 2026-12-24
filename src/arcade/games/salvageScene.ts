@@ -1,171 +1,239 @@
-/** Nightshift Salvage: the 3D picture. Loaded only when the cabinet is opened (it brings Three.js with it), drawn
- * small and scaled up with hard pixels for a mid-90s console look, with the instruments drawn sharp on top by
- * salvageArt.ts. Everything here is simple shapes for now: the real models come from Blender as one GLB.
+/** Nightshift Salvage: the 3D scene. Loaded only when the cabinet is opened (it brings Three.js with it). The models
+ * are built here from simple shapes until finished ones arrive; what they are made of and what lights them is in
+ * salvageLook.ts, and how a frame is made is in salvagePipeline.ts. The instruments are drawn on top by salvageArt.ts.
  *
  * It reads the game's state and changes nothing. The lane runs along the game's +z, which is the scene's -z, and
  * the tug sits at the scene's z = 0: everything else is placed by how far ahead of the tug it is. */
 import {
-  AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group,
-  HemisphereLight, IcosahedronGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Points,
-  PointsMaterial, Scene, SphereGeometry, TetrahedronGeometry, TorusGeometry, WebGLRenderer, type Material, type Object3D,
+  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, Euler, Group, IcosahedronGeometry,
+  InstancedMesh, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Quaternion, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CARGO_RADIUS, GATE_RADIUS, HAZARD_RADIUS, LANE, STEER, ahead, type Hazard, type SalvageState } from './salvageEngine'
 import { CAM, H, W, ferryPose, moduleAhead, type View } from './salvageArt'
+import { SUN, VIEW_AHEAD, createLook, mapBySize, type Look } from './salvageLook'
+import { RUNGS, createPace } from './salvagePace'
+import { EXPOSURE, able, createPipeline } from './salvagePipeline'
 
+/** 'full': every step of the pipeline, as large as the screen and the device allow. 640 and 320: the classic picture, that many pixels across. */
+export type Picture = 'full' | 640 | 320
 export interface SalvageScene {
   canvas: HTMLCanvasElement
   /** the device has taken the graphics away (phones do, in the background): nothing can be drawn until it gives them back */
   lost(): boolean
-  /** the picture's size in pixels: 320 × 240, or 640 × 480 */
-  setSize(width: number, height: number): void
+  /** can this device draw the full picture at all? */
+  full: boolean
+  /** which picture, and for the full one how many pixels tall the screen shows it */
+  setPicture(p: Picture, lines: number): void
+  /** the time a drawn frame took: 'out' when even the lightest full picture is too slow here */
+  pace(ms: number): '' | 'down' | 'back' | 'out'
+  /** what is being drawn now, for the bottom line of the screen */
+  readonly lines: number
+  /** the next frame is a new shot: nothing of the last one is kept */
+  cut(): void
   render(s: SalvageState, v: View): void
   dispose(): void
 }
 
-const VIEW_AHEAD = 520, SKY = 0x05050f
-const flat = (color: number, emissive = 0) => new MeshLambertMaterial({ color, emissive, flatShading: true })
-const glow = (color: number) => new MeshBasicMaterial({ color, fog: false })
+/** Collects a model's parts and joins those made of the same thing, so a model is a few draws and not dozens. */
+class Parts {
+  private by = new Map<Material, BufferGeometry[]>()
+  add(look: Material, g: BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, tile = 3) {
+    let shape = g.index ? g.toNonIndexed() : g; if (shape !== g) g.dispose()
+    if (tile) mapBySize(shape, tile)
+    shape.clearGroups()
+    shape.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(1, 1, 1)))
+    const list = this.by.get(look) ?? []; list.push(shape); this.by.set(look, list)
+    return this
+  }
+  build(shadows = true) {
+    const g = new Group()
+    for (const [look, list] of this.by) { const m = new Mesh(mergeGeometries(list), look); list.forEach(x => x.dispose()); m.castShadow = shadows && !(look as any).isMeshBasicMaterial; m.receiveShadow = shadows; g.add(m) }
+    return g
+  }
+}
+const box = (w: number, h: number, d: number, edge = 0.08) => new RoundedBoxGeometry(w, h, d, 2, Math.min(edge, w / 2.2, h / 2.2, d / 2.2))
 
-/** A lump of rock: a ball with its corners pushed in and out, the same way every time for the same number. */
+/** A lump of rock: a fine ball pushed in and out by the direction of each corner, so it stays closed, with a few large dents. */
 function rock(radius: number, salt: number) {
-  const g = new IcosahedronGeometry(radius, 1), p = g.getAttribute('position') as BufferAttribute
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-    // by where the corner is, so corners that share a place move together and the rock stays closed
-    const k = 0.8 + 0.4 * Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + salt) * 43758.5453 % 1)
-    p.setXYZ(i, x * k, y * k, z * k)
+  const g = new IcosahedronGeometry(1, 9), at = g.getAttribute('position') as BufferAttribute, d = new Vector3()
+  const wave = (f: number, k: number) => Math.sin(d.x * f + salt * 1.7 + k) * Math.sin(d.y * f * 1.13 + salt * 2.3 + k * 2) * Math.sin(d.z * f * 0.91 + salt * 0.9 + k * 3)
+  const dents = Array.from({ length: 5 }, (_, i) => new Vector3(Math.sin(salt * 3 + i * 2.4), Math.sin(salt * 5 + i * 4.1), Math.cos(salt * 2 + i * 1.7)).normalize())
+  const seen = new Map<string, Vector3>(), key = (i: number) => `${Math.round(at.getX(i) * 4e3)},${Math.round(at.getY(i) * 4e3)},${Math.round(at.getZ(i) * 4e3)}`
+  const keys = Array.from({ length: at.count }, (_, i) => key(i))
+  for (let i = 0; i < at.count; i++) {
+    d.fromBufferAttribute(at, i)
+    let k = 0.92 + wave(2.1, 0) * 0.34 + wave(4.7, 1) * 0.16 + Math.abs(wave(9.3, 2)) * 0.10
+    dents.forEach((c, j) => { const a = d.dot(c), r = 0.86 + j * 0.02; if (a > r) k -= 0.13 * Math.sqrt((a - r) / (1 - r)) })
+    d.multiplyScalar(k * radius); at.setXYZ(i, d.x, d.y, d.z)
   }
-  g.computeVertexNormals()
+  // smooth across corners that share a place
+  const a = new Vector3(), b = new Vector3(), c = new Vector3()
+  for (let i = 0; i < at.count; i += 3) { a.fromBufferAttribute(at, i); b.fromBufferAttribute(at, i + 1).sub(a); c.fromBufferAttribute(at, i + 2).sub(a); b.cross(c); for (let j = 0; j < 3; j++) { const n = seen.get(keys[i + j]); if (n) n.add(b); else seen.set(keys[i + j], b.clone()) } }
+  const normal = g.getAttribute('normal') as BufferAttribute
+  keys.forEach((k, i) => { a.copy(seen.get(k)!).normalize(); normal.setXYZ(i, a.x, a.y, a.z) })
   return g
 }
 
-function hazardModel(h: Hazard, index: number): Object3D {
-  const r = HAZARD_RADIUS[h.kind], g = new Group()
-  if (h.kind === 'asteroid') g.add(new Mesh(rock(r * 0.9, index), flat(0x7d6f66)))
+function hazardModel(look: Look, h: Hazard, index: number): Object3D {
+  const r = HAZARD_RADIUS[h.kind], p = new Parts()
+  if (h.kind === 'asteroid') p.add(look.surface('rock', [0xb59f8c, 0x9c938c, 0xa88672][index % 3]), rock(r * 0.98, index + 1), 0, 0, 0, 0, 0, 0, 0)
   else if (h.kind === 'booster') {
-    // a spent rocket stage: a white tube, a dark band, an engine bell
-    const tube = new Mesh(new CylinderGeometry(r * 0.42, r * 0.42, r * 1.7, 8), flat(0xd6d2e0))
-    const band = new Mesh(new CylinderGeometry(r * 0.44, r * 0.44, r * 0.22, 8), flat(0x8a2a36)); band.position.y = r * 0.45
-    const bell = new Mesh(new ConeGeometry(r * 0.36, r * 0.5, 8, 1, true), flat(0x3b3848)); bell.position.y = -r * 1.0
-    g.add(tube, band, bell)
+    // a spent rocket stage: a white tube with bands, a tank dome, an engine bell and its scorched skirt
+    const white = look.surface('paint', 0xe6e3ea), dark = look.surface('metal', 0x5a5866, { open: true }), red = look.surface('paint', 0xa8323c)
+    p.add(white, new CylinderGeometry(r * 0.42, r * 0.42, r * 1.5, 40, 1), 0, 0, 0, 0, 0, 0, 0).add(red, new CylinderGeometry(r * 0.43, r * 0.43, r * 0.2, 40), 0, r * 0.45, 0, 0, 0, 0, 0)
+      .add(white, new SphereGeometry(r * 0.42, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0, r * 0.75, 0).add(dark, new CylinderGeometry(r * 0.42, r * 0.36, r * 0.14, 40), 0, -r * 0.8, 0)
+      .add(dark, new CylinderGeometry(r * 0.12, r * 0.34, r * 0.42, 32, 1, true), 0, -r * 1.05, 0).add(red, new CylinderGeometry(r * 0.425, r * 0.425, r * 0.05, 40), 0, -r * 0.55, 0, 0, 0, 0, 0)
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; p.add(dark, box(r * 0.06, r * 1.4, r * 0.06), Math.cos(a) * r * 0.44, 0, Math.sin(a) * r * 0.44) }
   } else if (h.kind === 'truss') {
-    // a length of station truss: four rails and the braces between them
-    const rail = new BoxGeometry(r * 0.12, r * 2, r * 0.12), brace = new BoxGeometry(r * 0.7, r * 0.1, r * 0.1), metal = flat(0x9aa0b5)
-    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const m = new Mesh(rail, metal); m.position.set(x * r * 0.32, 0, z * r * 0.32); g.add(m) }
-    for (let i = -2; i <= 2; i++) for (const turn of [0, 1]) { const m = new Mesh(brace, metal); m.position.y = i * r * 0.42; m.rotation.y = turn * Math.PI / 2 + (i % 2 ? 0.6 : -0.6); g.add(m) }
-  } else g.add(new Mesh(new TetrahedronGeometry(r * 1.1), flat(0xd9b25a, 0x2a2008)))
-  return g
-}
-
-/** A dead satellite module: a foil-wrapped body, two solar wings, a dish. */
-function moduleModel(): Object3D {
-  const g = new Group(), r = CARGO_RADIUS
-  g.add(new Mesh(new BoxGeometry(r * 1.1, r * 1.1, r * 1.4), flat(0xd9a842, 0x1c1404)))
-  const wing = new BoxGeometry(r * 0.7, r * 0.06, r * 0.8), blue = flat(0x2c5fae, 0x06122a)
-  for (const side of [-1, 1]) { const w = new Mesh(wing, blue); w.position.x = side * r * 0.88; g.add(w) }
-  const dish = new Mesh(new ConeGeometry(r * 0.45, r * 0.3, 8, 1, true), flat(0xe9e6f2)); dish.position.set(0, r * 0.75, 0); g.add(dish)
-  return g
-}
-
-/** The work tug, built to be seen from behind: a broad hull, a forked nose, two engines and a bright stern stripe. */
-function tugModel() {
-  const g = new Group()
-  g.add(new Mesh(new BoxGeometry(2.6, 1.0, 2.8), flat(0xcfcbdd)))
-  const cab = new Mesh(new BoxGeometry(1.2, 0.6, 1.1), flat(0x3a4a6e, 0x0a1020)); cab.position.set(0, 0.75, -0.5); g.add(cab)
-  for (const side of [-1, 1]) {
-    const prong = new Mesh(new BoxGeometry(0.4, 0.4, 1.8), flat(0xb9862e)); prong.position.set(side * 0.9, -0.1, -2.2); g.add(prong)
-    const pod = new Mesh(new BoxGeometry(0.8, 0.8, 1.0), flat(0x6d6a80)); pod.position.set(side * 0.85, 0, 1.5); g.add(pod)
+    // a length of station truss: four rails, the braces between them, and a torn panel
+    const metal = look.surface('metal', 0xb8bdcc), rust = look.surface('paint', 0xc08a3a)
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.add(metal, new CylinderGeometry(r * 0.065, r * 0.065, r * 2, 14), x * r * 0.32, 0, z * r * 0.32)
+    for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) {
+      p.add(metal, new CylinderGeometry(r * 0.035, r * 0.035, r * 0.78, 8), 0, i * r * 0.42, s * r * 0.32, 0, 0, i % 2 ? 1.0 : -1.0)
+      p.add(metal, new CylinderGeometry(r * 0.035, r * 0.035, r * 0.78, 8), s * r * 0.32, i * r * 0.42, 0, i % 2 ? 1.0 : -1.0, 0, 0)
+    }
+    for (const y of [-1, 1]) p.add(rust, box(r * 0.8, r * 0.1, r * 0.8), 0, y * r * 0.92, 0)
+  } else {
+    // a torn piece of hull
+    p.add(look.surface('paint', 0xe0b45c), box(r * 1.5, r * 0.18, r * 1.1), 0, 0, 0, 0.2, 0, 0.35).add(look.surface('metal', 0x8d8a98), box(r * 0.5, r * 0.3, r * 1.4), r * 0.25, r * 0.12, 0, 0, 0.5, 0)
+      .add(look.surface('foil', 0xf0b84a), box(r * 0.7, r * 0.5, r * 0.6), -r * 0.35, r * 0.25, 0.1, 0.4, 0.3, 0)
   }
-  const stripe = new Mesh(new BoxGeometry(2.2, 0.22, 0.06), glow(0x5dfc8a)); stripe.position.set(0, 0.25, 1.42); g.add(stripe)
-  const flames = [-1, 1].map(side => { const f = new Mesh(new BoxGeometry(0.5, 0.5, 0.2), glow(0xff9d4a)); f.position.set(side * 0.85, 0, 2.02); g.add(f); return f })
-  g.scale.setScalar(1.6)   // about as wide as what counts as a hit (TUG_RADIUS)
+  return p.build()
+}
+
+/** A dead satellite: a foil-wrapped body, two solar wings, a dish and its feed. */
+function moduleModel(look: Look): Object3D {
+  const r = CARGO_RADIUS, p = new Parts(), foil = look.surface('foil', 0xffc24d), frame = look.surface('metal', 0xaab0c0), white = look.surface('paint', 0xf0eef5, { open: true })
+  p.add(foil, box(r * 1.0, r * 1.0, r * 1.3, 0.12), 0, 0, 0, 0, 0, 0, 2.4)
+  for (const x of [-1, 1]) for (const y of [-1, 1]) p.add(frame, box(r * 0.09, r * 0.09, r * 1.36), x * r * 0.49, y * r * 0.49, 0)
+  p.add(look.surface('paint', 0xdedbe6), box(r * 0.5, r * 0.16, r * 0.5), 0, -r * 0.54, r * 0.2).add(frame, new CylinderGeometry(r * 0.2, r * 0.26, r * 0.22, 24), 0, 0, r * 0.74, Math.PI / 2)
+  for (const s of [-1, 1]) {
+    p.add(frame, new CylinderGeometry(r * 0.05, r * 0.05, r * 0.3, 10), s * r * 0.58, 0, 0, 0, 0, Math.PI / 2)
+    p.add(look.surface('solar', 0x3f7bff), box(r * 0.62, r * 0.05, r * 1.0, 0.03), s * r * 0.98, 0, 0, 0, 0, 0, r)
+    for (const k of [-1, 1]) p.add(frame, box(r * 0.66, r * 0.07, r * 0.05), s * r * 0.98, 0, k * r * 0.51).add(frame, box(r * 0.05, r * 0.07, r * 1.06), s * r * (0.98 + k * 0.32), 0, 0)
+  }
+  p.add(white, new SphereGeometry(r * 0.62, 32, 10, 0, Math.PI * 2, 0, 0.85), 0, r * 1.22, 0, Math.PI, 0, 0).add(frame, new CylinderGeometry(r * 0.03, r * 0.03, r * 0.5, 8), 0, r * 0.95, 0)
+  p.add(look.glow(0xff5a4a, 3), new SphereGeometry(r * 0.06, 10, 8), 0, r * 1.22, 0)
+  return p.build()
+}
+
+/** The work tug, built to be seen from behind: a broad hull, a cab, a forked nose, two engines and a bright stern stripe. */
+function tugModel(look: Look) {
+  const hull = look.surface('paint', 0xdcd9e6), dark = look.surface('metal', 0x6d6a7c), gold = look.surface('paint', 0xe0a02e), glass = look.surface('solar', 0x1c2c48, { rough: 0.5 }), bell = look.surface('metal', 0x8b8794, { open: true }), g = new Group(), p = new Parts()
+  p.add(hull, box(2.2, 0.9, 2.8, 0.18)).add(hull, box(1.5, 0.3, 1.9, 0.1), 0, 0.55, 0.1).add(glass, box(1.15, 0.5, 1.1, 0.16), 0, 0.85, -0.45).add(hull, box(1.2, 0.12, 0.9, 0.05), 0, 1.13, -0.4)
+    .add(dark, box(2.3, 0.18, 2.4, 0.06), 0, -0.42, 0).add(dark, new CylinderGeometry(0.26, 0.26, 0.7, 20), 0, 0.32, 1.35, 0, 0, Math.PI / 2).add(dark, box(0.9, 0.35, 0.4), 0, 0.15, 1.35)
+    .add(dark, new CylinderGeometry(0.02, 0.03, 0.8, 6), 0.45, 1.5, 0.05).add(look.glow(0xff4a3a, 4), new SphereGeometry(0.05, 8, 6), 0.45, 1.92, 0.05)
+  for (const s of [-1, 1]) {
+    p.add(gold, box(0.36, 0.36, 1.8, 0.08), s * 0.9, -0.1, -2.1).add(gold, box(0.3, 0.3, 0.6, 0.06), s * 0.68, -0.1, -2.95, 0, s * 0.6, 0)
+      .add(hull, box(0.85, 0.85, 1.9, 0.2), s * 1.05, 0, 0.7).add(gold, box(0.87, 0.2, 0.3, 0.05), s * 1.05, 0.02, 0.1).add(dark, box(0.55, 0.12, 1.0), s * 1.05, 0.45, 0.8)
+      .add(bell, new CylinderGeometry(0.24, 0.40, 0.5, 28, 1, true), s * 1.05, 0, 1.85, Math.PI / 2, 0, 0).add(look.glow(0xffb070, 6), new CylinderGeometry(0.26, 0.26, 0.04, 20), s * 1.05, 0, 1.72, Math.PI / 2, 0, 0)
+  }
+  p.add(look.glow(0x4dff8a, 2.6), box(1.1, 0.09, 0.05, 0.02), 0, 0.62, 1.07)
+  g.add(p.build())
+  const flames = [-1, 1].map(s => { const f = new Mesh(new ConeGeometry(0.2, 1.1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.55), look.glow(0x7ab8ff, 5)); f.position.set(s * 1.05, 0, 1.75); g.add(f); return f })
+  g.scale.setScalar(1.36)   // about as wide as what counts as a hit (TUG_RADIUS)
   return { group: g, flames }
 }
 
-function ferryModel(): Object3D {
-  const g = new Group()
-  g.add(new Mesh(new BoxGeometry(7, 6, 30), flat(0xdcd9ea)))
-  const nose = new Mesh(new ConeGeometry(3.6, 7, 4), flat(0xc6c2d8)); nose.rotation.x = -Math.PI / 2; nose.rotation.z = Math.PI / 4; nose.position.z = -18.5; g.add(nose)
-  const pane = new BoxGeometry(0.1, 1.1, 1.2), light = glow(0xffd98a)
-  for (const side of [-1, 1]) for (let i = 0; i < 9; i++) { const w = new Mesh(pane, light); w.position.set(side * 3.52, 0.8, -11 + i * 2.7); g.add(w) }
-  for (const side of [-1, 1]) { const e = new Mesh(new BoxGeometry(1.8, 1.8, 0.3), glow(0x8fd8ff)); e.position.set(side * 1.8, 0, 15.1); g.add(e) }
-  return g
+function ferryModel(look: Look): Object3D {
+  const p = new Parts(), hull = look.surface('paint', 0xe9e6f0), dark = look.surface('metal', 0x7a7888), band = look.surface('paint', 0x2f7f8f), light = look.glow(0xffcf7a, 3.2)
+  p.add(hull, box(7, 6, 26, 1.3), 0, 0, 0, 0, 0, 0, 6).add(hull, new SphereGeometry(3.3, 32, 20).scale(1.02, 0.86, 1.9), 0, -0.1, -12.6, 0, 0, 0, 6).add(band, box(7.1, 0.7, 24, 0.3), 0, -0.9, 0, 0, 0, 0, 6).add(dark, box(4.6, 1.2, 14, 0.4), 0, 3.2, 2).add(look.surface('solar', 0x1c2c48, { rough: 0.5 }), box(4.2, 0.8, 1.4, 0.3), 0, 1.6, -15.6, 0.45)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 11; i++) p.add(light, box(0.12, 0.8, 0.9, 0.05), s * 3.5, 0.9, -11 + i * 2.1)
+    p.add(dark, new CylinderGeometry(1.2, 1.5, 3, 28, 1), s * 1.9, 0, 14, Math.PI / 2).add(look.glow(0x8fd8ff, 6), new CylinderGeometry(1.05, 1.05, 0.1, 24), s * 1.9, 0, 15.5, Math.PI / 2).add(hull, box(0.4, 3.6, 5, 0.15), s * 2.4, 3.8, 9.5, 0, 0, s * -0.25)
+  }
+  return p.build()
 }
 
-export function createScene(): SalvageScene {
-  const renderer = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'low-power' })
-  renderer.setPixelRatio(1)
-  renderer.setSize(320, 240, false)
-  const scene = new Scene()
-  scene.background = new Color(SKY)
-  scene.fog = new Fog(SKY, VIEW_AHEAD * 0.55, VIEW_AHEAD)
+const ROWS = 13, STEP = 40   // the lane's lights: rows, and how far apart
+const SIDES = 6, RINGS = 13  // the tether, as a thin tube
+
+export function createScene(coarse = false): SalvageScene {
+  const renderer = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(1); renderer.setSize(320, 240, false)
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap
+  renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE   // for the classic picture; the full one has its own last step
+  const full = able(renderer), look = createLook(renderer), scene = new Scene()
+  scene.environment = look.environment
   const fov = (2 * Math.atan(H / 2 / CAM.focal) * 180) / Math.PI
-  const camera = new PerspectiveCamera(fov, W / H, 0.5, 4000)
-  scene.add(new AmbientLight(0x4a4f78, 1.1), new HemisphereLight(0x9cc8ff, 0x1a2a55, 0.9))
-  const sun = new DirectionalLight(0xfff2d8, 2.4); sun.position.set(0.6, 0.9, 0.5); scene.add(sun)
+  const camera = new PerspectiveCamera(fov, W / H, 0.5, 6000)
+  const sun = new DirectionalLight(0xffeccf, 4.2); sun.castShadow = true; scene.add(sun, sun.target)
+  Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 260 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.5; sun.shadow.mapSize.set(1024, 1024)
+  const pipeline = createPipeline(renderer, scene, camera, look.shared)
 
-  /* the far things, which keep their place around the camera: stars, and Earth low in the frame */
-  const far = new Group(); scene.add(far)
-  const starAt = new Float32Array(420 * 3)
-  for (let i = 0; i < 420; i++) {
-    const u = (i * 0.61803398875) % 1, w = (i * 0.75487766625) % 1, a = u * Math.PI * 2, y = w * 1.6 - 0.6, r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y)))
-    starAt.set([Math.cos(a) * r * 2600, y * 2600, Math.sin(a) * r * 2600], i * 3)
+  /* the far things, which keep their place around the camera: the sky, Earth low in the frame, and stars */
+  const far = new Group(); scene.add(far); far.add(...look.far)
+  const starAt = new Float32Array(900 * 3), starTint = new Float32Array(900 * 3)
+  for (let i = 0; i < 900; i++) {
+    const u = (i * 0.61803398875) % 1, y = ((i * 0.75487766625) % 1) * 2 - 1, a = u * Math.PI * 2, r = Math.sqrt(1 - y * y), b = 0.25 + 3.2 * Math.pow((i * 0.56984029) % 1, 7), warm = (i * 0.381966) % 1
+    starAt.set([Math.cos(a) * r * 3000, y * 3000, Math.sin(a) * r * 3000], i * 3); starTint.set([b * (0.75 + warm * 0.35), b * 0.88, b * (1.15 - warm * 0.4)], i * 3)
   }
-  const starShape = new BufferGeometry(); starShape.setAttribute('position', new BufferAttribute(starAt, 3))
-  far.add(new Points(starShape, new PointsMaterial({ color: 0xcfd4ff, size: 2, sizeAttenuation: false, fog: false })))
-  const earth = new Mesh(new SphereGeometry(1500, 40, 24), new MeshLambertMaterial({ color: 0x2a6fc0, emissive: 0x08204a, flatShading: true, fog: false }))
-  earth.position.set(-400, -2010, -600); far.add(earth)
-  const cloud = new Mesh(new SphereGeometry(1506, 14, 9), new MeshLambertMaterial({ color: 0xdfeaff, flatShading: true, fog: false, transparent: true, opacity: 0.22 }))
-  cloud.position.copy(earth.position); far.add(cloud)
+  const starShape = new BufferGeometry(); starShape.setAttribute('position', new BufferAttribute(starAt, 3)); starShape.setAttribute('color', new BufferAttribute(starTint, 3))
+  const starLook = new PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, depthWrite: false }), stars = new Points(starShape, starLook); stars.renderOrder = -9.5; far.add(stars)
+  far.children.forEach(o => { o.layers.set(1); o.frustumCulled = false })
 
-  /* the lane's lights, along its lower edges */
-  const lampShape = new BoxGeometry(1.1, 1.1, 1.1), lampRed = glow(0xd0524f), lampGreen = glow(0x5dfc8a)
-  const lamps: Mesh[] = []
-  for (let i = 0; i < 52; i++) { const m = new Mesh(lampShape, lampRed); lamps.push(m); scene.add(m) }
+  /* the lane's lights along its four edges, and dust that shows how fast you are going: both repeat every STEP, so they slide and wrap */
+  const slide = new Group(); scene.add(slide)
+  const lampRed = look.glow(0xff4238, 2.6), lampGreen = look.glow(0x4dff8a, 2.6), spot = new Matrix4()
+  const lamps = new InstancedMesh(box(0.9, 0.9, 0.9, 0.2), lampRed, ROWS * 4); lamps.frustumCulled = false
+  for (let i = 0; i < ROWS * 4; i++) lamps.setMatrixAt(i, spot.makeTranslation((i % 2 ? 1 : -1) * LANE.halfWidth, (i % 4 < 2 ? -1 : 1) * LANE.halfHeight, STEP - Math.floor(i / 4) * STEP))
+  const DUST = 14, dust = new InstancedMesh(new BoxGeometry(0.07, 0.07, 0.07), look.glow(0x9fb4d8, 0.5), DUST * 5); dust.frustumCulled = false
+  for (let i = 0; i < DUST * 5; i++) { const k = i % DUST; dust.setMatrixAt(i, spot.makeTranslation((((k * 0.618) % 1) - 0.5) * 70, (((k * 0.755) % 1) - 0.5) * 46, STEP - Math.floor(i / DUST) * STEP - ((k * 0.57) % 1) * STEP)) }
+  slide.add(lamps, dust)
 
-  let built = -1
+  let built = -1, slid = 0, picture: Picture = 640, lines = 480, limit = 1080
   let hazards: Object3D[] = [], gates: Object3D[] = [], modules: Object3D[] = []
+  let pace = createPace(coarse ? 2 : 0)
   const lane = new Group(); scene.add(lane)
-  const owned: (BufferGeometry | Material)[] = []
-  const track = (o: Object3D) => { o.traverse(c => { const m = c as Mesh; if (m.geometry) owned.push(m.geometry); if (m.material) owned.push(m.material as Material) }); return o }
   function build(s: SalvageState) {
-    lane.clear(); owned.splice(0).forEach(o => o.dispose())
-    hazards = s.hazards.map((h, i) => track(hazardModel(h, i)))
+    lane.traverse(o => (o as Mesh).geometry?.dispose()); lane.clear()
+    hazards = s.hazards.map((h, i) => hazardModel(look, h, i))
     gates = s.gates.map(() => {
-      const g = new Group()
-      g.add(new Mesh(new TorusGeometry(GATE_RADIUS, 0.55, 5, 20), glow(0x5fe3ff)))
-      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, b = new Mesh(new BoxGeometry(1.6, 1.6, 2.4), flat(0x4a5578)); b.position.set(Math.cos(a) * (GATE_RADIUS + 1.2), Math.sin(a) * (GATE_RADIUS + 1.2), 0); g.add(b) }
-      return track(g)
+      const p = new Parts(), metal = look.surface('metal', 0x8f97ab), paint = look.surface('paint', 0x4f6fa8)
+      p.add(metal, new TorusGeometry(GATE_RADIUS + 0.75, 0.55, 14, 72)).add(look.glow(0x46d8ff, 2.8), new TorusGeometry(GATE_RADIUS, 0.2, 8, 72), 0, 0, 0, 0, 0, 0, 0)
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8, k = GATE_RADIUS + 1.3; p.add(i % 2 ? metal : paint, i % 2 ? box(0.9, 1.3, 1.6, 0.15) : box(1.8, 2.2, 2.6, 0.25), Math.cos(a) * k, Math.sin(a) * k, 0, 0, 0, a) }
+      return p.build()
     })
-    modules = s.modules.map(() => track(moduleModel()))
+    modules = s.modules.map(() => moduleModel(look))
     lane.add(...hazards, ...gates, ...modules)
-    built = s.seed
+    built = s.seed; pipeline.cut()
   }
 
-  const tug = tugModel(); scene.add(tug.group)
-  const ferry = ferryModel(); scene.add(ferry)
-  const lineAt = new Float32Array(9 * 3), lineShape = new BufferGeometry(); lineShape.setAttribute('position', new BufferAttribute(lineAt, 3))
-  const lineLook = new LineBasicMaterial({ color: 0xc9c4d6, fog: false })
-  const tether = new Line(lineShape, lineLook); tether.frustumCulled = false; scene.add(tether)
+  const tug = tugModel(look); scene.add(tug.group)
+  const ferry = ferryModel(look); scene.add(ferry)
+  /* the tether: a tube, so it takes light and shadow like everything else */
+  const wireAt = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wireWas = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wireOut = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wire = new BufferGeometry()
+  const order: number[] = []; for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + (j + 1) % SIDES; order.push(a, b, a + SIDES, b, b + SIDES, a + SIDES) }
+  wire.setAttribute('position', wireAt); wire.setAttribute('was', wireWas); wire.setAttribute('normal', wireOut); wire.setAttribute('uv', new BufferAttribute(new Float32Array(RINGS * SIDES * 2).map((_, i) => i % 2 ? (i >> 1) % SIDES / SIDES : Math.floor((i >> 1) / SIDES)), 2)); wire.setIndex(order)
+  const wireCalm = look.glow(0x74ffb0, 0.9), wireTight = look.glow(0xffa53a, 3), tether = new Mesh(wire, wireCalm); tether.frustumCulled = false; tether.castShadow = true; scene.add(tether)
+
+  function size() {
+    if (picture !== 'full') { lines = picture === 640 ? 480 : 240; pipeline.setSize(picture, lines, false); shadow(512); return }
+    const rung = RUNGS[pace.rung]; lines = Math.max(240, Math.round(Math.min(rung.lines, limit) / 4) * 4)
+    pipeline.setSize(lines * W / H, lines, rung.rich); shadow(rung.shadow)
+  }
+  function shadow(n: number) { if (sun.shadow.mapSize.x === n) return; sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null }
 
   return {
-    canvas: renderer.domElement,
+    canvas: renderer.domElement, full,
+    get lines() { return lines },
     lost: () => renderer.getContext().isContextLost(),
-    setSize(width, height) { renderer.setSize(width, height, false) },
+    setPicture(p, l) { if (p === 'full' && picture !== 'full') pace = createPace(coarse ? 2 : 0); picture = p === 'full' && !full ? 640 : p; limit = l; size() },
+    pace(ms) { if (picture !== 'full') return ''; const said = pace.frame(ms); if (said === 'down' || said === 'back') size(); return said },
+    cut() { pipeline.cut() },
     render(s, v) {
       if (built !== s.seed || hazards.length !== s.hazards.length) build(s)
       const t = s.tug
       camera.position.set(v.eye.x, v.eye.y, CAM.back)
       camera.rotation.set(-CAM.pitch, 0, 0)
       far.position.copy(camera.position)
+      sun.target.position.set(t.x * 0.6, t.y * 0.6, -26); sun.position.copy(sun.target.position).addScaledVector(SUN, 130)
 
-      const first = Math.floor(t.z / 40) * 40 - 40
-      lamps.forEach((lamp, i) => {
-        // four rows, along the lane's corners, so its edges can be read at a glance
-        const z = first + Math.floor(i / 4) * 40
-        lamp.position.set((i % 2 ? 1 : -1) * LANE.halfWidth, (i % 4 < 2 ? -1 : 1) * LANE.halfHeight, -(z - t.z))
-        lamp.material = s.ferry > 0 ? lampGreen : lampRed
-      })
+      const on = ((t.z % STEP) + STEP) % STEP
+      slide.position.z = on; if (Math.abs(on - slid) > STEP / 2) for (const o of [lamps, dust]) (o.userData.before as Matrix4 | undefined)?.multiply(spot.makeTranslation(0, 0, on - slid > 0 ? STEP : -STEP))
+      slid = on; lamps.material = s.ferry > 0 ? lampGreen : lampRed; dust.visible = !v.reduced
       s.hazards.forEach((h, i) => {
         const dz = ahead(h.z, t.z), o = hazards[i]
         o.visible = dz > -30 && dz < VIEW_AHEAD
@@ -193,23 +261,29 @@ export function createScene(): SalvageScene {
       ferry.visible = f.dz > -70 && f.dz < VIEW_AHEAD
       ferry.position.set(f.x, f.y, -f.dz)
 
-      const towed = s.towing >= 0 ? s.modules[s.towing] : null
+      const towed = s.towing >= 0 ? s.modules[s.towing] : null, was = tether.visible
       tether.visible = !!towed
       if (towed) {
         // the cable hangs slack in a curve and pulls straight as the tension comes on
-        const ax = t.x, ay = t.y, az = 1.2, bx = towed.x, by = towed.y, bz = -(towed.z - t.z), slack = (1 - Math.min(1, s.tension * 3)) * 1.6
-        for (let i = 0; i < 9; i++) {
-          const k = i / 8, sag = Math.sin(k * Math.PI) * slack
-          lineAt.set([ax + (bx - ax) * k, ay + (by - ay) * k - sag, az + (bz - az) * k], i * 3)
+        const ax = t.x, ay = t.y + 0.4, az = 1.9, bx = towed.x, by = towed.y, bz = -(towed.z - t.z), slack = (1 - Math.min(1, s.tension * 3)) * 1.6
+        if (was) wireWas.copyArray(wireAt.array)
+        const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dz) || 1, sx = dz / l, sz = -dx / l, ux = -dy * sz, uy = dx * sz - dz * sx, uz = dy * sx, ul = Math.hypot(ux, uy, uz) || 1
+        for (let i = 0; i < RINGS; i++) {
+          const k = i / (RINGS - 1), sag = Math.sin(k * Math.PI) * slack
+          for (let j = 0; j < SIDES; j++) {
+            const a = j / SIDES * Math.PI * 2, c = Math.cos(a), e = Math.sin(a) / ul, nx = sx * c + ux * e, ny = uy * e, nz = sz * c + uz * e, at = i * SIDES + j
+            wireOut.setXYZ(at, nx, ny, nz); wireAt.setXYZ(at, ax + dx * k + nx * 0.09, ay + dy * k - sag + ny * 0.09, az + dz * k + nz * 0.09)
+          }
         }
-        lineShape.getAttribute('position').needsUpdate = true
-        lineLook.color.set(s.tension > 0.6 ? 0xffb347 : 0xc9c4d6)
+        if (!was) wireWas.copyArray(wireAt.array)
+        wireAt.needsUpdate = wireWas.needsUpdate = wireOut.needsUpdate = true
+        tether.material = s.tension > 0.6 ? wireTight : wireCalm
       }
-      renderer.render(scene, camera)
+      if (picture === 'full') pipeline.render({ still: v.reduced, time: v.time }); else pipeline.plain()
     },
     dispose() {
-      scene.traverse(o => { const m = o as Mesh; m.geometry?.dispose(); const look = m.material as Material | Material[] | undefined; (Array.isArray(look) ? look : look ? [look] : []).forEach(x => x.dispose()) })
-      lampGreen.dispose()
+      scene.traverse(o => (o as Mesh).geometry?.dispose())
+      starLook.dispose(); lamps.dispose(); dust.dispose(); pipeline.dispose(); look.dispose()
       renderer.dispose(); renderer.forceContextLoss()
     },
   }

@@ -8,7 +8,7 @@ import {
 import { AMBER, CAM, CYAN, H, PHOS, RED, W, drawCover, drawHud, drawWire, type Message, type View } from './salvageArt'
 import { DEMO } from './salvageDemo'
 import { RADIO, relayName, type Line } from './salvageRadio'
-import type { SalvageScene } from './salvageScene'
+import type { Picture, SalvageScene } from './salvageScene'
 
 /** The board's limits: the whole contract is worth MAX_SCORE, and nothing can earn faster than finishing it in
  * the shortest time the rules allow (MAX_RATE; tests/salvage.test.ts checks both against real runs). */
@@ -25,17 +25,17 @@ const write = (key: string, value: string) => { try { localStorage.setItem(key, 
 export const salvage: ArcadeGame = {
   id: 'salvage-preview', title: 'Nightshift Salvage', subtitle: 'Last Ferry', playtest: true,
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
-  controls: ['Arrows or W A S D to fly. The tug cruises on its own', 'Space latches the module in the brackets, and lets it go', 'Tow it through the recycler ring: it swings wide behind you', 'A controller works too. V changes the picture’s sharpness'],
+  controls: ['Arrows or W A S D to fly. The tug cruises on its own', 'Space latches the module in the brackets, and lets it go', 'Tow it through the recycler ring: it swings wide behind you', 'A controller works too. V changes the picture'],
   width: W, height: H, maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND,
   maxLives: HULL, levelLabel: 'Cleared', touch: ['stick', 'tow'], pauseButton: true,
   drawCover,
   create(canvas: HTMLCanvasElement, hooks: GameHooks) {
     const ctx = canvas.getContext('2d')!
-    canvas.width = W; canvas.height = H
     let state = createSalvageState(DEMO.seed), rec = recorder(DEMO.seed)
     let running = false, played = false, paused = false, destroyed = false, raf = 0, last = 0, accumulator = 0, time = 0
     let message: Message | undefined, radio: (Line & { life: number }) | undefined, latched = false, scrapeAt = -Infinity
-    let scene: SalvageScene | null = null, sharp = read(VIEW_KEY) === '640'
+    let scene: SalvageScene | null = null, picture: Picture = 'full', shownFor = 0
+    { const kept = read(VIEW_KEY); if (kept === '640' || kept === '320') picture = Number(kept) as 640 | 320 }
     const eye = { x: 0, y: CAM.up }
     const held = new Set<string>()
     let tapped = false   // a tow press that came and went between two frames still counts
@@ -53,10 +53,25 @@ export const salvage: ArcadeGame = {
     const shown = () => (played ? state : demo)
 
     /* the 3D scene arrives a moment after the cabinet opens; until then, and on a device that can't draw it, the 2D view plays */
-    const size = () => scene?.setSize(sharp ? 640 : 320, sharp ? 480 : 240)
+    // The instruments are laid out on 640 × 480 and drawn at the screen's own sharpness, up to three times that.
+    let fine = 0, taken = false, build3D: (() => boolean) | undefined
+    function size() {
+      const real = (canvas.clientWidth || W) * (window.devicePixelRatio || 1), next = picture === 'full' ? Math.min(3, Math.max(1, Math.ceil(real / W * 4) / 4)) : 1
+      if (next !== fine) { fine = next; canvas.width = W * fine; canvas.height = H * fine; canvas.style.imageRendering = picture === 'full' ? 'auto' : '' }
+      ctx.setTransform(fine, 0, 0, fine, 0, 0)
+      scene?.setPicture(picture, Math.round(Math.min(real, W * fine) * H / W))
+    }
+    size()
+    let sizing = 0
+    const watch = new ResizeObserver(() => { clearTimeout(sizing); sizing = window.setTimeout(() => { if (!destroyed && picture === 'full') { size(); draw() } }, 200) })
+    watch.observe(canvas)
     import('./salvageScene').then(m => {
-      if (destroyed) return
-      try { scene = m.createScene(); size() } catch { scene = null; hooks.onStatus?.('This device can’t draw the 3D view, so the lane is shown flat.') }
+      build3D = () => {
+        scene?.dispose(); scene = null; taken = false
+        try { scene = m.createScene(coarse.matches); if (!scene.full && picture === 'full') picture = 640; size() } catch { scene = null; return false }
+        return true
+      }
+      if (!destroyed && !build3D()) { hooks.onStatus?.('This device can’t draw the 3D view, so the lane is shown flat.') }
     }, () => { /* offline before the 3D code was ever fetched: the 2D view stays */ })
 
     /* controls: keys (the touch stick and button press the same keys) and a controller */
@@ -102,7 +117,12 @@ export const salvage: ArcadeGame = {
       hooks.onEvent?.('pause', Number(paused))
       status(paused ? 'Paused. The lane is covered. Press P or tap to play on.' : 'Playing.')
     }
-    function changeView() { sharp = !sharp; write(VIEW_KEY, sharp ? '640' : '320'); size(); status(`The picture is ${sharp ? '640 by 480' : '320 by 240'}.`) }
+    const pictureName = () => picture === 'full' ? 'FULL' : `CLASSIC ${picture}`
+    function changeView() {
+      picture = picture === 'full' ? 640 : picture === 640 ? 320 : scene && !scene.full ? 640 : 'full'
+      write(VIEW_KEY, String(picture)); size(); draw()
+      status(picture === 'full' ? 'The full picture.' : `The classic picture, ${picture} pixels across.`)
+    }
     const key = (e: KeyboardEvent) => {
       if (notForTheGame(e)) return
       const k = e.key.toLowerCase()
@@ -163,12 +183,14 @@ export const salvage: ArcadeGame = {
     function draw() {
       const s = shown()
       // (nothing over the last frame of a run: the share card is made from it)
-      const foot = running && paused ? `PICTURE ${sharp ? '640 × 480' : '320 × 240'} · V OR TAP HERE TO CHANGE`
+      const foot = running && paused ? `PICTURE: ${pictureName()} · V OR TAP HERE TO CHANGE`
         : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}` : undefined
       const view: View = { eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, radio, foot }
       let drawn = false
+      if (scene?.lost()) taken = true
+      else if (taken) build3D?.()   // given back empty: the sky, Earth and light were painted there, so all of it is made again
       if (scene && !scene.lost()) {   // graphics taken away: the 2D view plays until they come back
-        try { scene.render(s, view); ctx.imageSmoothingEnabled = false; ctx.drawImage(scene.canvas, 0, 0, W, H); drawn = true }
+        try { scene.render(s, view); ctx.imageSmoothingEnabled = picture === 'full'; ctx.drawImage(scene.canvas, 0, 0, W, H); drawn = true }
         catch { scene.dispose(); scene = null }
       }
       if (!drawn) drawWire(ctx, s, view)
@@ -179,9 +201,10 @@ export const salvage: ArcadeGame = {
       raf = requestAnimationFrame(frame)
       const dt = Math.max(0, Math.min(50, now - last || 0)); last = now
       const live = running && !paused, attract = !played && !reduced()
-      if ((live || attract) && !document.hidden) {
+      let steps = 0
+      const moving = (live || attract) && !document.hidden
+      if (moving) {
         accumulator += dt; time += dt / 1000
-        let steps = 0
         while (accumulator >= TICK_MS && steps < 4) {
           accumulator -= TICK_MS; steps++
           if (!live) { demoTick(); continue }
@@ -197,6 +220,12 @@ export const salvage: ArcadeGame = {
       // the camera follows the tug loosely, and hardly at all for someone who asked for less motion
       const s = shown(), follow = reduced() ? 0.55 : 0.8, ease = Math.min(1, dt / 140)
       eye.x += (s.tug.x * follow - eye.x) * ease; eye.y += (s.tug.y * follow + CAM.up - eye.y) * ease
+      // nothing has moved since the last frame on a screen faster than the rules' 60 a second: leave it, and save the battery
+      if (moving && !steps) return
+      if (live && scene) {
+        if (shownFor && scene.pace(now - shownFor) === 'out') { picture = 640; size(); status('This device draws the classic picture more smoothly, so the game has switched to it. Press V to change it back.') }
+        shownFor = now
+      } else shownFor = 0
       draw()
     }
     addEventListener('keydown', key); addEventListener('keyup', release); addEventListener('blur', blur)
@@ -207,14 +236,14 @@ export const salvage: ArcadeGame = {
       start(o?: StartOptions) {
         const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
         state = createSalvageState(seed); rec = recorder(seed, o?.day)
-        running = true; played = true; paused = false; held.clear(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; call(RADIO.start)
+        running = true; played = true; paused = false; held.clear(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; call(RADIO.start); scene?.cut(); shownFor = 0
         accumulator = 0; last = performance.now(); hud()
         say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
         status(`Last Ferry. ${MODULES} dead satellite modules are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide.`)
         sfx.start()
       },
       destroy() {
-        destroyed = true; running = false; cancelAnimationFrame(raf)
+        destroyed = true; running = false; cancelAnimationFrame(raf); watch.disconnect(); clearTimeout(sizing)
         removeEventListener('keydown', key); removeEventListener('keyup', release); removeEventListener('blur', blur)
         document.removeEventListener('visibilitychange', visibility)
         canvas.removeEventListener('pointerdown', tap)

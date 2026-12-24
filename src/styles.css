@@ -357,6 +357,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pad__nub { width: 40%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--text); background: var(--line-3); pointer-events: none }
 .pad--tug .pad__btn--tow { height: auto; min-height: 120px; font-size: 20px; background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
 .pad__swap { grid-column: 1 / -1; justify-self: center; padding: 6px 12px; border: 1px solid var(--line-3); background: none; color: var(--muted, #9a93b5); font: 700 11px var(--label); text-transform: uppercase; letter-spacing: .06em }
+.pad__pause { display: none }
 .cab__tag { display: inline-block; margin-left: 10px; padding: 2px 7px; border: 1px solid var(--gold); color: var(--gold); font: 700 10px var(--label); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle }
 .maze-power { min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin: 0 0 12px; border: 1px solid #67517a; background: linear-gradient(110deg,#19132a,#0b1720); color: #eee7f8 }
 .maze-power__symbol { font-size: 36px; line-height: 1; color: var(--gold) }
@@ -1487,6 +1488,17 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
   .cabinet__play .hud { grid-area: hud; margin: 0 }
   .cabinet__play .pad { grid-area: pad; margin-top: 0 }
   .cabinet__play .pad__btn { height: 56px }
+  /* a stick and a button: one under each thumb, with the picture between them, edge to edge */
+  .cabinet__play:has(.pad--tug) { --side: max(104px, calc((100vw - (100svh - 16px) * var(--ar, 1.3333)) / 2 - 20px)); width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "hud screen swap" "hud screen pause" "stick screen tow"; gap: 8px 12px; align-items: end }
+  .cabinet__play:has(.pad--tug) .screen { margin-inline: 0; max-width: calc(100vw - 2 * var(--side) - 40px); height: auto; width: calc((100svh - 16px) * var(--ar, 1.3333)); align-self: center }
+  .cabinet__play:has(.pad--tug) .hud { align-self: start; gap: 4px 10px; padding: 8px 10px; font-size: 11px }
+  .cabinet__play .pad--tug { display: contents }
+  .cabinet__play .pad--tug > * { touch-action: none; user-select: none; -webkit-user-select: none }
+  .cabinet__play .pad--tug .pad__stick { grid-area: stick; width: min(100%, 52svh); justify-self: center; margin-bottom: 14px }
+  .cabinet__play .pad--tug .pad__btn--tow { grid-area: tow; width: 100%; max-width: 52svh; justify-self: center; height: min(46svh, 170px); min-height: 0; margin-bottom: 14px }
+  .cabinet__play .pad--tug .pad__swap { display: block; grid-area: swap; align-self: start; min-height: 34px }
+  .cabinet__play .pad--tug .pad__pause { grid-area: pause }
+  .cabinet__play:has(.pad--swap) { grid-template-areas: "hud screen swap" "hud screen pause" "tow screen stick" }
 }
 
 /* ---------- the daily prizes ---------- */

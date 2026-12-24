@@ -18,6 +18,7 @@ import { plausible } from '../src/arcade/types'
 import { rng } from '../src/lib/daily'
 import { DAILY_PRIZES } from '../src/config'
 import { botInput, slowHands } from './salvageBot'
+import { RUNGS, SAMPLE, SETTLE, createPace } from '../src/arcade/games/salvagePace'
 import { LONGEST, RADIO, relayName } from '../src/arcade/games/salvageRadio'
 
 const SEEDS = [1, 2, 3, 7, 99, 555, 12345, 20261223]
@@ -324,4 +325,14 @@ test('the cabinet: a stick and a tow button, three points of hull, a 4:3 screen'
   assert.equal(salvage.id, 'salvage-preview')
   assert.deepEqual(salvage.touch, ['stick', 'tow']); assert.equal(salvage.maxLives, HULL)
   assert.equal(salvage.width / salvage.height, 4 / 3); assert.equal(salvage.pauseButton, true)
+})
+
+test('the picture steps down only for a device that is really slow', () => {
+  const play = (p: ReturnType<typeof createPace>, seconds: number, ms: (rung: number) => number) => { const said: string[] = []; for (let t = 0; t < seconds * 1000;) { const f = ms(p.rung); t += f; const s = p.frame(f); if (s) said.push(s) } return said }
+  assert.deepEqual(play(createPace(0), 60, () => 16.7), [], 'smooth: left alone')
+  const once = createPace(0); for (let i = 0; i < SETTLE; i++) once.frame(16.7); for (let i = 0; i < SAMPLE; i++) once.frame(40); assert.deepEqual(play(once, 20, () => 16.7), [], 'one bad second is a hiccup')
+  const middling = createPace(0); assert.deepEqual(play(middling, 60, r => r < 2 ? 30 - r * 4 : 16.7), ['down', 'down']); assert.equal(middling.rung, 2, 'stops where it is smooth')
+  assert.equal(play(createPace(0), 120, r => 90 - r * 8).at(-1), 'out', 'too slow at every setting: the classic picture')
+  const saving = createPace(2); assert.deepEqual(play(saving, 120, () => 33.3), ['down', 'down', 'back']); assert.equal(saving.rung, 2, 'held to 30 a second to save the battery: the good picture stays')
+  assert.ok(RUNGS.every((r, i) => !i || r.lines < RUNGS[i - 1].lines))
 })
