@@ -15,6 +15,8 @@ import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
 import { ASA_ID } from '../config'
 import { HaystackLink } from '../components/Community'
+import { CardMintPanel } from '../cards/CardMint'
+import type { CardSnapshotInput } from '../cozmling/account/accountClient'
 import type { TabId } from '../App'
 
 /** How loud the foil is, Stardust → Black Hole. */
@@ -43,6 +45,13 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const streak = liveStreak(profile)
   const earned = ACHIEVEMENTS.filter(a => profile.achievements[a.id])
   const name = activeAddress ? nfd ?? short(activeAddress, 5) : 'Guest player'
+
+  // the card as it shows now, for minting it (src/cards/CardMint.tsx): once the wallet's holding has loaded
+  const snapshot: CardSnapshotInput | null = activeAddress && balance != null ? {
+    name, tier: tier.id, holding: balance, rank, holders: ranked.length, burned, streak, bestStreak: profile.streak.best,
+    games: bests.map(b => ({ id: b.game.id, title: b.game.title, best: b.best, onChain: b.onChain })),
+    badges: { earned: earned.length, total: ACHIEVEMENTS.length },
+  } : null
 
   const stats: [string, string][] = [
     ['Holding', activeAddress && balance != null ? compact(balance) : '—'],
@@ -129,6 +138,8 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
               return playerShare({ name, tier, tierNo, stats, badges: earned.length, total: ACHIEVEMENTS.length, kinds: earned.map(a => a.kind), streak })
             }} />
           </div>
+
+          <CardMintPanel card={snapshot} />
         </div>
       </section>
 

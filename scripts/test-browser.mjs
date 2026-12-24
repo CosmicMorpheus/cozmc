@@ -44,6 +44,7 @@ const TESTS = {
   'grove-discord.browser.mjs': ['node'],
   'music.browser.mjs': ['node'],
   'starprint.browser.mjs': ['node'],
+  'card-mint.browser.mjs': ['node'],
   'starprints.browser.mjs': ['node'],
   'bonfire.browser.mjs': ['node'],
   'slingshot-burns.browser.mjs': ['node'],

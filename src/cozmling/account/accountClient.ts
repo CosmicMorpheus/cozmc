@@ -119,3 +119,31 @@ export async function deliverStarprint(address: string, companionId: string, sig
   if (!object(reply?.mint)) throw new Error('The Starprint mint service did not answer.')
   return reply!.mint as StarprintMint
 }
+
+/* Player card NFTs (netlify/functions/card-mint.mts): the same mint states as a Starprint's, for snapshots of the card. */
+const CARD_MINT_ENDPOINT = '/api/card-mint'
+/** What the page sends: the card as it shows it (checked by the server, card-mint.mjs cardSnapshot). */
+export type CardSnapshotInput = {
+  name: string; tier: string; holding: number; rank: number; holders: number; burned: number; streak: number; bestStreak: number
+  games: { id: string; title: string; best: number; onChain: boolean }[]; badges: { earned: number; total: number }
+}
+/** A card mint: companionId is the snapshot's id, publicName the name on the card. */
+export type CardMint = StarprintMint
+
+export async function cardMints(address: string, signal: AbortSignal): Promise<StarprintMintInfo> {
+  const reply = object(await request(CARD_MINT_ENDPOINT, signal, undefined, address))
+  if (!reply || !Array.isArray(reply.mints)) throw new Error('The player card mint service did not answer.')
+  return reply as StarprintMintInfo
+}
+
+export async function mintCard(address: string, cardId: string, extra: { card?: CardSnapshotInput; feeTxid?: string }, signal: AbortSignal): Promise<CardMint> {
+  const reply = object(await request(CARD_MINT_ENDPOINT, signal, { cardId, ...extra }, address))
+  if (!object(reply?.mint)) throw new Error('The player card mint service did not answer.')
+  return reply!.mint as CardMint
+}
+
+export async function deliverCard(address: string, cardId: string, signal: AbortSignal): Promise<CardMint> {
+  const reply = object(await request(CARD_MINT_ENDPOINT, signal, { cardId, action: 'deliver' }, address))
+  if (!object(reply?.mint)) throw new Error('The player card mint service did not answer.')
+  return reply!.mint as CardMint
+}

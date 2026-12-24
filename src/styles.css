@@ -833,6 +833,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard-cta p:first-child { font-size: 1.05rem }
 .pcard-cta .muted { margin-top: 8px }
 .pcard-cta .btn { margin-top: 16px }
+.pcard-mint { display: grid; gap: 10px }
+.pcard-mint .panel__head { margin-bottom: 0 }
+.pcard-mint .panel { padding: 0; border: 0; background: none }
+.pcard-mint__list { list-style: none; display: grid }
+.pcard-mint__list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 9px 0; border-bottom: 1px dashed var(--line-2) }
+.pcard-mint__list li:last-child { border-bottom: 0 }
+.pcard-mint__list b { font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px }
+.pcard-mint__list em { font-style: normal; font-size: 12px; color: var(--dim) }
 .pb-list { list-style: none; display: grid }
 .pb-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 6.5rem; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--line-2) }
 .pb-list li:last-child { border-bottom: 0 }

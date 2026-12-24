@@ -48,7 +48,7 @@ export const COZMC_ASA = 3739851986
 export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY'
 export const PACT_VAULT_APP = 3656084807
 const VAULT_ADDRESS = algosdk.getApplicationAddress(PACT_VAULT_APP).toString()
-const NAME_BYTES = 32, UNIT = 'STAR', URL_BYTES = 96, VALID_ROUNDS = 40
+const NAME_BYTES = 32, UNIT_BYTES = 8, URL_BYTES = 96, VALID_ROUNDS = 40
 /** The mint fee: 0.01 ALGO. */
 export const FEE_MICRO = 10_000
 export const feeNote = mintRef => `cozmc:starprint:v1:fee:${mintRef}`
@@ -58,20 +58,20 @@ export const feeNote = mintRef => `cozmc:starprint:v1:fee:${mintRef}`
 const bytes = text => Buffer.byteLength(text, 'utf8')
 
 /** The asset's fields. The name is always ASCII and inside 32 bytes; the URL inside 96. */
-export function assetFields({ serial, origin, manager, issuer, mintRef }) {
-  const assetName = `Starprint #${serial}`
-  const assetURL = `${origin}/api/starprint-meta/${serial}#arc3`
-  if (bytes(assetName) > NAME_BYTES || bytes(assetURL) > URL_BYTES) throw new Error('starprint_fields_too_long')
+export function assetFields({ serial, origin, manager, issuer, mintRef, kind = STARPRINT_KIND }) {
+  const assetName = `${kind.label} #${serial}`
+  const assetURL = `${origin}/api/${kind.metaPath}/${serial}#arc3`
+  if (bytes(assetName) > NAME_BYTES || bytes(assetURL) > URL_BYTES || bytes(kind.unit) > UNIT_BYTES) throw new Error(`${kind.id}_fields_too_long`)
   return {
-    sender: issuer, total: 1, decimals: 0, defaultFrozen: false, unitName: UNIT, assetName, assetURL,
+    sender: issuer, total: 1, decimals: 0, defaultFrozen: false, unitName: kind.unit, assetName, assetURL,
     manager, reserve: undefined, freeze: undefined, clawback: undefined,
-    note: new TextEncoder().encode(`cozmc:starprint:v1:${mintRef}`),
+    note: new TextEncoder().encode(`${kind.note}:${mintRef}`),
   }
 }
 
-/** A minted (or minting) Starprint's row by its serial, on either network: serials are unique across both. */
-export async function findPublicRecord(db, serial) {
-  const { rows: [row] } = await db.query("SELECT * FROM starprint_mints WHERE serial = $1 AND status IN ('submitted', 'confirmed')", [serial])
+/** A minted (or minting) asset's row by its serial, on either network: serials are unique across both (per kind). */
+export async function findPublicRecord(db, serial, kind = STARPRINT_KIND) {
+  const { rows: [row] } = await db.query(`SELECT * FROM ${kind.table} WHERE serial = $1 AND status IN ('submitted', 'confirmed')`, [serial])
   return row ?? null
 }
 
@@ -113,15 +113,37 @@ export function publicTraits(record) {
 /** What one Starprint costs the issuer: the 0.1 ALGO it keeps for each asset it created, plus creating and sending it. */
 export const ISSUER_COST_MICRO = 100_000 + 2 * 1000
 
+/* What is minted. Starprints are the first kind; player cards (card-mint.mjs) the second. A kind names its own table
+   (the same columns as starprint_mints, its own serials), its asset's name, unit and notes, and how a new mint starts:
+   prepare(client, wallet, id, options) checks the wallet may mint it, inside the mint's transaction, and returns its
+   public traits (and a public name, or null). refresh(client, row, options), if a kind has it, may update a mint that
+   is still waiting for its fee. On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
+   the key a service is given (mint-runtime.mjs). */
+export const STARPRINT_KIND = {
+  id: 'starprint', table: 'starprint_mints', unit: 'STAR', label: 'Starprint', note: 'cozmc:starprint:v1', metaPath: 'starprint-meta',
+  async prepare(client, wallet, id, { publicName }) {
+    // a Starprint this wallet keeps (starprints.mjs; Cozmlings aren't minted since Starprints became their own thing).
+    // FOR UPDATE: the same row lock a removal takes, so a Starprint can't be removed while its mint is starting
+    const { rows: [owned] } = await client.query('SELECT record FROM starprints WHERE wallet_address = $1 AND starprint_id = $2 FOR UPDATE', [wallet, id])
+    const record = owned?.record
+    if (!record?.chart) throw new CozmlingRequestError('companion_missing', 404)
+    // the player may put the Starprint's own name on the NFT, and nothing else
+    const name = publicName ? (typeof record.name === 'string' && record.name.trim() ? record.name.trim().slice(0, 40) : null) : null
+    return { traits: publicTraits(record), publicName: name }
+  },
+}
+
 export function createMintService({ db, origin, algod, indexer, dailyCap = 20, monthlyBudgetAlgo = null, lowBalanceAlgo = 2,
-  feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, managerAddress }) {
+  feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, managerAddress, kind = STARPRINT_KIND }) {
   const net = mainnet ? MAINNET : TESTNET
+  const T = kind.table
+  const kindFeeNote = mintRef => `${kind.note}:fee:${mintRef}`
   let fixedIssuer = null
   if (mainnet) {
     // MainNet: the key comes from secret storage only, and the manager is a different (offline) account
     if (typeof issuerMnemonic !== 'string' || !algosdk.isValidAddress(String(managerAddress ?? ''))) throw new Error('MainNet minting needs its issuer key and manager address.')
     // an asset's URL is fixed forever when it's minted: MainNet Starprints always point at the site's address
-    if (origin !== MAINNET_ORIGIN) throw new Error(`MainNet Starprints can only be minted from ${MAINNET_ORIGIN}.`)
+    if (origin !== MAINNET_ORIGIN) throw new Error(`MainNet ${kind.label}s can only be minted from ${MAINNET_ORIGIN}.`)
     const account = algosdk.mnemonicToSecretKey(issuerMnemonic)
     if (account.addr.toString() === managerAddress) throw new Error('The manager must be a different account from the issuer.')
     fixedIssuer = { address: account.addr.toString(), sk: account.sk, manager: managerAddress }
@@ -161,7 +183,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     companionId: row.companion_id, serial: Number(row.serial), status: row.status,
     assetId: row.asset_id == null ? null : Number(row.asset_id), txid: row.txid,
     explorer: row.asset_id == null ? null : net.explorer(row.asset_id), publicName: row.public_name,
-    ...(row.status === 'awaiting_fee' ? { fee: { network: net.network, receiver: mainnet ? VAULT_ADDRESS : issuerAddress, burnsCozmc: mainnet, amountMicro: feeMicro, note: feeNote(row.mint_ref) } } : {}),
+    ...(row.status === 'awaiting_fee' ? { fee: { network: net.network, receiver: mainnet ? VAULT_ADDRESS : issuerAddress, burnsCozmc: mainnet, amountMicro: feeMicro, note: kindFeeNote(row.mint_ref) } } : {}),
     feeTxid: row.fee_txid ?? null,
     ...(row.status === 'awaiting_fee' && row.found_fee ? { feeFound: row.found_fee } : {}),
     delivery: row.status !== 'confirmed' ? null : { status: row.delivery_status ?? 'awaiting_optin', txid: row.delivery_txid ?? null },
@@ -170,7 +192,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
   async function list(wallet) {
     await issuer()
-    const { rows } = await db.query('SELECT * FROM starprint_mints WHERE network = $1 AND wallet_address = $2 ORDER BY serial', [net.network, wallet])
+    const { rows } = await db.query(`SELECT * FROM ${T} WHERE network = $1 AND wallet_address = $2 ORDER BY serial`, [net.network, wallet])
     // awaiting its fee: has the player already paid it, perhaps on another device? Then the page finishes the mint
     // with that payment instead of asking for a second one
     const look = async r => r.status === 'submitted' ? settle(r) : r.status === 'awaiting_fee' ? { ...r, found_fee: await findFee(r, issuerAddress) } : r
@@ -215,7 +237,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     if (!t) return null
     const note = t.note ? new TextDecoder().decode(t.note) : ''
     const paid = t.type === 'pay' && t.sender === row.wallet_address && t.receiver === (mainnet ? VAULT_ADDRESS : receiver)
-      && t.amount >= feeMicro && note === feeNote(row.mint_ref)
+      && t.amount >= feeMicro && note === kindFeeNote(row.mint_ref)
     if (!paid || !mainnet) return paid
     return burnedInGroup(t, row.wallet_address)
   }
@@ -227,7 +249,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     let page
     try {
       page = await indexer.searchForTransactions().address(row.wallet_address).addressRole('sender').txType('pay')
-        .notePrefix(new TextEncoder().encode(feeNote(row.mint_ref))).do()
+        .notePrefix(new TextEncoder().encode(kindFeeNote(row.mint_ref))).do()
     } catch { return null }
     for (const x of page?.transactions ?? []) {
       const id = x?.id
@@ -248,7 +270,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   }
 
   async function markConfirmed(row, c) {
-    const { rows: [done] } = await db.query(`UPDATE starprint_mints SET status = 'confirmed', asset_id = $3, confirmed_round = $4,
+    const { rows: [done] } = await db.query(`UPDATE ${T} SET status = 'confirmed', asset_id = $3, confirmed_round = $4,
       signed_txn = NULL, updated_at = now() WHERE network = $1 AND companion_id = $2 RETURNING *`, [net.network, row.companion_id, c.assetId, c.round])
     return done
   }
@@ -263,42 +285,38 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       return row
     }
     // its window has closed without it confirming: it never can now, so a fresh one is safe
-    const { rows: [back] } = await db.query(`UPDATE starprint_mints SET status = 'queued', txid = NULL, signed_txn = NULL,
+    const { rows: [back] } = await db.query(`UPDATE ${T} SET status = 'queued', txid = NULL, signed_txn = NULL,
       updated_at = now() WHERE network = $1 AND companion_id = $2 AND status = 'submitted' AND txid = $3 RETURNING *`, [net.network, row.companion_id, row.txid])
     return back ?? row
   }
 
-  /** Mint (or keep minting) this wallet's hatched Starprint. Safe to call any number of times, at once. */
-  async function mint(wallet, companionId, { publicName = null, feeTxid = null } = {}) {
+  /** Mint (or keep minting) this wallet's Starprint (or, for player cards, its card snapshot). Safe to call any number of times, at once. */
+  async function mint(wallet, companionId, { publicName = null, feeTxid = null, ...extra } = {}) {
     if (typeof companionId !== 'string' || !companionId) throw new CozmlingRequestError('invalid_companion', 400)
     const { address, sk, manager } = await issuer()
     let row = await transaction(db, async client => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`starprint-mint:${net.network}:${companionId}`])
-      const { rows: [existing] } = await client.query('SELECT * FROM starprint_mints WHERE network = $1 AND companion_id = $2 FOR UPDATE', [net.network, companionId])
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${kind.id}-mint:${net.network}:${companionId}`])
+      const { rows: [existing] } = await client.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2 FOR UPDATE`, [net.network, companionId])
       if (existing) {
         if (existing.wallet_address !== wallet) throw new CozmlingRequestError('companion_missing', 404)
+        // still waiting for its fee, and no payment handed in with this request: a kind may update it (a card's stats)
+        if (existing.status === 'awaiting_fee' && kind.refresh && !feeTxid) return (await kind.refresh(client, existing, { publicName, ...extra })) ?? existing
         return existing
       }
-      // a Starprint this wallet keeps (starprints.mjs; Cozmlings aren't minted since Starprints became their own thing).
-      // FOR UPDATE: the same row lock a removal takes, so a Starprint can't be removed while its mint is starting
-      const { rows: [owned] } = await client.query('SELECT record FROM starprints WHERE wallet_address = $1 AND starprint_id = $2 FOR UPDATE', [wallet, companionId])
-      const record = owned?.record
-      if (!record?.chart) throw new CozmlingRequestError('companion_missing', 404)
-      const { rows: [{ today }] } = await client.query(`SELECT count(*)::int AS today FROM starprint_mints
+      const prepared = await kind.prepare(client, wallet, companionId, { publicName, ...extra })
+      const { rows: [{ today }] } = await client.query(`SELECT count(*)::int AS today FROM ${T}
         WHERE network = $1 AND status <> 'awaiting_fee' AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, [net.network])
       if (today >= dailyCap) throw new CozmlingRequestError('daily_cap_reached', 429)
       if (monthlyBudgetAlgo != null) {
-        const { rows: [{ month }] } = await client.query(`SELECT count(*)::int AS month FROM starprint_mints
+        const { rows: [{ month }] } = await client.query(`SELECT count(*)::int AS month FROM ${T}
           WHERE network = $1 AND status <> 'awaiting_fee' AND created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, [net.network])
         if ((month + 1) * ISSUER_COST_MICRO / 1e6 > monthlyBudgetAlgo) throw new CozmlingRequestError('monthly_budget_reached', 429)
       }
       // before the player is asked to pay: can the issuer afford this mint and its delivery right now?
       const free = await spendable(address)
       if (free == null || free < ISSUER_COST_MICRO) throw new CozmlingRequestError('issuer_low', 503)
-      // the player may put the Starprint's own name on the NFT, and nothing else
-      const name = publicName ? (typeof record.name === 'string' && record.name.trim() ? record.name.trim().slice(0, 40) : null) : null
-      const { rows: [made] } = await client.query(`INSERT INTO starprint_mints (network, companion_id, wallet_address, mint_ref, status, public_name, traits)
-        VALUES ($1, $2, $3, $4, $7, $5, $6) RETURNING *`, [net.network, companionId, wallet, randomBytes(12).toString('hex'), name, publicTraits(record), feeMicro > 0 ? 'awaiting_fee' : 'queued'])
+      const { rows: [made] } = await client.query(`INSERT INTO ${T} (network, companion_id, wallet_address, mint_ref, status, public_name, traits)
+        VALUES ($1, $2, $3, $4, $7, $5, $6) RETURNING *`, [net.network, companionId, wallet, randomBytes(12).toString('hex'), prepared.publicName ?? null, prepared.traits, feeMicro > 0 ? 'awaiting_fee' : 'queued'])
       return made
     })
 
@@ -310,9 +328,9 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       if (paid === null) throw new CozmlingRequestError('fee_pending', 409)
       if (!paid) throw new CozmlingRequestError('fee_invalid', 402)
       try {
-        const { rows: [next] } = await db.query(`UPDATE starprint_mints SET status = 'queued', fee_txid = $3, updated_at = now()
+        const { rows: [next] } = await db.query(`UPDATE ${T} SET status = 'queued', fee_txid = $3, updated_at = now()
           WHERE network = $1 AND companion_id = $2 AND status = 'awaiting_fee' RETURNING *`, [net.network, companionId, feeTxid])
-        row = next ?? (await db.query('SELECT * FROM starprint_mints WHERE network = $1 AND companion_id = $2', [net.network, companionId])).rows[0]
+        row = next ?? (await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])).rows[0]
       } catch (error) {
         if (error?.code === '23505') throw new CozmlingRequestError('fee_invalid', 402)   // that payment already paid for a mint
         throw error
@@ -325,13 +343,13 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const params = await algod.getTransactionParams().do()
     params.lastValid = BigInt(params.firstValid) + BigInt(VALID_ROUNDS)
     const txn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
-      ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref }), suggestedParams: params,
+      ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref, kind }), suggestedParams: params,
     })
     const signed = txn.signTxn(sk), txid = txn.txID()
-    const { rows: [claimed] } = await db.query(`UPDATE starprint_mints SET status = 'submitted', txid = $3, first_valid = $4, last_valid = $5,
+    const { rows: [claimed] } = await db.query(`UPDATE ${T} SET status = 'submitted', txid = $3, first_valid = $4, last_valid = $5,
       signed_txn = $6, updated_at = now() WHERE network = $1 AND companion_id = $2 AND status = 'queued' RETURNING *`,
       [net.network, companionId, txid, Number(params.firstValid), Number(params.lastValid), Buffer.from(signed)])
-    if (!claimed) return view((await db.query('SELECT * FROM starprint_mints WHERE network = $1 AND companion_id = $2', [net.network, companionId])).rows[0])
+    if (!claimed) return view((await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])).rows[0])
     try {
       await algod.sendRawTransaction(signed).do()
     } catch (error) {
@@ -347,15 +365,15 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     }
   }
 
-  /** Send a minted Starprint to the wallet that owns it, once that wallet has opted in to the asset. */
+  /** Send a minted asset to the wallet that owns it, once that wallet has opted in to the asset. */
   async function deliver(wallet, companionId) {
     const { address, sk } = await issuer()
-    const { rows: [row] } = await db.query('SELECT * FROM starprint_mints WHERE network = $1 AND companion_id = $2', [net.network, companionId])
+    const { rows: [row] } = await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])
     if (!row || row.wallet_address !== wallet) throw new CozmlingRequestError('companion_missing', 404)
     if (row.status !== 'confirmed') throw new CozmlingRequestError('not_minted', 409)
     const assetId = Number(row.asset_id)
     const holding = async who => { try { return Number((await algod.accountAssetInformation(who, assetId).do()).assetHolding?.amount ?? 0) } catch { return null } }
-    const set = async (fields, values) => (await db.query(`UPDATE starprint_mints SET ${fields}, updated_at = now() WHERE network = $1 AND companion_id = $2 RETURNING *`,
+    const set = async (fields, values) => (await db.query(`UPDATE ${T} SET ${fields}, updated_at = now() WHERE network = $1 AND companion_id = $2 RETURNING *`,
       [net.network, companionId, ...values])).rows[0]
     const held = await holding(wallet)
     if (held === 1) return view(row.delivery_status === 'delivered' ? row : await set("delivery_status = 'delivered', delivery_signed = NULL", []))
@@ -369,7 +387,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const params = await algod.getTransactionParams().do()
     params.lastValid = BigInt(params.firstValid) + BigInt(VALID_ROUNDS)
     const txn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: address, receiver: wallet, assetIndex: assetId, amount: 1, suggestedParams: params,
-      note: new TextEncoder().encode(`cozmc:starprint:v1:deliver:${row.mint_ref}`) })
+      note: new TextEncoder().encode(`${kind.note}:deliver:${row.mint_ref}`) })
     const signed = txn.signTxn(sk)
     const saved = await set("delivery_status = 'sending', delivery_txid = $3, delivery_last_valid = $4, delivery_signed = $5", [txn.txID(), Number(params.lastValid), Buffer.from(signed)])
     try { await algod.sendRawTransaction(signed).do() } catch (error) {
@@ -380,7 +398,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     return view(await set("delivery_status = 'delivered', delivery_signed = NULL", []))
   }
 
-  const publicRecord = serial => findPublicRecord(db, serial)
+  const publicRecord = serial => findPublicRecord(db, serial, kind)
 
   return { info, list, mint, deliver, publicRecord, network: net.network }
 }

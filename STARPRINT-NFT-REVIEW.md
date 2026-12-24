@@ -44,6 +44,51 @@ Hatched Cozmlings don't become Starprints and can no longer be minted: everyone 
   `tests/starprint-mint.test.ts` (minting Starprints, refusing Cozmlings) and `tests/starprints.browser.mjs` (the
   page in Chrome).
 
+## Player card NFTs (Dec 24, 2026)
+
+Players can mint their **player card** (Arcade → Your card, `#/arcade/card`) as a one-of-one Algorand NFT, using the
+same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both; the card part is
+`netlify/cozmling/card-mint.mjs`). Decided by Mark on 24 Dec 2026:
+
+- **A snapshot, mintable again.** A card keeps changing; an NFT doesn't. Each mint freezes the card as it stands that
+  moment: "Player Card #<serial>", unit `COZCARD`, its own serials (not shared with Starprints). A player can mint
+  again later, after a new tier or best, and collect each edition. One card waits for its fee per wallet: pressing
+  Mint again before paying re-takes that same card with the latest stats; once the payment is handed in, it's fixed.
+- **Everything the card shows** goes on it: the name on the card (NFD or short address), tier, holding, holder rank,
+  burned, daily streak, each game's best (whatever games the card lists, so new games like Nightshift Salvage come
+  along without a change here) and badges earned. The server checks the shape, that the tier is the one the holding
+  gives, and that the rank fits the number of holders. **Browser-only numbers (badges, streak, "this browser" bests)
+  are as the player's browser reports them and could be edited by a determined player;** the description says so,
+  and marks each best as on-chain or this browser. Holding, rank and burns are what the page read from the chain.
+- **The picture** is the card itself, tier art, foil and stats, drawn by the server from the snapshot
+  (`src/cards/image.ts` → `/api/card-image/<serial>.png`). Description: `/api/card-meta/<serial>` (ARC-3).
+- **The fee** is the same 0.01 ALGO as a Starprint: on TestNet a payment to the issuer, on MainNet the buy-and-burn
+  group (`buildCardFeeGroup` in `src/lib/chain.ts`), note `cozmc:card:v1:fee:<mintRef>`. Then the player accepts the
+  asset and the issuer sends it, exactly as for Starprints.
+- **Off until switched on.** With `COZMC_CARD_MINT` unset, `/api/card-mint` answers "disabled" and the Your card page
+  shows nothing new. Deploying `main` changes nothing for players until the switch is set.
+
+Tests: `tests/card-mint.test.ts` (with `COZMLING_TEST_DATABASE_URL`, the full mint on real PostgreSQL) and
+`tests/card-mint.browser.mjs` (the panel in Chrome).
+
+### Switching player cards on at cozmc.live (Mark)
+
+Production is already set up for the wallet sign-in. Then, on the live site (c0zmc) only:
+
+1. Deploy `main` with this work (Netlify applies the new database migration, `20261224000000_player_cards.sql`, on
+   deploy), outside **00:00–01:00 UTC**.
+2. Optional, a rehearsal first: set only `COZMC_CARD_MINT=1` and it mints on **TestNet** (real wallet in TestNet mode,
+   free TestNet ALGO). Or do the rehearsal on the Starprints test site (cozmc-preview), which keeps the live site untouched.
+3. For MainNet, set `COZMC_CARD_MINT=1`, `COZMC_CARD_NETWORK=mainnet` and `COZMC_CARD_MAINNET=1`. The issuer and
+   manager are the Starprints' (`COZMC_STARPRINT_ISSUER_MNEMONIC`, `COZMC_STARPRINT_MANAGER`) unless you set
+   `COZMC_CARD_ISSUER_MNEMONIC` (secret) and `COZMC_CARD_MANAGER` for cards' own. Fund the issuer: each card costs it
+   0.102 ALGO (0.1 held for each asset it created, plus two network fees).
+4. Limits: `COZMC_CARD_DAILY_CAP` (default 50 a day across everyone), `COZMC_CARD_MONTHLY_BUDGET_ALGO` (none by
+   default). The hourly low-balance alert covers card minting too.
+5. Pause: `COZMC_CARD_PAUSED=1` (next deploy), or at once
+   `DATABASE_URL=… node scripts/starprint-pause.mjs on --cards` (`off --cards` to resume). Starprints are unaffected.
+6. Redeploy (Netlify settings take effect on the next deploy), then `npm run check:live` and mint one card yourself.
+
 ## What a player does
 
 1. They connect and verify their wallet on the Starprints tab, then make a Starprint.

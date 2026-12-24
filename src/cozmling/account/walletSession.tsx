@@ -123,7 +123,7 @@ export function useWalletVerification(address: string | null, signData?: SignDat
 }
 
 /** The words of the wallet account panel, for the Cozmlings (the default) or another part of the site (Starprints). */
-export interface AccessWords { purpose: 'cozmling' | 'starprints'; title: string; connect: string; verify: string; signOut: string; signIn: string }
+export interface AccessWords { purpose: 'cozmling' | 'starprints' | 'cards'; title: string; connect: string; verify: string; signOut: string; signIn: string }
 const COZMLING_WORDS: AccessWords = {
   purpose: 'cozmling', title: 'Cozmling wallet account', connect: 'Connect your Algorand wallet to adopt a Cozmling and open your account.',
   verify: 'Verify your wallet to adopt. It signs a message and costs nothing.', signOut: 'Sign out of Cozmlings', signIn: 'Use Pera or Lute to sign in to Cozmlings.',
