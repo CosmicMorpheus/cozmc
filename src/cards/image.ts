@@ -21,7 +21,8 @@ export interface CardSnapshot {
 const FOIL = [0.14, 0.26, 0.4, 0.58, 0.8, 1]
 const W = CARD_IMAGE_WIDTH, H = CARD_IMAGE_HEIGHT
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** Only characters XML allows (an SVG with any other can't be drawn at all), then escaped. */
+const esc = (s: string) => s.replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** Cut to fit: `max` characters, with an ellipsis. */
 const fit = (s: string, max: number) => ([...s].length > max ? `${[...s].slice(0, max - 1).join('')}…` : s)
 

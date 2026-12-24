@@ -6,9 +6,9 @@
      moment, and a player can mint again later (after a new tier, say) to collect another edition: "Player Card #<serial>".
    - What's on it: everything the card shows (the founder's call, 24 Dec 2026): the name on the card (NFD or short
      address), tier, holding, holder rank, burned, daily streak, each game's best (marked on-chain or this browser) and
-     badges earned. The page sends what it shows; the server checks its shape and that the tier matches the holding,
-     and the public description says which bests were on-chain. Browser-only numbers (badges, "this browser" bests,
-     streak) are as the player's browser reported them.
+     badges earned. The page sends what it shows, once its chain data has loaded; the server checks its shape, that the
+     tier matches the holding and the rank fits the holders, but doesn't read the chain itself, so the public
+     description calls the stats a snapshot of the card, not independently verified.
    - One card waiting for its fee per wallet: pressing Mint again before paying refreshes that same card with the
      latest stats, rather than starting another. Once its payment is handed in, the snapshot is fixed.
    - Its own table (playercard_mints, the same columns as starprint_mints) and serials, unit COZCARD, notes
@@ -21,11 +21,15 @@ const GAME_ID = /^[a-z0-9-]{1,32}$/
 export const MAX_GAMES = 16
 const LIMIT = 1e15
 
+/** Characters a picture (an SVG, src/cards/image.ts) can't hold or shouldn't show: controls, line and paragraph
+    separators, noncharacters and lone surrogates. A card name with one would break its NFT's picture for good. */
+// eslint-disable-next-line no-control-regex
+const UNSHOWABLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufdd0-\ufdef\ufffe\uffff]|\p{Cs}|[\u{1fffe}\u{1ffff}\u{2fffe}\u{2ffff}\u{3fffe}\u{3ffff}\u{4fffe}\u{4ffff}\u{5fffe}\u{5ffff}\u{6fffe}\u{6ffff}\u{7fffe}\u{7ffff}\u{8fffe}\u{8ffff}\u{9fffe}\u{9ffff}\u{afffe}\u{affff}\u{bfffe}\u{bffff}\u{cfffe}\u{cffff}\u{dfffe}\u{dffff}\u{efffe}\u{effff}\u{ffffe}\u{fffff}\u{10fffe}\u{10ffff}]/gu
+
 /** Printable text, trimmed and cut to `max` characters; null if nothing is left. */
 function text(value, max) {
   if (typeof value !== 'string') return null
-  // eslint-disable-next-line no-control-regex
-  const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').replace(/\s+/g, ' ').trim()
+  const clean = value.replace(UNSHOWABLE, '').replace(/\s+/g, ' ').trim()
   return clean ? [...clean].slice(0, max).join('') : null
 }
 const count = (value, max = LIMIT) => (Number.isSafeInteger(value) && value >= 0 && value <= max ? value : null)
@@ -37,8 +41,10 @@ export function cardSnapshot(card, takenAt = new Date()) {
   if (!card || typeof card !== 'object' || Array.isArray(card)) bad()
   const name = text(card.name, 40) ?? bad()
   const holding = amount(card.holding) ?? bad()
-  const tier = tierOf(holding)
-  if (card.tier !== tier.id) bad()                         // the tier is the holding's, as everywhere on the site
+  // the tier is the holding's, as everywhere on the site: from the holding the page used (an LP share can leave it a
+  // hair under a tier's minimum, which rounding would push over)
+  const tier = tierOf(card.holding)
+  if (card.tier !== tier.id) bad()
   const rank = count(card.rank) ?? bad(), holders = count(card.holders) ?? bad()
   if (rank > holders) bad()
   const burned = amount(card.burned) ?? bad()
@@ -60,11 +66,14 @@ export function cardSnapshot(card, takenAt = new Date()) {
 
 export const CARD_KIND = {
   id: 'card', table: 'playercard_mints', unit: 'COZCARD', label: 'Player Card', note: 'cozmc:card:v1', metaPath: 'card-meta',
-  async prepare(client, wallet, id, { card }) {
+  async prepare(client, wallet, id, { card, network }) {
     if (typeof id !== 'string' || !UUID.test(id)) throw new CozmlingRequestError('invalid_companion', 400)
     const traits = cardSnapshot(card)
-    // one card waiting for its fee per wallet (the page finds it in its list and carries on with it)
-    const { rows: [waiting] } = await client.query(`SELECT companion_id FROM playercard_mints WHERE wallet_address = $1 AND status = 'awaiting_fee' LIMIT 1`, [wallet])
+    // one card waiting for its fee per wallet and network (the page finds it in its list and carries on with it).
+    // The wallet's own lock, so two first presses at once (two tabs) can't both start one
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`card-waiting:${network}:${wallet}`])
+    const { rows: [waiting] } = await client.query(`SELECT companion_id FROM playercard_mints WHERE network = $1 AND wallet_address = $2
+      AND status = 'awaiting_fee' LIMIT 1`, [network, wallet])
     if (waiting) throw new CozmlingRequestError('card_pending', 409)
     return { traits, publicName: traits.name }
   },
@@ -86,8 +95,9 @@ export function cardMetadata(row, origin) {
   return {
     name: `Player Card #${row.serial}`,
     description: `${main ? '' : 'Minted on Algorand TestNet as a rehearsal; it has no value. '}The COZMC player card of ${c.name ?? 'a player'}`
-      + `, ${c.tierName ?? 'Stardust'} tier, as it stood${day ? ` on ${day}` : ''}. Tier, rank and burns come from the chain;`
-      + ' badges, the streak and "this browser" bests from the player\'s browser.',
+      + `, ${c.tierName ?? 'Stardust'} tier, as it stood${day ? ` on ${day}` : ''}. The stats are as the player's card showed them`
+      + ' when it was minted: the site reads holding, rank and burns from Algorand, and badges, the streak and "this browser"'
+      + ' bests from the player\'s browser. They are a snapshot, not independently verified.',
     image: `${origin}/api/card-image/${row.serial}.png`,
     image_mimetype: 'image/png',
     external_url: `${origin}/#/arcade/card`,

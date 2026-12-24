@@ -44,7 +44,7 @@ const fee = (ref = 'a') => ({ network: 'testnet', receiver: issuer, amountMicro:
 const row = (over = {}) => ({ companionId: '11111111-1111-4111-8111-111111111111', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: 'cozmc.algo', feeTxid: null, delivery: null, fee: fee(), ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-async function open({ enabled = true, network = 'testnet', mints = [], onPost } = {}) {
+async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, indexerStatus = 404, stored = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 640, height: 900 } })
   const posts = []
   await context.route('**/*', async route => {
@@ -55,15 +55,18 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost } 
     if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
     if (url.pathname === '/api/card-mint') {
       if (!enabled) return route.fulfill({ status: 404, json: { error: 'disabled' } })
-      if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, mints } })
+      if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn, mints: signedIn ? mints : [] } })
       const body = req.postDataJSON(); posts.push(body)
       return route.fulfill({ json: { mint: onPost ? onPost(body) : row({ companionId: body.cardId }) } })
     }
+    if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname === '/v2/status') return route.fulfill({ json: { 'last-round': 5000 } })
+    if (url.hostname === 'testnet-idx.algonode.cloud' && url.pathname.startsWith('/v2/transactions/')) return route.fulfill({ status: indexerStatus, json: { message: 'no transaction found' } })
     if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname === '/v2/transactions/params') {
       return route.fulfill({ json: { 'consensus-version': 'v40', fee: 0, 'genesis-hash': 'SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=', 'genesis-id': 'testnet-v1.0', 'last-round': 1000, 'min-fee': 1000 } })
     }
     return route.abort()
   })
+  if (stored) await context.addInitScript(([k, v]) => localStorage.setItem(k, v), stored)
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
@@ -132,6 +135,32 @@ try {
     assert.equal(await page.getByRole('link', { name: 'asset 9002' }).getAttribute('href'), 'https://lora.algokit.io/mainnet/asset/9002')
     if (shots) await page.locator('.pcard-mint').screenshot({ path: `${shots}/card-mint-mainnet.png` })
     assert.deepEqual(errors, [])
+    await close()
+  }
+  // 5. the wallet session has ended while the page was open: the panel asks to verify again, rather than showing nothing
+  {
+    const { page, errors, close } = await open({ signedIn: false })
+    await page.getByRole('button', { name: 'Verify wallet' }).waitFor()
+    assert.equal(await page.getByRole('button', { name: /Mint my card/ }).count(), 0)
+    assert.deepEqual(errors, [])
+    await close()
+  }
+  // 6. a payment sent from this device that never landed (its window closed at round 1040, the chain is at 5000):
+  //    let go and paid again only when the indexer says it has no such transaction; never while the indexer is failing
+  for (const [indexerStatus, paysAgain] of [[404, true], [500, false]]) {
+    const waiting = row({ companionId: '55555555-5555-4555-8555-555555555555', serial: 11 })
+    const dead = 'D'.repeat(52)
+    const { page, close } = await open({
+      mints: [waiting], indexerStatus, stored: [`cozmc-card-fee:${waiting.companionId}`, JSON.stringify({ txid: dead, lastValid: 1040 })],
+      onPost: body => { if (body.feeTxid) throw Object.assign(new Error('fee_pending'), { pending: true }); return waiting },
+    })
+    // the server keeps answering fee_pending for the dead payment
+    await page.route('**/api/card-mint', route => route.request().method() === 'POST' && route.request().postDataJSON().feeTxid
+      ? route.fulfill({ status: 409, json: { error: 'fee_pending' } }) : route.fallback())
+    await page.getByRole('button', { name: 'Mint my card for 0.01 TestNet ALGO' }).click()
+    await page.getByRole('alert').waitFor({ timeout: 60_000 })
+    const asked = await page.evaluate(() => window.__signRequests.length)
+    assert.equal(asked, paysAgain ? 1 : 0, paysAgain ? 'a dead payment is let go and paid again' : 'no second payment while the indexer is failing')
     await close()
   }
   console.log('Player card mint panel browser test passed.')

@@ -16,9 +16,14 @@ export default async function starprintWatch() {
   const services = [accountConfig.switches.mint && mintServiceFor, accountConfig.switches.cardMint && cardMintServiceFor].filter(Boolean) as (typeof mintServiceFor)[]
   const seen = new Set<string>()
   for (const service of services) {
-    const info = await service(accountConfig, db).info()
-    if (info.lowBalance !== true || seen.has(info.network)) continue
-    seen.add(info.network)                                 // one alert per minting account
+    let info
+    try { info = await service(accountConfig, db).info() } catch (error) {
+      // one service's trouble (a MainNet setting missing, say) doesn't stop the other's check
+      console.error(`The minting watch couldn't check one minting account: ${(error as Error)?.message ?? error}`)
+      continue
+    }
+    if (info.lowBalance !== true || seen.has(info.issuer)) continue
+    seen.add(info.issuer)                                  // one alert per minting account
     await alert(info)
   }
 }

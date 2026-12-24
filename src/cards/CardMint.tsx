@@ -14,8 +14,10 @@ import {
 } from '../cozmling/account/accountClient'
 import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../lib/pq'
+import { INDEXER } from '../config'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
+const INDEXERS = { testnet: 'https://testnet-idx.algonode.cloud', mainnet: INDEXER }
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
 type Net = 'testnet' | 'mainnet'
 type Info = { net: Net; feeMicro: number; paused: boolean }
@@ -26,11 +28,21 @@ const WORDS: AccessWords = {
   signIn: 'Use Pera or Lute to sign in and mint your card.',
 }
 
+/* A fee payment sent from this device, kept until the server takes it: its id and the last round it can confirm in,
+   so a payment that never landed (dropped, or its window closed) is let go instead of being waited on forever. */
+type Paid = { txid: string; lastValid: number }
 const paidKey = (id: string) => `cozmc-card-fee:${id}`
-const remember = (id: string, txid: string | null) => {
-  try { if (txid) localStorage.setItem(paidKey(id), txid); else localStorage.removeItem(paidKey(id)) } catch { /* private window */ }
+const remember = (id: string, paid: Paid | null) => {
+  try { if (paid) localStorage.setItem(paidKey(id), JSON.stringify(paid)); else localStorage.removeItem(paidKey(id)) } catch { /* private window */ }
 }
-const remembered = (id: string) => { try { return localStorage.getItem(paidKey(id)) } catch { return null } }
+const remembered = (id: string): Paid | null => {
+  try {
+    const raw = localStorage.getItem(paidKey(id))
+    if (raw && /^[A-Z2-7]{52}$/.test(raw)) return { txid: raw, lastValid: Infinity }   // an earlier version's bare id: never let go
+    const v = JSON.parse(raw ?? 'null')
+    return v && typeof v.txid === 'string' && Number.isFinite(v.lastValid) ? v : null
+  } catch { return null }
+}
 
 const REASONS: Record<string, string> = {
   daily_cap_reached: 'Today’s player card mints are used up. Try again tomorrow (UTC).',
@@ -102,6 +114,9 @@ function WalletCardMint({ address, card, info }: { address: string | null; card:
 
 function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: CardSnapshotInput | null; info: Info; onSignedOut: () => void }) {
   const { activeAddress, signTransactions, algodClient } = useWallet()
+  // the sign-out callback is a new function on every render: kept in a ref so it doesn't restart the list's loading
+  const signedOut = useRef(onSignedOut)
+  signedOut.current = onSignedOut
   const [mints, setMints] = useState<CardMint[] | null>(null)
   const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
   const [note, setNote] = useState('')
@@ -116,14 +131,15 @@ function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: Ca
     const task = new AbortController(); live.current = task
     try {
       const r = await cardMints(wallet, task.signal)
+      if (r.signedIn === false) { signedOut.current(); return }    // the session has ended: verify again
       setPaused(r.paused === true)
       setMints(r.mints)
     } catch (error) {
       if (task.signal.aborted) return
-      if (error instanceof AccountRequestError && error.status === 401) onSignedOut()
+      if (error instanceof AccountRequestError && error.status === 401) signedOut.current()
       else { setMints([]); setNote(reason(error, net)) }
     }
-  }, [wallet, net, onSignedOut])
+  }, [wallet, net])
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
 
   const put = (m: CardMint) => setMints(list => [...(list ?? []).filter(x => x.companionId !== m.companionId), m].sort((a, b) => a.serial - b.serial))
@@ -161,14 +177,29 @@ function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: Ca
       // the same buy-and-burn group as posting a score, with this card's note on the 0.01 ALGO payment
       const { buildCardFeeGroup } = await import('../lib/chain')
       const g = await buildCardFeeGroup(algod, wallet, f.note)
-      await signAndSend(algosdk, algod, g.txns, () => remember(id, g.payTxId))
+      const lastValid = Number(g.txns.find(t => t.txID() === g.payTxId)?.lastValid ?? g.txns[0].lastValid)
+      await signAndSend(algosdk, algod, g.txns, () => remember(id, { txid: g.payTxId, lastValid }))
       return g.payTxId
     }
     const sp = feeParams(await algod.getTransactionParams().do(), wallet)
     const txns = await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({
       sender: wallet, receiver: f.receiver, amount: f.amountMicro, note: new TextEncoder().encode(f.note), suggestedParams: sp,
     })], sp)
-    return signAndSend(algosdk, algod, txns, txid => remember(id, txid))
+    return signAndSend(algosdk, algod, txns, txid => remember(id, { txid, lastValid: Number(txns[0].lastValid) }))
+  }
+
+  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again)
+      only when it can never confirm: its window has closed AND the indexer answers that it has no such transaction.
+      Anything less (still in its window, the indexer down or erroring) keeps waiting: never charge twice. */
+  async function letGoIfDead(id: string, paid: Paid) {
+    const { algod } = await chain()
+    const round = Number((await algod.status().do()).lastRound)
+    if (!(round > paid.lastValid)) return false
+    let answer: Response
+    try { answer = await fetch(`${INDEXERS[net]}/v2/transactions/${paid.txid}`, { cache: 'no-store' }) } catch { return false }
+    if (answer.status !== 404) return false          // found (the server will take it once it sees it), or no clear answer
+    remember(id, null)
+    return true
   }
 
   /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
@@ -204,6 +235,7 @@ function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: Ca
     try { await task() }
     catch (error) {
       if (code(error) === 'fee_invalid' && id) remember(id, null)
+      if (error instanceof AccountRequestError && error.status === 401) { signedOut.current(); return }   // verify again
       setNote(reason(error, net))
     } finally { setStep('') }
   }
@@ -217,9 +249,15 @@ function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: Ca
       setStep('start')
       let current = await mintCard(wallet, id, { card }, new AbortController().signal)
       put(current)
-      // already paid (on this device, or the server found the payment on chain): finish with that payment
-      const paid = current.status === 'awaiting_fee' ? remembered(id) ?? current.feeFound : null
-      if (paid) current = await claim(id, paid)
+      // already paid: found on chain by the server (perhaps from another device), or sent from this one
+      const mine = current.status === 'awaiting_fee' ? remembered(id) : null
+      if (current.status === 'awaiting_fee' && current.feeFound) current = await claim(id, current.feeFound)
+      else if (mine) {
+        try { current = await claim(id, mine.txid) } catch (error) {
+          // never landed and can't any more: pay again below; still in its window: wait for it, don't pay twice
+          if (code(error) !== 'fee_pending' || !(await letGoIfDead(id, mine))) throw error
+        }
+      }
       if (current.status === 'awaiting_fee' && current.fee) current = await claim(id, await payFee(id, current.fee))
       if (current.status === 'confirmed' && current.assetId) await receive(current)
     }, id)
@@ -262,6 +300,7 @@ function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: Ca
             : `${minted.length ? 'Mint today’s card' : 'Mint my card'} for ${fee} ${T}ALGO`}
         </button>
       </div>
+      {!card && mints !== null && <p className="small muted" role="status">Reading your card from the chain…</p>}
       {paused && <p className="small" role="status">{REASONS.paused}</p>}
       {note && <p className="small" role="alert">{note}</p>}
     </>

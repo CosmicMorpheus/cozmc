@@ -59,7 +59,12 @@ same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both;
   along without a change here) and badges earned. The server checks the shape, that the tier is the one the holding
   gives, and that the rank fits the number of holders. **Browser-only numbers (badges, streak, "this browser" bests)
   are as the player's browser reports them and could be edited by a determined player;** the description says so,
-  and marks each best as on-chain or this browser. Holding, rank and burns are what the page read from the chain.
+  and marks each best as on-chain or this browser. Holding, rank and burns are what the page read from the chain: the
+  Mint button waits until all of it has loaded. The server doesn't read the chain itself, so the NFT's description
+  calls its stats a snapshot of the card, not independently verified.
+- **Safe to retry.** One waiting card per wallet and network (two tabs can't start two). A fee payment that never
+  lands is let go once its window closes, so the player can pay again; one still in its window is waited for, never
+  paid twice. Names lose any character a picture can't hold, so an NFT's picture can't break.
 - **The picture** is the card itself, tier art, foil and stats, drawn by the server from the snapshot
   (`src/cards/image.ts` → `/api/card-image/<serial>.png`). Description: `/api/card-meta/<serial>` (ARC-3).
 - **The fee** is the same 0.01 ALGO as a Starprint: on TestNet a payment to the issuer, on MainNet the buy-and-burn

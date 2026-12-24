@@ -46,8 +46,10 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const earned = ACHIEVEMENTS.filter(a => profile.achievements[a.id])
   const name = activeAddress ? nfd ?? short(activeAddress, 5) : 'Guest player'
 
-  // the card as it shows now, for minting it (src/cards/CardMint.tsx): once the wallet's holding has loaded
-  const snapshot: CardSnapshotInput | null = activeAddress && balance != null ? {
+  // the card as it shows now, for minting it (src/cards/CardMint.tsx): only once everything on it has loaded from the
+  // chain (the holding counts LP and farms only once the holders list is in; rank, burns and on-chain bests need theirs)
+  const loaded = [holders, burns, scores].every(s => s.data != null)   // loaded at least once (a later refresh's hiccup keeps it)
+  const snapshot: CardSnapshotInput | null = activeAddress && balance != null && loaded ? {
     name, tier: tier.id, holding: balance, rank, holders: ranked.length, burned, streak, bestStreak: profile.streak.best,
     games: bests.map(b => ({ id: b.game.id, title: b.game.title, best: b.best, onChain: b.onChain })),
     badges: { earned: earned.length, total: ACHIEVEMENTS.length },

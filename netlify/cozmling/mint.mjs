@@ -303,7 +303,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
         if (existing.status === 'awaiting_fee' && kind.refresh && !feeTxid) return (await kind.refresh(client, existing, { publicName, ...extra })) ?? existing
         return existing
       }
-      const prepared = await kind.prepare(client, wallet, companionId, { publicName, ...extra })
+      const prepared = await kind.prepare(client, wallet, companionId, { publicName, ...extra, network: net.network })
       const { rows: [{ today }] } = await client.query(`SELECT count(*)::int AS today FROM ${T}
         WHERE network = $1 AND status <> 'awaiting_fee' AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, [net.network])
       if (today >= dailyCap) throw new CozmlingRequestError('daily_cap_reached', 429)

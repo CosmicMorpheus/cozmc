@@ -39,6 +39,12 @@ test('a snapshot holds everything the card shows, checked, with the tier the hol
   assert.equal(cardSnapshot(card({ name: '  a\u0000b\n  c ' })).name, 'ab c', 'control characters and runs of space are cleaned')
   assert.equal([...cardSnapshot(card({ name: 'x'.repeat(90) })).name].length, 40)
   assert.equal(cardSnapshot(card({ games: [{ id: 'g', title: 'G', best: 0, onChain: true }] })).games[0].onChain, false, 'no score is never on-chain')
+  // characters a picture can't hold are dropped, so a name can never break its NFT's picture
+  assert.equal(cardSnapshot(card({ name: 'a\uffffb\ufffe\ud800c\ufdd0' })).name, 'abc')
+  assert.equal(cardSnapshot(card({ games: [{ id: 'g', title: 'X\uffff', best: 1, onChain: false }] })).games[0].title, 'X')
+  // an LP share can leave the holding a hair under a tier's minimum: the tier is the one the page computed from it
+  const edge = cardSnapshot(card({ holding: 9999.9999996, tier: 'stardust' }))
+  assert.equal(edge.tier, 'stardust')
 })
 
 test('a snapshot that doesn’t add up is refused', () => {
@@ -79,6 +85,7 @@ test('the public description and picture show the card as it stood', () => {
   assert.deepEqual(meta.properties.bests['Moon Bounce'], { score: 23_100, source: 'on-chain' })
   assert.deepEqual(meta.properties.bests['Nightshift Salvage'], { score: 1745, source: 'this browser' })
   assert.match(cardMetadata({ serial: '1', network: 'testnet', traits }, origin).description, /TestNet/)
+  assert.ok(!cardImageSvg({ ...traits, name: 'a\uffffb\ud800' }, { serial: 1 }).includes('\uffff'), 'the picture never holds a character XML forbids')
   const svg = cardImageSvg({ ...traits, name: '<b>&"' }, { serial: 12 })
   assert.ok(svg.startsWith('<svg') && svg.includes('PLAYER CARD') && svg.includes('BLACK HOLE') && svg.includes('NIGHTSHIFT SALVAGE'))
   assert.ok(svg.includes('&lt;B&gt;&amp;&quot;') && !svg.includes('<b>'), 'the name is escaped')
@@ -150,6 +157,17 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     const minted = await paid.mint(payerAddr, id, { feeTxid: pay.txID(), card: card({ streak: 99 }) })
     assert.equal(minted.status, 'confirmed'); assert.equal(n2.created.length, 1)
     assert.equal((await db.query('SELECT traits FROM playercard_mints WHERE companion_id = $1', [id])).rows[0].traits.streak, 4, 'once paid for, the snapshot is fixed')
+    // one waiting card per wallet holds even when two first presses arrive at once (two tabs)
+    const racer = addr()
+    const raced = await Promise.allSettled([paid.mint(racer, randomUUID(), { card: card() }), paid.mint(racer, randomUUID(), { card: card() })])
+    assert.equal(raced.filter(r => r.status === 'fulfilled').length, 1)
+    assert.match(String((raced.find(r => r.status === 'rejected') as PromiseRejectedResult).reason), /card_pending/)
+    // a card left waiting on TestNet doesn't block the same wallet on MainNet (each network's list shows only its own)
+    const issuerM = algosdk.generateAccount()
+    const mainSvc = createMintService({ db, origin: 'https://cozmc.live', algod: fakeNode(), indexer: noIndexer, dailyCap: 10, kind: CARD_KIND,
+      mainnet: true, issuerMnemonic: algosdk.secretKeyToMnemonic(issuerM.sk), managerAddress: addr() })
+    assert.equal((await mainSvc.mint(racer, randomUUID(), { card: card() })).status, 'awaiting_fee')
+
     // a Starprint fee note never pays for a card
     const next = await paid.mint(payerAddr, randomUUID(), { card: card() })
     assert.equal(next.status, 'awaiting_fee', 'the next edition can start once the last one is paid for')
