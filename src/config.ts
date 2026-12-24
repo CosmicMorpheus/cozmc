@@ -28,8 +28,8 @@ export const SITE_HOST = new URL(SITE_URL).host
     for good once SITE_URL is cozmc.live: it is what old links and bookmarks reach. */
 export const FORMER_SITE_URLS = ['https://cozmc.us', 'https://www.cozmc.us'].filter(url => url !== SITE_URL)
 /** Cozmlings on the live site. false (since 21 Dec 2026, the founder's call): every build Netlify makes for cozmc.live
-    leaves them out (no tab, menu entry, Home band or arcade panel; #/cozmling shows a note that live Starprint
-    minting is coming shortly), while previews and local work keep them, so Starprints go on minting on TestNet at
+    leaves them out (no tab, menu entry, Home band or arcade panel; #/cozmling goes on to #/starprints, since
+    24 Dec 2026), while previews and local work keep them, so Starprints go on minting on TestNet at
     cozmc-preview. Nothing anyone saved is touched. Set true, then deploy main, to bring them back (vite.config.ts). */
 export const COZMLINGS_ON_LIVE = false
 export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFMozQpSN'

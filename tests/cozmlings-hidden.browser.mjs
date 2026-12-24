@@ -4,8 +4,8 @@
      VITE_COZMLINGS_HIDDEN=1 VITE_COZMLING_V2=1 VITE_COZMLING_WALLET_ACCOUNT=1 npx vite build && npx vite preview --port 5200
      SITE=http://localhost:5200 node tests/cozmlings-hidden.browser.mjs        (PW_CHROMIUM may point at an installed Chrome/Chromium)
    Nothing on the site offers Cozmlings: no tab, menu entry, footer link, Home button or band, or cabinet panel, and the
-   app manifest and the page's descriptions don't mention them. None of their code is in the build. Every #/cozmling
-   address shows the note that they are resting and that live Starprint minting is coming shortly, with a way on.
+   app manifest and the page's descriptions don't mention them (they speak of Starprints). None of their code is in the
+   build. Every #/cozmling address goes on to the Starprints page, replacing itself in the history.
    Nothing anyone saved is touched: a Cozmling saved in this browser is still there afterwards, and the Cozmling store
    is never opened. Outside requests are refused; nothing touches Algorand. */
 import assert from 'node:assert/strict'
@@ -78,16 +78,20 @@ try {
   await seen(page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }), 'the cabinet is ready to start')
   assert.equal(await page.locator('.buddy').count(), 0, 'the cabinet has no Cozmling panel')
 
-  // every Cozmling address: the note, and the way on
+  // every Cozmling address goes on to Starprints (the founder's call, 24 Dec 2026), in place of itself in the history
   for (const hash of ['cozmling', 'cozmling/sky', 'cozmling/sky/today', 'cozmling/dev']) {
     await fresh(hash)
-    await seen(page.getByRole('heading', { name: 'Cozmlings are resting' }), `#/${hash} shows the note that Cozmlings are resting`)
-    await seen(page.getByText('Live Starprint minting is in the works and coming shortly.'), `#/${hash} says live minting is coming shortly`)
+    await seen(page.getByRole('heading', { name: 'Starprints', level: 1 }), `#/${hash} opens the Starprints page`)
+    assert.equal(await page.evaluate(() => location.hash), '#/starprints', `#/${hash} becomes #/starprints`)
     assert.equal(await page.locator('.sl-hero, #sl-bday').count(), 0, `#/${hash} shows no Cozmling`)
+    await seen(page.getByLabel('Birthday'), `#/${hash}: the Starprints page offers its maker`)
   }
-  assert.equal(await page.getByRole('link', { name: 'Make a Starprint' }).getAttribute('href'), '#/starprints', 'the note offers Starprints')
-  await page.getByRole('link', { name: 'Play the arcade' }).click()
-  await seen(page.locator('button.cab__screen'), 'the note’s “Play the arcade” opens the arcade')
+  await page.goto(`${SITE}/#/arcade`)
+  await seen(page.locator('button.cab__screen'), 'the arcade opens')
+  await page.evaluate(() => { location.hash = '#/cozmling' })                          // an old link, followed on the site
+  await seen(page.getByRole('heading', { name: 'Starprints', level: 1 }), 'an old Cozmling link followed on the site opens Starprints')
+  await page.goBack()
+  await seen(page.locator('button.cab__screen'), 'Back returns to the page before, not to the Cozmling address')
 
   // the app manifest and the page's descriptions (what link previews, search results and installed apps show)
   const manifest = await (await page.request.get(`${SITE}/manifest.webmanifest`)).json()
@@ -111,7 +115,7 @@ try {
   assert.ok(!databases.includes('cozmc-cozmling-v2'), `the Cozmling store was not opened (databases: ${databases.join(', ') || 'none'})`)
 
   assert.deepEqual(errors, [])
-  console.log('Cozmlings hidden: no tab, menu entry, links, panels or code; every Cozmling address shows the note; saves untouched.')
+  console.log('Cozmlings hidden: no tab, menu entry, links, panels or code; every Cozmling address opens Starprints; saves untouched.')
 } finally {
   await browser.close()
 }
