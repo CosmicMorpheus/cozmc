@@ -16,7 +16,7 @@ export const CLIPS = {
   score: { from: 2330, to: 2495, still: 2440 },
 } satisfies Record<string, Clip>
 
-export function introPages(rig: Rig, touch: boolean): (IntroPage & { clip: Clip })[] {
+export function introPages(rig: Rig, touch: boolean, daily = false): (IntroPage & { clip: Clip })[] {
   return [
     { title: 'Clear the lane', text: `${['No', 'One', 'Two', 'Three'][MODULES]} dead satellites block the last ferry home. Tow each one to a recycler ring within ${LIMIT_TICKS / 3600} minutes.`, clip: CLIPS.ferry },
     { title: 'Fly the tug', text: `It moves forward by itself. ${touch ? 'Slide your thumb on the stick' : 'Use the arrow keys or WASD'} to steer around wreckage. Hit it ${HULL} times and the run ends.`, clip: CLIPS.fly },
@@ -24,8 +24,9 @@ export function introPages(rig: Rig, touch: boolean): (IntroPage & { clip: Clip 
     { title: 'Tow it through the ring', text: 'The load swings wide behind you. Make small, early turns and bring it through the blue ring.', clip: CLIPS.ring },
     rig.tier === 3
       ? { title: 'Split the big rocks', text: `Red brackets mark rocks to shoot, not tow. ${touch ? 'Hold down FIRE' : 'Hold F or the mouse button'}, then let go when told. The shot swings your load.`, clip: CLIPS.split }
-      : { title: 'Use your laser', text: `Red brackets mark rocks to shoot, not tow. ${touch ? 'Tap FIRE' : 'Tap F or click'}. Steer around the big cracked ones. Finish contracts to upgrade your laser.`, clip: CLIPS.burst },
-    { title: 'Score big', text: `Each satellite is worth up to ${POINTS.module + HANDLING} points: tow it smoothly and don’t let it hit anything. The top score is ${MAX_SCORE.toLocaleString('en-US')}.`, clip: CLIPS.score },
+      : { title: 'Use your laser', text: `Red brackets mark rocks to shoot, not tow. ${touch ? 'Tap FIRE' : 'Tap F or click'}. Steer around the big cracked ones. Each ferry across upgrades your laser.`, clip: CLIPS.burst },
+    daily ? { title: 'Score big', text: `Each satellite is worth up to ${POINTS.module + HANDLING} points: tow it smoothly and don’t let it hit anything. The top score is ${MAX_SCORE.toLocaleString('en-US')}.`, clip: CLIPS.score }
+      : { title: 'Reach the next level', text: `Each ferry you get across opens a harder level, worth up to ${MAX_SCORE.toLocaleString('en-US')} more points. Fly on until your hull or time runs out.`, clip: CLIPS.ferry },
   ]
 }
 

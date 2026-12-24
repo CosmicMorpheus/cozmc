@@ -86,6 +86,8 @@ export interface ArcadeGame {
   /** scores above this, or faster than maxPerSecond, are left off the board */
   maxScore: number
   maxPerSecond: number
+  /** tighter limits for a Daily Challenge run, when it is a shorter game than Free Play */
+  dailyLimits?: { maxScore: number; maxPerSecond: number }
   /** earlier limits, for scores posted before `until` (unix seconds), oldest first: a change of rules
    * never changes a past board or prize day */
   limitsBefore?: { until: number; maxScore: number; maxPerSecond: number }[]
@@ -110,9 +112,9 @@ export interface ArcadeGame {
 }
 
 /** Is an on-chain score believable for this game? (Client games can always be spoofed; this filters the obvious.)
- * Pass the score's post time (unix seconds) to judge it by the limits of its day. */
-export const plausible = (g: ArcadeGame, score: number, ms: number, time?: number) => {
-  const limits = (time != null && g.limitsBefore?.find(l => time < l.until)) || g
+ * Pass the score's post time (unix seconds) to judge it by the limits of its day, and the Daily's day if it is a Daily run. */
+export const plausible = (g: ArcadeGame, score: number, ms: number, time?: number, day?: number | null) => {
+  const limits = (time != null && g.limitsBefore?.find(l => time < l.until)) || (day != null && g.dailyLimits) || g
   return score <= limits.maxScore && score <= Math.max(500, (ms / 1000) * limits.maxPerSecond)
 }
 

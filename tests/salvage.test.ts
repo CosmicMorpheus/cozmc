@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import {
   CARGO_MAX, CARGO_RADIUS, CRUISE, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, HULL, LANE, LIMIT_TICKS, LOOSE_TICKS, MAX_RATE, MAX_SCORE,
   APPROACH_FROM, BEHIND, DAILY_RIG, EASE_AT, GATE_AT, LAST_AT, MODULE_AT, PULSES, ROCK_AT, SPEED, STRAIGHT_AT, WAYLIGHT, rigFor, sighted, targetSpeed, type HazardKind, type Rig, type Tier,
-  HANDLING, MIN_FINISH_TICKS, MODULES, WEAR, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
+  HANDLING, LEVELS, MAX_CHAIN, levelTicks, MIN_FINISH_TICKS, MODULES, WEAR, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
   ahead, cleanBonus, gateAhead, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
   tickSalvage, verify, type Input, type SalvageEvent, type SalvageState,
 } from '../src/arcade/games/salvageEngine'
@@ -263,13 +263,19 @@ test('nothing pays for waiting: an idle shift ends on time with what it earned',
 })
 
 test('the board’s limits sit above every real run, and not far above', () => {
-  assert.equal(salvage.maxScore, MAX_SCORE); assert.equal(MAX_SCORE, 1850)
+  assert.equal(salvage.maxScore, MAX_CHAIN); assert.equal(MAX_CHAIN, 37_000); assert.equal(MAX_SCORE, 1850)
+  assert.deepEqual(salvage.dailyLimits, { maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND })
+  assert.equal(LIMIT_TICKS, levelTicks(1))
   assert.ok(MAX_RATE <= MAX_PER_SECOND && MAX_PER_SECOND < MAX_RATE + 1)
   for (const seed of SEEDS) { const { s } = fly(seed); assert.ok(plausible(salvage, s.score, s.tick * TICK_MS), `seed ${seed}`) }
   // the fastest finish the rules allow, and the fastest each delivery can come
   assert.ok(plausible(salvage, MAX_SCORE, MIN_FINISH_TICKS * TICK_MS))
   for (let i = 0; i < MODULES; i++) assert.ok(plausible(salvage, (i + 1) * (POINTS.module + HANDLING), minDeliverTicks(i) * TICK_MS))
-  assert.equal(plausible(salvage, MAX_SCORE + 1, 10 * 60_000), false)
+  // Free Play adds up level by level, never faster; a Daily run is one mission, so it can't claim more than one pays
+  for (let l = 1; l <= LEVELS; l++) for (let i = 0; i <= MODULES; i++) assert.ok(plausible(salvage, (l - 1) * MAX_SCORE + i * (POINTS.module + HANDLING), ((l - 1) * MIN_FINISH_TICKS + (i ? minDeliverTicks(i - 1) : 0)) * TICK_MS))
+  assert.equal(plausible(salvage, MAX_CHAIN + 1, 1e9), false)
+  assert.equal(plausible(salvage, MAX_SCORE + 1, 10 * 60_000), true); assert.equal(plausible(salvage, MAX_SCORE + 1, 10 * 60_000, undefined, 20811), false)
+  assert.equal(plausible(salvage, MAX_SCORE, 10 * 60_000, undefined, 20811), true)
   assert.equal(plausible(salvage, MAX_SCORE, 20_000), false, 'a full contract in 20 seconds is not possible')
 })
 

@@ -53,7 +53,7 @@ export function gunner(at = 85, fly: (s: SalvageState) => Input = thumb): (s: Sa
     const i = fly(s), seen = sighted(s), tap = seen?.takes === 'tap' && s.tick % 14 < 4
     if (s.towing !== tow) {
       tow = s.towing; fired = false
-      const h = tow < 0 ? undefined : s.hazards.find(o => o.kind === 'marked' && !o.gone && ahead(o.z, s.tug.z) > 40 && ahead(o.z, s.tug.z) < 200)
+      const h = tow < 0 || s.tier < 3 ? undefined : s.hazards.find(o => o.kind === 'marked' && !o.gone && ahead(o.z, s.tug.z) > 40 && ahead(o.z, s.tug.z) < 200)
       rock = h ? { x: h.x, y: h.y, z: h.z } : null
     }
     const dz = rock ? ahead(rock.z, s.tug.z) : -99

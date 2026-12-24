@@ -426,7 +426,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
 
   const projection = result && scores.data ? projectRank(board, result.score, activeAddress) : undefined
   const receipt = postedFor?.result === result && postedFor.owner === activeAddress ? postedFor : null
-  const ok = result ? plausible(game, result.score, result.ms) : false
+  const ok = result ? plausible(game, result.score, result.ms, undefined, result.day) : false
   const dayNo = dailyNo(boardDay ?? today)
   const where = result?.day != null ? 'today’s daily board' : 'the board'
   // the daily prizes: is this today's prize game, and does this run count for it?
@@ -445,7 +445,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
         <h1 className="cabinet__title">{game.title}{game.subtitle && <span className="cabinet__subtitle">{game.subtitle}</span>}</h1>
-        {game.pauseButton && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
+        {game.pauseButton && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused}
+          onClick={() => { handle.current?.setPaused?.(!gamePaused); if (gamePaused) canvas.current?.focus({ preventScroll: true }) }}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
 

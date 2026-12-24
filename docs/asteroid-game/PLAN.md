@@ -61,6 +61,12 @@ be in the live site's build (README, "A game still being built"). A test site sh
 - Reflections are of the sky, Earth and sun. Objects do not reflect each other.
 - The frame rate is **not measured**: no real graphics chip has run it yet, only a software one.
 - On a phone held sideways the stick and TOW are now either side of the picture.
+- **Free Play levels (rules 8),** agreed by the founder on 24 Dec 2026. Daily stays one mission, and its runs come out as before:
+  - Each ferry across opens the next of 20 levels: two more pieces of wreckage a level, closer to the way through, and 20
+    seconds less, down to 2:10. From level 17 the pieces grow instead. The score adds up; a crossing patches one hit to the
+    hull and earns the next laser upgrade, which the device keeps. The run ends when the hull or a level's time runs out.
+  - On test pilots: slow hands get to levels 1 to 4, quicker ones usually to 11 to 20 (about 19 minutes). No person has played it.
+  - The Daily board takes at most 1,850 for a run, so a Free Play score can't be posted as a Daily one.
 - **North Star's third handoff, the introduction and the wording** (rules still 7; simulated runs come out the same):
   - From North Star: clearer firing prompts, a recoil arrow, a DETACH button, a stick and buttons that survive a pause, a preview of the board place before posting (earlier posts win ties), and a local check of a Daily recording (`salvageDaily.ts`; nothing is sent).
   - The founder's standing rule: everything follows the COZMC brand kit (`brand/`): its colours, Silkscreen for big words only, Saira for the rest.

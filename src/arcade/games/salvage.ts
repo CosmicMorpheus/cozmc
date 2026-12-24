@@ -2,40 +2,43 @@ import type { ArcadeGame, GameHooks, GameResult, StartOptions } from '../types'
 import { FIRE_CANCEL_EVENT, STICK_EVENT, notForTheGame, tilt } from '../keys'
 import { sfx } from '../sfx'
 import {
-  DAILY_RIG, HANDLING, HULL, LASER, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, ahead, cleanBonus, createSalvageState, fingerprint, played as asInput, recorder, replay, rigFor, tickSalvage,
+  DAILY_RIG, HANDLING, HULL, LASER, LEVELS, MAX_CHAIN, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, ahead, cleanBonus, createSalvageState, extras, fingerprint, levelTicks, played as asInput, recorder, replay, rigFor, tickSalvage,
   type Input, type Rig, type SalvageEvent, type SalvageState,
 } from './salvageEngine'
-import { AMBER, CAM, CYAN, H, PHOS, RED, TOW_CAM, W, drawCover, drawHud, drawWire, lateSplit, lesson, type Message, type Recoil, type Spark, type View } from './salvageArt'
+import { AMBER, CAM, CYAN, H, PHOS, RED, TOW_CAM, W, drawCover, drawHud, drawWire, lateSplit, lesson, type Card, type Message, type Recoil, type Spark, type View } from './salvageArt'
 import { SALVAGE_ID, verifyDaily } from './salvageDaily'
 import { DEMO } from './salvageDemo'
 import { demoAt, introPages, type Clip } from './salvageIntro'
 import { RADIO, relayName, type Line } from './salvageRadio'
 import type { Picture, SalvageScene } from './salvageScene'
 
-/** The board's limits: the whole contract is worth MAX_SCORE, and nothing can earn faster than finishing it in
+/** The board's limits: a Daily run, and each level of Free Play, is worth MAX_SCORE, and nothing can earn faster than finishing it in
  * the shortest time the rules allow (MAX_RATE; tests/salvage.test.ts checks both against real runs). */
 export const MAX_PER_SECOND = Math.ceil(MAX_RATE)
 
 /** The controls, in a few short lines. The introduction (salvageIntro.ts) explains the rest. */
-function briefing(rig: Rig, touch: boolean) {
+function briefing(rig: Rig, touch: boolean, daily: boolean) {
+  const more = daily || rig.fast ? '' : ' · upgrades each level'
   const split = rig.tier === 3 ? ', hold down to split big ones' : ''
   return touch
-    ? ['Stick: fly', 'TOW: latch or detach', `FIRE: tap for small rocks${split}`, `Laser: ${LASER[rig.tier]}`]
-    : ['Arrows or WASD: fly', 'Space: latch or detach', `F or click: tap for small rocks${split}`, `Laser: ${LASER[rig.tier]} · V changes the view`]
+    ? ['Stick: fly', 'TOW: latch or detach', `FIRE: tap for small rocks${split}`, `Laser: ${LASER[rig.tier]}${more}`]
+    : ['Arrows or WASD: fly', 'Space: latch or detach', `F or click: tap for small rocks${split}`, `Laser: ${LASER[rig.tier]}${more || ' · V changes the view'}`]
 }
 
 type Handling = Pick<Extract<SalvageEvent, { type: 'deliver' }>, 'condition' | 'steady' | 'docking'>
 
 /** Keep the last delivery and surviving hull visible after the ferry takes over the lane. */
-function salvageResult(state: SalvageState, totals: Handling, news = ''): GameResult {
-  const won = state.reason === 'ferry', n = state.delivered
-  const detail = won
-    ? `Handling ${state.handling}/${MODULES * HANDLING} · Hull bonus +${cleanBonus(state)}${news}`
-    : `${state.reason === 'hull' ? RADIO.hull.text : RADIO.time.text} · ${n} of ${MODULES} satellites recycled`
+function salvageResult(state: SalvageState, totals: Handling, n: number, news = ''): GameResult {
+  const won = state.reason === 'ferry', across = state.level - (won ? 0 : 1), left = state.reason === 'hull' ? RADIO.hull.text : RADIO.time.text
+  const detail = state.chain
+    ? `${won ? 'Every ferry is home' : left} · ${across} ${across === 1 ? 'ferry' : 'ferries'} across${news}`
+    : won
+    ? `Handling ${state.handling}/${MODULES * HANDLING} · Hull bonus +${cleanBonus(state)}`
+    : `${left} · ${n} of ${MODULES} satellites recycled`
   return {
     score: state.score, ms: Math.round(state.tick * TICK_MS), detail,
-    victory: won ? 'Ferry crossed' : undefined,
-    finalHud: { score: state.score, lives: Math.max(0, state.hull), level: n },
+    victory: state.chain ? won ? `All ${LEVELS} levels` : across ? `Level ${state.level} reached` : undefined : won ? 'Ferry crossed' : undefined,
+    finalHud: { score: state.score, lives: Math.max(0, state.hull), level: state.level },
     breakdown: n ? [
       { label: 'Condition', points: totals.condition, max: n * POINTS.condition },
       { label: 'Steady tow', points: totals.steady, max: n * POINTS.steady },
@@ -45,6 +48,8 @@ function salvageResult(state: SalvageState, totals: Handling, news = ''): GameRe
 }
 
 const VIEW_KEY = 'cozmc-salvage-view', RUN_KEY = 'cozmc-salvage-last-run', DAILY_KEY = 'cozmc-salvage-daily-run', TAUGHT_KEY = 'cozmc-salvage-taught', DONE_KEY = 'cozmc-salvage-contracts'
+/** The card between two levels moves on by itself after this long. */
+const CARD_MS = 10_000
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
 
@@ -56,8 +61,8 @@ export const salvage: ArcadeGame = {
   id: SALVAGE_ID, title: 'Nightshift Salvage', subtitle: 'Last Ferry', playtest: true,
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
   controls: ['Arrows or WASD to fly', 'Space to latch or detach', 'Tow each load through a ring', 'Tap F or click for small rocks'],
-  width: W, height: H, maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND,
-  maxLives: HULL, levelLabel: 'Cleared', initialLevel: 0, touch: ['stick', 'laser', 'tow'], pauseButton: true,
+  width: W, height: H, maxScore: MAX_CHAIN, maxPerSecond: MAX_PER_SECOND, dailyLimits: { maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND },
+  maxLives: HULL, levelLabel: 'Level', touch: ['stick', 'laser', 'tow'], pauseButton: true,
   drawCover,
   create(canvas: HTMLCanvasElement, hooks: GameHooks) {
     const ctx = canvas.getContext('2d')!
@@ -66,6 +71,8 @@ export const salvage: ArcadeGame = {
     let message: Message | undefined, radio: (Line & { life: number }) | undefined, latched = false, scrapeAt = -Infinity
     const sparks: Spark[] = []
     const totals: Handling = { condition: 0, steady: 0, docking: 0 }
+    let recycled = 0, began: Rig = DAILY_RIG   // over the whole run: satellites recycled, and what it started with
+    let card: Card | undefined, waited = 0     // between two levels: the lane is held still until the pilot is ready
     let recoil: Recoil | undefined
     let done = Math.max(0, Math.floor(Number(read(DONE_KEY)) || 0))   // Free Play contracts finished on this device: they upgrade the laser
     let scene: SalvageScene | null = null, picture: Picture = 'full', shownFor = 0
@@ -75,6 +82,8 @@ export const salvage: ArcadeGame = {
     let mouse = false, fired = false, carry = false   // fired: a press that came and went between two frames; carry: a shot was charging when the controls were taken away
     /** Every control is let go. A shot that was charging is kept, not fired: it goes when fire is next pressed and let go. */
     const letGo = () => { carry = running && !state.over && state.tier === 3 && state.fireHeld; held.clear(); mouse = fired = tapped = false; stick.x = stick.y = keys.x = keys.y = 0 }
+    /** Only tow and fire are let go: between two levels, steering already held is kept. */
+    const letGoButtons = () => { held.delete(' '); held.delete('f'); mouse = fired = tapped = carry = false }
     let lift: number = CAM.up
     let teaching = !read(TAUGHT_KEY), told = ''   // the lesson runs until this device's first delivery; it only shows words, so a Daily run is the same with or without it
     let tapped = false   // a tow press that came and went between two frames still counts
@@ -164,10 +173,12 @@ export const salvage: ArcadeGame = {
     const trigger = () => source !== 'pad' ? lastFire : padKind === '✕' ? (padTrigger ? 'R2' : '□') : (padTrigger ? 'RT' : 'X')
     const prompt = () => source === 'pad' ? padKind : touch ? 'TOW' : 'SPACE'
 
-    const hud = () => hooks.onHud({ score: state.score, lives: Math.max(0, state.hull), level: state.delivered })
+    const hud = () => hooks.onHud({ score: state.score, lives: Math.max(0, state.hull), level: state.level })
     const status = (text: string) => hooks.onStatus?.(text)
     const say = (text: string, color: string, life = 2.2) => { message = { text, color, life } }
     const call = (line: Line, life = 4) => { radio = { ...line, life } }
+    /** Satellites are numbered on from level to level. */
+    const relay = (id: number) => id + MODULES * (state.level - 1)
     const GAME_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', ' ', 'f'])
 
     function setPaused(value: boolean) {
@@ -188,10 +199,16 @@ export const salvage: ArcadeGame = {
       if (k === 'v' && !e.repeat) { changeView(); return }
       if (!running) return
       if (k === 'p' || k === 'escape') { if (!e.repeat && (k === 'p' || paused)) setPaused(!paused); return }
+      if (card && !paused && !e.repeat && (k === ' ' || k === 'f' || k === 'enter')) {
+        if ((e.target as HTMLElement | null)?.closest?.('button, a')) return
+        touch = !e.isTrusted && e.target === window; source = 'keys'
+        e.preventDefault(); flyOn(); return
+      }
       if (!GAME_KEYS.has(k)) return
       if (k === ' ' && (e.target as HTMLElement | null)?.closest?.('button, a')) return
       e.preventDefault()
       if (paused) { if (!e.repeat && k === ' ') setPaused(false); return }
+      if (card) { if (k !== ' ' && k !== 'f') held.add(k); return }   // a turn begun on the card carries into the level
       if (k === ' ' && !e.repeat) tapped = true
       touch = !e.isTrusted && e.target === window
       if (k === 'f' && !e.repeat) { lastFire = touch ? 'FIRE' : 'F'; fired = true }
@@ -208,11 +225,11 @@ export const salvage: ArcadeGame = {
       if (on && (at.x || at.y)) { source = 'keys'; touch = true; if (!mouse && !held.has('f')) lastFire = 'FIRE' }
     }
     // while paused: a tap on the bottom strip changes the picture's size, a tap anywhere else plays on
-    const tap = (e: PointerEvent) => { if (!running || !paused) return; if (e.offsetY > canvas.clientHeight * 0.85) changeView(); else setPaused(false) }
+    const tap = (e: PointerEvent) => { if (running && !paused && card) { flyOn(); return } if (!running || !paused) return; if (e.offsetY > canvas.clientHeight * 0.85) changeView(); else setPaused(false) }
 
     // the left mouse button fires; a finger on the picture doesn't, since touch has a button for it
     const down = (e: PointerEvent) => {
-      if (running && !paused && e.pointerType === 'mouse' && e.button === 0) {
+      if (running && !paused && !card && e.pointerType === 'mouse' && e.button === 0) {
         mouse = fired = true; source = 'keys'; lastFire = 'LEFT MOUSE'; touch = false
       }
     }
@@ -236,19 +253,40 @@ export const salvage: ArcadeGame = {
       for (let i = sparks.length - 1; i >= 0; i--) { const k = sparks[i]; k.x += k.vx * ticks; k.y += k.vy * ticks; k.z += k.vz * ticks; k.life -= ticks / 45; if (k.life <= 0) sparks.splice(i, 1) }
     }
 
+    /** The ferry is across: hold the lane and show what the next level brings. */
+    function levelUp(e: Extract<SalvageEvent, { type: 'level' }>) {
+      const had = rigFor(done), next = rigFor(++done), seconds = levelTicks(e.level) / 60; write(DONE_KEY, String(done))
+      const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+      const news = next.tier !== had.tier ? [`NEW LASER: ${LASER[next.tier].toUpperCase()}`, next.tier === 3 ? 'HOLD FIRE TO SPLIT THE BIG ROCKS' : 'THREE SHOTS SPREAD OUT']
+        : next.fast !== had.fast ? ['FASTER ON THE OPEN STRAIGHTS'] : []
+      letGoButtons(); waited = 0; recoil = message = radio = undefined; sparks.length = 0; scrapeAt = -Infinity
+      eye.x = 0; eye.y = lift = CAM.up; eye.back = CAM.back; scene?.cut()
+      card = { paid: `FERRY ACROSS  +${e.points.toLocaleString('en-US')}`, title: `LEVEL ${e.level}`, go: '', lines: [
+        ...news.map(text => ({ text, color: CYAN })), ...(e.patched ? [{ text: 'HULL PATCHED: ONE HIT BACK', color: PHOS }] : []),
+        { text: `${extras(e.level) > extras(e.level - 1) ? 'MORE' : 'BIGGER'} WRECKAGE · ${clock} ON THE CLOCK`, color: AMBER }] }
+      hooks.onEvent?.('salvage-ferry', e.level - 1); sfx.level()
+      status(`The ferry is across: ${e.points} points. Level ${e.level} is next. ${card.lines.map(l => l.text[0] + l.text.slice(1).toLowerCase()).join('. ')}. Press ${prompt() === 'SPACE' ? 'Space' : prompt()} to fly on.`)
+    }
+    /** On to the next level, once the card has been up long enough not to be missed. */
+    function flyOn() {
+      if (!card || waited < 700) return
+      card = undefined; letGoButtons(); accumulator = 0; last = performance.now(); told = ''; shownFor = 0
+      say(`LEVEL ${state.level}: CLEAR THE LANE`, CYAN, 3); status(`Level ${state.level}. Playing.`); sfx.start()
+    }
+
     function effects(events: SalvageEvent[]) {
       for (const e of events) {
         switch (e.type) {
-          case 'latch': sfx.tone(880, 0.05); setTimeout(() => { if (!destroyed) sfx.tone(1320, 0.07) }, 50); say('LATCHED', PHOS); hooks.onEvent?.('towing', 1); if (!latched) { latched = true; call(RADIO.latch(e.id)) } status(`${relayName(e.id)} latched. Tow it through the recycler ring ahead.`); break
+          case 'latch': sfx.tone(880, 0.05); setTimeout(() => { if (!destroyed) sfx.tone(1320, 0.07) }, 50); say('LATCHED', PHOS); hooks.onEvent?.('towing', 1); if (!latched) { latched = true; call(RADIO.latch(relay(e.id))) } status(`${relayName(relay(e.id))} latched. Tow it through the recycler ring ahead.`); break
           case 'release': recoil = undefined; sfx.tone(520, 0.15, 'triangle', 0.05, -260); say('LOAD RELEASED', AMBER, 1.4); hooks.onEvent?.('towing', 0); status('You let the satellite go. It drifts, then settles in the lane.'); break
           case 'taut': sfx.tone(260, 0.16, 'sawtooth', 0.035, 420); rumble(0.5, 120); break   // the winch, rising as the line pulls tight
           case 'deliver':
             recoil = undefined
-            totals.condition += e.condition; totals.steady += e.steady; totals.docking += e.docking
+            recycled++; totals.condition += e.condition; totals.steady += e.steady; totals.docking += e.docking
             if (teaching) { teaching = false; write(TAUGHT_KEY, '1') }
             sfx.level(); say(`RECYCLED +${e.points}   HANDLING +${e.condition + e.steady + e.docking}`, PHOS, 2.6); call(RADIO.delivery)
             hooks.onEvent?.('salvage-deliver', state.delivered); hooks.onEvent?.('towing', 0)
-            status(`${relayName(e.id)} recycled: ${e.points} points. Handling: condition ${e.condition}, steady tow ${e.steady}, docking ${e.docking}. ${MODULES - state.delivered} to go.`)
+            status(`${relayName(relay(e.id))} recycled: ${e.points} points. Handling: condition ${e.condition}, steady tow ${e.steady}, docking ${e.docking}. ${MODULES - state.delivered} to go.`)
             break
           case 'miss': sfx.tone(200, 0.3, 'sawtooth', 0.05, -60); say('WIDE OF THE RING', AMBER); status('The satellite went wide of the recycler ring. Bring it through the next one.'); break
           case 'bump':
@@ -279,6 +317,7 @@ export const salvage: ArcadeGame = {
             break
           case 'settle': status('The satellite you let go has settled in the lane. It is still in the way.'); break
           case 'lane-clear': sfx.start(); say('LANE CLEAR. THE FERRY IS CROSSING', PHOS, 4.5); call(RADIO.ferry, 4.8); status('The lane is clear. The lights turn green and the last ferry crosses.'); break
+          case 'level': levelUp(e); break
           case 'over': break
         }
       }
@@ -299,13 +338,13 @@ export const salvage: ArcadeGame = {
       }
       write(RUN_KEY, JSON.stringify(run))   // the inputs of the run, kept on this device so it can be replayed and checked
       let news = ''
-      if (run.day == null && state.reason === 'ferry') {
-        const had = rigFor(done), next = rigFor(++done); write(DONE_KEY, String(done))
-        if (next.tier !== had.tier) news = ` · ${LASER[next.tier]} unlocked`
-        else if (next.fast !== had.fast) news = ' · faster straights from here on'
+      if (state.chain) {
+        if (state.reason === 'ferry') write(DONE_KEY, String(++done))
+        const next = rigFor(done)
+        if (next.tier !== began.tier) news = ` · Your next run starts with ${LASER[next.tier]}`
       }
-      const result = salvageResult(state, totals, news)
-      if (state.reason === 'ferry') { hooks.onEvent?.('salvage-ferry', 1); setTimeout(() => { if (!destroyed) sfx.start() }, 250) } else sfx.over()
+      const result = salvageResult(state, totals, recycled, news)
+      if (state.reason === 'ferry') { hooks.onEvent?.('salvage-ferry', state.level); setTimeout(() => { if (!destroyed) sfx.start() }, 250) } else sfx.over()
       status(`${result.victory ?? 'The shift is over'}. ${result.detail?.replace(/\.? · /g, '. ')}.`)
       hooks.onOver(result)
     }
@@ -314,8 +353,8 @@ export const salvage: ArcadeGame = {
       // (nothing over the last frame of a run: the share card is made from it)
       const foot = clip ? undefined : running && paused ? `PICTURE: ${pictureName()} · V OR TAP HERE TO CHANGE`
         : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}` : undefined
-      const hint = teaching && running ? lesson(s, prompt(), trigger()) : ''
-      const view: View = { hint, reading: (canvas.clientWidth || 900) / W, bare: !!clip, top: lifted * H, eye, time, reduced: reduced(), running: running || !!clip, paused: running && paused, prompt: prompt(), fire: trigger(), carry, recoil, sparks, message, radio, foot }
+      const hint = teaching && running && !card ? lesson(s, prompt(), trigger()) : ''
+      const view: View = { hint, reading: (canvas.clientWidth || 900) / W, bare: !!clip, top: lifted * H, eye, time, reduced: reduced(), running: running || !!clip, paused: running && paused, prompt: prompt(), fire: trigger(), carry, recoil, sparks, message, radio, foot, card: card && { ...card, go: `PRESS ${prompt()} TO FLY ON` } }
       let drawn = false
       ctx.save()
       if (lifted) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.translate(0, -lifted * H) }
@@ -333,7 +372,7 @@ export const salvage: ArcadeGame = {
       if (destroyed) return
       raf = requestAnimationFrame(frame)
       const dt = Math.max(0, Math.min(50, now - last || 0)); last = now
-      const live = running && !paused, attract = !played && !reduced()
+      const live = running && !paused && !card, attract = !played && !reduced()
       let steps = 0
       const moving = (live || attract) && !document.hidden
       if (moving) {
@@ -347,6 +386,7 @@ export const salvage: ArcadeGame = {
           if (paused) break   // the controller paused us while being polled
           rec.note(state, now)
           effects(tickSalvage(state, now))
+          if (card) { hud(); break }
           if (state.over) { finish(); break }
         }
         if (live && running && teaching) { const now = lesson(state, prompt(), trigger()); if (now !== told) { told = now; if (now) status(`${now.toLowerCase().replace(/(^|\. )\w/g, c => c.toUpperCase())}.`) } }
@@ -355,7 +395,11 @@ export const salvage: ArcadeGame = {
         if (recoil && (recoil.life -= dt / 1000) <= 0) recoil = undefined
         if (radio) radio.life -= dt / 1000
         if (live && running) hud()   // every frame: the cabinet drops updates that come too close together
-      } else pad()   // still listen for a controller's pause button
+      } else {   // still listen for a controller's pause button, and for the pilot to be ready
+        const was = padTow || padFire, p = pad()
+        if (card && !paused && !document.hidden) { waited += dt; if (waited > CARD_MS || (!was && (p?.tow || p?.fire))) flyOn() }
+        if (card) hud()   // the cabinet drops updates that come too close together, so the first may not have shown
+      }
       // the camera follows the tug loosely, and hardly at all for someone who asked for less motion
       const s = shown(), follow = reduced() ? 0.55 : 0.8, ease = Math.min(1, dt / 140)
       const loaded = s.towing >= 0 && !reduced(), back = loaded ? TOW_CAM.back : CAM.back, up = loaded ? TOW_CAM.up : CAM.up, drift = Math.min(1, dt / 380)
@@ -386,25 +430,25 @@ export const salvage: ArcadeGame = {
             accumulator = 0; scene?.cut(); draw()
           }
         }
-        return briefing(daily ? DAILY_RIG : rigFor(done), coarse.matches)
+        return briefing(daily ? DAILY_RIG : rigFor(done), coarse.matches, daily)
       },
-      intro: daily => introPages(daily ? DAILY_RIG : rigFor(done), coarse.matches),
+      intro: daily => introPages(daily ? DAILY_RIG : rigFor(done), coarse.matches, daily),
       showIntro(page, daily, covered) {
         if (running || (page === null && !clip)) return
-        clip = page === null ? null : introPages(daily ? DAILY_RIG : rigFor(done), coarse.matches)[page].clip
+        clip = page === null ? null : introPages(daily ? DAILY_RIG : rigFor(done), coarse.matches, daily)[page].clip
         lifted = clip ? Math.max(0, covered - 0.26) : 0   // the tug's engines are about 72% of the way down
         seek(clip ? reduced() ? clip.still : clip.from : 0); draw()
       },
       start(o?: StartOptions) {
         clip = null; lifted = 0
         const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
-        const rig = o?.day != null ? DAILY_RIG : rigFor(done)   // every Daily run is flown with the same
-        state = createSalvageState(seed, rig); rec = recorder(seed, o?.day)
-        totals.condition = totals.steady = totals.docking = 0; recoil = undefined
+        const rig = began = o?.day != null ? DAILY_RIG : rigFor(done)   // every Daily run is flown with the same, and is one mission long
+        state = createSalvageState(seed, rig, o?.day == null); rec = recorder(seed, o?.day)
+        totals.condition = totals.steady = totals.docking = recycled = 0; recoil = undefined; card = undefined
         running = true; played = true; paused = false; letGo(); sparks.length = 0; hooks.onEvent?.('towing', 0)
         message = undefined; latched = false; scrapeAt = -Infinity; told = ''; call(RADIO.start); scene?.cut(); shownFor = 0
         accumulator = 0; last = performance.now(); hud()
-        say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
+        say(state.chain ? 'LEVEL 1: CLEAR THE LANE' : 'LAST FERRY: CLEAR THE LANE', CYAN, 3)
         status(`Last Ferry. ${MODULES} dead satellites are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide. Your laser is ${LASER[rig.tier]}.`)
         sfx.start()
       },

@@ -14,6 +14,7 @@ export function verifyDaily(recording: unknown, expectedDay: number): ReturnType
   if (!Number.isSafeInteger(expectedDay) || expectedDay < 0 || rec.day !== expectedDay) return invalid('wrong Daily day')
   if (rec.seed !== seedFor(SALVAGE_ID, expectedDay)) return invalid('wrong Daily seed')
   if (rec.rules !== RULES) return invalid('wrong rules')
+  if (rec.chain) return invalid('a Free Play run')
   if (rec.tier !== DAILY_RIG.tier || rec.fast !== DAILY_RIG.fast) return invalid('wrong Daily rig')
   if (!integer(rec.ticks, 1, LIMIT_TICKS + FERRY_TICKS - 1) || !integer(rec.score, 0, MAX_SCORE)) return invalid('invalid result')
   if (!Array.isArray(rec.changes) || rec.changes.length > rec.ticks) return invalid('invalid input list')

@@ -3,7 +3,7 @@
  * plain 2D view of the lane, used for the cabinet's cover, while the 3D scene loads, and on a device that
  * can't draw it. Nothing here changes the game: it only reads the state. */
 import {
-  meets, sighted, WAYLIGHT, STRAIGHT_AT, PULSES, LASER, CRUISE, APPROACH_FROM, CARGO_RADIUS, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, LANE, LIMIT_TICKS, MODULES, TUG_RADIUS, GATE_AT, ahead, createSalvageState, gateAhead, lockable, nextModule, tickSalvage, type Hazard, type Module, type SalvageState,
+  meets, sighted, WAYLIGHT, STRAIGHT_AT, PULSES, LASER, CRUISE, APPROACH_FROM, CARGO_RADIUS, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, LANE, MODULES, TUG_RADIUS, GATE_AT, ahead, createSalvageState, gateAhead, lockable, nextModule, tickSalvage, timeLeft, type Hazard, type Module, type SalvageState,
 } from './salvageEngine'
 
 export const W = 640, H = 480
@@ -53,6 +53,9 @@ export interface Spark { x: number; y: number; z: number; vx: number; vy: number
 
 export interface Message { text: string; color: string; life: number }
 export interface Recoil { direction: -1 | 1; life: number }
+/** `lines` are short enough for a phone (CARD_LINE). */
+export interface Card { paid: string; title: string; lines: { text: string; color: string }[]; go: string }
+export const CARD_LINE = 38
 export interface View {
   eye: Eye
   /** seconds, for things that only move for show */
@@ -81,6 +84,8 @@ export interface View {
   bare?: boolean
   /** the highest line of the layout still in sight, when the picture is moved up behind the introduction */
   top?: number
+  /** between two levels: what the last one paid, the next one, and what changes */
+  card?: Card
   /** a line for the bottom of the screen: the view's size, the rules check */
   foot?: string
 }
@@ -198,8 +203,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
     ctx.fillRect(14 + i * 20, 12, 13, 13); ctx.strokeRect(14 + i * 20, 12, 13, 13)
   }
   text(ctx, s.ferry > 0 ? 'LANE CLEAR' : `SATELLITES ${s.delivered}/${MODULES}`, 14 + MODULES * 20 + 4, 19, 11, s.ferry > 0 ? PHOS : WHITE)
-  if (playing && s.ferry === 0) text(ctx, `${LASER[s.tier].toUpperCase()} · SPEED ${Math.round(s.tug.vz / CRUISE * 100)}%`, 14, row, 10, WHITE)
-  const left = LIMIT_TICKS - s.tick
+  if (playing && s.ferry === 0) text(ctx, `${s.chain ? `LEVEL ${s.level} · ` : ''}${LASER[s.tier].toUpperCase()} · SPEED ${Math.round(s.tug.vz / CRUISE * 100)}%`, 14, row, 10, WHITE)
+  const left = timeLeft(s)
   text(ctx, `SHIFT ${clock(left)}`, W - 14, 19, 11, left < 30 * 60 && s.ferry === 0 ? AMBER : WHITE, 'right')
   if (playing && s.bumps > 0) text(ctx, `BUMPS ${s.bumps}`, W - 14, row, 10, AMBER, 'right')
 
@@ -221,6 +226,15 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
     ctx.font = font(18); ctx.fillStyle = '#000000b0'; ctx.fillRect(6, name - large * 0.8, ctx.measureText(v.radio.text).width + 16, large * 3)
     text(ctx, v.radio.speaker, 14, name, 14, CYAN); text(ctx, v.radio.text, 14, said, 18, WHITE)
     ctx.globalAlpha = 1
+  }
+  if (v.card) {
+    const { paid, title, lines, go } = v.card, step = large * 1.7, tall = step * (lines.length + 2) + 56
+    let y = (H - tall) / 2 + large / 2
+    ctx.fillStyle = '#000000e6'; ctx.fillRect(0, 0, W, H)
+    text(ctx, paid, W / 2, y, 18, GOLD, 'center'); y += 56
+    text(ctx, title, W / 2, y, 40, PHOS, 'center'); y += 28 + step * 0.7
+    for (const l of lines) { text(ctx, l.text, W / 2, y, 18, l.color, 'center'); y += step }
+    text(ctx, go, W / 2, y + step * 0.3, 18, WHITE, 'center')
   }
   if (v.running && v.paused) {
     ctx.fillStyle = '#000c'; ctx.fillRect(0, 0, W, H)

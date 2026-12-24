@@ -14,12 +14,15 @@
  * condition, how steadily it was towed, how well it docked), 900 for the ferry crossing and up to 50 for bringing the
  * tug home unhurt. Nothing pays for waiting.
  *
+ * That is a Daily run, and one level of Free Play. In Free Play each crossing opens a harder level (more wreckage, closer to the
+ * way through, and less time), up to LEVELS of them. The score adds up until the hull or a level's time runs out.
+ *
  * Coordinates: x to the right, y up, z along the lane. Things fixed in the lane (wreckage, gates, modules adrift)
  * keep a z within one lap; the tug's z, and a towed or loose module's, keeps counting up. */
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 7
+export const RULES = 8
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
@@ -41,8 +44,9 @@ export const WINCH_LAG = 0.12, SWING_KEPT = 0.988
 export const CARGO_MAX = 0.9
 /** A module can be latched when it is this far ahead and this close to the tug's line. */
 export const LATCH = { near: 0.5, far: 20, reach: 7.5 } as const
-/** The first module can be latched from further off: a second and a half to read the prompt and press, not two thirds of one. */
-export const latchFar = (id: number) => id === 0 ? 45 : LATCH.far
+/** The first module of all can be latched from further off: a second and a half to read the prompt and press, not two thirds of one.
+ * Not on later levels, where a rock to split follows it: a load caught that far out is still beside the tug when the halves part. */
+export const latchFar = (id: number, level = 1) => id === 0 && level === 1 ? 45 : LATCH.far
 export const GATE_RADIUS = 9
 export const HULL = 3, SAFE_TICKS = 90, CARGO_SAFE_TICKS = 45
 export const LIMIT_TICKS = 5 * 60 * 60
@@ -52,6 +56,7 @@ export const LOOSE_TICKS = 240
 
 export const POINTS = { module: 150, condition: 60, steady: 45, docking: 45, ferry: 900, clean: 50, bump: 25 } as const
 export const HANDLING = POINTS.condition + POINTS.steady + POINTS.docking
+/** The most one contract pays: a whole Daily run, or one level of Free Play. */
 export const MAX_SCORE = MODULES * (POINTS.module + HANDLING) + POINTS.ferry + POINTS.clean
 /** What a load loses of its condition (1 is whole) to a scrape with wreckage, and to a hard jerk on the line. */
 export const WEAR = { scrape: 0.4, jerk: 0.04 } as const
@@ -75,6 +80,19 @@ export const SPLIT = { from: 3.4, drift: 0.08, ticks: 130 } as const
 /** What a contract is flown with. Every Daily run has the same; Free Play earns it, one finished contract at a time. */
 export interface Rig { tier: Tier; fast: boolean }
 export const DAILY_RIG: Rig = { tier: 3, fast: false }
+/** Free Play's levels: how many there are, how long each allows, and how much wreckage is added to the first level's. */
+export const LEVELS = 20
+export const MAX_CHAIN = LEVELS * MAX_SCORE
+export const levelTicks = (level: number) => Math.max(130, 300 - 20 * (level - 1)) * 60
+export const extras = (level: number) => clamp(2 * (level - 1), 0, 2 * EXTRA_AT.length * MODULES)
+/** Where along a leg the added wreckage can sit: in the gaps between what is always there. */
+export const EXTRA_AT = [45, 208, 300, 414, 498] as const
+/** The clear space the added wreckage leaves beside the straight line from one mark to the next: less each level. */
+/** On the first leg the slot nearest the start is moved out to here, and kept off the line dead ahead, so no level opens on a hit. */
+const FIRST_AT = 72
+export const clearance = (level: number) => Math.max(2.5, 12 - level)
+/** A crossing in Free Play earns the next upgrade. */
+export const upgraded = (r: Rig): Rig => r.tier < 3 ? { tier: (r.tier + 1) as Tier, fast: r.fast } : { tier: 3, fast: true }
 export const rigFor = (finished: number): Rig => ({ tier: finished >= 2 ? 3 : finished === 1 ? 2 : 1, fast: finished >= 3 })
 /** The soonest a module can be delivered: the tug runs, at its fastest, to within reach of it, then the module, at its fastest, runs to its gate. */
 export const minDeliverTicks = (leg: number) =>
@@ -115,20 +133,23 @@ const LEG_HAZARDS: readonly (readonly HazardKind[])[] = [
   ['asteroid', 'truss', 'marked', 'rock'],
   ['truss', 'booster', 'marked', 'asteroid'],
 ]
+/** The first leg after level 1, which is the lesson: level 2 keeps the big rock off it, since the laser can't split one yet. */
+const opening = (level: number): readonly HazardKind[] => ['booster', 'asteroid', level > 2 ? 'marked' : 'rock', 'truss']
 const between = (o: { seed: number }, low: number, high: number) => low + draw(o) * (high - low)
 
 /** Where everything sits for a seed: each leg has wreckage to pass, a module to latch, more wreckage to thread
  * with the load, and a recycler gate. The first thing on a leg hangs high, so the way past is under it.
  * The first leg is the lesson: its module is within reach of a tug that never steers, its ring a small turn further on,
  * and its wreckage all hangs high or out to the other side, but for a small rock beside the way there to try the laser on.
+ * From level 2 on it is a leg like the others, and there is more wreckage to either side of the way through.
  * On the other two a marked asteroid sits on the line from the module to its ring: go round it, or split it and go through. */
-export function layout(seed: number): Layout {
+export function layout(seed: number, level = 1): Layout {
   const out: Layout = { hazards: [], gates: [], modules: [] }
   for (let leg = 0; leg < MODULES; leg++) {
-    const o = { seed: mix(seed >>> 0, leg + 1) }, base = leg * LANE.leg, kinds = LEG_HAZARDS[leg]
+    const o = { seed: mix(seed >>> 0, leg + 1) }, base = leg * LANE.leg, kinds = leg === 0 && level > 1 ? opening(level) : LEG_HAZARDS[leg]
     out.hazards.push(wreck(kinds[0], between(o, -10, 10), between(o, 5, 12), base + between(o, 105, 120)))
     const side = draw(o) < 0.5 ? -1 : 1
-    if (leg === 0) {
+    if (leg === 0 && level === 1) {
       out.hazards[0].y = between(o, 13, 15)
       out.hazards.push(wreck(kinds[1], side * between(o, 20, 26), between(o, -8, 8), base + 175))
       out.modules.push({ x: -side * between(o, 2, 5), y: between(o, -3, 3), z: base + MODULE_AT })
@@ -150,7 +171,28 @@ export function layout(seed: number): Layout {
     if (kinds[3] === 'rock') for (const i of [-1, 0, 1]) out.hazards.push(wreck('rock', x + i * 9, y, base + LAST_AT))
     else out.hazards.push(wreck(kinds[3], x, y, base + LAST_AT))
   }
+  if (level > 1) crowd(out, seed, level)
   return out
+}
+/** The wreckage a later level adds: in slots picked by the seed, each beside the line the pilot is flying
+ * there. Once every slot has one, the next go on the other side, so there is a gap to thread. */
+function crowd(out: Layout, seed: number, level: number) {
+  const o = { seed: mix(seed >>> 0, 77) }, slots = Array.from({ length: EXTRA_AT.length * MODULES }, (_, i) => i)
+  for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(draw(o) * (i + 1)), kept = slots[i]; slots[i] = slots[j]; slots[j] = kept }
+  const sides = slots.map(() => draw(o) < 0.5 ? -1 : 1), count = extras(level)
+  for (let i = 0; i < count; i++) {
+    const slot = slots[i % slots.length], side = i < slots.length ? sides[slot] : -sides[slot]
+    const leg = Math.floor(slot / EXTRA_AT.length), at = slot === 0 ? FIRST_AT : EXTRA_AT[slot % EXTRA_AT.length], m = out.modules[leg], g = out.gates[leg]
+    const from = at < MODULE_AT ? leg ? out.gates[leg - 1] : { x: 0, y: 0 } : m, to = at < MODULE_AT ? m : g
+    const k = at < MODULE_AT ? (at + LANE.leg - GATE_AT) / (MODULE_AT + LANE.leg - GATE_AT) : (at - MODULE_AT) / (GATE_AT - MODULE_AT)
+    const large = draw(o) < level / 25, kind: HazardKind = large ? draw(o) < 0.5 ? 'asteroid' : 'truss' : draw(o) < 0.5 ? 'rock' : 'fragment'
+    const room = HAZARD_RADIUS[kind] + TUG_RADIUS + clearance(level)
+    const edge = LANE.halfWidth - 2
+    let x = from.x + (to.x - from.x) * k + side * between(o, room, room + 5)
+    const start = HAZARD_RADIUS[kind] + TUG_RADIUS + 3
+    if (slot === 0 && x * side < start) x = side * start
+    out.hazards.push(wreck(kind, clamp(x, -edge, edge), from.y + (to.y - from.y) * k + between(o, -5, 5), leg * LANE.leg + at))
+  }
 }
 
 /* ---------- state ---------- */
@@ -172,6 +214,13 @@ export interface SalvageState {
   seed: number
   tier: Tier
   fast: boolean
+  /** Free Play: a crossing opens the next level. `level` counts from 1; `began` is the tick it began on; `banked` the points brought into it */
+  chain: boolean
+  level: number
+  began: number
+  banked: number
+  /** times the tug has been hurt on this level */
+  hurt: number
   tick: number
   score: number
   hull: number
@@ -219,12 +268,14 @@ export type SalvageEvent =
   | { type: 'charged' }
   | { type: 'burst' | 'crack' | 'split' | 'shrug'; kind: HazardKind | 'module'; x: number; y: number; z: number }
   | { type: 'lane-clear' }
+  /** the ferry is across and the next level begins: what the last one paid, and whether the hull was patched */
+  | { type: 'level'; level: number; points: number; patched: boolean }
   | { type: 'over'; reason: EndReason; ferry: number; clean: number }
 
-export function createSalvageState(seed = 1, rig: Rig = DAILY_RIG): SalvageState {
+export function createSalvageState(seed = 1, rig: Rig = DAILY_RIG, chain = false): SalvageState {
   const lane = layout(seed)
   return {
-    seed: seed >>> 0, tier: rig.tier, fast: rig.fast, tick: 0, score: 0, hull: HULL,
+    seed: seed >>> 0, tier: rig.tier, fast: rig.fast, chain, level: 1, began: 0, banked: 0, hurt: 0, tick: 0, score: 0, hull: HULL,
     tug: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: CRUISE, safe: 0 },
     towing: -1, line: TETHER,
     modules: lane.modules.map((m, id) => ({ id, state: 'adrift', ...m, vx: 0, vy: 0, vz: 0, safe: 0, loose: 0, condition: 1, swing: 0, towed: 0 })),
@@ -232,6 +283,17 @@ export function createSalvageState(seed = 1, rig: Rig = DAILY_RIG): SalvageState
     delivered: 0, handling: 0, bumps: 0, tension: 0, towHeld: false, charge: 0, cool: 0, gap: 0, fireHeld: false, shots: [], ferry: 0, over: false, reason: '',
   }
 }
+
+/** The next level: a new lane from the last one's seed, with the hull, the score and the clock of the whole run carried over. */
+function advance(s: SalvageState) {
+  const seed = mix(s.seed, 101), level = s.level + 1, lane = layout(seed, level), next = createSalvageState(seed, upgraded(s), true)
+  Object.assign(s, next, {
+    level, tick: s.tick, began: s.tick, score: s.score, banked: s.score, hull: s.hull < HULL ? s.hull + 1 : HULL,
+    modules: next.modules.map((m, i) => ({ ...m, ...lane.modules[i] })), hazards: lane.hazards, gates: lane.gates,
+  })
+}
+/** Ticks left on this level's clock. */
+export const timeLeft = (s: SalvageState) => levelTicks(s.level) - (s.tick - s.began)
 
 /* ---------- geometry ---------- */
 
@@ -251,7 +313,7 @@ export function lockable(s: SalvageState): Module | null {
   for (const m of s.modules) {
     if (m.state !== 'adrift') continue
     const dz = ahead(m.z, s.tug.z), dx = m.x - s.tug.x, dy = m.y - s.tug.y
-    if (dz < LATCH.near || dz > latchFar(m.id) || dx * dx + dy * dy > LATCH.reach * LATCH.reach) continue
+    if (dz < LATCH.near || dz > latchFar(m.id, s.level) || dx * dx + dy * dy > LATCH.reach * LATCH.reach) continue
     if (dz < nearest) { nearest = dz; best = m }
   }
   return best
@@ -305,7 +367,7 @@ export function sighted(s: SalvageState): { at: Hazard; takes: 'tap' | 'charge' 
   return { at, takes: PULSES[at.kind] ? 'tap' : at.kind === 'marked' && s.tier === 3 ? 'charge' : 'nothing' }
 }
 /** Points for bringing the tug home unhurt, as it stands. Paid only when the ferry crosses. */
-export const cleanBonus = (s: SalvageState) => Math.max(0, POINTS.clean - POINTS.bump * (HULL - s.hull))
+export const cleanBonus = (s: SalvageState) => Math.max(0, POINTS.clean - POINTS.bump * s.hurt)
 /** What a load would earn for its handling if it docked now, `off` from the ring's middle. Each part runs smoothly from none to full. */
 export function handling(m: Module, off: number): { condition: number; steady: number; docking: number } {
   const mean = m.towed ? m.swing / m.towed : 0, speed = Math.sqrt(m.vx * m.vx + m.vy * m.vy)
@@ -462,7 +524,7 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
         const got = handling(m, r), points = got.condition + got.steady + got.docking
         if (s.towing === m.id) { s.towing = -1; s.tension = 0 }
         m.state = 'delivered'; s.delivered++; s.handling += points
-        s.score = s.delivered * POINTS.module + s.handling
+        s.score = s.banked + s.delivered * POINTS.module + s.handling
         ev.push({ type: 'deliver', id: m.id, points: POINTS.module, ...got })
       } else ev.push({ type: 'miss' })
       break
@@ -480,7 +542,7 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
         if (dx * dx + dy * dy + dz * dz < reach * reach) {
           const d = Math.sqrt(dx * dx + dy * dy) || 1
           tug.vx = dx / d * STEER; tug.vy = dy / d * STEER; tug.safe = SAFE_TICKS
-          s.hull--; s.bumps++
+          s.hull--; s.hurt++; s.bumps++
           ev.push({ type: 'bump', who: 'tug', kind: h.kind })
         }
       }
@@ -502,9 +564,15 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
   /* the end of the shift */
   const end = (reason: EndReason, ferry: number, clean: number) => { s.over = true; s.reason = reason; s.score += ferry + clean; ev.push({ type: 'over', reason, ferry, clean }) }
   if (s.hull <= 0) end('hull', 0, 0)
-  else if (crossing) { if (++s.ferry >= FERRY_TICKS) end('ferry', POINTS.ferry, cleanBonus(s)) }
+  else if (crossing) {
+    if (++s.ferry < FERRY_TICKS) return ev
+    if (!s.chain || s.level >= LEVELS) { end('ferry', POINTS.ferry, cleanBonus(s)); return ev }
+    s.score += POINTS.ferry + cleanBonus(s)
+    const points = s.score - s.banked, patched = s.hull < HULL
+    advance(s); ev.push({ type: 'level', level: s.level, points, patched })
+  }
   else if (s.delivered === MODULES) { s.ferry = 1; ev.push({ type: 'lane-clear' }) }
-  else if (s.tick >= LIMIT_TICKS) end('time', 0, 0)
+  else if (timeLeft(s) <= 0) end('time', 0, 0)
   return ev
 }
 
@@ -519,6 +587,8 @@ export interface Recording {
   /** what it was flown with */
   tier: Tier
   fast: boolean
+  /** a Free Play run, through as many levels as it reached */
+  chain?: true
   /** the UTC day number of a Daily Challenge run */
   day?: number
   changes: InputChange[]
@@ -535,19 +605,21 @@ export const played = (c: InputChange): Input => ({ x: c[1] / STEPS, y: c[2] / S
 /** Notes each change of input as a run is played. Call note() with what is about to be passed to tickSalvage. */
 export function recorder(seed: number, day?: number) {
   const changes: InputChange[] = []
+  let rig: Rig | undefined   // what the run started with: Free Play upgrades it on the way
   let last = [0, 0, 0]
   return {
     note(s: SalvageState, input: Input) {
+      rig ??= { tier: s.tier, fast: s.fast }
       const now = normal(input)
       if (now[0] !== last[0] || now[1] !== last[1] || now[2] !== last[2]) { changes.push([s.tick, now[0], now[1], now[2]]); last = now }
     },
-    finish: (s: SalvageState): Recording => ({ rules: RULES, seed: seed >>> 0, tier: s.tier, fast: s.fast, ...(day == null ? {} : { day }), changes, ticks: s.tick, score: s.score }),
+    finish: (s: SalvageState): Recording => ({ rules: RULES, seed: seed >>> 0, tier: (rig ?? s).tier, fast: (rig ?? s).fast, ...(s.chain ? { chain: true as const } : {}), ...(day == null ? {} : { day }), changes, ticks: s.tick, score: s.score }),
   }
 }
 
 /** Plays a recording through the rules, with nothing drawn, and returns where it ends. */
-export function replay(rec: Pick<Recording, 'seed' | 'tier' | 'fast' | 'changes' | 'ticks'>): SalvageState {
-  const s = createSalvageState(rec.seed, rec)
+export function replay(rec: Pick<Recording, 'seed' | 'tier' | 'fast' | 'chain' | 'changes' | 'ticks'>): SalvageState {
+  const s = createSalvageState(rec.seed, rec, rec.chain === true)
   let next = 0, input: Input = {}
   while (!s.over && s.tick < rec.ticks) {
     while (next < rec.changes.length && rec.changes[next][0] <= s.tick) { const c = rec.changes[next++]; input = played(c) }
@@ -558,7 +630,7 @@ export function replay(rec: Pick<Recording, 'seed' | 'tier' | 'fast' | 'changes'
 /** Does a recording hold up: made under these rules, and ending where it says, on the score it says? */
 export function verify(rec: Recording): { ok: boolean; score: number; ticks: number; why: string } {
   if (rec.rules !== RULES) return { ok: false, score: 0, ticks: 0, why: `made under rules ${rec.rules}, these are rules ${RULES}` }
-  if (rec.day != null && (rec.tier !== DAILY_RIG.tier || rec.fast !== DAILY_RIG.fast)) return { ok: false, score: 0, ticks: 0, why: 'not flown with what every Daily run has' }
+  if (rec.day != null && (rec.tier !== DAILY_RIG.tier || rec.fast !== DAILY_RIG.fast || rec.chain)) return { ok: false, score: 0, ticks: 0, why: 'not flown with what every Daily run has' }
   const s = replay(rec)
   const ok = s.over && s.tick === rec.ticks && s.score === rec.score
   return { ok, score: s.score, ticks: s.tick, why: ok ? '' : !s.over ? 'the run does not end where it says' : s.tick !== rec.ticks ? `it ends on tick ${s.tick}, not ${rec.ticks}` : `it scores ${s.score}, not ${rec.score}` }
