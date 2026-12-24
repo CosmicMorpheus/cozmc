@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   CARGO_MAX, CARGO_RADIUS, CRUISE, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, HULL, LANE, LIMIT_TICKS, LOOSE_TICKS, MAX_RATE, MAX_SCORE,
+  APPROACH_FROM, DAILY_RIG, EASE_AT, GATE_AT, LAST_AT, MODULE_AT, PULSES, ROCK_AT, SPEED, STRAIGHT_AT, WAYLIGHT, rigFor, sighted, targetSpeed, type HazardKind, type Rig, type Tier,
   HANDLING, MIN_FINISH_TICKS, MODULES, WEAR, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
   ahead, cleanBonus, gateAhead, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
   tickSalvage, verify, type Input, type SalvageEvent, type SalvageState,
@@ -17,7 +18,7 @@ import { GAMES, IN_THE_WORKS } from '../src/arcade/games'
 import { plausible } from '../src/arcade/types'
 import { rng } from '../src/lib/daily'
 import { DAILY_PRIZES } from '../src/config'
-import { botInput, slowHands, thumb } from './salvageBot'
+import { botInput, gunner, slowHands, thumb } from './salvageBot'
 import { tilt } from '../src/arcade/keys'
 import { RUNGS, SAMPLE, SETTLE, createPace } from '../src/arcade/games/salvagePace'
 import { LONGEST, RADIO, relayName } from '../src/arcade/games/salvageRadio'
@@ -162,7 +163,7 @@ test('a module through a recycler ring is delivered once, and paid once for how 
   assert.equal(d.points, POINTS.module); assert.ok([d.condition, d.steady, d.docking].every(n => n >= 0) && d.condition <= POINTS.condition && d.steady <= POINTS.steady && d.docking <= POINTS.docking)
   assert.equal(t.score, POINTS.module + d.condition + d.steady + d.docking); assert.equal(t.towing, -1); assert.equal(t.modules[0].state, 'delivered')
   const score = t.score
-  run(t, 600)
+  run(t, 400)
   assert.equal(t.score, score, 'and nothing more for it afterwards')
   assert.equal(nextModule(t), t.modules[1])
 })
@@ -322,9 +323,9 @@ test('it is a game in the works: in no ordinary build, and in no prize rotation'
   for (const r of [DAILY_PRIZES.rotation, ...DAILY_PRIZES.rotationUpdates.map(u => u.rotation)]) assert.ok(!(r as readonly string[]).includes(salvage.id))
 })
 
-test('the cabinet: a stick and a tow button, three points of hull, a 4:3 screen', () => {
+test('the cabinet: a stick, a laser button and a tow button, three points of hull, a 4:3 screen', () => {
   assert.equal(salvage.id, 'salvage-preview')
-  assert.deepEqual(salvage.touch, ['stick', 'tow']); assert.equal(salvage.maxLives, HULL)
+  assert.deepEqual(salvage.touch, ['stick', 'laser', 'tow']); assert.equal(salvage.maxLives, HULL)
   assert.equal(salvage.width / salvage.height, 4 / 3); assert.equal(salvage.pauseButton, true)
 })
 
@@ -378,7 +379,120 @@ test('the first satellite is the lesson: a pilot who never steers can latch it, 
 
 test('the lesson says one thing at a time, in the order it is needed', () => {
   const s = createSalvageState(3), said: string[] = []
-  while (s.delivered === 0) { const now = lesson(s, 'SPACE'); if (now && now !== said.at(-1)) said.push(now); tickSalvage(s, botInput(s)) }
-  assert.deepEqual(said, ['STEER TO THE BLUE CIRCLE', 'GET READY TO PRESS SPACE', 'PRESS SPACE TO LATCH IT', 'LATCHED. IT SWINGS WIDE BEHIND YOU', 'SMALL TURNS: AIM FOR THE BLUE RING', 'HOLD STEADY: BRING THE LOAD THROUGH'])
+  while (s.delivered === 0) { const now = lesson(s, 'SPACE'); if (now && now !== said.at(-1)) said.push(now); tickSalvage(s, { ...botInput(s), fire: now.startsWith('TAP') }) }
+  assert.deepEqual(said, ['LINE UP WITH THE SMALL ROCK', 'TAP F TO BURST THE ROCK', 'STEER TO THE BLUE CIRCLE', 'GET READY TO PRESS SPACE', 'PRESS SPACE TO LATCH IT', 'LATCHED. IT SWINGS WIDE BEHIND YOU', 'SMALL TURNS: AIM FOR THE BLUE RING', 'HOLD STEADY: BRING THE LOAD THROUGH'])
   assert.ok(said.every(x => x.length <= 38))
+})
+
+/* ---------- Waylight, and the speeds ---------- */
+
+/** An empty stretch of lane with one thing in it, `dz` ahead of the tug and `x` to the side. */
+function range(tier: Tier, kind: HazardKind, x = 0, dz = 60) {
+  const s = createSalvageState(3, { tier, fast: false }), h = { ...s.hazards[0], kind, x, y: 0, z: dz }
+  s.hazards = [h]; s.modules.forEach(m => { m.state = 'delivered' })
+  return { s, h }
+}
+const tapFire = (s: SalvageState, hold = 3) => [...run(s, hold, { fire: true }), ...run(s, 28)]
+const kinds = (ev: SalvageEvent[]) => ev.map(e => e.type).filter(t => t !== 'fire' && t !== 'charged')
+
+test('Rivet Spark: one straight pulse bursts small wreckage, three break a medium asteroid, and no more than that', () => {
+  { const { s, h } = range(1, 'rock'); assert.deepEqual(kinds(tapFire(s)), ['burst']); assert.ok(h.gone) }
+  { const { s, h } = range(1, 'rock', 7); assert.deepEqual(kinds(tapFire(s)), []); assert.ok(!h.gone, 'nothing to the side') }
+  { const { s, h } = range(1, 'asteroid', 0, 100); assert.deepEqual(kinds([...tapFire(s), ...tapFire(s)]), ['crack', 'crack']); assert.ok(!h.gone); assert.deepEqual(kinds(tapFire(s)), ['burst']); assert.ok(h.gone) }
+  { const { s, h } = range(1, 'marked'); assert.deepEqual(kinds(tapFire(s, 60)), ['shrug']); assert.ok(!h.gone, 'too big for it, however long it is held') }
+})
+
+test('Riverfork: the same tap also sends a pulse out to each side', () => {
+  for (const tier of [2, 3] as const) for (const x of [-7, 0, 7]) { const { s, h } = range(tier, 'rock', x); run(s, 1, { fire: true }); run(s, 1); assert.equal(s.shots.length, 3); run(s, 28); assert.ok(h.gone, `tier ${tier}, ${x} to the side`) }
+})
+
+test('Farbank Bell: held until the ring closes, one shot splits the marked asteroid in two, and it has to cool', () => {
+  const { s, h } = range(3, 'marked', 0, 100)
+  assert.equal(sighted(s)?.takes, 'charge')
+  assert.deepEqual(kinds(tapFire(s, WAYLIGHT.charge - 1)), ['shrug'], 'let go early it is only a tap'); assert.ok(!h.gone)
+  assert.equal(run(s, WAYLIGHT.charge, { fire: true }).filter(e => e.type === 'charged').length, 1)
+  const ev = run(s, 1); assert.deepEqual(ev, [{ type: 'fire', big: true }]); assert.equal(s.shots.length, 1); assert.equal(s.cool, WAYLIGHT.cool)
+  assert.deepEqual(kinds(run(s, 25)), ['split']); assert.ok(h.gone)
+  const [a, b] = s.hazards.filter(x => x.kind === 'half'); assert.equal(s.hazards.length, 3)
+  const gap = b.x - a.x; run(s, 60); assert.ok(b.x - a.x > gap + 8, 'the pieces part')
+  run(s, 200); const wide = b.x - a.x; run(s, 60); assert.equal(b.x - a.x, wide, 'and then hold still')
+  s.cool = 50; run(s, 20, { fire: true }); assert.equal(s.charge, 0, 'no charge while it cools')
+})
+
+test('salvage is never harmed: a module adrift, one in tow and what the laser cannot break all shrug it off', () => {
+  const s = atModule(1); s.hazards = []
+  const before = { ...s.modules[0] }
+  assert.deepEqual(kinds(run(s, 1, { fire: true })), []); run(s, WAYLIGHT.charge - 1, { fire: true })
+  const t = atModule(1); t.hazards = []; t.tug.z = t.modules[0].z - 60
+  assert.deepEqual(kinds([...run(t, WAYLIGHT.charge, { fire: true }), ...run(t, 20)]), ['shrug']); assert.deepEqual({ ...t.modules[0] }, before)
+  for (const kind of ['booster', 'truss', 'half'] as const) { const { s, h } = range(3, kind, 0, 100); assert.deepEqual(kinds([...run(s, WAYLIGHT.charge, { fire: true }), ...run(s, 28)]), ['shrug']); assert.ok(!h.gone && !PULSES[kind]) }
+  // and once the ferry is crossing there is nothing to fire
+  const f = createSalvageState(1); f.ferry = 1; run(f, 60, { fire: true }); run(f, 3); assert.equal(f.shots.length, 0)
+})
+
+test('the tow button works the same while the laser is held, charged or fired', () => {
+  const s = atModule()
+  run(s, 5, { fire: true })
+  assert.ok(run(s, 1, { fire: true, tow: true }).some(e => e.type === 'latch')); assert.equal(s.towing, 0)
+  run(s, 30, { fire: true }); assert.ok(run(s, 1, { fire: true, tow: true }).some(e => e.type === 'release')); assert.equal(s.modules[0].state, 'loose')
+})
+
+test('nothing broken is worth a point', () => {
+  for (const kind of ['rock', 'fragment', 'asteroid', 'marked'] as const) { const { s } = range(3, kind, 0, 100); for (let i = 0; i < 4; i++) tapFire(s, kind === 'marked' ? 50 : 3); assert.ok(s.hazards[0].gone, kind); assert.equal(s.score, 0) }
+})
+
+test('a charged shot swings the load out, a tap does not', () => {
+  const swung = (hold: number) => { const s = atModule(); s.hazards = []; run(s, 1, { tow: true }); run(s, 240); const m = s.modules[0], at = m.x - s.tug.x; run(s, hold, { fire: true }); run(s, 1); let most = 0; for (let i = 0; i < 60; i++) { run(s, 1); most = Math.max(most, Math.abs(m.x - s.tug.x - at)) } return most }
+  assert.ok(swung(WAYLIGHT.charge) > 3, `it swings ${swung(WAYLIGHT.charge).toFixed(1)}`); assert.ok(swung(3) < 1)
+})
+
+test('the marked asteroid sits on the tow line of the second and third satellites, never the first', () => {
+  for (let i = 0; i < 200; i++) {
+    const lane = layout(i * 7919 + 5), marked = lane.hazards.filter(h => h.kind === 'marked')
+    assert.deepEqual(marked.map(h => h.z), [LANE.leg + ROCK_AT, 2 * LANE.leg + ROCK_AT])
+    marked.forEach((h, k) => { const m = lane.modules[k + 1], g = lane.gates[k + 1], t = (ROCK_AT - MODULE_AT) / (GATE_AT - MODULE_AT); assert.ok(Math.hypot(m.x + (g.x - m.x) * t - h.x, m.y + (g.y - m.y) * t - h.y) < HAZARD_RADIUS.marked, 'a load towed straight at the ring would hit it') })
+  }
+})
+
+test('the bend is a choice: wide or through an early split both bring every load home, a late shot costs it', () => {
+  const clips = (pilot: () => (s: SalvageState) => Input, rig: Rig = DAILY_RIG) => {
+    let hit = 0, split = 0, points = 0
+    for (let i = 0; i < 12; i++) { const s = createSalvageState(i * 7919 + 5, rig), p = pilot(); while (!s.over) for (const e of tickSalvage(s, p(s))) { if (e.type === 'split') split++; if (e.type === 'bump' && (e.kind === 'half' || e.kind === 'marked')) hit++ } assert.equal(s.reason, 'ferry'); points += s.score / 12 }
+    return { hit, split, points }
+  }
+  const wide = clips(() => thumb), early = clips(() => gunner(70)), late = clips(() => gunner(24))
+  assert.deepEqual([wide.hit, wide.split], [0, 0]); assert.deepEqual([early.hit, early.split], [0, 24]); assert.ok(late.hit >= 12, `${late.hit} of 24`)
+  assert.ok(Math.abs(early.points - wide.points) < 20, `neither way is the one to take: ${wide.points.toFixed(0)} wide, ${early.points.toFixed(0)} through`)
+  assert.ok(wide.points - late.points > 15)
+  assert.equal(clips(() => gunner(70), { tier: 1, fast: false }).split, 0)   // Rivet Spark can't split it: its pilot goes round
+})
+
+test('the starter laser is enough: a pilot who goes round finishes every contract, at the higher speed too', () => {
+  for (let i = 0; i < 20; i++) for (const rig of [rigFor(0), rigFor(3)]) { const s = createSalvageState(i * 104729 + 1, rig); while (!s.over) tickSalvage(s, botInput(s)); assert.equal(s.reason, 'ferry') }
+})
+
+test('the speeds: cruise, 110% on the open straight, cruise by the rock, 70% for the gate, and no jolt between', () => {
+  for (const [rig, top] of [[DAILY_RIG, SPEED.straight], [rigFor(3), SPEED.fast]] as const) {
+    const s = createSalvageState(20261224, rig), at: Record<string, number> = {}; let was = s.tug.vz
+    while (!s.over) {
+      const z = lapZ(s.tug.z); tickSalvage(s, botInput(s)); const now = lapZ(s.tug.z), share = s.tug.vz / CRUISE
+      if (s.ferry === 0) assert.ok(Math.abs(s.tug.vz - was) <= CRUISE * 0.03, 'eased'); was = s.tug.vz
+      for (const [name, where] of [['launch', 60], ['module', MODULE_AT - 46], ['straight', EASE_AT - 1], ['rock', ROCK_AT], ['last', LAST_AT], ['gate', GATE_AT - 10]] as const) for (let leg = 0; leg < 3; leg++) if (z < leg * LANE.leg + where && now >= leg * LANE.leg + where) at[name + leg] = share
+    }
+    for (let leg = 0; leg < 3; leg++) {
+      const near = (name: string, want: number) => assert.ok(Math.abs(at[name + leg] - want) < 0.02, `${name} ${leg}: ${at[name + leg]}, not ${want}`)
+      if (!leg) near('launch', 1); near('module', 1); near('straight', top); near('rock', 1); near('last', 1); near('gate', SPEED.dock)
+    }
+  }
+  assert.ok(GATE_AT - APPROACH_FROM > LAST_AT, 'the slowdown starts past the last wreckage')
+  const empty = createSalvageState(1); empty.tug.z = STRAIGHT_AT + 10; assert.equal(targetSpeed(empty), 1, 'only with a load on')
+})
+
+test('Free Play earns the laser a contract at a time; every Daily run has the same', () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map(rigFor), [{ tier: 1, fast: false }, { tier: 2, fast: false }, { tier: 3, fast: false }, { tier: 3, fast: true }, { tier: 3, fast: true }])
+  const daily = (rig: Rig) => { const s = createSalvageState(9, rig), rec = recorder(9, 70), p = gunner(60); while (!s.over) { const i = p(s); rec.note(s, i); tickSalvage(s, i) } return { s, run: rec.finish(s) } }
+  const one = daily(DAILY_RIG), two = daily(DAILY_RIG)
+  assert.deepEqual(one.run, two.run); assert.ok(one.s.hazards.some(h => h.kind === 'half')); assert.ok(verify(one.run).ok); assert.equal(fingerprint(replay(one.run)), fingerprint(one.s))
+  assert.equal(verify(daily(rigFor(3)).run).ok, false, 'a Daily run flown with something else does not count')
+  assert.equal(verify({ ...one.run, tier: 1 }).ok, false)
 })

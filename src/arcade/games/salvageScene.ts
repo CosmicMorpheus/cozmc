@@ -5,13 +5,13 @@
  * It reads the game's state and changes nothing. The lane runs along the game's +z, which is the scene's -z, and
  * the tug sits at the scene's z = 0: everything else is placed by how far ahead of the tug it is. */
 import {
-  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, Euler, Group, IcosahedronGeometry,
-  InstancedMesh, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Quaternion, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer, type Material, type Object3D,
+  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Euler, Group, IcosahedronGeometry,
+  InstancedMesh, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Quaternion, Scene, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CARGO_RADIUS, GATE_RADIUS, HAZARD_RADIUS, LANE, STEER, ahead, type Hazard, type SalvageState } from './salvageEngine'
-import { CAM, H, W, covering, ferryPose, moduleAhead, solidity, type View } from './salvageArt'
+import { CARGO_RADIUS, GATE_RADIUS, HAZARD_RADIUS, LANE, MODULES, PULSES, STEER, ahead, type Hazard, type SalvageState } from './salvageEngine'
+import { CAM, H, MARKERS, MARKER_X, W, covering, ferryPose, moduleAhead, solidity, type View } from './salvageArt'
 import { SUN, VIEW_AHEAD, createLook, mapBySize, type Look } from './salvageLook'
 import { RUNGS, createPace } from './salvagePace'
 import { EXPOSURE, able, createPipeline } from './salvagePipeline'
@@ -55,18 +55,30 @@ class Parts {
 }
 const box = (w: number, h: number, d: number, edge = 0.08) => new RoundedBoxGeometry(w, h, d, 2, Math.min(edge, w / 2.2, h / 2.2, d / 2.2))
 
-/** A lump of rock: a fine ball pushed in and out by the direction of each corner, so it stays closed, with a few large dents. */
-function rock(radius: number, salt: number) {
-  const g = new IcosahedronGeometry(1, 9), at = g.getAttribute('position') as BufferAttribute, d = new Vector3()
-  const wave = (f: number, k: number) => Math.sin(d.x * f + salt * 1.7 + k) * Math.sin(d.y * f * 1.13 + salt * 2.3 + k * 2) * Math.sin(d.z * f * 0.91 + salt * 0.9 + k * 3)
+/** How far out a rock's surface is in a direction, for a radius of one. */
+function bumps(salt: number) {
   const dents = Array.from({ length: 5 }, (_, i) => new Vector3(Math.sin(salt * 3 + i * 2.4), Math.sin(salt * 5 + i * 4.1), Math.cos(salt * 2 + i * 1.7)).normalize())
+  return (d: Vector3) => {
+    const wave = (f: number, k: number) => Math.sin(d.x * f + salt * 1.7 + k) * Math.sin(d.y * f * 1.13 + salt * 2.3 + k * 2) * Math.sin(d.z * f * 0.91 + salt * 0.9 + k * 3)
+    let k = 0.92 + wave(2.1, 0) * 0.34 + wave(4.7, 1) * 0.16 + Math.abs(wave(9.3, 2)) * 0.10
+    dents.forEach((c, j) => { const a = d.dot(c), r = 0.86 + j * 0.02; if (a > r) k -= 0.13 * Math.sqrt((a - r) / (1 - r)) })
+    return k
+  }
+}
+/** The glowing crack that says the laser can break it: all the way round, from top to bottom, on the rock's own surface. */
+function seam(radius: number, salt: number, width: number) {
+  const reach = bumps(salt), points = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2, d = new Vector3(Math.sin(i * 2.3 + salt) * 0.07 + Math.sin(i * 5.1) * 0.04, Math.cos(a), Math.sin(a)).normalize(); return d.multiplyScalar(reach(d) * radius * 1.004) })
+  return new TubeGeometry(new CatmullRomCurve3(points, true), 160, width, 6, true)
+}
+
+/** A lump of rock: a fine ball pushed in and out by the direction of each corner, so it stays closed, with a few large dents. */
+function rock(radius: number, salt: number, fine = 9) {
+  const g = new IcosahedronGeometry(1, fine), at = g.getAttribute('position') as BufferAttribute, d = new Vector3(), reach = bumps(salt)
   const seen = new Map<string, Vector3>(), key = (i: number) => `${Math.round(at.getX(i) * 4e3)},${Math.round(at.getY(i) * 4e3)},${Math.round(at.getZ(i) * 4e3)}`
   const keys = Array.from({ length: at.count }, (_, i) => key(i))
   for (let i = 0; i < at.count; i++) {
     d.fromBufferAttribute(at, i)
-    let k = 0.92 + wave(2.1, 0) * 0.34 + wave(4.7, 1) * 0.16 + Math.abs(wave(9.3, 2)) * 0.10
-    dents.forEach((c, j) => { const a = d.dot(c), r = 0.86 + j * 0.02; if (a > r) k -= 0.13 * Math.sqrt((a - r) / (1 - r)) })
-    d.multiplyScalar(k * radius); at.setXYZ(i, d.x, d.y, d.z)
+    d.multiplyScalar(reach(d) * radius); at.setXYZ(i, d.x, d.y, d.z)
   }
   // smooth across corners that share a place
   const a = new Vector3(), b = new Vector3(), c = new Vector3()
@@ -78,7 +90,10 @@ function rock(radius: number, salt: number) {
 
 function hazardModel(look: Look, h: Hazard, index: number): Object3D {
   const r = HAZARD_RADIUS[h.kind], p = new Parts()
-  if (h.kind === 'asteroid') p.add(look.surface('rock', [0xb59f8c, 0x9c938c, 0xa88672][index % 3]), rock(r * 0.98, index + 1), 0, 0, 0, 0, 0, 0, 0)
+  if (h.kind === 'asteroid') p.add(look.surface('rock', [0xb59f8c, 0x9c938c, 0xa88672][index % 3]), rock(r * 0.98, index + 1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xffa03c, 1.6), seam(r * 0.98, index + 1, 0.09), 0, 0, 0, 0, 0, 0, 0)
+  else if (h.kind === 'rock') p.add(look.surface('rock', 0xb59f8c), rock(r, index + 1, 5), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xffa03c, 1.6), seam(r, index + 1, 0.07), 0, 0, 0, 0, 0, 0, 0)
+  else if (h.kind === 'marked') p.add(look.surface('rock', 0xa88672), rock(r * 0.98, index + 1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xffa03c, 3.4), seam(r * 0.98, index + 1, 0.17), 0, 0, 0, 0, 0, 0, 0)
+  else if (h.kind === 'half') p.add(look.surface('rock', 0xa88672), rock(r * 1.05, index + 1).scale(0.85, 1.15, 1.1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xff6a24, 1.1), new CylinderGeometry(r * 0.62, r * 0.7, r * 0.3, 11), (index % 2 ? -1 : 1) * r * 0.62, 0, 0, 0, 0, Math.PI / 2, 0)   // the cut face, still hot: no crack, for nothing more will break it
   else if (h.kind === 'booster') {
     // a spent rocket stage: a white tube with bands, a tank dome, an engine bell and its scorched skirt
     const white = look.surface('paint', 0xe6e3ea), dark = look.surface('metal', 0x5a5866, { open: true }), red = look.surface('paint', 0xa8323c)
@@ -183,13 +198,18 @@ export function createScene(coarse = false): SalvageScene {
   for (let i = 0; i < DUST * 5; i++) { const k = i % DUST; dust.setMatrixAt(i, spot.makeTranslation((((k * 0.618) % 1) - 0.5) * 70, (((k * 0.755) % 1) - 0.5) * 46, STEP - Math.floor(i / DUST) * STEP - ((k * 0.57) % 1) * STEP)) }
   slide.add(lamps, dust)
 
-  let built = -1, slid = 0, picture: Picture = 640, lines = 480, limit = 1080
-  let hazards: Object3D[] = [], gates: Object3D[] = [], modules: Object3D[] = []
+  let first = 0, built = -1, slid = 0, picture: Picture = 640, lines = 480, limit = 1080
+  let hazards: Object3D[] = [], halves: Object3D[] = [], gates: Object3D[] = [], modules: Object3D[] = []
+  let markers: Object3D[] = []
   let pace = createPace(coarse ? 2 : 0)
   const lane = new Group(); scene.add(lane)
   function build(s: SalvageState) {
     lane.traverse(o => (o as Mesh).geometry?.dispose()); lane.clear()
     hazards = s.hazards.map((h, i) => hazardModel(look, h, i))
+    // the pieces of every asteroid that can be split are made now, so splitting one never holds up a frame
+    halves = s.hazards.filter(h => h.kind === 'marked').flatMap((h, i) => [0, 1].map(k => hazardModel(look, { ...h, kind: 'half' }, 20 + i * 2 + k)))
+    halves.forEach(o => { o.visible = false })
+    markers = MARKERS.flatMap(([, colour]) => Array.from({ length: MODULES }, () => { const p = new Parts(), glow = look.glow(new Color(colour).getHex(), 2.4); for (const side of [-1, 1]) p.add(glow, box(0.8, 12, 0.8, 0.2), side * MARKER_X, 0, 0, 0, 0, 0, 0); return p.build(false) }))
     gates = s.gates.map(() => {
       const p = new Parts(), metal = look.surface('metal', 0x8f97ab), paint = look.surface('paint', 0x4f6fa8)
       p.add(metal, new TorusGeometry(GATE_RADIUS + 0.75, 0.55, 14, 72)).add(look.glow(0x46d8ff, 2.8), new TorusGeometry(GATE_RADIUS, 0.2, 8, 72), 0, 0, 0, 0, 0, 0, 0)
@@ -197,12 +217,17 @@ export function createScene(coarse = false): SalvageScene {
       return p.build()
     })
     modules = s.modules.map(() => moduleModel(look))
-    lane.add(...hazards, ...gates, ...modules)
-    built = s.seed; pipeline.cut()
+    lane.add(...hazards, ...halves, ...gates, ...modules, ...markers)
+    built = s.seed; first = s.hazards.length; pipeline.cut()
   }
 
   const tug = tugModel(look); scene.add(tug.group)
   const ferry = ferryModel(look); scene.add(ferry)
+  /* the laser's shots, and the bits of what it breaks */
+  const pulses = new InstancedMesh(new CapsuleGeometry(0.16, 1.7, 4, 8).rotateX(Math.PI / 2), look.glow(0x5dff9a, 5), 24), bolt = new InstancedMesh(new CapsuleGeometry(0.55, 3.4, 6, 12).rotateX(Math.PI / 2), look.glow(0x8dffbc, 7), 2)
+  const bitsHot = new InstancedMesh(new BoxGeometry(0.5, 0.5, 0.5), look.glow(0xffb45c, 4), 80), bitsGreen = new InstancedMesh(new BoxGeometry(0.3, 0.3, 0.3), look.glow(0x74ffb0, 4), 40)
+  const loose = [pulses, bolt, bitsHot, bitsGreen], still = new Quaternion(), where = new Vector3(), big = new Vector3()
+  for (const m of loose) { m.frustumCulled = false; m.count = 0; m.layers.set(1); scene.add(m) }   // (layer 1: they move too fast for the last frame to be any guide to this one)
   /* the tether: a tube, so it takes light and shadow like everything else */
   const wireAt = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wireWas = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wireOut = new BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3), wire = new BufferGeometry()
   const order: number[] = []; for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + (j + 1) % SIDES; order.push(a, b, a + SIDES, b, b + SIDES, a + SIDES) }
@@ -224,7 +249,8 @@ export function createScene(coarse = false): SalvageScene {
     pace(ms) { if (picture !== 'full') return ''; const said = pace.frame(ms); if (said === 'down' || said === 'back') size(); return said },
     cut() { pipeline.cut() },
     render(s, v) {
-      if (built !== s.seed || hazards.length !== s.hazards.length) build(s)
+      if (built !== s.seed || s.hazards.length < hazards.length || s.hazards.length > first + halves.length) build(s)
+      while (hazards.length < s.hazards.length) hazards.push(halves[hazards.length - first])
       const t = s.tug
       camera.position.set(v.eye.x, v.eye.y, v.eye.back ?? CAM.back)
       camera.rotation.set(-CAM.pitch, 0, 0)
@@ -236,11 +262,20 @@ export function createScene(coarse = false): SalvageScene {
       slid = on; lamps.material = s.ferry > 0 ? lampGreen : lampRed; dust.visible = !v.reduced
       s.hazards.forEach((h, i) => {
         const dz = ahead(h.z, t.z), o = hazards[i]
-        o.visible = dz > -30 && dz < VIEW_AHEAD
+        o.visible = !h.gone && dz > -30 && dz < VIEW_AHEAD
         o.position.set(h.x, h.y, -dz)
         const turn = v.reduced ? 0 : v.time
+        // the marked one keeps its crack to the pilot, and its pieces turn slowly away from each other
+        if (h.kind === 'marked') { o.rotation.set(0.1 * Math.sin(turn * 0.5), 0.12 * Math.sin(turn * 0.4), 0.05); return }
+        if (h.kind === 'half') { o.rotation.set(turn * 0.12, 0, v.reduced ? 0 : (130 - h.drift) * 0.004 * (h.vx > 0 ? -1 : 1)); return }
         o.rotation.set(i * 1.3 + turn * (0.25 + (i % 3) * 0.12), i * 0.7 + turn * 0.17, i * 2.1 + turn * (h.kind === 'booster' ? 0.5 : 0.1))
       })
+      markers.forEach((o, i) => { const dz = ahead((i % MODULES) * LANE.leg + MARKERS[Math.floor(i / MODULES)][0], t.z); o.visible = dz > -30 && dz < VIEW_AHEAD; o.position.set(0, 0, -dz) })
+      for (const m of loose) m.count = 0
+      const place = (m: InstancedMesh, x: number, y: number, z: number, size: number) => { if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, spot.compose(where.set(x, y, t.z - z), still, big.setScalar(size))) }
+      for (const b of s.shots) place(b.big ? bolt : pulses, b.x, b.y, b.z, 1)
+      for (const k of v.sparks ?? []) place(k.hot ? bitsHot : bitsGreen, k.x, k.y, k.z, k.life)
+      for (const m of loose) m.instanceMatrix.needsUpdate = true
       s.gates.forEach((g, i) => { const dz = ahead(g.z, t.z), o = gates[i]; o.visible = dz > -12 && dz < VIEW_AHEAD; o.position.set(g.x, g.y, -dz); o.rotation.z = v.reduced ? 0 : v.time * 0.2 })
       s.modules.forEach((m, i) => {
         const dz = moduleAhead(s, m), o = modules[i]
@@ -293,7 +328,7 @@ export function createScene(coarse = false): SalvageScene {
     },
     dispose() {
       scene.traverse(o => (o as Mesh).geometry?.dispose())
-      starLook.dispose(); lamps.dispose(); dust.dispose(); pipeline.dispose(); look.dispose()
+      starLook.dispose(); lamps.dispose(); dust.dispose(); loose.forEach(m => m.dispose()); pipeline.dispose(); look.dispose()
       renderer.dispose(); renderer.forceContextLoss()
     },
   }

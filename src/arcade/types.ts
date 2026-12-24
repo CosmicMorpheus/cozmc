@@ -9,7 +9,7 @@
 
 export interface GameHud { score: number; lives: number; level: number }
 
-export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap' | 'thrust' | 'fire' | 'shield' | 'stick' | 'tow'
+export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap' | 'thrust' | 'fire' | 'shield' | 'stick' | 'laser' | 'tow'
 
 export interface GameHooks {
   /** call whenever the score/lives change (cheap; the cabinet throttles rendering) */

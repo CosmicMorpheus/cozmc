@@ -139,8 +139,8 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
 }
 
 /* ---------- on-screen controls: they press the same keys a keyboard would ---------- */
-const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown', stick: '', tow: ' ' }
-const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD', stick: '', tow: 'TOW' }
+const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown', stick: '', laser: 'f', tow: ' ' }
+const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD', stick: '', laser: 'FIRE', tow: 'TOW' }
 const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
 /** A round pad for one thumb: the game is told how far it has slid from the middle, so a little tilt is a little turn. */
 function Stick() {
@@ -164,8 +164,8 @@ function Stick() {
   )
 }
 const SWAP_KEY = 'cozmc-pad-swap'
-function TouchPad({ buttons }: { buttons: TouchButton[] }) {
-  // one thumb flies, the other tows: either way round
+function TouchPad({ buttons, towing }: { buttons: TouchButton[]; towing: boolean }) {
+  // one thumb flies, the other fires and tows: either way round. The tow button says what a press would do now
   const tug = buttons.includes('stick')
   const [swapped, setSwapped] = useState(() => { try { return localStorage.getItem(SWAP_KEY) === '1' } catch { return false } })
   const swap = () => setSwapped(s => { try { localStorage.setItem(SWAP_KEY, s ? '0' : '1') } catch { /* private mode */ } return !s })
@@ -175,10 +175,10 @@ function TouchPad({ buttons }: { buttons: TouchButton[] }) {
   return (
     <div className={`pad${directional ? ' pad--directional' : ''}${flight ? ' pad--flight' : ''}${tug ? ` pad--tug${swapped ? ' pad--swap' : ''}` : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
       {buttons.map(b => b === 'stick' ? <Stick key={b} /> : (
-        <button key={b} className={`pad__btn pad__btn--${b}`} aria-label={b}
+        <button key={b} className={`pad__btn pad__btn--${b}`} aria-label={b === 'laser' ? 'fire' : b === 'tow' && towing ? 'release' : b}
           onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); press(KEY[b], true) }}
           onPointerUp={() => press(KEY[b], false)} onPointerCancel={() => press(KEY[b], false)} onContextMenu={e => e.preventDefault()}>
-          {LABEL[b]}
+          {b === 'tow' && towing ? 'RELEASE' : LABEL[b]}
         </button>
       ))}
       {tug && <button className="pad__swap" onClick={swap}>Swap sides</button>}
@@ -225,6 +225,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [hud, setHud] = useState<GameHud>({ score: 0, lives, level: 1 })
   const [powerSeconds, setPowerSeconds] = useState(0)
   const [gamePaused, setGamePaused] = useState(false)
+  const [towing, setTowing] = useState(false)   // Nightshift Salvage has something on its line
   const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
   const [announced, setAnnounced] = useState('')   // what a game without a message bar of its own last told screen readers
   const relics = game.id === 'reapers-relics'
@@ -269,6 +270,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       onHud(next) { const now = performance.now(); if (now - last > 80) { last = now; setHud(next) } },
       onEvent(type, v) {
         if (type === 'pause') { setGamePaused(!!v); return }
+        if (type === 'towing') { setTowing(!!v); return }
         if (type === 'relics-status') { setRelicsStatus(relicsMessage(v)); return }
         if (type === 'relics-tools') { setRelicsKit(relicsTools(v)); return }
         if (type === 'relics-phase') { setRelicsPhase(v); return }
@@ -425,7 +427,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </div>
             )}
           </div>
-          {game.touch && <TouchPad buttons={game.touch} />}
+          {game.touch && <TouchPad buttons={game.touch} towing={towing} />}
           {relics && <div className="relics-bar">
             <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? RELICS_RULES : relicsStatus}</p>
             <div className="relics-bar__buttons">

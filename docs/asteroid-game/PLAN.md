@@ -61,6 +61,18 @@ be in the live site's build (README, "A game still being built"). A test site sh
 - Reflections are of the sky, Earth and sun. Objects do not reflect each other.
 - The frame rate is **not measured**: no real graphics chip has run it yet, only a software one.
 - On a phone held sideways the stick and TOW are now either side of the picture.
+- **Waylight and the speeds (rules 6),** from North Star's second handoff, with changes agreed by Markus:
+  - Three tiers of salvage laser: Rivet Spark (a straight pulse), Riverfork (two more to the sides), Farbank Bell (held until
+    the ring closes, it splits a marked asteroid). F, the left mouse button, FIRE on a touchscreen, or X / □ / the right trigger.
+  - Free Play earns the second and third with one finished contract each, and 120% straights with the next. Every Daily run
+    has Farbank Bell and 110% straights (`DAILY_RIG`); `verify` turns down a Daily recording flown with anything else.
+  - A marked asteroid sits on the tow line of the second and third satellites. The first stays a lesson.
+  - **Firing has a price:** the recoil swings the load out. On 60 lanes, going through an early split earned the test pilot about
+    1 point a tow more than going round, and was the better way on 53% of them. Let go under about 30 units away, the pieces clip the load.
+  - Speeds, as shares of cruise: 100% to the latch, 110% down the open straight, 100% by the rock, 70% for the ring. White lights
+    mark the first change and amber ones the last, which is past the last wreckage.
+  - From latch to rock is now about 4 seconds (it would have been 3.3). Nothing broken is worth a point, and 1,850 is still the most.
+  - Not built: the HOME panel, which waits with the rest of *Two Ways Home* for the rights, and North Star's other way of scoring.
 - **Steering is proportional (rules 4):** a stick or thumb steers by how far it is tilted, in tenths; a key starts at under half
   and is full a tenth of a second later, so a tap is a nudge. On 100 lanes a stick pilot's middle score is 1,720 and a
   keyboard pilot's 1,708, so neither is the one to have.
