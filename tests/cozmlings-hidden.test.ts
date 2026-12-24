@@ -27,7 +27,7 @@ test('a hidden build’s descriptions and app manifest don’t offer Cozmlings',
   const descriptions = html.match(/<meta [^>]*description[^>]*>/g) ?? []
   assert.equal(descriptions.length, 3)
   for (const d of descriptions) assert.doesNotMatch(d, /cozmling/i)
-  assert.match(html, /Play the free arcade, climb the on-chain leaderboards/)
+  assert.match(html, /Make a Starprint, a birth chart cast from the real sky, play the free arcade/)
 
   let emitted: { fileName: string; source: string } | undefined
   plugin.generateBundle.call({ emitFile: (file: typeof emitted) => { emitted = file }, error: (message: string) => { throw new Error(message) } })
@@ -35,7 +35,17 @@ test('a hidden build’s descriptions and app manifest don’t offer Cozmlings',
   const manifest = JSON.parse(emitted!.source)
   assert.doesNotMatch(emitted!.source, /cozmling/i)
   assert.deepEqual(manifest.shortcuts.map((s: { url: string }) => s.url), ['/#/arcade', '/#/leaderboard', '/#/card'])
-  assert.match(manifest.description, /^Play the free retro arcade/)
+  assert.match(manifest.description, /^Make a Starprint, a birth chart cast from the real sky, play the free retro arcade/)
+})
+
+test('every build describes Starprints, not Cozmlings (the founder’s call, 24 Dec 2026)', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const descriptions = html.match(/<meta [^>]*description[^>]*>/g) ?? []
+  assert.equal(descriptions.length, 3)
+  for (const d of descriptions) { assert.match(d, /Starprint/); assert.doesNotMatch(d, /cozmling/i) }
+  const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'))
+  assert.match(manifest.description, /Starprint/)
+  assert.doesNotMatch(manifest.description, /cozmling/i)
 })
 
 test('a build that shows Cozmlings leaves the page and the manifest as they are', () => {

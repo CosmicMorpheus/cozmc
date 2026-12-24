@@ -6,13 +6,13 @@ Every MainNet signature, funding action and switch belongs to Mark.
 
 **Dec 21, 2026:** Starprints stay on TestNet, minting on the preview as before. Live (MainNet) minting is in the works
 and coming shortly: the TestNet mint panel says so. Until then Cozmlings are hidden on cozmc.live
-(`COZMLINGS_ON_LIVE` in `src/config.ts`; README, "Cozmlings hidden on the live site"), and its `#/cozmling` page shows
-the same note. Bringing them back on cozmc.live is a separate step from switching MainNet minting on: both are Mark's.
+(`COZMLINGS_ON_LIVE` in `src/config.ts`; README, "Cozmlings hidden on the live site"), and since Dec 24 its `#/cozmling`
+addresses go on to the Starprints page. Bringing them back on cozmc.live is a separate step from switching MainNet minting on: both are Mark's.
 
 For Becka and SOL (design and UX review): [docs/starprints-briefing.md](docs/starprints-briefing.md).
 
 Starprints are now separate from Cozmlings, and have their own header tab (`#/starprints`). Cozmlings stay hidden on
-cozmc.live while they're reworked (`COZMLINGS_ON_LIVE` in `src/config.ts`; `#/cozmling` shows a short note there);
+cozmc.live while they're reworked (`COZMLINGS_ON_LIVE` in `src/config.ts`; `#/cozmling` goes on to Starprints there);
 test sites and local work still show them. The rework is on the branch `feature/cozmling-rework`.
 Hatched Cozmlings don't become Starprints and can no longer be minted: everyone starts fresh.
 
@@ -96,7 +96,8 @@ Production is already set up for the wallet sign-in. Then, on the live site (c0z
 
 ## What a player does
 
-1. They connect and verify their wallet on the Starprints tab, then make a Starprint.
+1. On the Starprints tab anyone can choose a moment and see its sky, with no wallet (since Dec 24, 2026). To keep it
+   they connect and verify their wallet, then make the Starprint.
 2. On the Starprint's page they open **Starprint NFT** and see the fee, what goes public, and an optional checkbox
    to include its name.
 3. **Mint**: their wallet asks them to approve the **0.01 ALGO** fee.

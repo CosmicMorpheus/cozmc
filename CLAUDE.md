@@ -34,7 +34,7 @@ After every deploy, run:
 npm run check:live
 ```
 
-It checks https://cozmc.live for the wallet fixes (Pera pinned to MainNet, the COZMC name tag, quantum-account support in the page and in the sign-in server), the cozmc.us progress hand-over server, the security headers, and that Cozmlings are hidden or shown as `COZMLINGS_ON_LIVE` says. If a check fails, the deploy came from an out-of-date copy: redeploy from the latest `main`.
+It checks https://cozmc.live for the wallet fixes (Pera pinned to MainNet, the COZMC name tag, quantum-account support in the page and in the sign-in server), the cozmc.us progress hand-over server, the security headers, that Cozmlings are hidden or shown as `COZMLINGS_ON_LIVE` says, and that the page's description offers Starprints. If a check fails, the deploy came from an out-of-date copy: redeploy from the latest `main`.
 
 ## Wallets: keep quantum (Falcon-1024) accounts working
 
@@ -55,7 +55,7 @@ Done 7 Dec 2026: the site's address is cozmc.live (Squarespace registrar, Netlif
 
 ## Cozmlings are hidden on cozmc.live
 
-Since 21 Dec 2026 (the founder's call) the live site leaves Cozmlings out until live Starprint minting is ready; its `#/cozmling` page says live minting is in the works and coming shortly. Starprints stay on TestNet at the Starprints test site. The switch is `COZMLINGS_ON_LIVE` in `src/config.ts`: `vite.config.ts` recognises the live site's builds by Netlify's `SITE_ID`, so every deploy of `main` keeps them hidden with no setting on Netlify. Change it only when the founder says so. Never delete players' saved Cozmlings or wallet accounts to hide them. `npm run check:live` fails if the live site doesn't match the switch. Details: README.md, "Cozmlings hidden on the live site".
+Since 21 Dec 2026 (the founder's call) the live site leaves Cozmlings out until live Starprint minting is ready; every `#/cozmling` address there goes on to the Starprints page, and the page's descriptions speak of Starprints (the founder's call, 24 Dec 2026). On the Starprints page anyone can choose a moment and see its sky; keeping a Starprint needs a verified wallet. Starprints stay on TestNet at the Starprints test site. The switch is `COZMLINGS_ON_LIVE` in `src/config.ts`: `vite.config.ts` recognises the live site's builds by Netlify's `SITE_ID`, so every deploy of `main` keeps them hidden with no setting on Netlify. Change it only when the founder says so. Never delete players' saved Cozmlings or wallet accounts to hide them. `npm run check:live` fails if the live site doesn't match the switch. Details: README.md, "Cozmlings hidden on the live site".
 
 ## Security headers
 

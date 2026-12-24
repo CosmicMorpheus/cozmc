@@ -18,12 +18,10 @@ export const cozmlingsHidden = (env: Record<string, string | undefined>) =>
   env.VITE_COZMLINGS_HIDDEN === '1' || (env.SITE_ID === LIVE_SITE_ID && !COZMLINGS_ON_LIVE)
 const COZMLINGS_HIDDEN = cozmlingsHidden(process.env)
 
-/** With Cozmlings hidden, the page's descriptions and the app manifest (its description and its "My Cozmling" shortcut)
-    don't offer them either. The build fails if a mention is left, so new wording can't slip past. */
+/** With Cozmlings hidden, the page's descriptions and the app manifest don't offer them either. The descriptions speak
+    of Starprints in every build (index.html, public/manifest.webmanifest: the founder's call, 24 Dec 2026); a hidden
+    build leaves out the manifest's "My Cozmling" shortcut, and fails if a mention is left, so new wording can't slip past. */
 export function hideCozmlings(hidden: boolean): Plugin {
-  const reword = (text: string) => text
-    .replace('Adopt a Cozmling with a real birth chart and daily stories, play', 'Play')
-    .replaceAll('Cozmlings, a free arcade,', 'A free arcade,')
   const mentions = (text: string) => /cozmling/i.test(text)
   let publicDir = ''
   return {
@@ -32,18 +30,16 @@ export function hideCozmlings(hidden: boolean): Plugin {
     configResolved(config) { publicDir = config.publicDir },
     transformIndexHtml(html) {
       if (!hidden) return
-      const out = reword(html)
-      const left = out.match(/<meta [^>]*description[^>]*>/g)?.filter(mentions) ?? []
-      if (left.length) throw new Error(`index.html still offers Cozmlings in a build that hides them: ${left.join(' ')}. Reword it in hideCozmlings (vite.config.ts).`)
-      return out
+      const left = html.match(/<meta [^>]*description[^>]*>/g)?.filter(mentions) ?? []
+      if (left.length) throw new Error(`index.html still offers Cozmlings in a build that hides them: ${left.join(' ')}. Reword its descriptions.`)
+      return html
     },
     generateBundle() {
       if (!hidden) return
       const manifest = JSON.parse(readFileSync(join(publicDir, 'manifest.webmanifest'), 'utf8'))
-      manifest.description = reword(manifest.description)
       manifest.shortcuts = manifest.shortcuts.filter((s: { url: string }) => !s.url.includes('cozmling'))
       const source = JSON.stringify(manifest, null, 2) + '\n'
-      if (mentions(source)) this.error('manifest.webmanifest still offers Cozmlings in a build that hides them. Reword it in hideCozmlings (vite.config.ts).')
+      if (mentions(source)) this.error('manifest.webmanifest still offers Cozmlings in a build that hides them. Reword public/manifest.webmanifest.')
       this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source })
     },
   }
@@ -83,13 +79,16 @@ function preloadApp(): Plugin {
 
 /** The code loaded on demand that is precached with the app shell (each entry a folder or a file): every tab, the games'
     art, the Cozmling panels beside each cabinet and on Home (src/companion/: Buddy, Spotlight), and the rebuilt Cozmling
-    page with its store, its observatory and the sky engine, and the arcade's Starprint cheer (src/cozmling/). Left out:
+    page with its store, its observatory and the sky engine, and the arcade's Starprint cheer (src/cozmling/), and the
+    Starprints maker's sky caster (src/starprints/cast.ts, with the sky engine: on the live site, where every Cozmling
+    address goes on to Starprints, it is what draws a sky offline). Left out:
     the list of real places for choosing a birthplace (120 KB compressed: offline the picker says it can't load it and
     keeps the COZMC default), the preview tools, and what NOT_PRECACHED names. Anything else a page loads on demand is
     missing offline until it has been fetched online, so the page must cope without it. */
 const PRECACHED_ON_DEMAND = [
   '/src/tabs/', '/src/arcade/games/art/', '/src/companion/',
   '/src/cozmling/screens/', '/src/cozmling/core.ts', '/src/cozmling/celestial/ui/', '/src/cozmling/celestial/engine.ts', '/src/cozmling/domain/',
+  '/src/starprints/cast.ts',
 ]
 /** What a chunk loaded on demand is made from: its facade module, or, when Rollup has merged it with other modules and
     it has none (the rebuilt Cozmling page, for one), all of its modules. */

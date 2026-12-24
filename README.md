@@ -8,7 +8,7 @@ There is no backend. Everything reads from and writes to Algorand directly, so t
 
 Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live the Cozmling tab is hidden while Cozmlings are reworked (from Dec 2026; see "Cozmlings hidden on the live site"); test sites and local work still have it. Arcade and Community each have a row of pages under the header. Old links (`#/leaderboard`, `#/holders`, `#/philosophy`, `#/giveaway`, `#/card`) redirect to their new places.
 
-**Cozmlings are hidden on cozmc.live** (since 21 Dec 2026, until live Starprint minting is ready): no Cozmling tab there, and `#/cozmling` shows a note that live minting is in the works and coming shortly. The previews and local work still have them. See [Cozmlings hidden on the live site](#cozmlings-hidden-on-the-live-site).
+**Cozmlings are hidden on cozmc.live** (since 21 Dec 2026, until live Starprint minting is ready): no Cozmling tab there, and every `#/cozmling` address goes on to the Starprints page (since 24 Dec 2026). The previews and local work still have them. See [Cozmlings hidden on the live site](#cozmlings-hidden-on-the-live-site).
 
 | Tab | Page | What it does |
 |---|---|---|
@@ -206,11 +206,11 @@ High scores (game over plus any leaderboard row), Daily Challenge runs ("COZMC D
 Since 21 Dec 2026 the live site leaves Cozmlings out, while live Starprint minting on Algorand MainNet is finished. Starprints go on minting on TestNet at the Starprints test site (cozmc-preview), which still shows everything.
 
 - **The switch.** `COZMLINGS_ON_LIVE` in `src/config.ts` (false). `vite.config.ts` knows a build is the live site's by the `SITE_ID` Netlify sets in its builds (the project c0zmc) and leaves Cozmlings out of it. `VITE_COZMLINGS_HIDDEN=1` builds the same way anywhere (the tests use it). Every other build, previews and local work included, keeps them.
-- **What is left out.** The Cozmling tab, its entries in the site menu and the footer, the Home button and band, the panel beside each cabinet and the arcade's cheer. None of their code is in the build, so none of it is downloaded or precached. The page's descriptions and the app manifest (its description and its "My Cozmling" shortcut) don't mention them either: the build fails if a mention is left there.
-- **What players see.** Every `#/cozmling` address shows a short note (`src/components/CozmlingsResting.tsx`): Cozmlings are resting, live Starprint minting is in the works and coming shortly, and nothing anyone saved has been removed.
+- **What is left out.** The Cozmling tab, its entries in the site menu and the footer, the Home button and band, the panel beside each cabinet and the arcade's cheer. None of their code is in the build, so none of it is downloaded or precached. The page's descriptions and the app manifest don't mention them either: the descriptions speak of Starprints in every build (since 24 Dec 2026), the manifest's "My Cozmling" shortcut is left out, and the build fails if a mention is left there.
+- **What players see.** Every `#/cozmling` address goes on to the Starprints page (`parse` in `src/App.tsx`), in place of itself in the history, so Back doesn't return to it. Until 24 Dec 2026 they showed a note that Cozmlings were resting; the founder chose to send old links to Starprints instead.
 - **Nothing is deleted.** Cozmlings saved in a browser stay there, untouched: the Cozmling store isn't even opened. Wallet accounts stay on the server. Visitors of cozmc.us still bring their Cozmlings along to cozmc.live.
 - **Bringing them back.** Set `COZMLINGS_ON_LIVE = true`, merge into `main` and deploy it. `npm run check:live` checks that the live site matches the switch, either way.
-- **Tests.** `npm test` (`tests/cozmlings-hidden.test.ts`: which builds hide them, and the reworded descriptions and manifest), and `npm run test:browser -- hidden offline` (`tests/cozmlings-hidden.browser.mjs`, and the offline test on a hidden build).
+- **Tests.** `npm test` (`tests/cozmlings-hidden.test.ts`: which builds hide them, and the descriptions and manifest), and `npm run test:browser -- hidden offline` (`tests/cozmlings-hidden.browser.mjs`, and the offline test on a hidden build).
 
 ## Guest Cozmlings
 

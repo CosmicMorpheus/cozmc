@@ -21,7 +21,6 @@ import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT, COZMLINGS_HIDDEN } from './cozmling/flags'
-import { CozmlingsResting } from './components/CozmlingsResting'
 import { Recovery } from './components/Recovery'
 import './six-paths/six-paths.css'
 
@@ -29,7 +28,7 @@ const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'ar
 const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
-// (with Cozmlings hidden the Cozmling pages aren't in the build: #/cozmling shows CozmlingsResting)
+// (with Cozmlings hidden the Cozmling pages aren't in the build: every #/cozmling address goes on to #/starprints, see parse)
 const Companion = COZMLINGS_HIDDEN ? null : lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
 const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
@@ -110,6 +109,9 @@ function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
   const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
   if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
+  // with Cozmlings hidden (the live site), an old Cozmling link goes on to Starprints (the founder's call, 24 Dec 2026);
+  // and making a Starprint moved from #/starprints/new onto the Starprints page itself
+  if ((tab === 'cozmling' && COZMLINGS_HIDDEN) || (tab === 'starprints' && sub === 'new')) { history.replaceState(null, '', '#/starprints'); return { tab: 'starprints', sub: null, extra: null } }
   return { tab, sub: sub || (tab === 'community' ? 'holders' : tab === 'event-horizon' ? 'slingshot' : null), extra: extra || null }
 }
 /** The section page a route is on ('' for the Arcade floor and the games themselves). */
@@ -276,8 +278,7 @@ export function App() {
         <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
         {route.tab === 'starprints' && <Starprints sub={route.sub} extra={route.extra} />}
-        {route.tab === 'cozmling' && (COZMLINGS_HIDDEN ? <CozmlingsResting />
-          : CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
+        {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
             : COZMLING_WALLET_ACCOUNT ? <p role="status">The Cozmling wallet-account preview needs the rebuilt Star Loft.</p>
               : Companion && <Companion />)}
