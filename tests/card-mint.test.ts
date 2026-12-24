@@ -135,6 +135,8 @@ test('MainNet setup: the key as a wallet app pastes it, and a named reason for e
   const quiet = console.error; console.error = () => {}
   try {
     assert.deepEqual(await requestError(err).json(), { error: 'temporarily_unavailable', reason: 'mint_setup_bad_manager' })
+    const short = (() => { try { make('****************ruck') } catch (e) { return e } })()
+    assert.deepEqual(await requestError(short).json(), { error: 'temporarily_unavailable', reason: 'mint_setup_issuer_key_not_25_words', words: 1 }, 'a saved placeholder reads as one word')
     assert.deepEqual(await requestError(Object.assign(new Error(mnemonic), { code: 'ECONNREFUSED' })).json(), { error: 'temporarily_unavailable' })
   } finally { console.error = quiet }
 })

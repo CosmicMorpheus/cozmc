@@ -194,7 +194,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
         return reading
       }
     } else {
-      throw setupError('The issuer key must be 25 words (or 24 for a newer wallet).', 'mint_setup_issuer_key_not_25_words')
+      throw Object.assign(setupError('The issuer key must be 25 words (or 24 for a newer wallet).', 'mint_setup_issuer_key_not_25_words'), { wordCount: words ? count : 0 })
     }
   }
 

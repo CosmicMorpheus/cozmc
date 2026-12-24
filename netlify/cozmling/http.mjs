@@ -48,6 +48,8 @@ export function requestError(error) {
   console.error('Cozmling wallet preview could not serve the request. Check preview configuration and storage.', error?.name ?? 'Error', error?.code ?? '')
   // a minting setup problem says which one (a fixed code such as mint_setup_bad_manager, never a key or a message)
   const setup = typeof error?.code === 'string' && /^mint_setup_[a-z0-9_]+$/.test(error.code) ? { reason: error.code } : {}
+  // how many words a mis-pasted key has (a count only)
+  if (setup.reason && Number.isInteger(error.wordCount) && error.wordCount >= 0 && error.wordCount < 1000) setup.words = error.wordCount
   return response({ error: 'temporarily_unavailable', ...setup }, 503)
 }
 
