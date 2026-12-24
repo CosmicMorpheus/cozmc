@@ -55,7 +55,7 @@ test('MainNet needs its key from secret storage and a separate manager', () => {
   assert.throws(() => createMintService({ ...base, origin, issuerMnemonic: mnemonic, managerAddress: addr() }), /only be minted from https:\/\/cozmc\.live/, 'never a preview address baked into a MainNet asset')
   assert.throws(() => createMintService({ ...base, origin: 'https://cozmc.us', issuerMnemonic: mnemonic, managerAddress: addr() }), /only be minted from https:\/\/cozmc\.live/, 'nor the old address')
   assert.equal(MAINNET_ORIGIN, siteConfig.SITE_URL, 'MainNet Starprints point at the site\'s own address')
-  assert.throws(() => createMintService({ ...base }), /issuer key and manager/)
+  assert.throws(() => createMintService({ ...base }), /needs its issuer key/)
   assert.throws(() => createMintService({ ...base, issuerMnemonic: mnemonic, managerAddress: issuer.addr.toString() }), /different account/)
   const svc = createMintService({ ...base, issuerMnemonic: mnemonic, managerAddress: addr() })
   assert.equal(svc.network, 'mainnet')

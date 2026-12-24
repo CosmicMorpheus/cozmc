@@ -133,6 +133,14 @@ export const STARPRINT_KIND = {
   },
 }
 
+/** A 25-word key as it may be pasted from a wallet app: any case, numbered ("1. word"), split over lines or with
+    extra spaces or commas. Only the words are kept, one space apart. */
+export function cleanMnemonic(text) {
+  return String(text).toLowerCase().replace(/[^a-z]+/g, ' ').trim()
+}
+
+function setupError(message, code) { return Object.assign(new Error(message), { code }) }
+
 export function createMintService({ db, origin, algod, indexer, dailyCap = 20, monthlyBudgetAlgo = null, lowBalanceAlgo = 2,
   feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, managerAddress, kind = STARPRINT_KIND }) {
   const net = mainnet ? MAINNET : TESTNET
@@ -141,11 +149,17 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   let fixedIssuer = null
   if (mainnet) {
     // MainNet: the key comes from secret storage only, and the manager is a different (offline) account
-    if (typeof issuerMnemonic !== 'string' || !algosdk.isValidAddress(String(managerAddress ?? ''))) throw new Error('MainNet minting needs its issuer key and manager address.')
+    // each problem has its own code, which the server's log names (never the key or the message)
+    if (typeof issuerMnemonic !== 'string' || !issuerMnemonic.trim()) throw setupError('MainNet minting needs its issuer key.', 'mint_setup_no_issuer_key')
+    if (!algosdk.isValidAddress(String(managerAddress ?? '').trim())) throw setupError('MainNet minting needs its manager address (a full wallet address, not a name).', 'mint_setup_bad_manager')
+    managerAddress = String(managerAddress).trim()
     // an asset's URL is fixed forever when it's minted: MainNet Starprints always point at the site's address
-    if (origin !== MAINNET_ORIGIN) throw new Error(`MainNet ${kind.label}s can only be minted from ${MAINNET_ORIGIN}.`)
-    const account = algosdk.mnemonicToSecretKey(issuerMnemonic)
-    if (account.addr.toString() === managerAddress) throw new Error('The manager must be a different account from the issuer.')
+    if (origin !== MAINNET_ORIGIN) throw setupError(`MainNet ${kind.label}s can only be minted from ${MAINNET_ORIGIN}.`, 'mint_setup_wrong_origin')
+    const words = cleanMnemonic(issuerMnemonic)
+    if (words.split(' ').length !== 25) throw setupError('The issuer key must be 25 words.', 'mint_setup_issuer_key_not_25_words')
+    let account
+    try { account = algosdk.mnemonicToSecretKey(words) } catch { throw setupError('The issuer key could not be read.', 'mint_setup_issuer_key_unreadable') }
+    if (account.addr.toString() === managerAddress) throw setupError('The manager must be a different account from the issuer.', 'mint_setup_manager_is_issuer')
     fixedIssuer = { address: account.addr.toString(), sk: account.sk, manager: managerAddress }
   }
 

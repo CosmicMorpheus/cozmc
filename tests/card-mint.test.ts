@@ -97,10 +97,10 @@ test('MainNet player cards: their own switch, the Starprints\' issuer unless the
   const live = { origin: 'https://cozmc.live' }
   const key = () => algosdk.secretKeyToMnemonic(algosdk.generateAccount().sk)
   assert.equal(cardMintServiceFor(live, null, { COZMC_CARD_NETWORK: 'mainnet' }).network, 'testnet', 'both MainNet settings are needed')
-  assert.throws(() => cardMintServiceFor(live, null, { COZMC_CARD_NETWORK: 'mainnet', COZMC_CARD_MAINNET: '1' }), /issuer key and manager/)
+  assert.throws(() => cardMintServiceFor(live, null, { COZMC_CARD_NETWORK: 'mainnet', COZMC_CARD_MAINNET: '1' }), /needs its issuer key/)
   const on = { COZMC_CARD_NETWORK: 'mainnet', COZMC_CARD_MAINNET: '1', COZMC_STARPRINT_ISSUER_MNEMONIC: key(), COZMC_STARPRINT_MANAGER: addr() }
   assert.equal(cardMintServiceFor(live, null, on).network, 'mainnet', 'the Starprints\' issuer and manager')
-  assert.throws(() => cardMintServiceFor(live, null, { ...on, COZMC_CARD_ISSUER_MNEMONIC: key() }), /issuer key and manager/, 'its own issuer needs its own manager')
+  assert.throws(() => cardMintServiceFor(live, null, { ...on, COZMC_CARD_ISSUER_MNEMONIC: key() }), /needs its manager address/, 'its own issuer needs its own manager')
   assert.equal(cardMintServiceFor(live, null, { ...on, COZMC_CARD_ISSUER_MNEMONIC: key(), COZMC_CARD_MANAGER: addr() }).network, 'mainnet')
 })
 
@@ -109,6 +109,25 @@ test('MainNet player cards point at the live site, like Starprints', () => {
   assert.throws(() => createMintService({ db: null, origin, algod: {}, indexer: {}, mainnet: true, issuerMnemonic: mnemonic, managerAddress: addr(), kind: CARD_KIND }),
     /MainNet Player Cards can only be minted from https:\/\/cozmc\.live/)
   assert.equal(createMintService({ db: null, origin: 'https://cozmc.live', algod: {}, indexer: {}, mainnet: true, issuerMnemonic: mnemonic, managerAddress: addr(), kind: CARD_KIND }).network, 'mainnet')
+})
+
+test('MainNet setup: the key as a wallet app pastes it, and a named reason for each problem', () => {
+  const issuer = algosdk.generateAccount(), mnemonic = algosdk.secretKeyToMnemonic(issuer.sk), words = mnemonic.split(' ')
+  const make = (issuerMnemonic, managerAddress = addr()) => createMintService({ db: null, origin: 'https://cozmc.live', algod: {}, indexer: {}, mainnet: true, issuerMnemonic, managerAddress, kind: CARD_KIND })
+  const pasted = [
+    words.map((w, i) => `${i + 1}. ${w}`).join('\n'),        // numbered, one per line
+    `  ${words.join('  ')}\n`,                                 // extra spaces and a newline
+    words.join(', ').toUpperCase(),                            // commas, capitals
+    words.join('\r\n'),
+  ]
+  for (const text of pasted) assert.equal(make(text).network, 'mainnet', JSON.stringify(text.slice(0, 20)))
+  const code = fn => { try { fn(); return null } catch (e) { return e.code } }
+  assert.equal(code(() => make('')), 'mint_setup_no_issuer_key')
+  assert.equal(code(() => make(mnemonic, 'cozmc.algo')), 'mint_setup_bad_manager', 'a name is not an address')
+  assert.equal(code(() => make(words.slice(0, 24).join(' '))), 'mint_setup_issuer_key_not_25_words')
+  assert.equal(code(() => make([...words.slice(0, 24), words[24] === 'abandon' ? 'ability' : 'abandon'].join(' '))), 'mint_setup_issuer_key_unreadable', 'a wrong checksum word')
+  assert.equal(code(() => make(mnemonic, issuer.addr.toString())), 'mint_setup_manager_is_issuer')
+  assert.equal(make(mnemonic, ` ${addr()} `).network, 'mainnet', 'spaces around the manager address')
 })
 
 const testDb = process.env.COZMLING_TEST_DATABASE_URL
