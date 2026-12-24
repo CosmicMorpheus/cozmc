@@ -46,7 +46,9 @@ export function requestError(error) {
   if (error instanceof CozmlingRequestError) return response({ error: error.message, ...error.fields }, error.status)
   // The error's name and code only (never its message, which can carry connection details).
   console.error('Cozmling wallet preview could not serve the request. Check preview configuration and storage.', error?.name ?? 'Error', error?.code ?? '')
-  return response({ error: 'temporarily_unavailable' }, 503)
+  // a minting setup problem says which one (a fixed code such as mint_setup_bad_manager, never a key or a message)
+  const setup = typeof error?.code === 'string' && /^mint_setup_[a-z0-9_]+$/.test(error.code) ? { reason: error.code } : {}
+  return response({ error: 'temporarily_unavailable', ...setup }, 503)
 }
 
 export async function bindPreviewOrigin(db, origin) {

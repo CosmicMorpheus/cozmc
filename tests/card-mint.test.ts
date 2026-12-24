@@ -111,7 +111,7 @@ test('MainNet player cards point at the live site, like Starprints', () => {
   assert.equal(createMintService({ db: null, origin: 'https://cozmc.live', algod: {}, indexer: {}, mainnet: true, issuerMnemonic: mnemonic, managerAddress: addr(), kind: CARD_KIND }).network, 'mainnet')
 })
 
-test('MainNet setup: the key as a wallet app pastes it, and a named reason for each problem', () => {
+test('MainNet setup: the key as a wallet app pastes it, and a named reason for each problem', async () => {
   const issuer = algosdk.generateAccount(), mnemonic = algosdk.secretKeyToMnemonic(issuer.sk), words = mnemonic.split(' ')
   const make = (issuerMnemonic, managerAddress = addr()) => createMintService({ db: null, origin: 'https://cozmc.live', algod: {}, indexer: {}, mainnet: true, issuerMnemonic, managerAddress, kind: CARD_KIND })
   const pasted = [
@@ -128,6 +128,14 @@ test('MainNet setup: the key as a wallet app pastes it, and a named reason for e
   assert.equal(code(() => make([...words.slice(0, 24), words[24] === 'abandon' ? 'ability' : 'abandon'].join(' '))), 'mint_setup_issuer_key_unreadable', 'a wrong checksum word')
   assert.equal(code(() => make(mnemonic, issuer.addr.toString())), 'mint_setup_manager_is_issuer')
   assert.equal(make(mnemonic, ` ${addr()} `).network, 'mainnet', 'spaces around the manager address')
+  // the 503 names the setup code, and nothing else of the error
+  const { requestError } = await import('../netlify/cozmling/http.mjs')
+  const err = (() => { try { make(mnemonic, 'cozmc.algo') } catch (e) { return e } })()
+  const quiet = console.error; console.error = () => {}
+  try {
+    assert.deepEqual(await requestError(err).json(), { error: 'temporarily_unavailable', reason: 'mint_setup_bad_manager' })
+    assert.deepEqual(await requestError(Object.assign(new Error(mnemonic), { code: 'ECONNREFUSED' })).json(), { error: 'temporarily_unavailable' })
+  } finally { console.error = quiet }
 })
 
 const testDb = process.env.COZMLING_TEST_DATABASE_URL
