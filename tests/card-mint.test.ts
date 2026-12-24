@@ -17,7 +17,7 @@ import { fakeNode, noIndexer } from './fixtures/fake-algod'
 const origin = 'https://cozmc-preview.netlify.app'
 const addr = () => algosdk.generateAccount().addr.toString()
 
-/** A card as the Your card page sends it (src/tabs/Card.tsx). */
+/** A card as the My player card page sends it (src/tabs/Card.tsx). */
 const card = (over: Record<string, unknown> = {}) => ({
   name: 'cozmc.algo', tier: 'blackhole', holding: 227_994_682.5, rank: 3, holders: 412, burned: 7_400_000, streak: 2, bestStreak: 9,
   games: [

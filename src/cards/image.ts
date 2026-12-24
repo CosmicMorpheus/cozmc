@@ -1,4 +1,4 @@
-/* A player card NFT's picture: the card as the Your card page draws it (src/tabs/Card.tsx, .pcard in styles.css),
+/* A player card NFT's picture: the card as the My player card page draws it (src/tabs/Card.tsx, .pcard in styles.css),
    tier colours, pixel art and all, as one SVG drawn from the snapshot saved when it was minted (card-mint.mjs). The
    server turns it into a PNG (netlify/functions/card-image.mts), which is what wallets and marketplaces show.
    The same snapshot always gives the same picture. */

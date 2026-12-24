@@ -46,7 +46,7 @@ Hatched Cozmlings don't become Starprints and can no longer be minted: everyone 
 
 ## Player card NFTs (Dec 24, 2026)
 
-Players can mint their **player card** (Arcade → Your card, `#/arcade/card`) as a one-of-one Algorand NFT, using the
+Players can mint their **player card** (My player card, in the header next to Gallery and under Arcade, `#/arcade/card`) as a one-of-one Algorand NFT, using the
 same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both; the card part is
 `netlify/cozmling/card-mint.mjs`). Decided by Mark on 24 Dec 2026:
 
@@ -70,7 +70,7 @@ same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both;
 - **The fee** is the same 0.01 ALGO as a Starprint: on TestNet a payment to the issuer, on MainNet the buy-and-burn
   group (`buildCardFeeGroup` in `src/lib/chain.ts`), note `cozmc:card:v1:fee:<mintRef>`. Then the player accepts the
   asset and the issuer sends it, exactly as for Starprints.
-- **Off until switched on.** With `COZMC_CARD_MINT` unset, `/api/card-mint` answers "disabled" and the Your card page
+- **Off until switched on.** With `COZMC_CARD_MINT` unset, `/api/card-mint` answers "disabled" and the My player card page
   shows nothing new. Deploying `main` changes nothing for players until the switch is set.
 
 Tests: `tests/card-mint.test.ts` (with `COZMLING_TEST_DATABASE_URL`, the full mint on real PostgreSQL) and

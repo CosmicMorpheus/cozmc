@@ -1,4 +1,4 @@
-/* Mint your player card (the Your card page): the card as it stands right now becomes a one-of-one Algorand asset in
+/* Mint your player card (the My player card page): the card as it stands right now becomes a one-of-one Algorand asset in
    the player's wallet (netlify/cozmling/card-mint.mjs). A snapshot: the player can mint again later, after a new tier
    or a new best, and collect each edition.
 

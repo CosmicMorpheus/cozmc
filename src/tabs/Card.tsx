@@ -66,7 +66,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>Your card</h1>
+        <h1>My player card</h1>
         <p>Your tier, your runs, your fire, on one card. It levels up as you hold, play and burn. Badges live in this browser; tier, rank and burns come from the chain.</p>
       </header>
 
