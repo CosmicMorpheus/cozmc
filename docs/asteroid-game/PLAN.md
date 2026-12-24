@@ -61,6 +61,12 @@ be in the live site's build (README, "A game still being built"). A test site sh
 - Reflections are of the sky, Earth and sun. Objects do not reflect each other.
 - The frame rate is **not measured**: no real graphics chip has run it yet, only a software one.
 - On a phone held sideways the stick and TOW are now either side of the picture.
+- **Steering is proportional (rules 4):** a stick or thumb steers by how far it is tilted, in tenths; a key starts at under half
+  and is full a tenth of a second later, so a tap is a nudge. On 100 lanes a stick pilot's middle score is 1,720 and a
+  keyboard pilot's 1,708, so neither is the one to have.
+- **The load no longer hides the tug:** the camera stands back and higher while towing (`TOW_CAM`), and the load is drawn
+  see-through while it is in front of the tug (`covering`). The camera alone was not enough: most of the hiding is just after
+  latching, as the load drifts back past the tug.
 
 **Not done:**
 

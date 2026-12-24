@@ -12,12 +12,13 @@ import {
 } from '../src/arcade/games/salvageEngine'
 import { salvage, MAX_PER_SECOND } from '../src/arcade/games/salvage'
 import { DEMO } from '../src/arcade/games/salvageDemo'
-import { CAM, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
+import { CAM, covering, solidity, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
 import { GAMES, IN_THE_WORKS } from '../src/arcade/games'
 import { plausible } from '../src/arcade/types'
 import { rng } from '../src/lib/daily'
 import { DAILY_PRIZES } from '../src/config'
-import { botInput, slowHands } from './salvageBot'
+import { botInput, slowHands, thumb } from './salvageBot'
+import { tilt } from '../src/arcade/keys'
 import { RUNGS, SAMPLE, SETTLE, createPace } from '../src/arcade/games/salvagePace'
 import { LONGEST, RADIO, relayName } from '../src/arcade/games/salvageRadio'
 
@@ -335,4 +336,26 @@ test('the picture steps down only for a device that is really slow', () => {
   assert.equal(play(createPace(0), 120, r => 90 - r * 8).at(-1), 'out', 'too slow at every setting: the classic picture')
   const saving = createPace(2); assert.deepEqual(play(saving, 120, () => 33.3), ['down', 'down', 'back']); assert.equal(saving.rung, 2, 'held to 30 a second to save the battery: the good picture stays')
   assert.ok(RUNGS.every((r, i) => !i || r.lines < RUNGS[i - 1].lines))
+})
+
+test('a little tilt is a little turn, on a stick and in the rules', () => {
+  const across = (x: number) => { const s = createSalvageState(3); for (let i = 0; i < 40; i++) tickSalvage(s, { x }); return s.tug.x }
+  assert.equal(across(0), 0); assert.equal(across(-0.5), -across(0.5)); assert.ok(across(0.3) > 0 && across(0.3) < across(0.6) && across(0.6) < across(1))
+  assert.equal(across(5), across(1), 'nothing steers harder than full'); assert.equal(across(NaN), 0)
+  assert.equal(tilt(0.1), 0, 'a resting thumb does nothing'); assert.ok(tilt(0.3) > 0 && tilt(0.3) < 0.3, 'gentle near the middle'); assert.equal(tilt(-0.5), -tilt(0.5))
+  assert.equal(tilt(Math.SQRT1_2), 1, 'into a corner: full both ways, as two held keys')
+})
+
+test('a run flown with part tilts plays back exactly', () => {
+  const s = createSalvageState(77), rec = recorder(77)
+  while (!s.over) { const i = thumb(s); rec.note(s, i); tickSalvage(s, i) }
+  const run = rec.finish(s); assert.ok(run.changes.some(c => Math.abs(c[1]) > 0 && Math.abs(c[1]) < 10)); assert.ok(run.changes.every(c => c.every(Number.isInteger)))
+  assert.ok(verify(run).ok); assert.equal(fingerprint(replay(run)), fingerprint(s))
+})
+
+test('a load right in front of the tug is seen through; one swung clear is solid', () => {
+  const s = createSalvageState(3), m = s.modules[0], eye = { x: 0, y: CAM.up }; assert.equal(covering(s, eye), 0)
+  s.towing = 0; m.state = 'towed'; m.x = 0; m.y = 1.5; m.z = s.tug.z - 5; assert.ok(covering(s, eye) > 0.95)
+  m.x = 11; assert.equal(covering(s, eye), 0); m.x = 0; m.z = s.tug.z + 12; assert.equal(covering(s, eye), 0, 'still ahead: it hides nothing')
+  assert.ok(solidity(1) > 0.15 && solidity(0) === 1)
 })

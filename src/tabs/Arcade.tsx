@@ -26,7 +26,7 @@ import { canWin, dailyLive, featuredGame } from '../lib/dailyPrize'
 import { prizeFor, weekOf } from '../lib/giveaway'
 import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
-import { notForTheGame } from '../arcade/keys'
+import { STICK_EVENT, notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
 import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 import { RELICS_RULES, relicsMessage, relicsTools } from '../arcade/games/reapersRelics'
@@ -142,23 +142,18 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
 const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown', stick: '', tow: ' ' }
 const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD', stick: '', tow: 'TOW' }
 const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
-/** A round pad for one thumb: where the thumb is from the middle holds the arrow keys down, two at once on a diagonal. */
+/** A round pad for one thumb: the game is told how far it has slid from the middle, so a little tilt is a little turn. */
 function Stick() {
-  const held = useRef(new Set<string>()), down = useRef(false)
+  const down = useRef(false)
   const [at, setAt] = useState<[number, number]>([0, 0])
-  const hold = (want: Set<string>) => {
-    held.current.forEach(k => { if (!want.has(k)) press(k, false) })
-    want.forEach(k => { if (!held.current.has(k)) press(k, true) })
-    held.current = want
-  }
+  const slide = (x: number, y: number) => { dispatchEvent(new CustomEvent(STICK_EVENT, { detail: { x, y } })); setAt([x, y]) }
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1
-    const want = new Set<string>()
-    if (x < -0.28) want.add('ArrowLeft'); if (x > 0.28) want.add('ArrowRight'); if (y < -0.28) want.add('ArrowUp'); if (y > 0.28) want.add('ArrowDown')
-    hold(want); setAt([Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))])
+    const far = Math.max(1, Math.hypot(x, y))   // past the rim still counts as the rim
+    slide(x / far, y / far)
   }
-  const end = () => { down.current = false; hold(new Set()); setAt([0, 0]) }
-  useEffect(() => () => hold(new Set()), [])
+  const end = () => { down.current = false; slide(0, 0) }
+  useEffect(() => () => { dispatchEvent(new CustomEvent(STICK_EVENT, { detail: { x: 0, y: 0 } })) }, [])
   return (
     <div className="pad__stick" role="group" aria-label="Fly: slide your thumb"
       onPointerDown={e => { e.preventDefault(); down.current = true; try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* a pointer that can't be captured still steers */ } move(e) }}

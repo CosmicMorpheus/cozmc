@@ -17,7 +17,7 @@
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 3
+export const RULES = 4
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
@@ -147,7 +147,10 @@ export interface SalvageState {
   reason: EndReason
 }
 
+/** Steering runs from -1 to 1 each way, in steps of a tenth, so a run plays back exactly from what was recorded. */
 export interface Input { x?: number; y?: number; tow?: boolean }
+export const STEPS = 10
+const steer = (v = 0) => Math.round(clamp(v || 0, -1, 1) * STEPS) || 0
 
 export type SalvageEvent =
   | { type: 'latch'; id: number }
@@ -237,7 +240,7 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
   if (s.over) return ev
   s.tick++
   const tug = s.tug, crossing = s.ferry > 0
-  const ix = input.x ? (input.x > 0 ? 1 : -1) : 0, iy = input.y ? (input.y > 0 ? 1 : -1) : 0
+  const ix = steer(input.x) / STEPS, iy = steer(input.y) / STEPS
 
   /* the tug: it cruises on its own; the pilot moves it across the lane, and it steadies when let go */
   const response = s.towing >= 0 ? TOW_RESPONSE : RESPONSE
@@ -363,7 +366,7 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
 
 /* ---------- recordings: the inputs of a run, to replay it and check its score ---------- */
 
-/** A change of input: from this tick on, steer (x, y) with the tow button down (1) or up (0). */
+/** A change of input: from this tick on, steer (x, y), each in tenths from -10 to 10, with the tow button down (1) or up (0). */
 export type InputChange = [tick: number, x: number, y: number, tow: number]
 export interface Recording {
   rules: number
@@ -377,8 +380,10 @@ export interface Recording {
 }
 
 const normal = (input: Input): [number, number, number] =>
-  [input.x ? (input.x > 0 ? 1 : -1) : 0, input.y ? (input.y > 0 ? 1 : -1) : 0, input.tow ? 1 : 0]
+  [steer(input.x), steer(input.y), input.tow ? 1 : 0]
 
+/** A recorded change, as the input it stands for. */
+export const played = (c: InputChange): Input => ({ x: c[1] / STEPS, y: c[2] / STEPS, tow: c[3] === 1 })
 /** Notes each change of input as a run is played. Call note() with what is about to be passed to tickSalvage. */
 export function recorder(seed: number, day?: number) {
   const changes: InputChange[] = []
@@ -397,7 +402,7 @@ export function replay(rec: Pick<Recording, 'seed' | 'changes' | 'ticks'>): Salv
   const s = createSalvageState(rec.seed)
   let next = 0, input: Input = {}
   while (!s.over && s.tick < rec.ticks) {
-    while (next < rec.changes.length && rec.changes[next][0] <= s.tick) { const c = rec.changes[next++]; input = { x: c[1], y: c[2], tow: c[3] === 1 } }
+    while (next < rec.changes.length && rec.changes[next][0] <= s.tick) { const c = rec.changes[next++]; input = played(c) }
     tickSalvage(s, input)
   }
   return s

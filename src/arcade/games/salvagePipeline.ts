@@ -5,6 +5,7 @@
  *  4. temporal anti-aliasing: each frame is drawn a fraction of a pixel over and gathered into the last ones
  *  5. bloom, from what is brighter than the screen can show
  *  6. motion blur along each point's own path, exposure, the ACES film curve, a faint vignette and grain
+ * A load drawn see-through in front of the tug goes to layer 1 for as long as it is: the tug's motion shows through it.
  * Objects on layer 0 go through every step. Layer 1 is for the sky, Earth and stars, which keep still around the camera. */
 import {
   Color, DataTexture, DoubleSide, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget,
@@ -188,7 +189,8 @@ export function createPipeline(renderer: WebGLRenderer, scene: Scene, camera: Pe
       finish.uniforms.uFrom.value = old.texture; finish.uniforms.uBloom.value = up[0].texture; finish.uniforms.uBlur.value = rich && !still ? 0.5 : 0; finish.uniforms.uTime.value = still ? 0 : time
       run(finish, null)
 
-      objects(o => (o.userData.before as Matrix4).copy(o.matrixWorld)); then.copy(now); fresh = false
+      // (every object, even one that is see-through just now and so not in the motion pass: it may be back next frame)
+      scene.traverse(o => (o.userData.before as Matrix4 | undefined)?.copy(o.matrixWorld)); then.copy(now); fresh = false
     },
     plain() {
       fresh = true; shared.uShade.value = white; shared.uPicture.value.set(w, h); camera.updateMatrixWorld(); camera.updateProjectionMatrix()

@@ -14,3 +14,12 @@ export function notForTheGame(e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'al
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return true
   return Boolean(target.closest?.(AWAY))
 }
+
+/** What the round touch pad sends as the thumb moves: { x, y }, each -1 to 1 from its middle (y is down, as on the screen). */
+export const STICK_EVENT = 'cozmc-stick'
+/** How hard one direction of a stick steers: nothing near the middle, gentle for a small tilt, all of it from about 70%
+ * out, so a stick pushed into a corner goes as fast both ways as two held keys. */
+export function tilt(v: number): number {
+  const k = Math.min(1, Math.max(0, (Math.abs(v) - 0.12) / 0.56))
+  return Math.sign(v) * Math.pow(k, 1.35) || 0
+}

@@ -11,7 +11,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CARGO_RADIUS, GATE_RADIUS, HAZARD_RADIUS, LANE, STEER, ahead, type Hazard, type SalvageState } from './salvageEngine'
-import { CAM, H, W, ferryPose, moduleAhead, type View } from './salvageArt'
+import { CAM, H, W, covering, ferryPose, moduleAhead, solidity, type View } from './salvageArt'
 import { SUN, VIEW_AHEAD, createLook, mapBySize, type Look } from './salvageLook'
 import { RUNGS, createPace } from './salvagePace'
 import { EXPOSURE, able, createPipeline } from './salvagePipeline'
@@ -226,7 +226,7 @@ export function createScene(coarse = false): SalvageScene {
     render(s, v) {
       if (built !== s.seed || hazards.length !== s.hazards.length) build(s)
       const t = s.tug
-      camera.position.set(v.eye.x, v.eye.y, CAM.back)
+      camera.position.set(v.eye.x, v.eye.y, v.eye.back ?? CAM.back)
       camera.rotation.set(-CAM.pitch, 0, 0)
       far.position.copy(camera.position)
       sun.target.position.set(t.x * 0.6, t.y * 0.6, -26); sun.position.copy(sun.target.position).addScaledVector(SUN, 130)
@@ -244,10 +244,20 @@ export function createScene(coarse = false): SalvageScene {
       s.gates.forEach((g, i) => { const dz = ahead(g.z, t.z), o = gates[i]; o.visible = dz > -12 && dz < VIEW_AHEAD; o.position.set(g.x, g.y, -dz); o.rotation.z = v.reduced ? 0 : v.time * 0.2 })
       s.modules.forEach((m, i) => {
         const dz = moduleAhead(s, m), o = modules[i]
-        o.visible = m.state !== 'delivered' && dz > -CAM.back - 5 && dz < VIEW_AHEAD
+        o.visible = m.state !== 'delivered' && dz > -(v.eye.back ?? CAM.back) - 5 && dz < VIEW_AHEAD
         o.position.set(m.x, m.y, -dz)
         const turn = v.reduced ? 0 : v.time
         o.rotation.set(i + turn * 0.21, i * 2 + turn * 0.33, i * 0.5 + (m.state === 'towed' ? m.vx * 0.8 : 0))
+      })
+
+      /* the load is see-through while it is in front of the tug */
+      const cover = covering(s, v.eye)
+      look.solid(solidity(cover))
+      modules.forEach((o, i) => {
+        const clear = i === s.towing && cover > 0.01
+        if (o.userData.clear === clear) return
+        o.userData.clear = clear
+        o.traverse(c => { const m = c as Mesh; if (!m.isMesh) return; m.userData.solid ??= m.material; m.material = clear ? look.ghost(m.userData.solid) : m.userData.solid; m.layers.set(clear ? 1 : 0) })
       })
 
       tug.group.position.set(t.x, t.y, 0)

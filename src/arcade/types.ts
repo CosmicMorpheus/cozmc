@@ -79,7 +79,7 @@ export interface ArcadeGame {
   /** show a Pause button in the cabinet's bar (the game must have setPaused and report 'pause' through onEvent) */
   pauseButton?: boolean
   /** on-screen buttons for touch screens, in display order; they press the same keys as a keyboard
-   * ('stick' is a round pad under one thumb that presses the four arrow keys) */
+   * ('stick' is a round pad under one thumb that sends STICK_EVENT, from ./keys, with how far it has slid) */
   touch?: TouchButton[]
   /** cosmetic skins, first one is the default */
   skins?: Skin[]

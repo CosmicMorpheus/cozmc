@@ -1,11 +1,11 @@
 import type { ArcadeGame, GameHooks, StartOptions } from '../types'
-import { notForTheGame } from '../keys'
+import { STICK_EVENT, notForTheGame, tilt } from '../keys'
 import { sfx } from '../sfx'
 import {
-  HANDLING, HULL, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, cleanBonus, createSalvageState, fingerprint, recorder, replay, tickSalvage,
+  HANDLING, HULL, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, cleanBonus, createSalvageState, fingerprint, played as asInput, recorder, replay, tickSalvage,
   type Input, type SalvageEvent, type SalvageState,
 } from './salvageEngine'
-import { AMBER, CAM, CYAN, H, PHOS, RED, W, drawCover, drawHud, drawWire, type Message, type View } from './salvageArt'
+import { AMBER, CAM, CYAN, H, PHOS, RED, TOW_CAM, W, drawCover, drawHud, drawWire, type Message, type View } from './salvageArt'
 import { DEMO } from './salvageDemo'
 import { RADIO, relayName, type Line } from './salvageRadio'
 import type { Picture, SalvageScene } from './salvageScene'
@@ -25,7 +25,7 @@ const write = (key: string, value: string) => { try { localStorage.setItem(key, 
 export const salvage: ArcadeGame = {
   id: 'salvage-preview', title: 'Nightshift Salvage', subtitle: 'Last Ferry', playtest: true,
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
-  controls: ['Arrows or W A S D to fly. The tug cruises on its own', 'Space latches the module in the brackets, and lets it go', 'Tow it through the recycler ring: it swings wide behind you', 'A controller works too. V changes the picture'],
+  controls: ['Arrows or W A S D to fly: tap to nudge, hold to go. The tug cruises on its own', 'Space latches the module in the brackets, and lets it go', 'Tow it through the recycler ring: it swings wide behind you', 'A controller works too. V changes the picture'],
   width: W, height: H, maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND,
   maxLives: HULL, levelLabel: 'Cleared', touch: ['stick', 'tow'], pauseButton: true,
   drawCover,
@@ -36,8 +36,10 @@ export const salvage: ArcadeGame = {
     let message: Message | undefined, radio: (Line & { life: number }) | undefined, latched = false, scrapeAt = -Infinity
     let scene: SalvageScene | null = null, picture: Picture = 'full', shownFor = 0
     { const kept = read(VIEW_KEY); if (kept === '640' || kept === '320') picture = Number(kept) as 640 | 320 }
-    const eye = { x: 0, y: CAM.up }
-    const held = new Set<string>()
+    const eye = { x: 0, y: CAM.up, back: CAM.back as number }
+    const held = new Set<string>(), stick = { x: 0, y: 0 }, keys = { x: 0, y: 0 }
+    const letGo = () => { held.clear(); stick.x = stick.y = keys.x = keys.y = 0 }
+    let lift: number = CAM.up
     let tapped = false   // a tow press that came and went between two frames still counts
     const motionQuery = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)')
     const reduced = () => motionQuery.matches
@@ -47,7 +49,7 @@ export const salvage: ArcadeGame = {
     let demo = createSalvageState(DEMO.seed), demoNext = 0, demoInput: Input = {}
     function demoTick() {
       if (demo.over) { demo = createSalvageState(DEMO.seed); demoNext = 0; demoInput = {} }
-      while (demoNext < DEMO.changes.length && DEMO.changes[demoNext][0] <= demo.tick) { const c = DEMO.changes[demoNext++]; demoInput = { x: c[1], y: c[2], tow: c[3] === 1 } }
+      while (demoNext < DEMO.changes.length && DEMO.changes[demoNext][0] <= demo.tick) { const c = DEMO.changes[demoNext++]; demoInput = asInput(c) }
       tickSalvage(demo, demoInput)
     }
     const shown = () => (played ? state : demo)
@@ -82,7 +84,7 @@ export const salvage: ArcadeGame = {
       for (const p of pads) {
         if (!p?.connected) continue
         const b = (i: number) => !!p.buttons[i]?.pressed, ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0
-        const x = b(14) || ax < -0.35 ? -1 : b(15) || ax > 0.35 ? 1 : 0, y = b(12) || ay < -0.35 ? 1 : b(13) || ay > 0.35 ? -1 : 0
+        const x = b(14) ? -1 : b(15) ? 1 : tilt(ax), y = b(12) ? 1 : b(13) ? -1 : -tilt(ay)
         const pause = b(9)
         if (pause && !padPauseHeld && running) setPaused(!paused)
         padPauseHeld = pause; padTow = b(0)
@@ -95,13 +97,16 @@ export const salvage: ArcadeGame = {
       if (source !== 'pad' || reduced()) return
       try { for (const p of navigator.getGamepads?.() ?? []) (p as any)?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 })?.catch?.(() => {}) } catch { /* no rumble here */ }
     }
+    /** A key is all or nothing, so a held one starts at just under half and is full a tenth of a second later: a tap is a nudge. */
+    const ease = (now: number, want: number) => !want ? 0 : now * want > 0 ? Math.max(-1, Math.min(1, now + want * 0.1)) : want * 0.4
     const input = (): Input => {
       const p = pad()
       const kx = (held.has('arrowright') || held.has('d') ? 1 : 0) - (held.has('arrowleft') || held.has('a') ? 1 : 0)
       const ky = (held.has('arrowup') || held.has('w') ? 1 : 0) - (held.has('arrowdown') || held.has('s') ? 1 : 0)
       const tow = tapped || held.has(' ') || !!p?.tow
       tapped = false
-      return { x: kx || p?.x || 0, y: ky || p?.y || 0, tow }
+      keys.x = ease(keys.x, kx); keys.y = ease(keys.y, ky)
+      return { x: keys.x || stick.x || p?.x || 0, y: keys.y || stick.y || p?.y || 0, tow }
     }
     const prompt = () => source === 'pad' ? padKind : coarse.matches ? 'TOW' : 'SPACE'
 
@@ -113,7 +118,7 @@ export const salvage: ArcadeGame = {
 
     function setPaused(value: boolean) {
       if (!running || paused === value) return
-      paused = value; accumulator = 0; last = performance.now(); held.clear(); tapped = false
+      paused = value; accumulator = 0; last = performance.now(); letGo(); tapped = false
       hooks.onEvent?.('pause', Number(paused))
       status(paused ? 'Paused. The lane is covered. Press P or tap to play on.' : 'Playing.')
     }
@@ -137,8 +142,10 @@ export const salvage: ArcadeGame = {
       held.add(k); source = 'keys'
     }
     const release = (e: KeyboardEvent) => { held.delete(e.key.toLowerCase()) }
-    const visibility = () => { accumulator = 0; last = performance.now(); held.clear(); if (document.hidden) setPaused(true) }
-    const blur = () => { held.clear() }
+    const visibility = () => { accumulator = 0; last = performance.now(); letGo(); if (document.hidden) setPaused(true) }
+    const blur = () => { letGo() }
+    // the touch stick: how far the thumb has slid, both ways
+    const slide = (e: Event) => { const at = (e as CustomEvent<{ x: number; y: number }>).detail, on = running && !paused; stick.x = on ? tilt(at.x) : 0; stick.y = on ? -tilt(at.y) : 0; if (on) source = 'keys' }
     // while paused: a tap on the bottom strip changes the picture's size, a tap anywhere else plays on
     const tap = (e: PointerEvent) => { if (!running || !paused) return; if (e.offsetY > canvas.clientHeight * 0.85) changeView(); else setPaused(false) }
 
@@ -166,7 +173,7 @@ export const salvage: ArcadeGame = {
       }
     }
     function finish() {
-      running = false; accumulator = 0; held.clear(); hud()
+      running = false; accumulator = 0; letGo(); hud()
       const run = rec.finish(state)
       if (run.day != null) {   // the day's best run has its own place, so playing on doesn't lose the one that was posted
         let best: { day?: number; score?: number; rules?: number } = {}
@@ -205,6 +212,8 @@ export const salvage: ArcadeGame = {
       const moving = (live || attract) && !document.hidden
       if (moving) {
         accumulator += dt; time += dt / 1000
+        // a screen's frames come a hair early or late: without this one now and then would hold two steps, and the next none
+        if (Math.abs(accumulator - TICK_MS) < 0.6) accumulator = TICK_MS
         while (accumulator >= TICK_MS && steps < 4) {
           accumulator -= TICK_MS; steps++
           if (!live) { demoTick(); continue }
@@ -219,7 +228,9 @@ export const salvage: ArcadeGame = {
       } else pad()   // still listen for a controller's pause button
       // the camera follows the tug loosely, and hardly at all for someone who asked for less motion
       const s = shown(), follow = reduced() ? 0.55 : 0.8, ease = Math.min(1, dt / 140)
-      eye.x += (s.tug.x * follow - eye.x) * ease; eye.y += (s.tug.y * follow + CAM.up - eye.y) * ease
+      const loaded = s.towing >= 0 && !reduced(), back = loaded ? TOW_CAM.back : CAM.back, up = loaded ? TOW_CAM.up : CAM.up, drift = Math.min(1, dt / 380)
+      lift += (up - lift) * drift; eye.back += (back - eye.back) * drift
+      eye.x += (s.tug.x * follow - eye.x) * ease; eye.y += (s.tug.y * follow + lift - eye.y) * ease
       // nothing has moved since the last frame on a screen faster than the rules' 60 a second: leave it, and save the battery
       if (moving && !steps) return
       if (live && scene) {
@@ -228,7 +239,7 @@ export const salvage: ArcadeGame = {
       } else shownFor = 0
       draw()
     }
-    addEventListener('keydown', key); addEventListener('keyup', release); addEventListener('blur', blur)
+    addEventListener('keydown', key); addEventListener('keyup', release); addEventListener('blur', blur); addEventListener(STICK_EVENT, slide)
     document.addEventListener('visibilitychange', visibility)
     canvas.addEventListener('pointerdown', tap)
     last = performance.now(); draw(); raf = requestAnimationFrame(frame)
@@ -236,7 +247,7 @@ export const salvage: ArcadeGame = {
       start(o?: StartOptions) {
         const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
         state = createSalvageState(seed); rec = recorder(seed, o?.day)
-        running = true; played = true; paused = false; held.clear(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; call(RADIO.start); scene?.cut(); shownFor = 0
+        running = true; played = true; paused = false; letGo(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; call(RADIO.start); scene?.cut(); shownFor = 0
         accumulator = 0; last = performance.now(); hud()
         say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
         status(`Last Ferry. ${MODULES} dead satellite modules are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide.`)
@@ -244,7 +255,7 @@ export const salvage: ArcadeGame = {
       },
       destroy() {
         destroyed = true; running = false; cancelAnimationFrame(raf); watch.disconnect(); clearTimeout(sizing)
-        removeEventListener('keydown', key); removeEventListener('keyup', release); removeEventListener('blur', blur)
+        removeEventListener('keydown', key); removeEventListener('keyup', release); removeEventListener('blur', blur); removeEventListener(STICK_EVENT, slide)
         document.removeEventListener('visibilitychange', visibility)
         canvas.removeEventListener('pointerdown', tap)
         scene?.dispose(); scene = null

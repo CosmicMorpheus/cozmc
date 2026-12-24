@@ -205,10 +205,13 @@ export interface Look {
   surface(kind: Kind, color: number, o?: { rough?: number; open?: boolean }): MeshStandardMaterial
   /** something that gives off light: `power` above 1 is brighter than the screen can show, and blooms */
   glow(color: number, power: number): MeshBasicMaterial
+  /** a see-through copy of a surface, for a load in front of the tug: every copy is as solid as `solid` was last told */
+  ghost(m: Material): Material
+  solid(k: number): void
   dispose(): void
 }
 export function createLook(renderer: WebGLRenderer): Look {
-  const shared = createShared(), made = new Map<Kind, ReturnType<typeof maps>>(), owned: { dispose(): void }[] = [], known = new Map<string, Material>()
+  const shared = createShared(), made = new Map<Kind, ReturnType<typeof maps>>(), owned: { dispose(): void }[] = [], known = new Map<string, Material>(), ghosts = new Map<Material, Material>()
   const keep = <T extends { dispose(): void }>(x: T) => { owned.push(x); return x }
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
   const paint = (fragmentShader: string, w: number, h: number, uniforms: Record<string, IUniform> = {}) => {
@@ -245,6 +248,12 @@ export function createLook(renderer: WebGLRenderer): Look {
       if (!m) { m = keep(fit(new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power) }), shared, false)); known.set(id, m) }
       return m
     },
+    ghost(m) {
+      let g = ghosts.get(m)
+      if (!g) { g = keep(fit(m.clone(), shared, !(m as MeshBasicMaterial).isMeshBasicMaterial)); g.transparent = true; g.depthWrite = true; ghosts.set(m, g) }
+      return g
+    },
+    solid(k) { ghosts.forEach(g => { g.opacity = k }) },
     dispose() { owned.splice(0).forEach(o => o.dispose()) },
   }
 }

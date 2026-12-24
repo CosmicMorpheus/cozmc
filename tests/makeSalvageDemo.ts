@@ -2,11 +2,11 @@
  * Run it again whenever the rules change (tests/salvage.test.ts says when):  npx tsx tests/makeSalvageDemo.ts */
 import { writeFileSync } from 'node:fs'
 import { createSalvageState, fingerprint, recorder, tickSalvage } from '../src/arcade/games/salvageEngine'
-import { botInput } from './salvageBot'
+import { thumb } from './salvageBot'
 
 const SEED = 20261223
 const s = createSalvageState(SEED), rec = recorder(SEED)
-while (!s.over) { const input = botInput(s); rec.note(s, input); tickSalvage(s, input) }
+while (!s.over) { const input = thumb(s); rec.note(s, input); tickSalvage(s, input) }
 const run = rec.finish(s)
 writeFileSync(new URL('../src/arcade/games/salvageDemo.ts', import.meta.url), `/** One whole Last Ferry contract, as recorded inputs: the cabinet plays it before a run starts, and replays it
  * unseen to check that this device works the rules out exactly as every other (the fingerprint must match).

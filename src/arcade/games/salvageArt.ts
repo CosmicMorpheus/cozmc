@@ -12,13 +12,15 @@ export const PHOS = '#5dfc8a', AMBER = '#ffb347', CYAN = '#5fe3ff', RED = '#ff5d
 
 /** The chase camera: behind and above the tug, tipped down a little, never rolling (the horizon stays level). */
 export const CAM = { back: 26, up: 9, pitch: 0.2, focal: 416 } as const
+/** With a load on, it stands further back and higher, so the tug and what swings behind it are both in view. */
+export const TOW_CAM = { back: 32, up: 13 } as const
 const SIN = Math.sin(CAM.pitch), COS = Math.cos(CAM.pitch)
-/** Where the camera is across the lane. It follows the tug loosely (the cabinet eases it). */
-export interface Eye { x: number; y: number }
+/** Where the camera is across the lane, and how far behind the tug (CAM.back if not given). It follows the tug loosely (the cabinet eases it). */
+export interface Eye { x: number; y: number; back?: number }
 export interface Dot { x: number; y: number; scale: number; depth: number }
 /** A point in the lane, `dz` ahead of the tug, as a point on the 640 × 480 screen (null: behind the camera). */
 export function project(eye: Eye, x: number, y: number, dz: number): Dot | null {
-  const dx = x - eye.x, dy = y - eye.y, back = dz + CAM.back
+  const dx = x - eye.x, dy = y - eye.y, back = dz + (eye.back ?? CAM.back)
   const depth = back * COS - dy * SIN
   if (depth < 0.6) return null
   const scale = CAM.focal / depth
@@ -34,6 +36,18 @@ export function ferryPose(s: SalvageState): { x: number; y: number; dz: number; 
   // it comes up from behind, close alongside, and is a little way ahead when the shift ends
   return { x: side * (wait - (wait - 15) * Math.min(1, t * 3)), y: 6 - 2 * Math.min(1, t * 3), dz: -50 + t * 95, crossing: t }
 }
+
+/** How far the load is in front of the tug on the screen: 0 clear of it, 1 right over it. The load is drawn see-through by this much. */
+export function covering(s: SalvageState, eye: Eye): number {
+  if (s.towing < 0) return 0
+  const m = s.modules[s.towing], dz = m.z - s.tug.z, t = project(eye, s.tug.x, s.tug.y, 0), c = project(eye, m.x, m.y, dz)
+  if (!t || !c) return 0
+  const d = Math.sqrt((c.x - t.x) ** 2 + (c.y - t.y) ** 2), rc = CARGO_RADIUS * c.scale, rt = TUG_RADIUS * t.scale
+  const near = Math.max(0, Math.min(1, (rc * 0.95 + rt * 0.8 - d) / (rt * 0.8 + rc * 0.25))), front = Math.max(0, Math.min(1, (2.5 - dz) / 3))
+  return near * near * (3 - 2 * near) * front
+}
+/** How solid a load that far in front is drawn: never quite gone. */
+export const solidity = (cover: number) => 1 - 0.76 * cover
 
 export interface Message { text: string; color: string; life: number }
 export interface View {
@@ -226,12 +240,13 @@ export function drawWire(ctx: CanvasRenderingContext2D, s: SalvageState, v: View
   }
   for (const m of s.modules) {
     if (m.state === 'delivered') continue
-    const dz = moduleAhead(s, m); if (dz < -CAM.back || dz > VIEW_AHEAD) continue
+    const dz = moduleAhead(s, m); if (dz < -(v.eye.back ?? CAM.back) || dz > VIEW_AHEAD) continue
     add(project(v.eye, m.x, m.y, dz), p => {
+      ctx.globalAlpha = s.towing === m.id ? solidity(covering(s, v.eye)) : 1
       const r = CARGO_RADIUS * p.scale
       ctx.fillStyle = '#2c5fae'; ctx.fillRect(p.x - r * 2.1, p.y - r * 0.35, r * 4.2, r * 0.7)
       ctx.fillStyle = GOLD; ctx.fillRect(p.x - r * 0.7, p.y - r * 0.7, r * 1.4, r * 1.4)
-      ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(p.x - r * 0.7, p.y - r * 0.7, r * 1.4, r * 1.4)
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(p.x - r * 0.7, p.y - r * 0.7, r * 1.4, r * 1.4); ctx.globalAlpha = 1
     })
   }
   const f = ferryPose(s)
