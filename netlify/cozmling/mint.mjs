@@ -110,6 +110,27 @@ export function publicTraits(record) {
   }
 }
 
+/** One mint a week per wallet, for a kind with weekly: true (Starprints and player cards; the founder's call, 24 Dec
+    2026): 7 days from its last paid one, on each network. */
+export const MINT_INTERVAL_DAYS = 7
+const INTERVAL_MS = MINT_INTERVAL_DAYS * 24 * 60 * 60 * 1000
+
+/** When this wallet may next mint, from its mints (rows of a kind's table), or null if it may now. Only paid mints
+    count (anything but awaiting_fee), each from when its fee was handed in (created_at, set then for a weekly kind). */
+export function nextMintAt(rows, now = new Date()) {
+  const last = Math.max(-Infinity, ...rows.filter(r => r.status !== 'awaiting_fee').map(r => new Date(r.created_at).getTime()))
+  const next = last + INTERVAL_MS
+  return Number.isFinite(next) && next > now.getTime() ? new Date(next).toISOString() : null
+}
+
+/** Throws <kind>_weekly (429, with nextMintAt) if this wallet minted one of this kind in the last 7 days. */
+async function mustBeAWeekSinceLast(client, kind, wallet, network) {
+  const { rows } = await client.query(`SELECT status, created_at FROM ${kind.table} WHERE network = $1 AND wallet_address = $2
+    AND status <> 'awaiting_fee' AND created_at > now() - make_interval(days => $3)`, [network, wallet, MINT_INTERVAL_DAYS])
+  const next = nextMintAt(rows)
+  if (next) throw new CozmlingRequestError(`${kind.id}_weekly`, 429, { nextMintAt: next })
+}
+
 /** What one Starprint costs the issuer: the 0.1 ALGO it keeps for each asset it created, plus creating and sending it. */
 export const ISSUER_COST_MICRO = 100_000 + 2 * 1000
 
@@ -117,12 +138,13 @@ export const ISSUER_COST_MICRO = 100_000 + 2 * 1000
    (the same columns as starprint_mints, its own serials), its asset's name, unit and notes, and how a new mint starts:
    prepare(client, wallet, id, options) checks the wallet may mint it, inside the mint's transaction, and returns its
    public traits (and a public name, or null). refresh(client, row, options), if a kind has it, may update a mint that
-   is still waiting for its fee. Also optional: beforeFee(db, row) may refuse an unpaid mint just before the player is
-   asked to pay (never once a fee is found or handed in); stampPaid sets created_at to when the fee is handed in;
-   listed(rows) adds fields to a wallet's list. On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
+   is still waiting for its fee. weekly: true allows a wallet one mint a week (MINT_INTERVAL_DAYS): checked when a mint
+   starts and again each time an unpaid one is about to be offered for payment, never once a fee is found or handed in
+   (a paid fee is always honoured); its created_at is set when the fee is handed in, so the week runs from the payment;
+   and a wallet's list says when it may mint next (nextMintAt). On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
    the key a service is given (mint-runtime.mjs). */
 export const STARPRINT_KIND = {
-  id: 'starprint', table: 'starprint_mints', unit: 'STAR', label: 'Starprint', note: 'cozmc:starprint:v1', metaPath: 'starprint-meta',
+  id: 'starprint', table: 'starprint_mints', unit: 'STAR', label: 'Starprint', note: 'cozmc:starprint:v1', metaPath: 'starprint-meta', weekly: true,
   async prepare(client, wallet, id, { publicName }) {
     // a Starprint this wallet keeps (starprints.mjs; Cozmlings aren't minted since Starprints became their own thing).
     // FOR UPDATE: the same row lock a removal takes, so a Starprint can't be removed while its mint is starting
@@ -308,7 +330,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     // awaiting its fee: has the player already paid it, perhaps on another device? Then the page finishes the mint
     // with that payment instead of asking for a second one
     const look = async r => r.status === 'submitted' ? settle(r) : r.status === 'awaiting_fee' ? { ...r, found_fee: await findFee(r, issuerAddress) } : r
-    return { network: net.network, ...(kind.listed ? kind.listed(rows) : {}), mints: await Promise.all(rows.map(async r => view(await look(r)))) }
+    return { network: net.network, ...(kind.weekly ? { nextMintAt: nextMintAt(rows) } : {}), mints: await Promise.all(rows.map(async r => view(await look(r)))) }
   }
 
   /** Has this transaction confirmed? From the node while it remembers it, otherwise from the indexer. */
@@ -416,6 +438,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
         return existing
       }
       const prepared = await kind.prepare(client, wallet, companionId, { publicName, ...extra, network: net.network })
+      if (kind.weekly) await mustBeAWeekSinceLast(client, kind, wallet, net.network)
       const { rows: [{ today }] } = await client.query(`SELECT count(*)::int AS today FROM ${T}
         WHERE network = $1 AND status <> 'awaiting_fee' AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, [net.network])
       if (today >= dailyCap) throw new CozmlingRequestError('daily_cap_reached', 429)
@@ -436,14 +459,14 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       // no payment named: it may already be on chain (paid on another device), found by this mint's note
       if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address)
       if (!feeTxid) {
-        if (kind.beforeFee) await kind.beforeFee(db, row)   // a kind's last check before the player is asked to pay
+        if (kind.weekly) await mustBeAWeekSinceLast(db, kind, row.wallet_address, row.network)   // the last check before the player is asked to pay
         return view(row)
       }
       const paid = await feePaid(feeTxid, row, address)
       if (paid === null) throw new CozmlingRequestError('fee_pending', 409)
       if (!paid) throw new CozmlingRequestError('fee_invalid', 402)
       try {
-        const { rows: [next] } = await db.query(`UPDATE ${T} SET status = 'queued', fee_txid = $3, updated_at = now()${kind.stampPaid ? ', created_at = now()' : ''}
+        const { rows: [next] } = await db.query(`UPDATE ${T} SET status = 'queued', fee_txid = $3, updated_at = now()${kind.weekly ? ', created_at = now()' : ''}
           WHERE network = $1 AND companion_id = $2 AND status = 'awaiting_fee' RETURNING *`, [net.network, companionId, feeTxid])
         row = next ?? (await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])).rows[0]
       } catch (error) {

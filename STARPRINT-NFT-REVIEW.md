@@ -54,7 +54,7 @@ same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both;
   moment: "Player Card #<serial>", unit `COZCARD`, its own serials (not shared with Starprints). A player can mint
   again later, after a new tier or best, and collect each edition. One card waits for its fee per wallet: pressing
   Mint again before paying re-takes that same card with the latest stats; once the payment is handed in, it's fixed.
-- **One card a week per wallet** (the founder's call, 24 Dec 2026). A wallet can start a new card only 7 days after
+- **One card a week per wallet** (the founder's call, 24 Dec 2026; Starprints have the same rule, counted separately). A wallet can start a new card only 7 days after
   its last paid one, per network; the server refuses earlier with `card_weekly` (429) and the time it may mint next
   (`nextMintAt`, also in the GET list), and the page's button says when, as does the card itself ("Next mint Dec 27"
   in its footer, where "ASA …" is otherwise; the time instead if it's today). The week runs from when the fee was handed
@@ -141,6 +141,13 @@ birthday, birth time or anything about the player. A test checks this.
 - **Ownership and limits**: only the verified owner of a Starprint can mint it (a Starprint being minted can't be removed), with a daily cap
   (`COZMC_STARPRINT_DAILY_CAP`, default 20). A payment that was already made always gets its mint, even if
   the cap is reached in the meantime.
+- **One Starprint a week per wallet** (the founder's call, 24 Dec 2026; the same rule as player cards, `weekly` in
+  `netlify/cozmling/mint.mjs`): a wallet can start minting another only 7 days after its last paid one, counted from
+  the payment, per network. Earlier, the server answers `starprint_weekly` (429) with `nextMintAt`, which the GET list
+  carries too, and the mint panel on the Starprints page says when ("Next Starprint from Sun, Dec 27, 08:11 PM").
+  The check also runs each time an unpaid Starprint is about to be offered for payment. A fee already paid is always
+  honoured, so the one gap is a deliberate race: two Starprints both offered for payment (two tabs) and both paid
+  before either is handed in. Saving a Starprint (keeping its chart) has no weekly limit, only minting it.
 - **Keys**: the TestNet issuer key is made by the preview database and never leaves it. The MainNet issuer key
   is read only from the environment (a Netlify secret) and never written to the database (tested).
 - **MainNet guard rails**:
