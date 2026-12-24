@@ -1,6 +1,6 @@
 /* Player card NFTs (netlify/cozmling/card-mint.mjs): what a snapshot of the card may hold, the asset's fields, its
    public description and picture, and the mint itself on real PostgreSQL against a simulated Algorand node: a new
-   edition each time, one card waiting for its fee per wallet (re-taken with the latest stats until it's paid),
+   edition each time, one a week per wallet (from when it was paid for), one card waiting for its fee per wallet (re-taken with the latest stats until it's paid),
    its own serials, and the same fee and delivery checks as Starprints. The database part runs when
    COZMLING_TEST_DATABASE_URL names a disposable database. `npm test` runs the rest. */
 import assert from 'node:assert/strict'
@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import algosdk from 'algosdk'
 import { assetFields, createMintService, findPublicRecord, STARPRINT_KIND } from '../netlify/cozmling/mint.mjs'
-import { CARD_KIND, cardMetadata, cardSnapshot } from '../netlify/cozmling/card-mint.mjs'
+import { CARD_KIND, CARD_MINT_INTERVAL_DAYS, cardMetadata, cardSnapshot, nextCardMintAt } from '../netlify/cozmling/card-mint.mjs'
 import { cardImageSvg } from '../src/cards/image'
 import { tierOf } from '../src/lib/tiers'
 import * as siteConfig from '../src/config'
@@ -175,6 +175,17 @@ test('MainNet setup: a newer wallet\'s 24-word key, read only for the issuer add
   assert.equal(await code(() => make('abandon'.repeat(5000), OFFICIAL_ADDR)), 'mint_setup_issuer_key_not_25_words', 'a huge token is refused, not a crash')
 })
 
+test('one card a week: the next may be minted 7 days after the last paid one', () => {
+  const now = new Date('2026-12-24T12:00:00Z'), day = 24 * 3600 * 1000
+  const at = (daysAgo: number, status = 'confirmed') => ({ status, created_at: new Date(now.getTime() - daysAgo * day) })
+  assert.equal(CARD_MINT_INTERVAL_DAYS, 7)
+  assert.equal(nextCardMintAt([], now), null, 'never minted: now')
+  assert.equal(nextCardMintAt([at(2)], now), '2026-12-29T12:00:00.000Z')
+  assert.equal(nextCardMintAt([at(9), at(3, 'submitted'), at(8)], now), '2026-12-28T12:00:00.000Z', 'from the latest one, whatever its state')
+  assert.equal(nextCardMintAt([at(7)], now), null, 'a week to the minute')
+  assert.equal(nextCardMintAt([at(0, 'awaiting_fee')], now), null, 'a card not yet paid for doesn’t count')
+})
+
 const testDb = process.env.COZMLING_TEST_DATABASE_URL
 test('real PostgreSQL: a new edition each time, one waiting card per wallet, its own serials, fee and delivery', { skip: !testDb }, async () => {
   const { default: pg } = await import('pg')
@@ -184,6 +195,8 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
   await admin.query(`CREATE SCHEMA ${namespace}`)
   const url = new URL(testDb!); url.searchParams.set('options', `-c search_path=${namespace}`)
   const db = new pg.Pool({ connectionString: url.toString() })
+  // a mint's time moved back, as if it had been paid for that many days ago
+  const ago = (companionId: string, days: number) => db.query(`UPDATE playercard_mints SET created_at = now() - make_interval(days => $2) WHERE companion_id = $1`, [companionId, days])
   try {
     await db.query(SCHEMA)
     // 1. free mints (fee 0): each mint is a new edition with its own serial, starting at 1
@@ -192,6 +205,15 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     const owner = addr()
     const a = await free.mint(owner, randomUUID(), { card: card() })
     assert.equal(a.status, 'confirmed'); assert.equal(a.serial, 1); assert.equal(a.publicName, 'cozmc.algo')
+    // one a week: the next edition is refused until 7 days after the last, and says when
+    const early = await free.mint(owner, randomUUID(), { card: card() }).catch(e => e)
+    assert.equal(early.message, 'card_weekly'); assert.equal(early.status, 429)
+    assert.ok(Math.abs(Date.parse(early.fields.nextMintAt) - (Date.now() + 7 * 864e5)) < 60_000, 'a week from now')
+    assert.equal((await free.list(owner)).nextMintAt, early.fields.nextMintAt, 'the list says when, too')
+    await ago(a.companionId, 6)
+    await assert.rejects(free.mint(owner, randomUUID(), { card: card() }), /card_weekly/, 'six days on: still not')
+    await ago(a.companionId, 7)
+    assert.equal((await free.list(owner)).nextMintAt, null)
     const b = await free.mint(owner, randomUUID(), { card: card({ holding: 12_000, tier: 'comet' }) })
     assert.equal(b.serial, 2); assert.notEqual(b.assetId, a.assetId)
     assert.equal(node.created.length, 2, 'two editions, two assets')
@@ -209,6 +231,7 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     const payer = algosdk.generateAccount(), payerAddr = payer.addr.toString()
     const id = randomUUID()
     const ask = await paid.mint(payerAddr, id, { card: card({ streak: 1 }) })
+    await ago(id, 10)   // taken ten days ago, paid for today: the week runs from today
     assert.equal(ask.status, 'awaiting_fee'); assert.match(ask.fee.note, /^cozmc:card:v1:fee:[a-f0-9]{24}$/)
     await assert.rejects(paid.mint(payerAddr, randomUUID(), { card: card() }), /card_pending/, 'not a second waiting card')
     const again = await paid.mint(payerAddr, id, { card: card({ streak: 4 }) })
@@ -221,6 +244,7 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     const minted = await paid.mint(payerAddr, id, { feeTxid: pay.txID(), card: card({ streak: 99 }) })
     assert.equal(minted.status, 'confirmed'); assert.equal(n2.created.length, 1)
     assert.equal((await db.query('SELECT traits FROM playercard_mints WHERE companion_id = $1', [id])).rows[0].traits.streak, 4, 'once paid for, the snapshot is fixed')
+    assert.ok(Date.parse((await paid.list(payerAddr)).nextMintAt) > Date.now() + 6.9 * 864e5, 'the week runs from the payment, not from when the card was taken')
     // one waiting card per wallet holds even when two first presses arrive at once (two tabs)
     const racer = addr()
     const raced = await Promise.allSettled([paid.mint(racer, randomUUID(), { card: card() }), paid.mint(racer, randomUUID(), { card: card() })])
@@ -233,8 +257,10 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     assert.equal((await mainSvc.mint(racer, randomUUID(), { card: card() })).status, 'awaiting_fee')
 
     // a Starprint fee note never pays for a card
+    await assert.rejects(paid.mint(payerAddr, randomUUID(), { card: card() }), /card_weekly/, 'not a second card the same week')
+    await ago(id, 7)
     const next = await paid.mint(payerAddr, randomUUID(), { card: card() })
-    assert.equal(next.status, 'awaiting_fee', 'the next edition can start once the last one is paid for')
+    assert.equal(next.status, 'awaiting_fee', 'the next edition can start a week after the last one was paid for')
     await assert.rejects(paid.mint(payerAddr, next.companionId, { feeTxid: pay.txID() }), /fee_invalid/, 'one payment, one card')
 
     // 3. delivery, once the player has opted in
@@ -244,8 +270,27 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     assert.equal((await paid.deliver(payerAddr, id)).delivery.status, 'delivered')
     assert.equal(Number((await n2.accountAssetInformation(payerAddr, minted.assetId).do()).assetHolding.amount), 1)
 
+    // a card left unpaid from before the weekly limit, while the wallet has minted another this week: refused before
+    // the player is asked to pay, but a fee already paid for it is honoured
+    const n3 = fakeNode()
+    const legacy = createMintService({ db, origin, algod: n3, indexer: noIndexer, dailyCap: 10, kind: CARD_KIND })
+    const old = algosdk.generateAccount(), oldAddr = old.addr.toString()
+    const done = await free.mint(oldAddr, randomUUID(), { card: card() })
+    const stale = randomUUID()
+    await db.query(`INSERT INTO playercard_mints (network, companion_id, wallet_address, mint_ref, status, traits) VALUES ('testnet', $1, $2, $3, 'awaiting_fee', $4)`,
+      [stale, oldAddr, 'b'.repeat(24), cardSnapshot(card())])
+    await assert.rejects(legacy.mint(oldAddr, stale, { card: card() }), /card_weekly/, 'not offered for payment this week')
+    const staleFee = (await legacy.list(oldAddr)).mints.find((m: any) => m.companionId === stale).fee
+    const pay3 = algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender: oldAddr, receiver: staleFee.receiver, amount: 10_000, note: new TextEncoder().encode(staleFee.note), suggestedParams: await n3.getTransactionParams().do() })
+    await n3.sendRawTransaction(pay3.signTxn(old.sk)).do(); n3.advance(3)
+    assert.equal((await legacy.mint(oldAddr, stale, { feeTxid: pay3.txID() })).status, 'confirmed', 'already paid for: minted')
+    assert.equal(done.status, 'confirmed')
+
     // 4. the daily cap counts cards, not Starprints
-    const capped = createMintService({ db, origin, algod: fakeNode(), indexer: noIndexer, dailyCap: 3, feeMicro: 0, kind: CARD_KIND })
+    const { rows: [{ today }] } = await db.query(`SELECT count(*)::int AS today FROM playercard_mints WHERE network = 'testnet' AND status <> 'awaiting_fee'
+      AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`)
+    assert.ok(today >= 1)
+    const capped = createMintService({ db, origin, algod: fakeNode(), indexer: noIndexer, dailyCap: today, feeMicro: 0, kind: CARD_KIND })
     await assert.rejects(capped.mint(addr(), randomUUID(), { card: card() }), /daily_cap_reached/)
     assert.equal((await createMintService({ db, origin, algod: fakeNode(), indexer: noIndexer, kind: CARD_KIND }).info()).issuer,
       (await createMintService({ db, origin, algod: fakeNode(), indexer: noIndexer }).info()).issuer, 'the same issuer as Starprints')

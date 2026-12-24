@@ -11,6 +11,10 @@
      description calls the stats a snapshot of the card, not independently verified.
    - One card waiting for its fee per wallet: pressing Mint again before paying refreshes that same card with the
      latest stats, rather than starting another. Once its payment is handed in, the snapshot is fixed.
+   - One mint a week per wallet (the founder's call, 24 Dec 2026): a wallet can start a new card only 7 days after its
+     last paid one. A card's created_at is set to the moment its fee is handed in (stampPaid), so the week runs from
+     the payment, whenever the card was first taken. The check runs before the player is asked to pay (a new card, or
+     an unpaid one that is pressed again); a fee already paid is always honoured, never refused.
    - Its own table (playercard_mints, the same columns as starprint_mints) and serials, unit COZCARD, notes
      cozmc:card:v1:..., its description at /api/card-meta/<serial> and picture at /api/card-image/<serial>.png. */
 import { CozmlingRequestError } from './http.mjs'
@@ -20,6 +24,25 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{1
 const GAME_ID = /^[a-z0-9-]{1,32}$/
 export const MAX_GAMES = 16
 const LIMIT = 1e15
+/** A wallet may mint one player card a week: 7 days from its last paid one. */
+export const CARD_MINT_INTERVAL_DAYS = 7
+const INTERVAL_MS = CARD_MINT_INTERVAL_DAYS * 24 * 60 * 60 * 1000
+
+/** When this wallet may next mint a card, from its mints (rows of playercard_mints), or null if it may now. Only paid
+    mints count (anything but awaiting_fee), each from when its fee was handed in (created_at). */
+export function nextCardMintAt(rows, now = new Date()) {
+  const last = Math.max(-Infinity, ...rows.filter(r => r.status !== 'awaiting_fee').map(r => new Date(r.created_at).getTime()))
+  const next = last + INTERVAL_MS
+  return Number.isFinite(next) && next > now.getTime() ? new Date(next).toISOString() : null
+}
+
+/** Throws card_weekly (429, with nextMintAt) if this wallet minted a card in the last 7 days. */
+async function mustBeAWeekSinceLast(client, wallet, network) {
+  const { rows } = await client.query(`SELECT status, created_at FROM playercard_mints WHERE network = $1 AND wallet_address = $2
+    AND status <> 'awaiting_fee' AND created_at > now() - make_interval(days => $3)`, [network, wallet, CARD_MINT_INTERVAL_DAYS])
+  const nextMintAt = nextCardMintAt(rows)
+  if (nextMintAt) throw new CozmlingRequestError('card_weekly', 429, { nextMintAt })
+}
 
 /** Characters a picture (an SVG, src/cards/image.ts) can't hold or shouldn't show: controls, line and paragraph
     separators, noncharacters and lone surrogates. A card name with one would break its NFT's picture for good. */
@@ -75,8 +98,16 @@ export const CARD_KIND = {
     const { rows: [waiting] } = await client.query(`SELECT companion_id FROM playercard_mints WHERE network = $1 AND wallet_address = $2
       AND status = 'awaiting_fee' LIMIT 1`, [network, wallet])
     if (waiting) throw new CozmlingRequestError('card_pending', 409)
+    await mustBeAWeekSinceLast(client, wallet, network)
     return { traits, publicName: traits.name }
   },
+  /** A card's week runs from when its fee is handed in: its created_at is set then (mint.mjs). */
+  stampPaid: true,
+  /** An unpaid card, about to be offered for payment: refused if the wallet minted another this week (one taken before
+      the weekly limit, say). Never called once a fee is found or handed in. */
+  async beforeFee(db, row) { await mustBeAWeekSinceLast(db, row.wallet_address, row.network) },
+  /** For the page: when this wallet may mint its next card (null: now). */
+  listed(rows) { return { nextMintAt: nextCardMintAt(rows) } },
   /** Still waiting for its fee: the card is taken again, with the stats the page shows now. */
   async refresh(client, row, { card }) {
     if (!card) return row
