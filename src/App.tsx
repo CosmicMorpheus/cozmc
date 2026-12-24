@@ -28,7 +28,9 @@ const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'ar
 const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
-// (with Cozmlings hidden the Cozmling pages aren't in the build: every #/cozmling address goes on to #/starprints, see parse)
+// (with Cozmlings hidden the Cozmling pages aren't in the build: every #/cozmling address goes on to #/starprints, see parse.
+// The Cozmling tab below checks COZMLINGS_HIDDEN too, so no VITE_COZMLING_* switch brings any of it back: the live project
+// sets VITE_COZMLING_WALLET_ACCOUNT=1, and its build should match one made without it)
 const Companion = COZMLINGS_HIDDEN ? null : lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
 const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
@@ -281,7 +283,7 @@ export function App() {
         <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
         {route.tab === 'starprints' && <Starprints sub={route.sub} extra={route.extra} />}
-        {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
+        {route.tab === 'cozmling' && !COZMLINGS_HIDDEN && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
             : COZMLING_WALLET_ACCOUNT ? <p role="status">The Cozmling wallet-account preview needs the rebuilt Star Loft.</p>
               : Companion && <Companion />)}
