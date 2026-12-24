@@ -25,7 +25,7 @@ const write = (key: string, value: string) => { try { localStorage.setItem(key, 
 export const salvage: ArcadeGame = {
   id: 'salvage-preview', title: 'Nightshift Salvage', subtitle: 'Last Ferry', playtest: true,
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
-  controls: ['Arrows or W A S D to fly: tap to nudge, hold to go. The tug cruises on its own', 'Space latches the module in the brackets, and lets it go', 'Tow it through the recycler ring: it swings wide behind you', 'F or the left mouse button fires Waylight: tap for small wreckage. With Farbank Bell, hold until the ring closes, then let go to split the marked asteroid. The recoil swings your load', 'Finish Free Play contracts to upgrade it. Every Daily run has the full laser', 'A controller works too. V changes the picture'],
+  controls: ['Arrows or W A S D to fly', 'Space latches a satellite, and lets it go', 'Tow it through the ring: it swings wide', 'F or left mouse fires: tap for small rocks', 'Farbank Bell: hold, then let go, to split the marked rock', 'V changes the picture'],
   width: W, height: H, maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND,
   maxLives: HULL, levelLabel: 'Cleared', touch: ['stick', 'laser', 'tow'], pauseButton: true,
   drawCover,
@@ -42,7 +42,7 @@ export const salvage: ArcadeGame = {
     const held = new Set<string>(), stick = { x: 0, y: 0 }, keys = { x: 0, y: 0 }
     let mouse = false, fired = false, carry = false   // fired: a press that came and went between two frames; carry: a shot was charging when the controls were taken away
     /** Every control is let go. A shot that was charging is kept, not fired: it goes when fire is next pressed and let go. */
-    const letGo = () => { carry = running && !state.over && state.fireHeld; held.clear(); mouse = fired = false; stick.x = stick.y = keys.x = keys.y = 0 }
+    const letGo = () => { carry = running && !state.over && state.tier === 3 && state.fireHeld; held.clear(); mouse = fired = false; stick.x = stick.y = keys.x = keys.y = 0 }
     let lift: number = CAM.up
     let teaching = !read(TAUGHT_KEY), told = ''   // the lesson runs until this device's first delivery; it only shows words, so a Daily run is the same with or without it
     let tapped = false   // a tow press that came and went between two frames still counts
@@ -161,7 +161,8 @@ export const salvage: ArcadeGame = {
 
     // the left mouse button fires; a finger on the picture doesn't, since touch has a button for it
     const down = (e: PointerEvent) => { if (running && !paused && e.pointerType === 'mouse' && e.button === 0) { mouse = fired = true; source = 'keys' } }
-    const up = (e: PointerEvent) => { if (e.pointerType === 'mouse' && e.button === 0) mouse = false }
+    // (with two buttons down, letting go of one arrives as a move)
+    const up = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !(e.buttons & 1)) mouse = false }
 
     /** Bits thrown out from a point in the lane. For looks alone: the run never reads them. */
     function burst(at: { x: number; y: number; z: number }, n: number, hot: boolean, speed: number) {
@@ -177,7 +178,7 @@ export const salvage: ArcadeGame = {
       for (const e of events) {
         switch (e.type) {
           case 'latch': sfx.tone(880, 0.05); setTimeout(() => sfx.tone(1320, 0.07), 50); say('LATCHED', PHOS); hooks.onEvent?.('towing', 1); if (!latched) { latched = true; call(RADIO.latch(e.id)) } status(`${relayName(e.id)} latched. Tow it through the recycler ring ahead.`); break
-          case 'release': sfx.tone(520, 0.15, 'triangle', 0.05, -260); say('LET GO', AMBER, 1.4); hooks.onEvent?.('towing', 0); status('You let the module go. It drifts, then settles in the lane.'); break
+          case 'release': sfx.tone(520, 0.15, 'triangle', 0.05, -260); say('LOAD RELEASED', AMBER, 1.4); hooks.onEvent?.('towing', 0); status('You let the module go. It drifts, then settles in the lane.'); break
           case 'taut': sfx.tone(260, 0.16, 'sawtooth', 0.035, 420); rumble(0.5, 120); break   // the winch, rising as the line pulls tight
           case 'deliver':
             if (teaching) { teaching = false; write(TAUGHT_KEY, '1') }
@@ -282,7 +283,7 @@ export const salvage: ArcadeGame = {
     addEventListener('keydown', key); addEventListener('keyup', release); addEventListener('blur', blur); addEventListener(STICK_EVENT, slide)
     document.addEventListener('visibilitychange', visibility)
     canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointerdown', tap);   // (in this order: the click that plays on is not a shot)
-    addEventListener('pointerup', up)
+    for (const type of ['pointerup', 'pointermove', 'pointercancel'] as const) addEventListener(type, up)
     last = performance.now(); draw(); raf = requestAnimationFrame(frame)
     return {
       start(o?: StartOptions) {
@@ -299,7 +300,7 @@ export const salvage: ArcadeGame = {
         destroyed = true; running = false; cancelAnimationFrame(raf); watch.disconnect(); clearTimeout(sizing)
         removeEventListener('keydown', key); removeEventListener('keyup', release); removeEventListener('blur', blur); removeEventListener(STICK_EVENT, slide)
         document.removeEventListener('visibilitychange', visibility)
-        canvas.removeEventListener('pointerdown', tap); canvas.removeEventListener('pointerdown', down); removeEventListener('pointerup', up)
+        canvas.removeEventListener('pointerdown', tap); canvas.removeEventListener('pointerdown', down); for (const type of ['pointerup', 'pointermove', 'pointercancel'] as const) removeEventListener(type, up)
         scene?.dispose(); scene = null
       },
       setMuted(muted: boolean) { sfx.setMuted(muted) },

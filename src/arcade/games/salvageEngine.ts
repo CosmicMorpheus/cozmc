@@ -19,7 +19,7 @@
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 6
+export const RULES = 7
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
@@ -69,7 +69,7 @@ export type Tier = 1 | 2 | 3
 export const LASER = { 1: 'Rivet Spark', 2: 'Riverfork', 3: 'Farbank Bell' } as const
 /** Ticks to charge, ticks before it charges again, ticks between pulses; a shot's speed and reach, how far off a target still counts,
  * the sideways speed of the angled pulses, and how hard a charged shot swings the load out. */
-export const WAYLIGHT = { charge: 45, cool: 120, gap: 9, speed: 4, range: 110, aim: 1, spread: 0.5, recoil: 0.35 } as const
+export const WAYLIGHT = { charge: 45, cool: 120, gap: 5, speed: 4, range: 110, aim: 1, spread: 0.5, recoil: 0.35 } as const
 /** The pieces of a split asteroid: how far from its middle they start, how fast they part and for how long. */
 export const SPLIT = { from: 3.4, drift: 0.08, ticks: 130 } as const
 /** What a contract is flown with. Every Daily run has the same; Free Play earns it, one finished contract at a time. */
@@ -367,6 +367,8 @@ function waylight(s: SalvageState, held: boolean, ev: SalvageEvent[]) {
 
 /* ---------- one tick ---------- */
 
+/** How far behind the tug wreckage is put back: past any load, in tow or let go. */
+export const BEHIND = 100
 export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] {
   const ev: SalvageEvent[] = []
   if (s.over) return ev
@@ -385,6 +387,10 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
   // (and keeps it slow until the load, which trails behind it, is through)
   tug.vz += (CRUISE * targetSpeed(s) - tug.vz) * 0.05
   tug.z += tug.vz
+  // wreckage well behind the tug and its load is put back as it was: clearing the lane on an empty lap must not open the way for the next load
+  let pieces = false
+  for (const h of s.hazards) { const dz = ahead(h.z, tug.z); if (dz < -BEHIND && dz > -2 * BEHIND) { h.gone = h.kind === 'half'; h.hits = 0; pieces = pieces || h.gone } }
+  if (pieces) s.hazards = s.hazards.filter(h => h.kind !== 'half' || !h.gone)
   if (tug.safe > 0) tug.safe--
 
   /* the tow button: latch what is lined up, or let go of what is in tow */

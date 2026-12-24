@@ -6,14 +6,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   CARGO_MAX, CARGO_RADIUS, CRUISE, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, HULL, LANE, LIMIT_TICKS, LOOSE_TICKS, MAX_RATE, MAX_SCORE,
-  APPROACH_FROM, DAILY_RIG, EASE_AT, GATE_AT, LAST_AT, MODULE_AT, PULSES, ROCK_AT, SPEED, STRAIGHT_AT, WAYLIGHT, rigFor, sighted, targetSpeed, type HazardKind, type Rig, type Tier,
+  APPROACH_FROM, BEHIND, DAILY_RIG, EASE_AT, GATE_AT, LAST_AT, MODULE_AT, PULSES, ROCK_AT, SPEED, STRAIGHT_AT, WAYLIGHT, rigFor, sighted, targetSpeed, type HazardKind, type Rig, type Tier,
   HANDLING, MIN_FINISH_TICKS, MODULES, WEAR, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
   ahead, cleanBonus, gateAhead, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
   tickSalvage, verify, type Input, type SalvageEvent, type SalvageState,
 } from '../src/arcade/games/salvageEngine'
 import { salvage, MAX_PER_SECOND } from '../src/arcade/games/salvage'
 import { DEMO } from '../src/arcade/games/salvageDemo'
-import { CAM, covering, lesson, solidity, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
+import { AMBER, CAM, advice, covering, drawHud, lesson, solidity, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
 import { GAMES, IN_THE_WORKS } from '../src/arcade/games'
 import { plausible } from '../src/arcade/types'
 import { rng } from '../src/lib/daily'
@@ -490,9 +490,50 @@ test('the speeds: cruise, 110% on the open straight, cruise by the rock, 70% for
 
 test('Free Play earns the laser a contract at a time; every Daily run has the same', () => {
   assert.deepEqual([0, 1, 2, 3, 9].map(rigFor), [{ tier: 1, fast: false }, { tier: 2, fast: false }, { tier: 3, fast: false }, { tier: 3, fast: true }, { tier: 3, fast: true }])
-  const daily = (rig: Rig) => { const s = createSalvageState(9, rig), rec = recorder(9, 70), p = gunner(60); while (!s.over) { const i = p(s); rec.note(s, i); tickSalvage(s, i) } return { s, run: rec.finish(s) } }
+  const daily = (rig: Rig) => { const s = createSalvageState(9, rig), rec = recorder(9, 70), p = gunner(60); let splits = 0; while (!s.over) { const i = p(s); rec.note(s, i); splits += tickSalvage(s, i).filter(e => e.type === 'split').length } return { s, splits, run: rec.finish(s) } }
   const one = daily(DAILY_RIG), two = daily(DAILY_RIG)
-  assert.deepEqual(one.run, two.run); assert.ok(one.s.hazards.some(h => h.kind === 'half')); assert.ok(verify(one.run).ok); assert.equal(fingerprint(replay(one.run)), fingerprint(one.s))
+  assert.deepEqual(one.run, two.run); assert.equal(one.splits, 2); assert.ok(verify(one.run).ok); assert.equal(fingerprint(replay(one.run)), fingerprint(one.s))
   assert.equal(verify(daily(rigFor(3)).run).ok, false, 'a Daily run flown with something else does not count')
   assert.equal(verify({ ...one.run, tier: 1 }).ok, false)
+})
+
+test('wreckage dead ahead keeps its amber warning, whatever the laser: only what the sights mark goes without', () => {
+  for (const tier of [1, 2, 3] as const) for (const kind of ['booster', 'truss', 'half', 'rock'] as const) {
+    const { s } = range(tier, kind, 0, 40), colours: string[] = []
+    const ctx = new Proxy({ stroke() { colours.push(String((this as any).strokeStyle)) }, measureText: () => ({ width: 9 }) } as any, { get: (o, k) => k in o ? o[k] : () => {} })
+    drawHud(ctx, s, { eye: { x: 0, y: CAM.up }, time: 1, reduced: false, running: true, paused: false, prompt: 'SPACE' })
+    assert.equal(threat(s, s.hazards[0]), 'tug'); assert.equal(colours.includes(AMBER), kind !== 'rock', `${kind}, tier ${tier}`)
+  }
+})
+
+test('tapping quickly never fires less than tapping slowly', () => {
+  const pulses = (every: number) => { const { s } = range(1, 'truss', 20); let n = 0; for (let i = 0; i < 600; i++) n += tickSalvage(s, { fire: i % every < every * 0.4 }).filter(e => e.type === 'fire').length; return n }
+  for (let every = 6; every < 20; every++) assert.equal(pulses(every), Math.ceil(600 / every), `a tap every ${every} ticks`)
+})
+
+test('wreckage is put back once it is well behind, so an empty lap flown to clear it earns nothing', () => {
+  const s = createSalvageState(5), marked = s.hazards.find(h => h.kind === 'marked')!, start = s.hazards.map(h => `${h.kind} ${h.x} ${h.y} ${h.z}`)
+  marked.gone = true; s.hazards.push({ ...marked, kind: 'half', gone: false, x: 30 }); s.hazards.push({ ...marked, kind: 'half', gone: false, x: -30 })
+  s.tug.z = marked.z + BEHIND - 4; s.tug.x = 0; run(s, 1); assert.ok(marked.gone); assert.equal(s.hazards.length, start.length + 2, 'not while a load could be near it')
+  run(s, 12); assert.ok(!marked.gone); assert.deepEqual(s.hazards.map(h => `${h.kind} ${h.x} ${h.y} ${h.z}`), start)
+  // a whole empty lap, every rock gone behind it, meets the same lane again
+  const t = createSalvageState(5); t.hazards.forEach(h => { h.gone = true; h.hits = 1 }); t.tug.safe = 1e9; run(t, 5200 < LANE.lap * 3 ? 5200 : LANE.lap * 3)
+  assert.ok(t.hazards.every(h => !h.gone && !h.hits) && t.hazards.length === start.length)
+})
+
+test('a newcomer who does what the sights say brings the load through, however late they begin', () => {
+  let split = 0, wide = 0
+  for (const from of [110, 80, 70, 60, 50, 40]) for (let i = 0; i < 10; i++) {
+    const s = createSalvageState(i * 7919 + 5); let told = 0, was = '', clips = 0
+    while (!s.over) {
+      const h = s.towing < 0 ? undefined : s.hazards.find(o => o.kind === 'marked' && !o.gone && o.z > lapZ(s.tug.z) + 6 && o.z < lapZ(s.tug.z) + 200), dz = h ? h.z - lapZ(s.tug.z) : 999
+      const word = h ? advice(s, h, 'F', sighted(s)?.at === h) : ''; told = word === was ? told + 1 : 0; was = word
+      const reacted = told >= 15, shoot = h && word !== 'GO WIDE' && dz < from
+      const hold = Boolean(shoot && (word === 'HOLD F' ? reacted : s.charge > 0 && !(word === 'LET GO OF F' && reacted)))
+      const steer = s.charge || (shoot && hold) ? { x: (h ? h.x - s.tug.x : 0) / 5, y: (h ? h.y - s.tug.y : 0) / 5 } : thumb(s)
+      for (const e of tickSalvage(s, { ...thumb(s), ...steer, fire: hold })) { if (e.type === 'split') split++; if (e.type === 'bump' && e.who === 'cargo' && (e.kind === 'half' || e.kind === 'marked')) clips++ }
+    }
+    if (!clips) wide++
+  }
+  assert.ok(split > 20, `${split} split`); assert.ok(wide >= 57, `${wide} of 60 runs with no load clipped`)
 })

@@ -36,10 +36,10 @@ from behind the tug:
 | Instruments at screen sharpness; green latch, amber chevron for strain, cyan ring for approach | Done, plus a load scope that shows the load against the ring when it swings out of sight |
 | One thumb to fly, one to tow; left-handed placement | A round thumb pad and a TOW button, with "Swap sides" |
 | Controller: stick and face button, pause, rumble if the pad has it | Written from the standard. **No physical pad has been tried** |
-| Load the 3D code when the cabinet opens | Done: 137 KB compressed (550 KB unpacked), in its own file. Until it arrives, and on a device that can't draw 3D, a flat 2D view plays |
+| Load the 3D code when the cabinet opens | Done: about 156 KB compressed (602 KB unpacked), in its own file. Until it arrives, and on a device that can't draw 3D, a flat 2D view plays |
 | Offline | The 3D file is in the offline list of a build that shows the game. **Not yet tried offline in a browser** |
 | Record inputs from the first build | Every run's inputs are recorded; the device keeps the last run and the day's best Daily run. Sending a posted run's recording to be checked is not built. `verify()` replays a recording with nothing drawn and checks its score |
-| One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK 8c142985 OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |
+| One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK` with the run's code (`DEMO.fingerprint` in `salvageDemo.ts`) and `OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |
 | An attract sequence | The same recorded contract plays on the screen before a run |
 | "In playtest" on the shelf | Its card says so |
 | A clean frame of the ferry for the share card | The last frame has the ferry alongside under green lights. **The share card itself has not been made and looked at** |
@@ -61,7 +61,7 @@ be in the live site's build (README, "A game still being built"). A test site sh
 - Reflections are of the sky, Earth and sun. Objects do not reflect each other.
 - The frame rate is **not measured**: no real graphics chip has run it yet, only a software one.
 - On a phone held sideways the stick and TOW are now either side of the picture.
-- **Waylight and the speeds (rules 6),** from North Star's second handoff, with changes agreed by Markus:
+- **Waylight and the speeds (rules 7),** from North Star's second handoff, with changes agreed by the founder:
   - Three tiers of salvage laser: Rivet Spark (a straight pulse), Riverfork (two more to the sides), Farbank Bell (held until
     the ring closes, it splits a marked asteroid). F, the left mouse button, FIRE on a touchscreen, or X / □ / the right trigger.
   - Free Play earns the second and third with one finished contract each, and 120% straights with the next. Every Daily run
@@ -71,7 +71,8 @@ be in the live site's build (README, "A game still being built"). A test site sh
     1 point a tow more than going round, and was the better way on 53% of them. Let go under about 30 units away, the pieces clip the load.
   - Speeds, as shares of cruise: 100% to the latch, 110% down the open straight, 100% by the rock, 70% for the ring. White lights
     mark the first change and amber ones the last, which is past the last wreckage.
-  - From latch to rock is now about 4 seconds (it would have been 3.3). Nothing broken is worth a point, and 1,850 is still the most.
+  - Broken wreckage is put back once it is 100 units behind, so an empty lap flown to clear it gains nothing.
+  - From latch to rock is now 4 to 4.6 seconds (it would have been 3.3). Nothing broken is worth a point, and 1,850 is still the most.
   - Not built: the HOME panel, which waits with the rest of *Two Ways Home* for the rights, and North Star's other way of scoring.
 - **Steering is proportional (rules 4):** a stick or thumb steers by how far it is tilted, in tenths; a key starts at under half
   and is full a tenth of a second later, so a tap is a nudge. On 100 lanes a stick pilot's middle score is 1,720 and a
@@ -373,5 +374,5 @@ matters. It is not needed to launch.
 - Unreal 5.9's browser export: I could not reach Epic's pages from this session. North Star did, and its
   findings are under "Unreal: what North Star confirmed". I have not read those pages myself.
 - Download sizes and loading times for browser Unreal: no measured numbers found. The test in Track B produces them.
-- ~~The size Three.js adds.~~ Measured: 137 KB compressed for the whole 3D file.
+- ~~The size Three.js adds.~~ Measured: about 156 KB compressed for the whole 3D file.
 - I read each GitHub project's front page, not its code.

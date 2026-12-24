@@ -129,12 +129,12 @@ export function threat(s: SalvageState, h: Hazard): 'tug' | 'cargo' | '' {
 export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View) {
   const tug = s.tug, playing = v.running && !s.over
   ctx.save()
-  const aim = playing ? sighted(s) : null
+  const aim = playing ? sighted(s) : null, marked = aim && (aim.takes === 'tap' || aim.at.kind === 'marked') ? aim.at : null   // what the sights point out themselves
   if (playing && s.ferry === 0) {
     sights(ctx, s, v, aim)
     /* wreckage in the way: amber, with a chevron (a shape as well as a colour) */
     for (const h of s.hazards) {
-      const who = h.gone ? '' : threat(s, h); if (!who || h === aim?.at) continue
+      const who = h.gone ? '' : threat(s, h); if (!who || h === marked) continue
       const p = project(v.eye, h.x, h.y, ahead(h.z, tug.z)); if (!p) continue
       const r = Math.max(10, HAZARD_RADIUS[h.kind] * p.scale)
       brackets(ctx, p.x, p.y, r + 4, AMBER)
@@ -203,6 +203,19 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
   ctx.restore()
 }
 
+/** What to do about the marked asteroid ahead. It only says to shoot while there is still time for the pieces to part before the load gets there. */
+export function advice(s: SalvageState, h: Hazard, fire: string, sightedNow: boolean): string {
+  const dz = ahead(h.z, s.tug.z), room = HAZARD_RADIUS.marked + WAYLIGHT.aim, x = h.x - s.tug.x, y = h.y - s.tug.y
+  if (s.towing < 0 && dz > WAYLIGHT.range) return ''   // there is a satellite to latch first
+  if (s.tier < 3) return 'GO WIDE'
+  const need = 38 + (s.cool + WAYLIGHT.charge - s.charge) * s.tug.vz + (s.charge ? 0 : 12)   // units: the pieces' own, the charge still to come, and a moment to react
+  if (dz < need) return 'GO WIDE'
+  if (s.cool) return 'COOLING'
+  if (!s.charge) return fire === 'FIRE' ? 'HOLD THE FIRE BUTTON' : `HOLD ${fire}`   // ("hold fire" means don't shoot)
+  if (s.charge < WAYLIGHT.charge) return 'CHARGING'
+  return sightedNow ? `LET GO OF ${fire}` : x * x + y * y < room * room ? 'WAIT' : 'LINE UP'
+}
+
 /** Waylight's sights: a small cross straight ahead of the tug, a mark on whatever it would hit and what that takes, and the ring that
  * closes as a shot charges. A shape and a word for each, so none of it needs colour or sound. */
 function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: ReturnType<typeof sighted>) {
@@ -212,9 +225,9 @@ function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: Re
     if (h.gone || h.kind !== 'marked') continue
     const dz = ahead(h.z, tug.z), p = dz > 6 && dz < 210 ? project(v.eye, h.x, h.y, dz) : null; if (!p) continue
     const r = HAZARD_RADIUS.marked * p.scale + 5
-    brackets(ctx, p.x, p.y, r, s.tier === 3 ? PHOS : AMBER)
-    const word = s.tier < 3 ? 'GO WIDE' : s.charge ? full ? aim?.at === h ? 'LET GO' : 'LINE UP' : 'CHARGING' : s.cool ? 'COOLING' : `HOLD ${fire}`
-    text(ctx, word, p.x, p.y + r + 13, 14, s.tier === 3 ? PHOS : AMBER, 'center')
+    const word = advice(s, h, fire, aim?.at === h), colour = word === 'GO WIDE' ? AMBER : PHOS
+    brackets(ctx, p.x, p.y, r, colour)
+    if (word) text(ctx, word, p.x, p.y + r + 13, 14, colour, 'center')
   }
   if (aim && aim.takes === 'tap') {
     const p = project(v.eye, aim.at.x, aim.at.y, ahead(aim.at.z, tug.z)), left = (PULSES[aim.at.kind] ?? 1) - aim.at.hits

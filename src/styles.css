@@ -325,6 +325,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .screen canvas { outline: none }
 .screen__overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.72) }
 .screen__overlay--over { background: rgba(0,0,0,.8) }
+.screen__overlay--long { overflow-y: auto; align-content: safe center }
+@media (max-width: 700px) {
+  .screen__overlay--long { gap: 7px; padding: 8px 10px }
+  .screen__overlay--long .screen__big { font-size: 1.25rem }
+  .screen__overlay--long .screen__controls { gap: 3px 12px; font-size: 11px; line-height: 1.25; letter-spacing: .02em }
+}
 .screen__big { font: 700 clamp(1.6rem, 4vw, 2.6rem)/1 var(--pixel); color: var(--phos); text-transform: uppercase; text-shadow: 0 0 18px rgba(141,255,106,.6); font-size: round(down, clamp(1.6rem, 4vw, 2.6rem), 8px) }
 .screen__overlay--over .screen__big { color: var(--blood); text-shadow: 0 0 18px rgba(255,45,45,.55) }
 .screen__score { font: 700 clamp(2rem, 6vw, 3.4rem)/1 var(--pixel); color: var(--text); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: round(down, clamp(2rem, 6vw, 3.4rem), 8px) }

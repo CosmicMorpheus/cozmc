@@ -390,7 +390,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
           <div className="screen crt">
             <canvas ref={canvas} tabIndex={0} aria-label={`${game.title} game screen`} />
             {phase === 'ready' && (
-              <div className="screen__overlay">
+              <div className={`screen__overlay${game.touch?.includes('laser') ? ' screen__overlay--long' : ''}`}>
                 {mode === 'daily' && <p className="screen__tag">Daily #{dailyNo()}</p>}
                 <p className="screen__big blink-slow">Press start</p>
                 <button className="btn btn--phos" onClick={start}>Start</button>
@@ -398,7 +398,9 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               </div>
             )}
             {phase === 'over' && result && (
-              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}`}>
+              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}`}
+                /* where the mouse fires, a shot meant for the run that just ended must not press what appears under it */
+                onClickCapture={e => { if (game.touch?.includes('laser') && e.detail > 0 && performance.now() - overAt.current < 900) { e.preventDefault(); e.stopPropagation() } }}>
                 {result.day != null && <p className="screen__tag">Daily #{dailyNo(result.day)}</p>}
                 <p className="screen__big">{relics ? (relicsScore.current.ending === 2 ? 'No moves left' : 'The tray is full') : 'Game over'}</p>
                 <p className="screen__score">{fmt(result.score)}{newBest && <span className="screen__new">{newBest === 'daily' ? 'Today’s best' : 'New best'}</span>}</p>

@@ -93,7 +93,7 @@ function hazardModel(look: Look, h: Hazard, index: number): Object3D {
   if (h.kind === 'asteroid') p.add(look.surface('rock', [0xb59f8c, 0x9c938c, 0xa88672][index % 3]), rock(r * 0.98, index + 1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xffa03c, 1.6), seam(r * 0.98, index + 1, 0.09), 0, 0, 0, 0, 0, 0, 0)
   else if (h.kind === 'rock') p.add(look.surface('rock', 0xb59f8c), rock(r, index + 1, 5), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xffa03c, 1.6), seam(r, index + 1, 0.07), 0, 0, 0, 0, 0, 0, 0)
   else if (h.kind === 'marked') p.add(look.surface('rock', 0xa88672), rock(r * 0.98, index + 1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xffa03c, 3.4), seam(r * 0.98, index + 1, 0.17), 0, 0, 0, 0, 0, 0, 0)
-  else if (h.kind === 'half') p.add(look.surface('rock', 0xa88672), rock(r * 1.05, index + 1).scale(0.85, 1.15, 1.1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xff6a24, 1.1), new CylinderGeometry(r * 0.62, r * 0.7, r * 0.3, 11), (index % 2 ? -1 : 1) * r * 0.62, 0, 0, 0, 0, Math.PI / 2, 0)   // the cut face, still hot: no crack, for nothing more will break it
+  else if (h.kind === 'half') p.add(look.surface('rock', 0xa88672), rock(r * 1.05, index + 1).scale(0.85, 1.15, 1.1), 0, 0, 0, 0, 0, 0, 0).add(look.glow(0xff6a24, 1.1), new CylinderGeometry(r * 0.62, r * 0.7, r * 0.3, 11), (h.vx > 0 ? -1 : 1) * r * 0.62, 0, 0, 0, 0, Math.PI / 2, 0)   // the cut face, still hot: no crack, for nothing more will break it
   else if (h.kind === 'booster') {
     // a spent rocket stage: a white tube with bands, a tank dome, an engine bell and its scorched skirt
     const white = look.surface('paint', 0xe6e3ea), dark = look.surface('metal', 0x5a5866, { open: true }), red = look.surface('paint', 0xa8323c)
@@ -207,7 +207,7 @@ export function createScene(coarse = false): SalvageScene {
     lane.traverse(o => (o as Mesh).geometry?.dispose()); lane.clear()
     hazards = s.hazards.map((h, i) => hazardModel(look, h, i))
     // the pieces of every asteroid that can be split are made now, so splitting one never holds up a frame
-    halves = s.hazards.filter(h => h.kind === 'marked').flatMap((h, i) => [0, 1].map(k => hazardModel(look, { ...h, kind: 'half' }, 20 + i * 2 + k)))
+    halves = s.hazards.filter(h => h.kind === 'marked').flatMap((h, i) => [0, 1].map(k => hazardModel(look, { ...h, kind: 'half', vx: k ? 1 : -1 }, 20 + i * 2 + k)))
     halves.forEach(o => { o.visible = false })
     markers = MARKERS.flatMap(([, colour]) => Array.from({ length: MODULES }, () => { const p = new Parts(), glow = look.glow(new Color(colour).getHex(), 2.4); for (const side of [-1, 1]) p.add(glow, box(0.8, 12, 0.8, 0.2), side * MARKER_X, 0, 0, 0, 0, 0, 0); return p.build(false) }))
     gates = s.gates.map(() => {
@@ -249,6 +249,7 @@ export function createScene(coarse = false): SalvageScene {
     pace(ms) { if (picture !== 'full') return ''; const said = pace.frame(ms); if (said === 'down' || said === 'back') size(); return said },
     cut() { pipeline.cut() },
     render(s, v) {
+      while (hazards.length > first && hazards.length > s.hazards.length) hazards.pop()!.visible = false   // a new lap: the pieces are gone
       if (built !== s.seed || s.hazards.length < hazards.length || s.hazards.length > first + halves.length) build(s)
       while (hazards.length < s.hazards.length) hazards.push(halves[hazards.length - first])
       const t = s.tug
