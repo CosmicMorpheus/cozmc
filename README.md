@@ -6,7 +6,7 @@ There is no backend. Everything reads from and writes to Algorand directly, so t
 
 ## The tabs
 
-Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live the Cozmling tab is hidden while Cozmlings are reworked (from Dec 2026; see "Cozmlings hidden on the live site"); test sites and local work still have it. Arcade and Community each have a row of pages under the header. Old links (`#/leaderboard`, `#/holders`, `#/philosophy`, `#/giveaway`, `#/card`) redirect to their new places.
+Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live the Cozmling tab is hidden while Cozmlings are reworked (from Dec 2026; see "Cozmlings hidden on the live site"); test sites and local work still have it. Arcade and Community each have a row of pages under the header; a few of those pages also have their own tab in the header: Playtest Lab, The Bonfire, Gallery and My player card (next to Gallery since 24 Dec 2026). Old links (`#/leaderboard`, `#/holders`, `#/philosophy`, `#/giveaway`, `#/card`) redirect to their new places.
 
 **Cozmlings are hidden on cozmc.live** (since 21 Dec 2026, until live Starprint minting is ready): no Cozmling tab there, and every `#/cozmling` address goes on to the Starprints page (since 24 Dec 2026). The previews and local work still have them. See [Cozmlings hidden on the live site](#cozmlings-hidden-on-the-live-site).
 
@@ -19,7 +19,7 @@ Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live
 | | Slingshot | The house game, **switched off until its contract is deployed**: stake COZMC on how close to skim a black hole (2×, 5×, 10× or 100×), decided by Algorand's randomness beacon, with a free launch a day from a faucet. See [SLINGSHOT.md](SLINGSHOT.md) |
 | | Leaderboards | One board per game (each wallet's best run), switchable between all-time and today's Daily, plus **Top Burners** |
 | | Giveaway | The weekly giveaway (see below) |
-| | Your card | Your holographic player card: tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Where card minting is switched on, **mint it as an NFT**: a snapshot of the card as it stands, mintable again for each new edition (see [Player card NFTs](STARPRINT-NFT-REVIEW.md#player-card-nfts-dec-24-2026)). Below it, all 30 badges (one is a secret) |
+| | My player card | Your holographic player card (also in the header, next to Gallery): tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Where card minting is switched on, **mint it as an NFT**: a snapshot of the card as it stands, mintable again for each new edition (see [Player card NFTs](STARPRINT-NFT-REVIEW.md#player-card-nfts-dec-24-2026)). Below it, all 30 badges (one is a secret) |
 | **Community** | Holders | Every holder ranked into six tiers, from Stardust to Black Hole, plus your own rank and progress when connected |
 | | Bonfire | Everything burned, the community goal, the latest wishes and the top burners |
 | | Wisdom | Daily wisdom: a CRT that types out a new quote every day (philosophers, poets, proverbs), tap for another, plus the six COZMC principles |

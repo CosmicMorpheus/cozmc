@@ -70,11 +70,14 @@ const SHORTCUTS: { after: TabId; tab: TabId; sub: string; label: string; icon?: 
   { after: 'arcade', tab: 'arcade', sub: 'playtest-lab', label: 'Playtest Lab', icon: 'lab', className: 'tabs__tab--lab' },
   { after: 'community', tab: 'community', sub: 'bonfire', label: 'The Bonfire', emoji: '🔥', className: 'tabs__tab--fire' },
   { after: 'community', tab: 'community', sub: 'gallery', label: 'Gallery', icon: 'gallery', className: 'tabs__tab--gallery' },
+  // the player's own card, next to the Gallery (the founder's call, 24 Dec 2026); its page stays in the Arcade
+  { after: 'community', tab: 'arcade', sub: 'card', label: 'My player card', icon: 'card', className: 'tabs__tab--card' },
 ]
-/** How many tabs the header shows: nine on the live site (Starprints, no Cozmlings), ten on the test sites (both).
-    From nine the tabs sit closer together on narrower desktops; at ten they also drop their icons (styles.css). */
+/** How many tabs the header shows: ten on the live site (Starprints and My player card, no Cozmlings), eleven on the
+    test sites (Cozmlings too). From nine the tabs sit closer together on narrower desktops; from ten they also drop their
+    icons, and below 1440px their words get a touch smaller, the more so at eleven (styles.css). */
 const TAB_COUNT = TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).length + SHORTCUTS.length
-const TABS_CLASS = `tabs${TAB_COUNT >= 9 ? ' tabs--crowded' : ''}${TAB_COUNT >= 10 ? ' tabs--ten' : ''}`
+const TABS_CLASS = `tabs${TAB_COUNT >= 9 ? ' tabs--crowded' : ''}${TAB_COUNT >= 10 ? ' tabs--ten' : ''}${TAB_COUNT >= 11 ? ' tabs--eleven' : ''}`
 
 /* Arcade and Community each hold a few pages under one tab. '' is the section's front page. */
 type Section = { id: string; label: string; icon: IconName }
@@ -85,7 +88,7 @@ const SECTIONS: Partial<Record<TabId, Section[]>> = {
     { id: 'boards', label: 'Leaderboards', icon: 'leaderboard' },
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start
-    { id: 'card', label: 'Your card', icon: 'card' },
+    { id: 'card', label: 'My player card', icon: 'card' },
     { id: 'how-to-play', label: 'How to play', icon: 'play' },
   ],
   // Event Horizon: games played for COZMC. Slingshot is in practice mode (pretend COZMC) until its house contract opens (SLINGSHOT_APP_ID).
@@ -135,7 +138,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
+  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'My player card'],
   ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]

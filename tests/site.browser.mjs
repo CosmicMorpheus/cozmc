@@ -6,7 +6,8 @@
    on a phone, the skip link stays on the current page, focus lands on a new
    page after navigation, Home leads with the introduction,
    the wallet picker explains Cozmling sign-in when opened from the Grove, and the Arcade states the cost of
-   posting a score, and the header fits beside Connect at every desktop width. Outside requests are blocked;
+   posting a score, My player card has its own header tab and menu entry right after the Gallery, and the header
+   fits beside Connect at every desktop width. Outside requests are blocked;
    nothing touches Algorand. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -181,11 +182,29 @@ try {
   await go('arcade')
   assert.match(await page.locator('main header').first().innerText(), /0\.1 ALGO plus network fees/)
 
+  // My player card has its own tab in the header, right after the Gallery (the founder's call, 24 Dec 2026), lit on its
+  // page in place of the Arcade's; the site menu lists it right after the Gallery too
+  await page.setViewportSize({ width: 1600, height: 860 })
+  await go('home')
+  const tabs = await page.locator('nav.tabs .tabs__tab').evaluateAll(els => els.map(a => [a.textContent.trim(), a.getAttribute('href')]))
+  const gallery = tabs.findIndex(([, href]) => href === '#/community/gallery')
+  assert.ok(gallery >= 0, 'the header has a Gallery tab')
+  assert.deepEqual(tabs[gallery + 1], ['My player card', '#/arcade/card'], `My player card comes right after Gallery (${tabs.map(t => t[0]).join(' · ')})`)
+  await page.locator('nav.tabs .tabs__tab[href="#/arcade/card"]').click()
+  await page.getByRole('heading', { name: 'My player card', level: 1 }).waitFor()
+  assert.equal((await page.locator('nav.tabs [aria-current="page"]').allTextContents()).join(), 'My player card', 'on its page its own tab is lit, not the Arcade’s')
+  assert.equal(await page.locator('.subnav [aria-current="page"]').textContent(), 'My player card', 'the Arcade’s row of pages calls it the same')
+  assert.equal(await page.title(), 'My player card | COZMC')
+  await page.locator('.site-menu__toggle').click()
+  const menu = await page.locator('#site-menu-panel .site-menu__link').evaluateAll(els => els.map(a => a.getAttribute('href')))
+  assert.equal(menu[menu.indexOf('#/community/gallery') + 1], '#/arcade/card', 'the site menu lists My player card right after Gallery')
+  await page.keyboard.press('Escape')
+
   // The header fits at every desktop width: Connect (or a connected wallet's wider button) stays on screen.
   // Measured in the site's own pixel font: a narrower fallback font would hide an overflow.
   const fonts = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('700 12px Silkscreen') })
   if (!fonts) console.log('  (Google Fonts could not load here: header widths measured in a fallback font)')
-  for (const width of [1201, 1280, 1281, 1366, 1440, 1501, 1520, 1559, 1561, 1600, 1680, 1920]) {
+  for (const width of [1201, 1280, 1281, 1300, 1340, 1366, 1400, 1440, 1501, 1520, 1559, 1561, 1600, 1680, 1801, 1920]) {
     await page.setViewportSize({ width, height: 860 })
     await go('home')
     const fit = await page.evaluate(() => {

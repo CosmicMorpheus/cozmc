@@ -41,11 +41,13 @@ try {
   // Starprints have their own tab, and Home's welcome offers them
   assert.equal(await page.locator('nav.tabs .tabs__tab[href="#/starprints"]').filter({ hasText: /^Starprints$/ }).count(), 1, 'the header has a Starprints tab')
   assert.equal(await page.locator('.hero__actions a[href="#/starprints"]').filter({ hasText: 'Make your Starprint' }).count(), 1, 'Home’s welcome offers Make your Starprint')
-  // the header, with Starprints in it, fits beside Connect (or a connected wallet's wider button) at every desktop width
-  for (const width of [1281, 1366, 1440, 1501, 1559, 1561, 1600, 1680, 1920]) {
+  // the header, with Starprints and My player card in it (ten tabs), fits beside Connect (or a connected wallet's wider
+  // button) at every desktop width
+  for (const width of [1281, 1300, 1340, 1366, 1400, 1440, 1501, 1559, 1561, 1600, 1680, 1801, 1920]) {
     await page.setViewportSize({ width, height: 860 })
     await fresh('home')
     await seen(page.locator('nav.tabs .tabs__tab[href="#/starprints"]'), `the Starprints tab shows at ${width}px`)
+    await seen(page.locator('nav.tabs .tabs__tab[href="#/arcade/card"]').filter({ hasText: /^My player card$/ }), `the My player card tab shows at ${width}px`)
     const fit = await page.evaluate(() => {
       const btn = [...document.querySelectorAll('header.top button')].find(b => /connect/i.test(b.textContent))
       const plain = Math.round(btn.getBoundingClientRect().right), label = btn.textContent
