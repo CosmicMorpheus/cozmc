@@ -163,6 +163,16 @@ test('MainNet setup: a newer wallet\'s 24-word key, read only for the issuer add
   assert.equal((await make(mn, other.addr.toString()).info()).issuer, other.addr.toString())
   assert.equal(await code(() => make(mn, addr())), 'mint_setup_issuer_key_not_this_address')
   assert.equal(await code(() => make(OFFICIAL.split(' ').slice(0, 23).join(' '), OFFICIAL_ADDR)), 'mint_setup_issuer_key_not_25_words')
+  // pasted into a one-line box, line breaks dropped: words that ran together are split back, and only the named wallet is taken
+  const joined = [w.slice(0, 2).join(''), ...w.slice(2, 10), w.slice(10, 12).join(''), ...w.slice(12)].join(' ')
+  assert.equal(joined.split(' ').length, 22)
+  assert.equal((await make(joined, OFFICIAL_ADDR).info()).issuer, OFFICIAL_ADDR, 'runs-together 24 words')
+  assert.equal(await code(() => make(joined, addr()).info()), 'mint_setup_issuer_key_not_25_words', 'never another wallet')
+  assert.equal(await code(() => make(joined, null)), 'mint_setup_issuer_key_not_25_words', 'not without the issuer address')
+  const m25 = mn.split(' '), joined25 = [m25.slice(0, 3).join(''), ...m25.slice(3)].join(' ')
+  assert.equal((await make(joined25, other.addr.toString()).info()).issuer, other.addr.toString(), 'runs-together 25 words')
+  assert.equal(await code(() => make(joined25, null)), 'mint_setup_issuer_key_not_25_words')
+  assert.equal(await code(() => make('abandon'.repeat(5000), OFFICIAL_ADDR)), 'mint_setup_issuer_key_not_25_words', 'a huge token is refused, not a crash')
 })
 
 const testDb = process.env.COZMLING_TEST_DATABASE_URL

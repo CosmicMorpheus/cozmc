@@ -139,6 +139,47 @@ export function cleanMnemonic(text) {
   return String(text).toLowerCase().replace(/[^a-z]+/g, ' ').trim()
 }
 
+/* The standard word list (the same one algosdk checks with), read back out of algosdk: seed bytes (k & 255, k >> 8) make word k. */
+let WORDS = null
+const wordSet = () => WORDS ??= new Set(Array.from({ length: 2048 }, (_, k) => {
+  const seed = new Uint8Array(32); seed[0] = k & 255; seed[1] = k >> 8
+  return algosdk.mnemonicFromSeed(seed).split(' ')[0]
+}))
+
+/**
+ * Words that ran together when a phrase was pasted (a browser's one-line box drops line breaks, so "apple⏎banana" is saved
+ * as "applebanana"): every way to split them back into list words that gives 24 or 25 words, at most `cap`. These are only
+ * guesses: each is used only if it gives exactly the issuer address named beside it.
+ */
+export function unjoinedPhrases(words, cap = 32) {
+  const list = wordSet(), tokens = words.split(' ').filter(Boolean)
+  const splits = tok => {                                  // every way to read one token as list words
+    if (list.has(tok)) return [[tok]]
+    const memo = new Map()
+    const from = i => {
+      if (i === tok.length) return [[]]
+      if (memo.has(i)) return memo.get(i)
+      const out = []
+      for (let j = i + 3; j <= Math.min(tok.length, i + 8); j++) {
+        const w = tok.slice(i, j)
+        if (list.has(w)) for (const rest of from(j)) { out.push([w, ...rest]); if (out.length > cap) break }
+      }
+      memo.set(i, out); return out
+    }
+    return from(0)
+  }
+  if (tokens.length > 25 || tokens.some(t => t.length > 64)) return []    // more than a few words run together is not a pasting slip
+  const each = tokens.map(splits)
+  if (each.some(s => !s.length)) return []                 // a token that is no list words at all (a typo): nothing to split
+  let partial = [[]]
+  for (const options of each) {
+    const next = []
+    for (const head of partial) for (const o of options) { if (head.length + o.length <= 25) next.push([...head, ...o]); if (next.length > cap * 8) break }
+    partial = next
+  }
+  return [...new Set(partial.filter(p => p.length === 24 || p.length === 25).map(p => p.join(' ')))].slice(0, cap)
+}
+
 function setupError(message, code) { return Object.assign(new Error(message), { code }) }
 
 export function createMintService({ db, origin, algod, indexer, dailyCap = 20, monthlyBudgetAlgo = null, lowBalanceAlgo = 2,
@@ -161,14 +202,32 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       if (!algosdk.isValidAddress(expectedIssuer)) throw setupError('The issuer address must be a full wallet address.', 'mint_setup_bad_issuer_address')
       if (expectedIssuer === managerAddress) throw setupError('The manager must be a different account from the issuer.', 'mint_setup_manager_is_issuer')
     }
-    if (count === 25) {
+    // words that ran together: tried only against the issuer address, so a wrong split can never mint from another wallet
+    let tries = [words]
+    if (expectedIssuer && (count !== 24 && count !== 25 || words.split(' ').some(w => !wordSet().has(w)))) {
+      const guesses = unjoinedPhrases(words)
+      const exact = guesses.filter(g => g.split(' ').length === 25).map(g => { try { return algosdk.mnemonicToSecretKey(g) } catch { return null } })
+        .find(a => a && a.addr.toString() === expectedIssuer)
+      if (exact) {
+        fixedIssuer = { address: expectedIssuer, sign: txn => txn.signTxn(exact.sk), manager: managerAddress }
+        tries = null
+      } else {
+        const twentyFours = guesses.filter(g => g.split(' ').length === 24)
+        if (twentyFours.length && count !== 24) tries = twentyFours.slice(0, 4)   // each miss costs ~1 s
+        else if (twentyFours.length) tries = [words, ...twentyFours.filter(g => g !== words).slice(0, 3)]
+      }
+    }
+    const firstCount = tries ? tries[0].split(' ').length : 0
+    if (!tries) {
+      // read from words that had run together
+    } else if (count === 25) {
       let account
       try { account = algosdk.mnemonicToSecretKey(words) } catch { throw setupError('The issuer key could not be read.', 'mint_setup_issuer_key_unreadable') }
       const address = account.addr.toString()
       if (address === managerAddress) throw setupError('The manager must be a different account from the issuer.', 'mint_setup_manager_is_issuer')
       if (expectedIssuer && address !== expectedIssuer) throw setupError('The issuer key is for a different wallet than the issuer address.', 'mint_setup_issuer_key_not_this_address')
       fixedIssuer = { address, sign: txn => txn.signTxn(account.sk), manager: managerAddress }
-    } else if (count === 24) {
+    } else if (firstCount === 24) {
       // a newer wallet's 24-word phrase (BIP-39): it's read only for the wallet named by its address, so a phrase
       // can never quietly mint from some other account it happens to give
       if (!expectedIssuer) throw setupError('A 24-word issuer key needs the issuer wallet\'s address too.', 'mint_setup_24_words_need_issuer_address')
@@ -179,12 +238,13 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
           let signer = null, problem = null
           try {
             const phrase = await import('../../scripts/phrase.ts')
-            signer = await phrase.fromTwentyFour(words, target)
+            for (const t of tries) if ((signer = await phrase.fromTwentyFour(t, target))) break
             // why not, by name only: a typo, words that fail their own check, or a valid phrase for another wallet
-            if (!signer && !phrase.seedFromTwentyFour(words)) problem = phrase.twentyFourProblem(words)
+            if (!signer && count === 24 && !phrase.seedFromTwentyFour(words)) problem = phrase.twentyFourProblem(words)
           } catch { signer = null }
           if (!signer || signer.addr !== target) {
             reading = null
+            if (count !== 24) throw Object.assign(setupError('The issuer key must be 25 words (or 24 for a newer wallet).', 'mint_setup_issuer_key_not_25_words'), { wordCount: count })
             if (problem === 'unknown_word') throw setupError('A word of the 24 is not in the standard word list.', 'mint_setup_issuer_key_unknown_word')
             if (problem === 'checksum') throw setupError('The 24 words fail their own check (a word is wrong or out of place).', 'mint_setup_issuer_key_checksum')
             throw setupError('The 24 words don\'t give the issuer address.', 'mint_setup_issuer_key_not_this_address')
