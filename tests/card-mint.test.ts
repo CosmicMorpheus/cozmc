@@ -124,7 +124,8 @@ test('MainNet setup: the key as a wallet app pastes it, and a named reason for e
   const code = fn => { try { fn(); return null } catch (e) { return e.code } }
   assert.equal(code(() => make('')), 'mint_setup_no_issuer_key')
   assert.equal(code(() => make(mnemonic, 'cozmc.algo')), 'mint_setup_bad_manager', 'a name is not an address')
-  assert.equal(code(() => make(words.slice(0, 24).join(' '))), 'mint_setup_issuer_key_not_25_words')
+  assert.equal(code(() => make(words.slice(0, 23).join(' '))), 'mint_setup_issuer_key_not_25_words')
+  assert.equal(code(() => make(words.slice(0, 24).join(' '))), 'mint_setup_24_words_need_issuer_address')
   assert.equal(code(() => make([...words.slice(0, 24), words[24] === 'abandon' ? 'ability' : 'abandon'].join(' '))), 'mint_setup_issuer_key_unreadable', 'a wrong checksum word')
   assert.equal(code(() => make(mnemonic, issuer.addr.toString())), 'mint_setup_manager_is_issuer')
   assert.equal(make(mnemonic, ` ${addr()} `).network, 'mainnet', 'spaces around the manager address')
@@ -136,6 +137,27 @@ test('MainNet setup: the key as a wallet app pastes it, and a named reason for e
     assert.deepEqual(await requestError(err).json(), { error: 'temporarily_unavailable', reason: 'mint_setup_bad_manager' })
     assert.deepEqual(await requestError(Object.assign(new Error(mnemonic), { code: 'ECONNREFUSED' })).json(), { error: 'temporarily_unavailable' })
   } finally { console.error = quiet }
+})
+
+test('MainNet setup: a newer wallet\'s 24-word key, read only for the issuer address it names', async () => {
+  // the Algorand Foundation's public ARC-52 test phrase and its first account (tests/phrase.test.ts); never a real wallet
+  const OFFICIAL = 'salon zoo engage submit smile frost later decide wing sight chaos renew lizard rely canal coral scene hobby scare step bus leaf tobacco slice'
+  const OFFICIAL_ADDR = 'ML7IGK322ECUJPUDG6THAQ26KBSK4STG4555PCIJOZNUNNLWU3Z3ZFXITA'
+  const offline = { accountInformation: () => ({ do: async () => { throw new Error('offline') } }) }
+  const make = (issuerMnemonic, issuerAddress, managerAddress = addr()) => createMintService({ db: null, origin: 'https://cozmc.live', algod: offline, indexer: {},
+    mainnet: true, issuerMnemonic, issuerAddress, managerAddress, kind: CARD_KIND })
+  const code = async fn => { try { await fn(); return null } catch (e) { return e.code } }
+  const numbered = OFFICIAL.split(' ').map((w, i) => `${i + 1}. ${w}`).join('\n')
+  assert.equal((await make(numbered, OFFICIAL_ADDR).info()).issuer, OFFICIAL_ADDR, 'the 24 words give the named wallet')
+  assert.equal(await code(() => make(OFFICIAL, null)), 'mint_setup_24_words_need_issuer_address', 'never a guess at which account')
+  assert.equal(await code(() => make(OFFICIAL, addr()).info()), 'mint_setup_issuer_key_not_this_address', 'a phrase for another wallet is refused')
+  assert.equal(await code(() => make(OFFICIAL, 'cozmc.algo')), 'mint_setup_bad_issuer_address')
+  assert.equal(await code(() => make(OFFICIAL, OFFICIAL_ADDR, OFFICIAL_ADDR)), 'mint_setup_manager_is_issuer')
+  // a 25-word key with an issuer address: the address is checked
+  const other = algosdk.generateAccount(), mn = algosdk.secretKeyToMnemonic(other.sk)
+  assert.equal((await make(mn, other.addr.toString()).info()).issuer, other.addr.toString())
+  assert.equal(await code(() => make(mn, addr())), 'mint_setup_issuer_key_not_this_address')
+  assert.equal(await code(() => make(OFFICIAL.split(' ').slice(0, 23).join(' '), OFFICIAL_ADDR)), 'mint_setup_issuer_key_not_25_words')
 })
 
 const testDb = process.env.COZMLING_TEST_DATABASE_URL

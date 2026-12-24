@@ -86,8 +86,13 @@ Production is already set up for the wallet sign-in. Then, on the live site (c0z
    free TestNet ALGO). Or do the rehearsal on the Starprints test site (cozmc-preview), which keeps the live site untouched.
 3. For MainNet, set `COZMC_CARD_MINT=1`, `COZMC_CARD_NETWORK=mainnet` and `COZMC_CARD_MAINNET=1`. The issuer and
    manager are the Starprints' (`COZMC_STARPRINT_ISSUER_MNEMONIC`, `COZMC_STARPRINT_MANAGER`) unless you set
-   `COZMC_CARD_ISSUER_MNEMONIC` (secret) and `COZMC_CARD_MANAGER` for cards' own. Fund the issuer: each card costs it
-   0.102 ALGO (0.1 held for each asset it created, plus two network fees).
+   `COZMC_CARD_ISSUER_MNEMONIC` (secret) and `COZMC_CARD_MANAGER` for cards' own. The key may be Algorand's 25 words
+   or a newer wallet's 24 (newer Pera accounts); 24 words also need the issuer's public address,
+   `COZMC_CARD_ISSUER_ADDRESS` (or `COZMC_STARPRINT_ISSUER_ADDRESS`), and are used only if they give exactly that
+   wallet. Pasted numbering, line breaks and capitals are fine. If something is wrong, `/api/card-mint` answers 503
+   with a `reason` naming the check (`mint_setup_*`), never the key. Use a wallet of its own, never one whose
+   phrase also opens another account. Fund the issuer: each card costs it 0.102 ALGO (0.1 held for each asset it
+   created, plus two network fees).
 4. Limits: `COZMC_CARD_DAILY_CAP` (default 50 a day across everyone), `COZMC_CARD_MONTHLY_BUDGET_ALGO` (none by
    default). The hourly low-balance alert covers card minting too.
 5. Pause: `COZMC_CARD_PAUSED=1` (next deploy), or at once

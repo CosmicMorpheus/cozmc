@@ -142,7 +142,7 @@ export function cleanMnemonic(text) {
 function setupError(message, code) { return Object.assign(new Error(message), { code }) }
 
 export function createMintService({ db, origin, algod, indexer, dailyCap = 20, monthlyBudgetAlgo = null, lowBalanceAlgo = 2,
-  feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, managerAddress, kind = STARPRINT_KIND }) {
+  feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, issuerAddress: expectedIssuer = null, managerAddress, kind = STARPRINT_KIND }) {
   const net = mainnet ? MAINNET : TESTNET
   const T = kind.table
   const kindFeeNote = mintRef => `${kind.note}:fee:${mintRef}`
@@ -155,15 +155,41 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     managerAddress = String(managerAddress).trim()
     // an asset's URL is fixed forever when it's minted: MainNet Starprints always point at the site's address
     if (origin !== MAINNET_ORIGIN) throw setupError(`MainNet ${kind.label}s can only be minted from ${MAINNET_ORIGIN}.`, 'mint_setup_wrong_origin')
-    const words = cleanMnemonic(issuerMnemonic)
-    if (words.split(' ').length !== 25) throw setupError('The issuer key must be 25 words.', 'mint_setup_issuer_key_not_25_words')
-    let account
-    try { account = algosdk.mnemonicToSecretKey(words) } catch { throw setupError('The issuer key could not be read.', 'mint_setup_issuer_key_unreadable') }
-    if (account.addr.toString() === managerAddress) throw setupError('The manager must be a different account from the issuer.', 'mint_setup_manager_is_issuer')
-    fixedIssuer = { address: account.addr.toString(), sk: account.sk, manager: managerAddress }
+    const words = cleanMnemonic(issuerMnemonic), count = words.split(' ').length
+    if (expectedIssuer != null) {
+      expectedIssuer = String(expectedIssuer).trim()
+      if (!algosdk.isValidAddress(expectedIssuer)) throw setupError('The issuer address must be a full wallet address.', 'mint_setup_bad_issuer_address')
+      if (expectedIssuer === managerAddress) throw setupError('The manager must be a different account from the issuer.', 'mint_setup_manager_is_issuer')
+    }
+    if (count === 25) {
+      let account
+      try { account = algosdk.mnemonicToSecretKey(words) } catch { throw setupError('The issuer key could not be read.', 'mint_setup_issuer_key_unreadable') }
+      const address = account.addr.toString()
+      if (address === managerAddress) throw setupError('The manager must be a different account from the issuer.', 'mint_setup_manager_is_issuer')
+      if (expectedIssuer && address !== expectedIssuer) throw setupError('The issuer key is for a different wallet than the issuer address.', 'mint_setup_issuer_key_not_this_address')
+      fixedIssuer = { address, sign: txn => txn.signTxn(account.sk), manager: managerAddress }
+    } else if (count === 24) {
+      // a newer wallet's 24-word phrase (BIP-39): it's read only for the wallet named by its address, so a phrase
+      // can never quietly mint from some other account it happens to give
+      if (!expectedIssuer) throw setupError('A 24-word issuer key needs the issuer wallet\'s address too.', 'mint_setup_24_words_need_issuer_address')
+      const target = expectedIssuer
+      let reading = null
+      fixedIssuer = async () => {
+        reading ??= (async () => {
+          let signer = null
+          try { signer = await (await import('../../scripts/phrase.ts')).fromTwentyFour(words, target) } catch { signer = null }
+          if (!signer || signer.addr !== target) { reading = null; throw setupError('The 24 words don\'t give the issuer address.', 'mint_setup_issuer_key_not_this_address') }
+          return { address: target, sign: txn => signer.sign(txn), manager: managerAddress }
+        })()
+        return reading
+      }
+    } else {
+      throw setupError('The issuer key must be 25 words (or 24 for a newer wallet).', 'mint_setup_issuer_key_not_25_words')
+    }
   }
 
   async function issuer() {
+    if (typeof fixedIssuer === 'function') fixedIssuer = await fixedIssuer()
     if (fixedIssuer) { issuerAddress = fixedIssuer.address; return fixedIssuer }
     const fresh = algosdk.generateAccount(), manager = algosdk.generateAccount()
     // the manager is a separate address (on MainNet, Mark's offline key); here its key is simply not kept
@@ -172,7 +198,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const { rows: [row] } = await db.query('SELECT secret, manager_address FROM starprint_issuer WHERE network = $1', [net.network])
     const sk = new Uint8Array(row.secret)
     issuerAddress = algosdk.encodeAddress(sk.slice(32))
-    return { address: issuerAddress, sk, manager: row.manager_address }
+    return { address: issuerAddress, sign: txn => txn.signTxn(sk), manager: row.manager_address }
   }
 
   /** Where the issuer stands: its address (to fund from the TestNet faucet) and balance. */
@@ -307,7 +333,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   /** Mint (or keep minting) this wallet's Starprint (or, for player cards, its card snapshot). Safe to call any number of times, at once. */
   async function mint(wallet, companionId, { publicName = null, feeTxid = null, ...extra } = {}) {
     if (typeof companionId !== 'string' || !companionId) throw new CozmlingRequestError('invalid_companion', 400)
-    const { address, sk, manager } = await issuer()
+    const { address, sign, manager } = await issuer()
     let row = await transaction(db, async client => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${kind.id}-mint:${net.network}:${companionId}`])
       const { rows: [existing] } = await client.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2 FOR UPDATE`, [net.network, companionId])
@@ -359,7 +385,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const txn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
       ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref, kind }), suggestedParams: params,
     })
-    const signed = txn.signTxn(sk), txid = txn.txID()
+    const signed = await sign(txn), txid = txn.txID()
     const { rows: [claimed] } = await db.query(`UPDATE ${T} SET status = 'submitted', txid = $3, first_valid = $4, last_valid = $5,
       signed_txn = $6, updated_at = now() WHERE network = $1 AND companion_id = $2 AND status = 'queued' RETURNING *`,
       [net.network, companionId, txid, Number(params.firstValid), Number(params.lastValid), Buffer.from(signed)])
@@ -381,7 +407,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
   /** Send a minted asset to the wallet that owns it, once that wallet has opted in to the asset. */
   async function deliver(wallet, companionId) {
-    const { address, sk } = await issuer()
+    const { address, sign } = await issuer()
     const { rows: [row] } = await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])
     if (!row || row.wallet_address !== wallet) throw new CozmlingRequestError('companion_missing', 404)
     if (row.status !== 'confirmed') throw new CozmlingRequestError('not_minted', 409)
@@ -402,7 +428,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     params.lastValid = BigInt(params.firstValid) + BigInt(VALID_ROUNDS)
     const txn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: address, receiver: wallet, assetIndex: assetId, amount: 1, suggestedParams: params,
       note: new TextEncoder().encode(`${kind.note}:deliver:${row.mint_ref}`) })
-    const signed = txn.signTxn(sk)
+    const signed = await sign(txn)
     const saved = await set("delivery_status = 'sending', delivery_txid = $3, delivery_last_valid = $4, delivery_signed = $5", [txn.txID(), Number(params.lastValid), Buffer.from(signed)])
     try { await algod.sendRawTransaction(signed).do() } catch (error) {
       if (/overspend|balance .* below min/i.test(String(error?.message ?? error))) throw new CozmlingRequestError('issuer_unfunded', 503)
