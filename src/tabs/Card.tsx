@@ -22,6 +22,14 @@ import type { TabId } from '../App'
 /** How loud the foil is, Stardust → Black Hole. */
 const FOIL = [0.14, 0.26, 0.4, 0.58, 0.8, 1]
 
+/** When the next card may be minted, short enough for the card's footer: "Dec 27", or the time if it's today. */
+function nextMintLabel(iso: string, now = new Date()) {
+  const at = new Date(iso)
+  return at.toDateString() === now.toDateString()
+    ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
 export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const { activeAddress } = useWallet()
   const { holding: balance, openConnect } = useMe()   // wallet + LP + farms
@@ -30,6 +38,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const nfd = useNfd(activeAddress)
   const ref = useRef<HTMLDivElement>(null)
   const [flipped, setFlipped] = useState(false)
+  const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one card a week: told by the mint panel
   useHoloTilt(ref)
 
   const tier = tierOf(activeAddress ? balance ?? 0 : 0)
@@ -87,7 +96,10 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
                 <span className="pcard__stats">
                   {stats.map(([k, v]) => <span key={k}><b>{k}</b><span>{v}</span></span>)}
                 </span>
-                <span className="pcard__foot"><span>{earned.length}/{ACHIEVEMENTS.length} badges</span><span>ASA {ASA_ID}</span></span>
+                <span className="pcard__foot"><span>{earned.length}/{ACHIEVEMENTS.length} badges</span>
+                  {nextMintAt
+                    ? <span className="pcard__next" title={`Your next card can be minted from ${new Date(nextMintAt).toLocaleString()}`}>Next mint {nextMintLabel(nextMintAt)}</span>
+                    : <span>ASA {ASA_ID}</span>}</span>
                 <span className="holo__shine" /><span className="holo__glitter" /><span className="holo__glare" />
               </span>
               <span className="holo__face holo__back pcard__face pcard__back">
@@ -141,7 +153,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
             }} />
           </div>
 
-          <CardMintPanel card={snapshot} />
+          <CardMintPanel card={snapshot} onNextMint={setNextMintAt} />
         </div>
       </section>
 

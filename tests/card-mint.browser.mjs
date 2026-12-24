@@ -28,7 +28,7 @@ const card = {
 const bundle = await build({
   stdin: {
     contents: `import { createRoot } from 'react-dom/client'; import { CardMintPanel } from './src/cards/CardMint'
-      createRoot(document.getElementById('root')).render(<div className="pcard-side"><CardMintPanel card={${JSON.stringify(card)}} /></div>)`,
+      createRoot(document.getElementById('root')).render(<div className="pcard-side"><CardMintPanel card={${JSON.stringify(card)}} onNextMint={at => { window.__nextMint = at }} /></div>)`,
     resolveDir: root, loader: 'tsx', sourcefile: 'card-entry.tsx',
   },
   bundle: true, write: false, format: 'esm', target: 'es2022', jsx: 'automatic', outdir: 'out', splitting: true,
@@ -176,11 +176,13 @@ try {
     assert.match(await text(page), /You can mint one card a week\. Your next card can be minted from /)
     if (shots) await page.locator('.pcard-mint').screenshot({ path: `${shots}/card-mint-weekly.png` })
     assert.equal(posts.length, 0)
+    assert.equal(await page.evaluate(() => window.__nextMint), next, 'the card itself is told the date (src/tabs/Card.tsx)')
     assert.deepEqual(errors, [])
     await close()
     const paidAlready = row({ companionId: '77777777-7777-4777-8777-777777777777', serial: 13, feeFound: 'F'.repeat(52) })
     const second = await open({ mints: [minted, paidAlready], nextMintAt: next })
     assert.ok(await second.page.getByRole('button', { name: 'Finish minting (already paid)' }).isEnabled())
+    assert.equal(await second.page.evaluate(() => window.__nextMint), null, 'nothing to wait for while a paid card can finish')
     await second.close()
   }
   // 8. the server refuses with card_weekly (the page didn't know yet): it says when, and the button waits
