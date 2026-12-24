@@ -5,7 +5,7 @@ import {
   HANDLING, HULL, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, cleanBonus, createSalvageState, fingerprint, played as asInput, recorder, replay, tickSalvage,
   type Input, type SalvageEvent, type SalvageState,
 } from './salvageEngine'
-import { AMBER, CAM, CYAN, H, PHOS, RED, TOW_CAM, W, drawCover, drawHud, drawWire, type Message, type View } from './salvageArt'
+import { AMBER, CAM, CYAN, H, PHOS, RED, TOW_CAM, W, drawCover, drawHud, drawWire, lesson, type Message, type View } from './salvageArt'
 import { DEMO } from './salvageDemo'
 import { RADIO, relayName, type Line } from './salvageRadio'
 import type { Picture, SalvageScene } from './salvageScene'
@@ -14,7 +14,7 @@ import type { Picture, SalvageScene } from './salvageScene'
  * the shortest time the rules allow (MAX_RATE; tests/salvage.test.ts checks both against real runs). */
 export const MAX_PER_SECOND = Math.ceil(MAX_RATE)
 
-const VIEW_KEY = 'cozmc-salvage-view', RUN_KEY = 'cozmc-salvage-last-run', DAILY_KEY = 'cozmc-salvage-daily-run'
+const VIEW_KEY = 'cozmc-salvage-view', RUN_KEY = 'cozmc-salvage-last-run', DAILY_KEY = 'cozmc-salvage-daily-run', TAUGHT_KEY = 'cozmc-salvage-taught'
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
 
@@ -40,6 +40,7 @@ export const salvage: ArcadeGame = {
     const held = new Set<string>(), stick = { x: 0, y: 0 }, keys = { x: 0, y: 0 }
     const letGo = () => { held.clear(); stick.x = stick.y = keys.x = keys.y = 0 }
     let lift: number = CAM.up
+    let teaching = !read(TAUGHT_KEY), told = ''   // the lesson runs until this device's first delivery; it only shows words, so a Daily run is the same with or without it
     let tapped = false   // a tow press that came and went between two frames still counts
     const motionQuery = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)')
     const reduced = () => motionQuery.matches
@@ -156,6 +157,7 @@ export const salvage: ArcadeGame = {
           case 'release': sfx.tone(520, 0.15, 'triangle', 0.05, -260); say('LET GO', AMBER, 1.4); status('You let the module go. It drifts, then settles in the lane.'); break
           case 'taut': sfx.tone(260, 0.16, 'sawtooth', 0.035, 420); rumble(0.5, 120); break   // the winch, rising as the line pulls tight
           case 'deliver':
+            if (teaching) { teaching = false; write(TAUGHT_KEY, '1') }
             sfx.level(); say(`RECYCLED +${e.points}   HANDLING +${e.condition + e.steady + e.docking}`, PHOS, 2.6); call(RADIO.delivery)
             hooks.onEvent?.('salvage-deliver', state.delivered)
             status(`${relayName(e.id)} recycled: ${e.points} points. Handling: condition ${e.condition}, steady tow ${e.steady}, docking ${e.docking}. ${MODULES - state.delivered} to go.`)
@@ -192,7 +194,8 @@ export const salvage: ArcadeGame = {
       // (nothing over the last frame of a run: the share card is made from it)
       const foot = running && paused ? `PICTURE: ${pictureName()} · V OR TAP HERE TO CHANGE`
         : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}` : undefined
-      const view: View = { eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, radio, foot }
+      const hint = teaching && running ? lesson(s, prompt()) : ''
+      const view: View = { hint, eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, radio, foot }
       let drawn = false
       if (scene?.lost()) taken = true
       else if (taken) build3D?.()   // given back empty: the sky, Earth and light were painted there, so all of it is made again
@@ -222,6 +225,7 @@ export const salvage: ArcadeGame = {
           effects(tickSalvage(state, now))
           if (state.over) { finish(); break }
         }
+        if (live && running && teaching) { const now = lesson(state, prompt()); if (now !== told) { told = now; if (now) status(`${now.toLowerCase().replace(/(^|\. )\w/g, c => c.toUpperCase())}.`) } }
         if (message) message.life -= dt / 1000
         if (radio) radio.life -= dt / 1000
         if (live && running) hud()   // every frame: the cabinet drops updates that come too close together
@@ -247,7 +251,7 @@ export const salvage: ArcadeGame = {
       start(o?: StartOptions) {
         const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
         state = createSalvageState(seed); rec = recorder(seed, o?.day)
-        running = true; played = true; paused = false; letGo(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; call(RADIO.start); scene?.cut(); shownFor = 0
+        running = true; played = true; paused = false; letGo(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; told = ''; call(RADIO.start); scene?.cut(); shownFor = 0
         accumulator = 0; last = performance.now(); hud()
         say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
         status(`Last Ferry. ${MODULES} dead satellite modules are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide.`)

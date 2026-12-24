@@ -17,7 +17,7 @@
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 4
+export const RULES = 5
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
@@ -35,6 +35,8 @@ export const WINCH_LAG = 0.12, SWING_KEPT = 0.988
 export const CARGO_MAX = 0.9
 /** A module can be latched when it is this far ahead and this close to the tug's line. */
 export const LATCH = { near: 0.5, far: 20, reach: 7.5 } as const
+/** The first module can be latched from further off: a second and a half to read the prompt and press, not two thirds of one. */
+export const latchFar = (id: number) => id === 0 ? 45 : LATCH.far
 export const GATE_RADIUS = 9
 export const HULL = 3, SAFE_TICKS = 90, CARGO_SAFE_TICKS = 45
 export const LIMIT_TICKS = 5 * 60 * 60
@@ -55,7 +57,7 @@ export const DOCK_SPEED = 0.2
 export const MODULE_AT = 285, GATE_AT = 545
 /** The soonest a module can be delivered: the tug cruises to within reach of it, then the module, at its fastest, runs to its gate. */
 export const minDeliverTicks = (leg: number) =>
-  Math.ceil((leg * LANE.leg + MODULE_AT - LATCH.far) / CRUISE) + Math.ceil((GATE_AT - MODULE_AT) / CARGO_MAX)
+  Math.ceil((leg * LANE.leg + MODULE_AT - latchFar(leg)) / CRUISE) + Math.ceil((GATE_AT - MODULE_AT) / CARGO_MAX)
 /** The soonest the contract can be finished, and so the most a run can score each second (the board's limit sits above it). */
 export const MIN_FINISH_TICKS = minDeliverTicks(MODULES - 1) + FERRY_TICKS
 export const MAX_RATE = MAX_SCORE / (MIN_FINISH_TICKS / 60)
@@ -90,13 +92,24 @@ const LEG_HAZARDS: readonly (readonly HazardKind[])[] = [
 const between = (o: { seed: number }, low: number, high: number) => low + draw(o) * (high - low)
 
 /** Where everything sits for a seed: each leg has wreckage to pass, a module to latch, more wreckage to thread
- * with the load, and a recycler gate. The first thing on a leg hangs high, so the way past is under it. */
+ * with the load, and a recycler gate. The first thing on a leg hangs high, so the way past is under it.
+ * The first leg is the lesson: its module is within reach of a tug that never steers, its ring a small turn further on,
+ * and its wreckage all hangs high or out to the other side. */
 export function layout(seed: number): Layout {
   const out: Layout = { hazards: [], gates: [], modules: [] }
   for (let leg = 0; leg < MODULES; leg++) {
     const o = { seed: mix(seed >>> 0, leg + 1) }, base = leg * LANE.leg, kinds = LEG_HAZARDS[leg]
     out.hazards.push({ kind: kinds[0], x: between(o, -10, 10), y: between(o, 5, 12), z: base + between(o, 120, 140) })
     const side = draw(o) < 0.5 ? -1 : 1
+    if (leg === 0) {
+      out.hazards[0].y = between(o, 13, 15)
+      out.hazards.push({ kind: kinds[1], x: side * between(o, 20, 26), y: between(o, -8, 8), z: base + 205 })
+      out.modules.push({ x: -side * between(o, 2, 5), y: between(o, -3, 3), z: base + MODULE_AT })
+      out.hazards.push({ kind: kinds[2], x: side * between(o, 16, 24), y: between(o, -9, 9), z: base + 375 })
+      out.hazards.push({ kind: kinds[3], x: side * between(o, 16, 24), y: between(o, -9, 9), z: base + 455 })
+      out.gates.push({ x: -side * between(o, 5, 9), y: between(o, -4, 4), z: base + GATE_AT })
+      continue
+    }
     const second = { kind: kinds[1], x: side * between(o, 8, 18), y: between(o, -8, 8), z: base + 205 }
     out.hazards.push(second)
     // the module sits on the other side of the lane from the wreckage just before it, so it is never hidden
@@ -193,7 +206,7 @@ export function lockable(s: SalvageState): Module | null {
   for (const m of s.modules) {
     if (m.state !== 'adrift') continue
     const dz = ahead(m.z, s.tug.z), dx = m.x - s.tug.x, dy = m.y - s.tug.y
-    if (dz < LATCH.near || dz > LATCH.far || dx * dx + dy * dy > LATCH.reach * LATCH.reach) continue
+    if (dz < LATCH.near || dz > latchFar(m.id) || dx * dx + dy * dy > LATCH.reach * LATCH.reach) continue
     if (dz < nearest) { nearest = dz; best = m }
   }
   return best

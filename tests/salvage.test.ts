@@ -12,7 +12,7 @@ import {
 } from '../src/arcade/games/salvageEngine'
 import { salvage, MAX_PER_SECOND } from '../src/arcade/games/salvage'
 import { DEMO } from '../src/arcade/games/salvageDemo'
-import { CAM, covering, solidity, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
+import { CAM, covering, lesson, solidity, H, W, ferryPose, project, threat } from '../src/arcade/games/salvageArt'
 import { GAMES, IN_THE_WORKS } from '../src/arcade/games'
 import { plausible } from '../src/arcade/types'
 import { rng } from '../src/lib/daily'
@@ -358,4 +358,27 @@ test('a load right in front of the tug is seen through; one swung clear is solid
   s.towing = 0; m.state = 'towed'; m.x = 0; m.y = 1.5; m.z = s.tug.z - 5; assert.ok(covering(s, eye) > 0.95)
   m.x = 11; assert.equal(covering(s, eye), 0); m.x = 0; m.z = s.tug.z + 12; assert.equal(covering(s, eye), 0, 'still ahead: it hides nothing')
   assert.ok(solidity(1) > 0.15 && solidity(0) === 1)
+})
+
+test('the first satellite is the lesson: a pilot who never steers can latch it, and nothing is in the way', () => {
+  for (let i = 0; i < 300; i++) {
+    const s = createSalvageState(i * 7919 + 5), gate = s.gates[0]
+    while (s.towing < 0 && s.tick < 1200) assert.ok(!tickSalvage(s, { tow: lockable(s) != null }).some(e => e.type === 'bump'))
+    assert.ok(ahead(s.modules[0].z, s.tug.z) > 40, 'with a second and a half to do it in')
+    assert.equal(s.towing, 0, `seed ${s.seed}: latched without steering`)
+    // then slow hands, a look twice a second, that know nothing of wreckage
+    let held: Input = {}
+    while (s.delivered === 0 && s.tick < 2400) {
+      if (s.tick % 30 === 0) held = { x: Math.sign(Math.round((gate.x - s.tug.x) / 3)) * 0.5, y: Math.sign(Math.round((gate.y - s.tug.y) / 3)) * 0.5 }
+      assert.ok(!tickSalvage(s, held).some(e => e.type === 'bump' || e.type === 'miss'), `seed ${s.seed}`)
+    }
+    assert.equal(s.delivered, 1)
+  }
+})
+
+test('the lesson says one thing at a time, in the order it is needed', () => {
+  const s = createSalvageState(3), said: string[] = []
+  while (s.delivered === 0) { const now = lesson(s, 'SPACE'); if (now && now !== said.at(-1)) said.push(now); tickSalvage(s, botInput(s)) }
+  assert.deepEqual(said, ['STEER TO THE BLUE CIRCLE', 'GET READY TO PRESS SPACE', 'PRESS SPACE TO LATCH IT', 'LATCHED. IT SWINGS WIDE BEHIND YOU', 'SMALL TURNS: AIM FOR THE BLUE RING', 'HOLD STEADY: BRING THE LOAD THROUGH'])
+  assert.ok(said.every(x => x.length <= 38))
 })

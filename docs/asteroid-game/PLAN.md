@@ -64,6 +64,10 @@ be in the live site's build (README, "A game still being built"). A test site sh
 - **Steering is proportional (rules 4):** a stick or thumb steers by how far it is tilted, in tenths; a key starts at under half
   and is full a tenth of a second later, so a tap is a nudge. On 100 lanes a stick pilot's middle score is 1,720 and a
   keyboard pilot's 1,708, so neither is the one to have.
+- **The first satellite is a lesson (rules 5):** on every lane, Free Play and Daily alike, it is within reach of a tug that never
+  steers, its ring is a small turn further on and the wreckage hangs clear of the way. Until a device's first delivery the
+  screen also says what to do next (`lesson`); the words change nothing in the run. It can also be
+  latched for a second and a half, where the others allow two thirds of one.
 - **The load no longer hides the tug:** the camera stands back and higher while towing (`TOW_CAM`), and the load is drawn
   see-through while it is in front of the tug (`covering`). The camera alone was not enough: most of the hiding is just after
   latching, as the load drifts back past the tug.

@@ -62,6 +62,8 @@ export interface View {
   message?: Message
   /** the radio line showing now */
   radio?: { speaker: string; text: string; life: number }
+  /** what to do next, for a pilot who has yet to deliver anything */
+  hint?: string
   /** a line for the bottom of the screen: the view's size, the rules check */
   foot?: string
 }
@@ -70,6 +72,21 @@ export function text(ctx: CanvasRenderingContext2D, value: string, x: number, y:
   ctx.font = `700 ${size}px Silkscreen, ui-monospace, monospace`; ctx.textAlign = align; ctx.textBaseline = 'middle'
   ctx.fillStyle = '#000a'; ctx.fillText(value, x + 1, y + 1)
   ctx.fillStyle = color; ctx.fillText(value, x, y)
+}
+
+/* ---------- the lesson ---------- */
+
+/** What a new pilot should do right now, in a few words. `prompt` is the tow control on this device. */
+export function lesson(s: SalvageState, prompt: string): string {
+  if (s.over || s.ferry > 0) return ''
+  if (s.towing >= 0) {
+    const { distance } = gateAhead(s)
+    return distance > 150 ? 'LATCHED. IT SWINGS WIDE BEHIND YOU' : distance > 0 ? 'SMALL TURNS: AIM FOR THE BLUE RING' : 'HOLD STEADY: BRING THE LOAD THROUGH'
+  }
+  if (lockable(s)) return `PRESS ${prompt} TO LATCH IT`
+  const m = nextModule(s)
+  const far = m ? moduleAhead(s, m) : -1
+  return far <= 0 || far > 320 ? '' : far > 110 ? 'STEER TO THE BLUE CIRCLE' : `GET READY TO PRESS ${prompt}`
 }
 
 /* ---------- the instruments ---------- */
@@ -148,9 +165,15 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
   text(ctx, `SHIFT ${clock(left)}`, W - 14, 19, 11, left < 30 * 60 && s.ferry === 0 ? AMBER : WHITE, 'right')
   if (playing && s.bumps > 0) text(ctx, `BUMPS ${s.bumps}`, W - 14, 36, 10, AMBER, 'right')
 
+  if (playing && v.hint) {
+    ctx.font = '700 18px Silkscreen, ui-monospace, monospace'
+    const wide = ctx.measureText(v.hint).width + 24
+    ctx.fillStyle = '#05060fb0'; ctx.fillRect((W - wide) / 2, 50, wide, 30)
+    text(ctx, v.hint, W / 2, 65, 18, GOLD, 'center')
+  }
   if (v.message && v.message.life > 0) {
     ctx.globalAlpha = Math.min(1, v.message.life * 2)
-    text(ctx, v.message.text, W / 2, 86, 18, v.message.color, 'center')
+    text(ctx, v.message.text, W / 2, v.hint ? 100 : 86, 18, v.message.color, 'center')
     ctx.globalAlpha = 1
   }
   if (v.radio && v.radio.life > 0 && playing) {
