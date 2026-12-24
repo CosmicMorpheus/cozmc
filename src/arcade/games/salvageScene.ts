@@ -61,8 +61,8 @@ function hazardModel(h: Hazard, index: number): Object3D {
 function moduleModel(): Object3D {
   const g = new Group(), r = CARGO_RADIUS
   g.add(new Mesh(new BoxGeometry(r * 1.1, r * 1.1, r * 1.4), flat(0xd9a842, 0x1c1404)))
-  const wing = new BoxGeometry(r * 1.0, r * 0.06, r * 0.8), blue = flat(0x2c5fae, 0x06122a)
-  for (const side of [-1, 1]) { const w = new Mesh(wing, blue); w.position.x = side * r * 1.08; g.add(w) }
+  const wing = new BoxGeometry(r * 0.7, r * 0.06, r * 0.8), blue = flat(0x2c5fae, 0x06122a)
+  for (const side of [-1, 1]) { const w = new Mesh(wing, blue); w.position.x = side * r * 0.88; g.add(w) }
   const dish = new Mesh(new ConeGeometry(r * 0.45, r * 0.3, 8, 1, true), flat(0xe9e6f2)); dish.position.set(0, r * 0.75, 0); g.add(dish)
   return g
 }
@@ -78,7 +78,7 @@ function tugModel() {
   }
   const stripe = new Mesh(new BoxGeometry(2.2, 0.22, 0.06), glow(0x5dfc8a)); stripe.position.set(0, 0.25, 1.42); g.add(stripe)
   const flames = [-1, 1].map(side => { const f = new Mesh(new BoxGeometry(0.5, 0.5, 0.2), glow(0xff9d4a)); f.position.set(side * 0.85, 0, 2.02); g.add(f); return f })
-  g.scale.setScalar(1.3)
+  g.scale.setScalar(1.6)   // about as wide as what counts as a hit (TUG_RADIUS)
   return { group: g, flames }
 }
 

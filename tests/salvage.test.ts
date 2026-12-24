@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   CARGO_MAX, CARGO_RADIUS, CRUISE, FERRY_TICKS, GATE_RADIUS, HAZARD_RADIUS, HULL, LANE, LIMIT_TICKS, LOOSE_TICKS, MAX_RATE, MAX_SCORE,
-  MIN_FINISH_TICKS, MODULES, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
+  HANDLING, MIN_FINISH_TICKS, MODULES, WEAR, POINTS, RULES, SAFE_TICKS, TETHER, TICK_MS, TUG_RADIUS,
   ahead, cleanBonus, gateAhead, createSalvageState, draw, fingerprint, lapZ, layout, lockable, minDeliverTicks, nextGate, nextModule, recorder, replay,
   tickSalvage, verify, type Input, type SalvageEvent, type SalvageState,
 } from '../src/arcade/games/salvageEngine'
@@ -17,7 +17,8 @@ import { GAMES, IN_THE_WORKS } from '../src/arcade/games'
 import { plausible } from '../src/arcade/types'
 import { rng } from '../src/lib/daily'
 import { DAILY_PRIZES } from '../src/config'
-import { botInput } from './salvageBot'
+import { botInput, slowHands } from './salvageBot'
+import { LONGEST, RADIO, relayName } from '../src/arcade/games/salvageRadio'
 
 const SEEDS = [1, 2, 3, 7, 99, 555, 12345, 20261223]
 /** Fly a run with a pilot, collecting what happens. */
@@ -148,7 +149,7 @@ test('the instruments stay on the ring until the load is through it, not just th
   assert.ok(between > 30, 'the tug is through well before the load')
 })
 
-test('a module through a recycler ring is delivered once: 200, and up to 50 for how true it went', () => {
+test('a module through a recycler ring is delivered once, and paid once for how it was handled', () => {
   // fly it by hand: hold the tug on the ring's middle
   const t = atModule(), gate = t.gates[0]
   run(t, 1, { tow: true })
@@ -156,8 +157,8 @@ test('a module through a recycler ring is delivered once: 200, and up to 50 for 
   while (t.delivered === 0 && t.tick < 3000) seen.push(...tickSalvage(t, { x: Math.sign(Math.round(gate.x - t.tug.x)), y: Math.sign(Math.round(gate.y - t.tug.y)) }))
   const d = seen.find(e => e.type === 'deliver')
   assert.ok(d && d.type === 'deliver')
-  assert.equal(d.points, POINTS.module); assert.ok(d.precision >= 0 && d.precision <= POINTS.precision)
-  assert.equal(t.score, POINTS.module + d.precision); assert.equal(t.towing, -1); assert.equal(t.modules[0].state, 'delivered')
+  assert.equal(d.points, POINTS.module); assert.ok([d.condition, d.steady, d.docking].every(n => n >= 0) && d.condition <= POINTS.condition && d.steady <= POINTS.steady && d.docking <= POINTS.docking)
+  assert.equal(t.score, POINTS.module + d.condition + d.steady + d.docking); assert.equal(t.towing, -1); assert.equal(t.modules[0].state, 'delivered')
   const score = t.score
   run(t, 600)
   assert.equal(t.score, score, 'and nothing more for it afterwards')
@@ -205,7 +206,7 @@ test('wreckage costs the tug a point of hull; the third ends the shift with what
   assert.deepEqual(tickSalvage(s), [], 'nothing happens after the end')
 })
 
-test('a load that swings into wreckage costs clean-flying points, not hull', () => {
+test('a load that swings into wreckage costs its condition, not hull', () => {
   const s = atModule()
   run(s, 1, { tow: true }); run(s, 80)
   const m = s.modules[0], h = s.hazards.find(x => ahead(x.z, m.z) > 10)!
@@ -214,7 +215,7 @@ test('a load that swings into wreckage costs clean-flying points, not hull', () 
   s.tug.z += shift; m.z += shift; m.x = h.x; m.y = h.y; s.tug.x = h.x + (h.x > 0 ? -1 : 1) * 10; s.tug.y = h.y; m.vx = 0; m.vy = 0
   const events = run(s, 40)
   assert.ok(events.some(e => e.type === 'bump' && e.who === 'cargo'))
-  assert.equal(s.hull, HULL); assert.ok(s.bumps >= 1); assert.ok(cleanBonus(s) < POINTS.clean)
+  assert.equal(s.hull, HULL); assert.ok(s.bumps >= 1); assert.equal(cleanBonus(s), POINTS.clean); assert.ok(m.condition <= 1 - WEAR.scrape)
 })
 
 test('with the lane clear the ferry crosses, and the contract pays in full, once', () => {
@@ -224,13 +225,24 @@ test('with the lane clear the ferry crosses, and the contract pays in full, once
     const delivered = events.filter(e => e.type === 'deliver'), clear = events.find(e => e.type === 'lane-clear')!, over = events.at(-1)!
     assert.equal(delivered.length, MODULES)
     assert.equal(over.type, 'over'); assert.equal(over.tick - clear.tick, FERRY_TICKS - 1)
-    const precision = delivered.reduce((sum, e) => sum + (e.type === 'deliver' ? e.precision : 0), 0)
+    const precision = delivered.reduce((sum, e) => sum + (e.type === 'deliver' ? e.condition + e.steady + e.docking : 0), 0)
     assert.equal(s.score, MODULES * POINTS.module + precision + POINTS.ferry + cleanBonus(s))
     assert.ok(s.score <= MAX_SCORE)
     assert.ok(s.tick >= MIN_FINISH_TICKS, 'no run finishes sooner than the rules allow')
     delivered.forEach((e, i) => assert.ok(e.tick >= minDeliverTicks(i), `delivery ${i + 1} at tick ${e.tick}`))
     assert.ok(s.score / (s.tick / 60) <= MAX_RATE)
   }
+})
+
+test('rough handling scores clearly less than smooth, on the same lanes', () => {
+  const mean = (pilot: () => (s: SalvageState) => Input) => { const all = SEEDS.map(x => fly(x, pilot()).s).filter(s => s.reason === 'ferry').map(s => s.handling); assert.ok(all.length >= 4); return all.reduce((a, b) => a + b, 0) / all.length }
+  const smooth = mean(() => botInput), rough = mean(() => slowHands(24))
+  assert.ok(smooth - rough > 40, `smooth ${smooth.toFixed(0)}, rough ${rough.toFixed(0)}`)
+})
+
+test('every radio line fits a phone', () => {
+  for (const line of Object.values(RADIO)) { const { speaker, text } = typeof line === 'function' ? line(2) : line; assert.ok(speaker && text.length <= LONGEST, text) }
+  assert.deepEqual([0, 1, 2].map(relayName), ['Relay 07', 'Relay 08', 'Relay 09'])
 })
 
 test('nothing pays for waiting: an idle shift ends on time with what it earned', () => {
@@ -244,7 +256,7 @@ test('nothing pays for waiting: an idle shift ends on time with what it earned',
   assert.ok(part.delivered >= 1 && !part.over)
   const score = part.score
   while (!part.over) { part.tug.safe = 2; if (part.towing >= 0) part.modules[part.towing].safe = 2; tickSalvage(part, { x: Math.sign(Math.round(LANE.halfWidth - 3 - part.tug.x)), y: Math.sign(Math.round(LANE.halfHeight - 3 - part.tug.y)) }) }
-  assert.equal(part.reason, 'time'); assert.ok(part.score >= score && part.score <= MODULES * (POINTS.module + POINTS.precision))
+  assert.equal(part.reason, 'time'); assert.ok(part.score >= score && part.score <= MODULES * (POINTS.module + HANDLING))
 })
 
 test('the board’s limits sit above every real run, and not far above', () => {
@@ -253,7 +265,7 @@ test('the board’s limits sit above every real run, and not far above', () => {
   for (const seed of SEEDS) { const { s } = fly(seed); assert.ok(plausible(salvage, s.score, s.tick * TICK_MS), `seed ${seed}`) }
   // the fastest finish the rules allow, and the fastest each delivery can come
   assert.ok(plausible(salvage, MAX_SCORE, MIN_FINISH_TICKS * TICK_MS))
-  for (let i = 0; i < MODULES; i++) assert.ok(plausible(salvage, (i + 1) * (POINTS.module + POINTS.precision), minDeliverTicks(i) * TICK_MS))
+  for (let i = 0; i < MODULES; i++) assert.ok(plausible(salvage, (i + 1) * (POINTS.module + HANDLING), minDeliverTicks(i) * TICK_MS))
   assert.equal(plausible(salvage, MAX_SCORE + 1, 10 * 60_000), false)
   assert.equal(plausible(salvage, MAX_SCORE, 20_000), false, 'a full contract in 20 seconds is not possible')
 })

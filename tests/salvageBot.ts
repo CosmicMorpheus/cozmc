@@ -27,3 +27,9 @@ export function botInput(s: SalvageState, care = 3): Input {
     tow: !towing && lockable(s) != null && s.tick % 2 === 0,
   }
 }
+
+/** The same pilot with slow hands: it looks only every `lag` ticks and holds what it decided until the next look. */
+export function slowHands(lag: number): (s: SalvageState) => Input {
+  let held: Input = {}
+  return s => { if (s.tick % lag === 0) held = botInput(s); return { ...held, tow: botInput(s).tow } }
+}

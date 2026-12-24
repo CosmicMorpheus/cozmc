@@ -2,11 +2,12 @@ import type { ArcadeGame, GameHooks, StartOptions } from '../types'
 import { notForTheGame } from '../keys'
 import { sfx } from '../sfx'
 import {
-  HULL, MAX_RATE, MAX_SCORE, MODULES, RULES, TICK_MS, cleanBonus, createSalvageState, fingerprint, recorder, replay, tickSalvage,
+  HANDLING, HULL, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, cleanBonus, createSalvageState, fingerprint, recorder, replay, tickSalvage,
   type Input, type SalvageEvent, type SalvageState,
 } from './salvageEngine'
 import { AMBER, CAM, CYAN, H, PHOS, RED, W, drawCover, drawHud, drawWire, type Message, type View } from './salvageArt'
 import { DEMO } from './salvageDemo'
+import { RADIO, relayName, type Line } from './salvageRadio'
 import type { SalvageScene } from './salvageScene'
 
 /** The board's limits: the whole contract is worth MAX_SCORE, and nothing can earn faster than finishing it in
@@ -33,7 +34,7 @@ export const salvage: ArcadeGame = {
     canvas.width = W; canvas.height = H
     let state = createSalvageState(DEMO.seed), rec = recorder(DEMO.seed)
     let running = false, played = false, paused = false, destroyed = false, raf = 0, last = 0, accumulator = 0, time = 0
-    let message: Message | undefined
+    let message: Message | undefined, radio: (Line & { life: number }) | undefined, latched = false, scrapeAt = -Infinity
     let scene: SalvageScene | null = null, sharp = read(VIEW_KEY) === '640'
     const eye = { x: 0, y: CAM.up }
     const held = new Set<string>()
@@ -92,6 +93,7 @@ export const salvage: ArcadeGame = {
     const hud = () => hooks.onHud({ score: state.score, lives: Math.max(0, state.hull), level: state.delivered })
     const status = (text: string) => hooks.onStatus?.(text)
     const say = (text: string, color: string, life = 2.2) => { message = { text, color, life } }
+    const call = (line: Line, life = 4) => { radio = { ...line, life } }
     const GAME_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', ' '])
 
     function setPaused(value: boolean) {
@@ -123,21 +125,22 @@ export const salvage: ArcadeGame = {
     function effects(events: SalvageEvent[]) {
       for (const e of events) {
         switch (e.type) {
-          case 'latch': sfx.tone(880, 0.05); setTimeout(() => sfx.tone(1320, 0.07), 50); say('LATCHED', PHOS); status('Latched. Tow it through the recycler ring ahead.'); break
+          case 'latch': sfx.tone(880, 0.05); setTimeout(() => sfx.tone(1320, 0.07), 50); say('LATCHED', PHOS); if (!latched) { latched = true; call(RADIO.latch(e.id)) } status(`${relayName(e.id)} latched. Tow it through the recycler ring ahead.`); break
           case 'release': sfx.tone(520, 0.15, 'triangle', 0.05, -260); say('LET GO', AMBER, 1.4); status('You let the module go. It drifts, then settles in the lane.'); break
           case 'taut': sfx.tone(260, 0.16, 'sawtooth', 0.035, 420); rumble(0.5, 120); break   // the winch, rising as the line pulls tight
           case 'deliver':
-            sfx.level(); say(`RECYCLED +${e.points}   TRUE +${e.precision}`, PHOS, 2.6)
+            sfx.level(); say(`RECYCLED +${e.points}   HANDLING +${e.condition + e.steady + e.docking}`, PHOS, 2.6); call(RADIO.delivery)
             hooks.onEvent?.('salvage-deliver', state.delivered)
-            status(`Module recycled: ${e.points} points, and ${e.precision} for how true it went through. ${MODULES - state.delivered} to go.`)
+            status(`${relayName(e.id)} recycled: ${e.points} points. Handling: condition ${e.condition}, steady tow ${e.steady}, docking ${e.docking}. ${MODULES - state.delivered} to go.`)
             break
           case 'miss': sfx.tone(200, 0.3, 'sawtooth', 0.05, -60); say('WIDE OF THE RING', AMBER); status('The module went wide of the recycler ring. Bring it through the next one.'); break
           case 'bump':
+            if (e.who === 'cargo' && state.tick - scrapeAt > 300) { scrapeAt = state.tick; call(RADIO.scrape) }
             sfx.hit(); rumble(1, 220); say(e.who === 'tug' ? 'HULL HIT' : 'THE LOAD HIT WRECKAGE', RED)
-            status(e.who === 'tug' ? `The tug hit ${e.kind === 'asteroid' ? 'an asteroid' : 'wreckage'}. Hull ${Math.max(0, state.hull)} of ${HULL}.` : 'The load swung into wreckage. That costs some of the clean-flying bonus.')
+            status(e.who === 'tug' ? `The tug hit ${e.kind === 'asteroid' ? 'an asteroid' : 'wreckage'}. Hull ${Math.max(0, state.hull)} of ${HULL}.` : 'The load swung into wreckage. That costs some of its condition, and points.')
             break
           case 'settle': status('The module you let go has settled in the lane. It is still in the way.'); break
-          case 'lane-clear': sfx.start(); say('LANE CLEAR. THE FERRY IS CROSSING', PHOS, 4.5); status('The lane is clear. The lights turn green and the last ferry crosses.'); break
+          case 'lane-clear': sfx.start(); say('LANE CLEAR. THE FERRY IS CROSSING', PHOS, 4.5); call(RADIO.ferry, 4.8); status('The lane is clear. The lights turn green and the last ferry crosses.'); break
           case 'over': break
         }
       }
@@ -152,7 +155,7 @@ export const salvage: ArcadeGame = {
       }
       write(RUN_KEY, JSON.stringify(run))   // the inputs of the run, kept on this device so it can be replayed and checked
       const got = `${state.delivered} of ${MODULES} modules recycled`
-      const detail = state.reason === 'ferry' ? `The ferry crossed · clean flying +${cleanBonus(state)}` : state.reason === 'hull' ? `Hull breached · ${got}` : `The shift ended · ${got}`
+      const detail = state.reason === 'ferry' ? `The ferry crossed · handling ${state.handling} of ${MODULES * HANDLING}${cleanBonus(state) === POINTS.clean ? ' · tug unhurt' : ''}` : state.reason === 'hull' ? `${RADIO.hull.text} · ${got}` : `${RADIO.time.text} · ${got}`
       if (state.reason === 'ferry') { hooks.onEvent?.('salvage-ferry', 1); setTimeout(() => { if (!destroyed) sfx.start() }, 250) } else sfx.over()
       status(`${state.reason === 'ferry' ? 'Contract complete.' : 'The shift is over.'} ${detail.replace(' · ', '. ')}.`)
       hooks.onOver({ score: state.score, ms: Math.round(state.tick * TICK_MS), detail })
@@ -162,7 +165,7 @@ export const salvage: ArcadeGame = {
       // (nothing over the last frame of a run: the share card is made from it)
       const foot = running && paused ? `PICTURE ${sharp ? '640 × 480' : '320 × 240'} · V OR TAP HERE TO CHANGE`
         : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}` : undefined
-      const view: View = { eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, foot }
+      const view: View = { eye, time, reduced: reduced(), running, paused: running && paused, prompt: prompt(), message, radio, foot }
       let drawn = false
       if (scene && !scene.lost()) {   // graphics taken away: the 2D view plays until they come back
         try { scene.render(s, view); ctx.imageSmoothingEnabled = false; ctx.drawImage(scene.canvas, 0, 0, W, H); drawn = true }
@@ -188,6 +191,7 @@ export const salvage: ArcadeGame = {
           if (state.over) { finish(); break }
         }
         if (message) message.life -= dt / 1000
+        if (radio) radio.life -= dt / 1000
         if (live && running) hud()   // every frame: the cabinet drops updates that come too close together
       } else pad()   // still listen for a controller's pause button
       // the camera follows the tug loosely, and hardly at all for someone who asked for less motion
@@ -203,7 +207,7 @@ export const salvage: ArcadeGame = {
       start(o?: StartOptions) {
         const seed = o?.seed ?? Math.floor(Math.random() * 0x1_0000_0000)
         state = createSalvageState(seed); rec = recorder(seed, o?.day)
-        running = true; played = true; paused = false; held.clear(); message = undefined; tapped = false
+        running = true; played = true; paused = false; held.clear(); message = undefined; tapped = false; latched = false; scrapeAt = -Infinity; call(RADIO.start)
         accumulator = 0; last = performance.now(); hud()
         say('LAST FERRY: CLEAR THE LANE', CYAN, 3)
         status(`Last Ferry. ${MODULES} dead satellite modules are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide.`)

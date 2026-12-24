@@ -22,8 +22,8 @@ from behind the tug:
 - Latch a module and it trails on a tether, swinging wide behind you. Thread it past the wreckage and through a
   recycler ring.
 - With all three gone the lane lights turn green and the last ferry crosses.
-- The score is bounded: 200 a module, up to 50 for how true it went through the ring, 1,000 for the ferry and up
-  to 100 for clean flying. 1,850 at most. Nothing pays for waiting.
+- The score is bounded: 150 a module, up to 150 for how it was handled (condition 60, steady tow 45, docking 45), 900
+  for the ferry and up to 50 for bringing the tug home unhurt. 1,850 at most. Nothing pays for waiting.
 
 **Built: Last Ferry, a first playable version** (`src/arcade/games/salvage*.ts`):
 
@@ -53,9 +53,12 @@ be in the live site's build (README, "A game still being built"). A test site sh
 
 - Real models. Everything is boxes, tubes and a lumpy ball. North Star's order is right: models come after a new
   pilot can judge a gap, latch and deliver.
-- A person playing it. The test pilot (a small program) finishes the contract in 71 seconds with 1,800 to 1,825
-  of 1,850 on every seed tried. That bunching near the top is what the review warned about: scores will tie
-  unless precision counts for more, or the lane gets harder.
+- **Scoring, reworked 24 Dec 2026** as North Star suggested, spread over three modules. On 100 lanes the test pilot scores
+  1,643 to 1,765 (before: 1,800 to 1,825 on eight). The same pilot with slowed reactions scores 1,391 to 1,563 and finishes
+  66 of 100. No person has played it, so the weights are still a first guess.
+- **North Star's art and story packet (23 Dec 2026) is not in this repo.** The repo is public and the rights to the art and
+  to *Two Ways Home* are unconfirmed. Its seven radio lines are in (`salvageRadio.ts`), with placeholder names. Once the
+  rights are confirmed: Mender, Relay 07 and Basin replace the simple shapes, scaled to `TUG_RADIUS` and `CARGO_RADIUS`.
 - Timings on a real phone: cold download, tap to first control, frame rate after ten minutes.
 - The cutter, the other five sectors, music, badges, the release note, replay checking on the server side, and
   anything to do with prizes.

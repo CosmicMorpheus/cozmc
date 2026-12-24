@@ -8,15 +8,16 @@
  * and bring it through a recycler gate. With all three gone, the lane lights turn green and the last ferry crosses.
  * The lane is a loop, so a module you miss comes round again, until the five-minute shift ends.
  *
- * The score is bounded and pays each thing once: 200 a module, up to 50 for how true it went through its gate,
- * 1,000 for the ferry crossing and up to 100 for clean flying. Nothing pays for waiting.
+ * The score is bounded at 1,850 and pays each thing once: 150 a module and up to 150 for how it was handled (its
+ * condition, how steadily it was towed, how well it docked), 900 for the ferry crossing and up to 50 for bringing the
+ * tug home unhurt. Nothing pays for waiting.
  *
  * Coordinates: x to the right, y up, z along the lane. Things fixed in the lane (wreckage, gates, modules adrift)
  * keep a z within one lap; the tug's z, and a towed or loose module's, keeps counting up. */
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 2
+export const RULES = 3
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
@@ -24,7 +25,7 @@ export const MODULES = 3
 export const CRUISE = 0.5, APPROACH = 0.3, APPROACH_FROM = 110
 /** The tug's top sideways speed, and how quickly it takes it up (less with a load). Letting go steadies it. */
 export const STEER = 0.42, RESPONSE = 0.12, TOW_RESPONSE = 0.085
-export const TUG_RADIUS = 1.6, CARGO_RADIUS = 2.2
+export const TUG_RADIUS = 2, CARGO_RADIUS = 2.6
 export const TETHER = 11
 /** A module is latched on a line as long as it is far away; the winch then takes it in at least this much a tick, down to TETHER. */
 export const REEL = 0.1
@@ -41,8 +42,15 @@ export const FERRY_TICKS = 300
 /** A module let go keeps drifting this long, then settles in the lane where it is. */
 export const LOOSE_TICKS = 240
 
-export const POINTS = { module: 200, precision: 50, ferry: 1000, clean: 100, bump: 20 } as const
-export const MAX_SCORE = MODULES * (POINTS.module + POINTS.precision) + POINTS.ferry + POINTS.clean
+export const POINTS = { module: 150, condition: 60, steady: 45, docking: 45, ferry: 900, clean: 50, bump: 25 } as const
+export const HANDLING = POINTS.condition + POINTS.steady + POINTS.docking
+export const MAX_SCORE = MODULES * (POINTS.module + HANDLING) + POINTS.ferry + POINTS.clean
+/** What a load loses of its condition (1 is whole) to a scrape with wreckage, and to a hard jerk on the line. */
+export const WEAR = { scrape: 0.4, jerk: 0.04 } as const
+/** How far off the tug's line a load swings, on average over its whole tow: full points at the first, none at the second. */
+export const SWING = { best: 0.5, worst: 6 } as const
+/** The load's sideways speed as it docks: full points when still, none at this. */
+export const DOCK_SPEED = 0.2
 /** Where a leg's module and gate sit along it. */
 export const MODULE_AT = 285, GATE_AT = 545
 /** The soonest a module can be delivered: the tug cruises to within reach of it, then the module, at its fastest, runs to its gate. */
@@ -108,6 +116,8 @@ export interface Module {
   x: number; y: number; z: number; vx: number; vy: number; vz: number
   /** ticks left in which wreckage can't knock it again; ticks it has been loose */
   safe: number; loose: number
+  /** 1 whole, 0 wrecked; and, over every tick it has been towed, how far it swung in all. Letting go never clears them. */
+  condition: number; swing: number; towed: number
 }
 export interface Tug { x: number; y: number; z: number; vx: number; vy: number; vz: number; safe: number }
 export type EndReason = '' | 'ferry' | 'hull' | 'time'
@@ -125,8 +135,8 @@ export interface SalvageState {
   hazards: Hazard[]
   gates: Gate[]
   delivered: number
-  /** points so far for how true the deliveries were */
-  precision: number
+  /** points so far for how the deliveries were handled */
+  handling: number
   bumps: number
   /** how hard the tether is pulling right now, 0 to 1 */
   tension: number
@@ -143,7 +153,7 @@ export type SalvageEvent =
   | { type: 'latch'; id: number }
   | { type: 'release'; id: number }
   | { type: 'taut' }
-  | { type: 'deliver'; id: number; points: number; precision: number }
+  | { type: 'deliver'; id: number; points: number; condition: number; steady: number; docking: number }
   | { type: 'miss' }
   | { type: 'bump'; who: 'tug' | 'cargo'; kind: HazardKind }
   | { type: 'settle'; id: number }
@@ -156,9 +166,9 @@ export function createSalvageState(seed = 1): SalvageState {
     seed: seed >>> 0, tick: 0, score: 0, hull: HULL,
     tug: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: CRUISE, safe: 0 },
     towing: -1, line: TETHER,
-    modules: lane.modules.map((m, id) => ({ id, state: 'adrift', ...m, vx: 0, vy: 0, vz: 0, safe: 0, loose: 0 })),
+    modules: lane.modules.map((m, id) => ({ id, state: 'adrift', ...m, vx: 0, vy: 0, vz: 0, safe: 0, loose: 0, condition: 1, swing: 0, towed: 0 })),
     hazards: lane.hazards, gates: lane.gates,
-    delivered: 0, precision: 0, bumps: 0, tension: 0, towHeld: false, ferry: 0, over: false, reason: '',
+    delivered: 0, handling: 0, bumps: 0, tension: 0, towHeld: false, ferry: 0, over: false, reason: '',
   }
 }
 
@@ -208,8 +218,17 @@ export function gateAhead(s: SalvageState): { gate: Gate; distance: number } {
   const m = s.modules[s.towing], next = nextGate(s, m.z)
   return { gate: next.gate, distance: next.distance + m.z - s.tug.z }
 }
-/** Points for clean flying, as it stands. Paid only when the ferry crosses. */
-export const cleanBonus = (s: SalvageState) => Math.max(0, POINTS.clean - POINTS.bump * s.bumps)
+/** Points for bringing the tug home unhurt, as it stands. Paid only when the ferry crosses. */
+export const cleanBonus = (s: SalvageState) => Math.max(0, POINTS.clean - POINTS.bump * (HULL - s.hull))
+/** What a load would earn for its handling if it docked now, `off` from the ring's middle. Each part runs smoothly from none to full. */
+export function handling(m: Module, off: number): { condition: number; steady: number; docking: number } {
+  const mean = m.towed ? m.swing / m.towed : 0, speed = Math.sqrt(m.vx * m.vx + m.vy * m.vy)
+  return {
+    condition: Math.round(POINTS.condition * clamp(m.condition, 0, 1)),
+    steady: Math.round(POINTS.steady * clamp((SWING.worst - mean) / (SWING.worst - SWING.best), 0, 1)),
+    docking: Math.round(POINTS.docking / 2 * clamp(1 - off / GATE_RADIUS, 0, 1) + POINTS.docking / 2 * clamp(1 - speed / DOCK_SPEED, 0, 1)),
+  }
+}
 
 /* ---------- one tick ---------- */
 
@@ -274,7 +293,9 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
       const speed = Math.sqrt(m.vx * m.vx + m.vy * m.vy + m.vz * m.vz)
       if (speed > CARGO_MAX) { m.vx *= CARGO_MAX / speed; m.vy *= CARGO_MAX / speed; m.vz *= CARGO_MAX / speed }
       const pull = clamp(pullNow / 0.25, 0, 1)
-      if (pull > 0.6 && s.tension <= 0.6) ev.push({ type: 'taut' })
+      if (pull > 0.6 && s.tension <= 0.6) { m.condition = Math.max(0, m.condition - WEAR.jerk); ev.push({ type: 'taut' }) }
+      const sx = m.x - tug.x, sy = m.y - tug.y
+      m.swing += Math.sqrt(sx * sx + sy * sy); m.towed++
       s.tension = pull > s.tension ? pull : s.tension * 0.9
     } else {
       m.loose++
@@ -286,23 +307,23 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
         continue
       }
     }
-    /* through a recycler gate: delivered, once, with points for how true it went */
+    /* through a recycler gate: delivered, once, with points for how it was handled */
     for (const g of s.gates) {
       const gz = beforeZ + ahead(g.z, beforeZ)
       if (!(beforeZ < gz && m.z >= gz)) continue
       const gx = m.x - g.x, gy = m.y - g.y, r = Math.sqrt(gx * gx + gy * gy)
       if (r < GATE_RADIUS) {
-        const precision = Math.round(POINTS.precision * (1 - r / GATE_RADIUS))
+        const got = handling(m, r), points = got.condition + got.steady + got.docking
         if (s.towing === m.id) { s.towing = -1; s.tension = 0 }
-        m.state = 'delivered'; s.delivered++; s.precision += precision
-        s.score = s.delivered * POINTS.module + s.precision
-        ev.push({ type: 'deliver', id: m.id, points: POINTS.module, precision })
+        m.state = 'delivered'; s.delivered++; s.handling += points
+        s.score = s.delivered * POINTS.module + s.handling
+        ev.push({ type: 'deliver', id: m.id, points: POINTS.module, ...got })
       } else ev.push({ type: 'miss' })
       break
     }
   }
 
-  /* wreckage: it costs the tug a point of hull, and either the tug or the load a bump off the clean-flying bonus */
+  /* wreckage: it costs the tug a point of hull, and the load some of its condition */
   if (!crossing) {
     for (const h of s.hazards) {
       const r = HAZARD_RADIUS[h.kind]
@@ -324,6 +345,7 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
         if (dx * dx + dy * dy + mz * mz >= reach * reach) continue
         const d = Math.sqrt(dx * dx + dy * dy) || 1
         m.vx += dx / d * 0.25; m.vy += dy / d * 0.25; m.safe = CARGO_SAFE_TICKS
+        m.condition = Math.max(0, m.condition - WEAR.scrape)
         s.bumps++
         ev.push({ type: 'bump', who: 'cargo', kind: h.kind })
       }

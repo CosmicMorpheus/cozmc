@@ -46,6 +46,8 @@ export interface View {
   /** the words for the tow control on this device: 'SPACE', 'TOW' or a pad's button */
   prompt: string
   message?: Message
+  /** the radio line showing now */
+  radio?: { speaker: string; text: string; life: number }
   /** a line for the bottom of the screen: the view's size, the rules check */
   foot?: string
 }
@@ -137,6 +139,14 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: SalvageState, v: View)
     text(ctx, v.message.text, W / 2, 86, 18, v.message.color, 'center')
     ctx.globalAlpha = 1
   }
+  if (v.radio && v.radio.life > 0 && playing) {
+    ctx.globalAlpha = Math.min(1, v.radio.life * 2)
+    // large enough to read on a phone, where 640 becomes about 390; every line said during a tow ends short of the load scope
+    text(ctx, v.radio.text, 14, H - 30, 18, WHITE)
+    ctx.fillStyle = '#05060fb0'; ctx.fillRect(6, H - 72, ctx.measureText(v.radio.text).width + 16, 58)
+    text(ctx, v.radio.speaker, 14, H - 57, 14, CYAN); text(ctx, v.radio.text, 14, H - 30, 18, WHITE)
+    ctx.globalAlpha = 1
+  }
   if (v.running && v.paused) {
     ctx.fillStyle = '#040410cc'; ctx.fillRect(0, 0, W, H)
     text(ctx, 'PAUSED', W / 2, H / 2 - 14, 28, GOLD, 'center')
@@ -166,7 +176,7 @@ function scope(ctx: CanvasRenderingContext2D, s: SalvageState) {
   ctx.fillStyle = WHITE; ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx + 5, cy + 4); ctx.lineTo(cx - 5, cy + 4); ctx.fill()
   ctx.fillStyle = through ? PHOS : GOLD; ctx.fillRect(cx + mx - 4, cy + my - 4, 8, 8)
   ctx.restore()
-  text(ctx, 'LOAD', cx - half, cy - half - 9, 9, strain ? AMBER : DIM)
+  text(ctx, `LOAD ${Math.round(m.condition * 100)}%`, cx - half, cy - half - 10, 11, strain || m.condition < 0.6 ? AMBER : WHITE)
   if (strain) { chevron(ctx, cx + half - 10, cy - half - 10, 5, AMBER) }
   // tension, as a bar under the scope
   ctx.fillStyle = '#0009'; ctx.fillRect(cx - half, cy + half + 4, half * 2, 5)
