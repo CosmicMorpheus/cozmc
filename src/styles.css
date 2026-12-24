@@ -811,6 +811,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard__stats > span > span { font: 700 max(13px, 3.6cqw) var(--label); font-variant-numeric: tabular-nums; white-space: nowrap }
 .pcard__foot { position: absolute; left: 8.5%; right: 8.5%; bottom: 6.4%; display: flex; justify-content: space-between; gap: 4cqw; font: 700 max(12px, 2.9cqw) var(--label); letter-spacing: .06em; color: var(--dim); text-transform: uppercase }
 .pcard__foot span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pcard__next { color: var(--phos); white-space: nowrap }
 /* Small cards: the labels stop shrinking at 12px, so the stats sit a little higher and tighter to clear the footer */
 @container (max-width: 400px) {
   .pcard__stats { top: 64.6%; row-gap: 1cqw }

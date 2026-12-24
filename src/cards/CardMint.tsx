@@ -81,8 +81,9 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday:
 const weekly = (iso?: string | null) => `You can mint one card a week. Your next card can be minted ${iso ? `from ${when(iso)}` : 'in a few days'}.`
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-/** card: what the card shows right now, or null while it's still loading. */
-export function CardMintPanel({ card }: { card: CardSnapshotInput | null }) {
+/** card: what the card shows right now, or null while it's still loading. onNextMint: told when this wallet may mint
+    its next card (one a week) while it has to wait, and null when it needn't (or nothing is known: not verified, off). */
+export function CardMintPanel({ card, onNextMint }: { card: CardSnapshotInput | null; onNextMint?: (at: string | null) => void }) {
   const { activeAddress, activeWallet, isReady } = useWallet()
   const [info, setInfo] = useState<Info | null | undefined>(undefined)   // null: minting isn't on here
 
@@ -99,10 +100,11 @@ export function CardMintPanel({ card }: { card: CardSnapshotInput | null }) {
   if (!info) return null
   const address = isReady && activeWallet ? activeAddress : null
   // a fresh panel for each wallet, so nothing of one wallet's is ever shown under another
-  return <WalletCardMint key={address ? `${activeWallet?.walletKey}:${address}` : 'visitor'} address={address} card={card} info={info} />
+  return <WalletCardMint key={address ? `${activeWallet?.walletKey}:${address}` : 'visitor'} address={address} card={card} info={info} onNextMint={onNextMint} />
 }
 
-function WalletCardMint({ address, card, info }: { address: string | null; card: CardSnapshotInput | null; info: Info }) {
+type NextMint = ((at: string | null) => void) | undefined
+function WalletCardMint({ address, card, info, onNextMint }: { address: string | null; card: CardSnapshotInput | null; info: Info; onNextMint: NextMint }) {
   const { activeWallet, activeAccount, signData } = useWallet()
   const canSign = !!activeWallet?.canSignData
   const session = useWalletVerification(address, canSign ? signData : undefined, signingScheme(activeAccount?.emptySignature))
@@ -117,12 +119,12 @@ function WalletCardMint({ address, card, info }: { address: string | null; card:
         this moment for good: mint again after your next tier or best to collect another edition.</p>
       <p className="muted small">{fee} {T}ALGO a card{info.net === 'mainnet' ? ', which buys COZMC and burns it in the Bonfire' : ''}, plus network fees. One card a week per wallet.</p>
       {!wallet ? <WalletAccess address={address} canSign={canSign} state={session} words={WORDS} />
-        : <Minting wallet={wallet} card={card} info={info} onSignedOut={session.invalidate} />}
+        : <Minting wallet={wallet} card={card} info={info} onSignedOut={session.invalidate} onNextMint={onNextMint} />}
     </div>
   )
 }
 
-function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: CardSnapshotInput | null; info: Info; onSignedOut: () => void }) {
+function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: string; card: CardSnapshotInput | null; info: Info; onSignedOut: () => void; onNextMint: NextMint }) {
   const { activeAddress, signTransactions, algodClient } = useWallet()
   // the sign-out callback is a new function on every render: kept in a ref so it doesn't restart the list's loading
   const signedOut = useRef(onSignedOut)
@@ -285,6 +287,12 @@ function Minting({ wallet, card, info, onSignedOut }: { wallet: string; card: Ca
     const timer = setTimeout(() => tick(n => n + 1), Math.min(new Date(nextMintAt).getTime() - Date.now() + 1000, 2 ** 31 - 1))
     return () => clearTimeout(timer)
   }, [resting, nextMintAt])
+  // the card itself shows the date too (src/tabs/Card.tsx); nothing once this wallet's panel is gone
+  const tell = useRef(onNextMint)
+  tell.current = onNextMint
+  const shown = resting ? nextMintAt : null
+  useEffect(() => { tell.current?.(shown) }, [shown])
+  useEffect(() => () => tell.current?.(null), [])
   const busy = step !== '' || paused
   const labels = { start: 'Taking your card…', sign: 'Approve in your wallet…', send: 'Sending…', check: 'Minting…', optin: 'Approve receiving it in your wallet…', deliver: 'Sending it to your wallet…' }
   const minted = (mints ?? []).filter(m => m.status !== 'awaiting_fee')
