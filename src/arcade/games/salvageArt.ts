@@ -265,7 +265,8 @@ export function advice(s: SalvageState, h: Hazard, fire: string, sightedNow: boo
 }
 
 /** Waylight's sights: a small cross straight ahead of the tug, a mark on whatever it would hit and what that takes, and the ring that
- * closes as a shot charges. A shape and a word for each, so none of it needs colour or sound. */
+ * closes as a shot charges. A shape and a word for each, so none of it needs colour or sound. What can be shot is red and what must be
+ * steered around is amber: green brackets are only ever a satellite to latch. */
 function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: ReturnType<typeof sighted>) {
   const tug = s.tug, fire = v.fire ?? 'F', full = s.charge >= WAYLIGHT.charge
   const labels: { word: string; colour: string; at: number; y: number }[] = []
@@ -274,13 +275,13 @@ function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: Re
     if (h.gone || h.kind !== 'marked') continue
     const dz = ahead(h.z, tug.z), p = dz > 6 && dz < 210 ? project(v.eye, h.x, h.y, dz) : null; if (!p) continue
     const r = HAZARD_RADIUS.marked * p.scale + 5
-    const word = advice(s, h, fire, aim?.at === h, v.carry), colour = word === 'GO WIDE' || word === 'LATE SHOT' ? AMBER : PHOS
+    const word = advice(s, h, fire, aim?.at === h, v.carry), colour = s.tier < 3 || word === 'GO WIDE' || word === 'LATE SHOT' ? AMBER : RED
     brackets(ctx, p.x, p.y, r, colour)
     if (word) labels.push({ word, colour, at: p.x, y: p.y + r + 16 })
   }
   if (aim && aim.takes === 'tap') {
     const p = project(v.eye, aim.at.x, aim.at.y, ahead(aim.at.z, tug.z)), left = (PULSES[aim.at.kind] ?? 1) - aim.at.hits
-    if (p) { const r = Math.max(10, HAZARD_RADIUS[aim.at.kind] * p.scale + 4); brackets(ctx, p.x, p.y, r, PHOS); text(ctx, left > 1 ? `${fire} ×${left}` : fire, p.x, p.y + r + sized(12) * 0.85, 12, PHOS, 'center') }
+    if (p) { const r = Math.max(10, HAZARD_RADIUS[aim.at.kind] * p.scale + 4); brackets(ctx, p.x, p.y, r, RED); text(ctx, left > 1 ? `${fire} ×${left}` : fire, p.x, p.y + r + sized(12) * 0.85, 12, RED, 'center') }
   }
   const c = project(v.eye, tug.x, tug.y, 80)
   if (c) cross(ctx, s, c, aim, full)
@@ -293,12 +294,12 @@ function sights(ctx: CanvasRenderingContext2D, s: SalvageState, v: View, aim: Re
 }
 /** The cross straight ahead of the tug, with the ring that closes as a shot charges, or how far the laser has cooled. */
 function cross(ctx: CanvasRenderingContext2D, s: SalvageState, c: { x: number; y: number }, aim: ReturnType<typeof sighted>, full: boolean) {
-  ctx.strokeStyle = aim && aim.takes !== 'nothing' ? PHOS : '#f1efe6b0'; ctx.lineWidth = 2; ctx.beginPath()
+  ctx.strokeStyle = aim && aim.takes !== 'nothing' ? RED : '#f1efe6b0'; ctx.lineWidth = 2; ctx.beginPath()
   for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(c.x + x * 5, c.y + y * 5); ctx.lineTo(c.x + x * 11, c.y + y * 11) }
   ctx.stroke()
   if (s.charge) {
     const k = Math.min(1, s.charge / WAYLIGHT.charge)
-    ctx.strokeStyle = PHOS; ctx.lineWidth = full ? 4 : 2; ctx.beginPath(); ctx.arc(c.x, c.y, 16 + (1 - k) * 44, 0, 7); ctx.stroke()
+    ctx.strokeStyle = RED; ctx.lineWidth = full ? 4 : 2; ctx.beginPath(); ctx.arc(c.x, c.y, 16 + (1 - k) * 44, 0, 7); ctx.stroke()
   } else if (s.cool) { ctx.strokeStyle = DIM; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c.x, c.y, 16, -Math.PI / 2, -Math.PI / 2 + (1 - s.cool / WAYLIGHT.cool) * Math.PI * 2); ctx.stroke() }
 }
 

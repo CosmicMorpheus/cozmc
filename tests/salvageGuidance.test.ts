@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advice, CAM, drawHud, lateSplit, lesson } from '../src/arcade/games/salvageArt'
-import { createSalvageState, sighted, tickSalvage, WAYLIGHT, type SalvageState } from '../src/arcade/games/salvageEngine'
+import { advice, AMBER, CAM, drawHud, lateSplit, lesson, PHOS, RED } from '../src/arcade/games/salvageArt'
+import { createSalvageState, DAILY_RIG, lockable, sighted, tickSalvage, WAYLIGHT, type SalvageState } from '../src/arcade/games/salvageEngine'
+import { gunner } from './salvageBot'
 
 /** Isolate a charged shot at the second satellite's rock. Fly the real projectile from release to impact. */
 function approach(distance: number, side = 1) {
@@ -113,5 +114,26 @@ test('the HUD shows the actual recoil direction even on a miss and removes it wh
     assert.ok(lines.some(([dx, dy]) => dx === side * 18 && dy === 0))
     assert.ok(!hud(s, side, 0).words.includes('RECOIL'))
     assert.deepEqual(s, before)
+  }
+})
+
+test('green brackets are only ever a satellite to latch: rocks to shoot are red, rocks to steer around amber', () => {
+  for (const rig of [{ tier: 1 as const, fast: false }, DAILY_RIG]) {
+    const seen = new Set<string>()
+    for (const seed of [1, 5, 20261224]) {
+      const s = createSalvageState(seed, rig), pilot = gunner(50)
+      while (!s.over) {
+        tickSalvage(s, pilot(s))
+        if (s.tick % 5) continue
+        // brackets are the strokes made of four corners: four starts, two lines from each
+        let moves = 0, arcs = 0; const boxes: string[] = []
+        const pen: Record<string, unknown> = { strokeStyle: '', beginPath() { moves = arcs = 0 }, moveTo() { moves++ }, lineTo() { arcs++ }, stroke() { if (moves === 4 && arcs === 8) boxes.push(String(pen.strokeStyle)) }, measureText: () => ({ width: 90 }) }
+        const ctx = new Proxy(pen, { get: (o, k) => k in o ? o[k as string] : () => {} }) as unknown as CanvasRenderingContext2D
+        drawHud(ctx, s, { eye: { x: s.tug.x * 0.8, y: s.tug.y * 0.8 + CAM.up }, time: 0, reduced: false, running: true, paused: false, prompt: 'TOW', fire: 'FIRE' })
+        boxes.forEach(b => seen.add(b))
+        assert.ok(boxes.filter(b => b === PHOS).length <= (lockable(s) ? 1 : 0), `green on something else at tick ${s.tick}`)
+      }
+    }
+    assert.ok(seen.has(AMBER)); assert.ok(seen.has(RED), 'rocks to shoot are marked red')
   }
 })

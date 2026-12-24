@@ -66,6 +66,7 @@ be in the live site's build (README, "A game still being built"). A test site sh
   - The founder's standing rule: everything follows the COZMC brand kit (`brand/`): its colours, Silkscreen for big words only, Saira for the rest.
   - The founder asked for sharp, easy-to-read wording. The words are drawn at the screen's own sharpness in every picture setting and grow on small screens; this game has no scanlines.
   - The founder asked for an introduction. Six pages, each acted out by part of the recorded contract, open the first time and from "How to play".
+  - From the founder's play test: green brackets are only ever a satellite to latch. Rocks to shoot are red, rocks to steer around amber.
   - Not yet tried on a real phone or with a real controller.
 - **Waylight and the speeds (rules 7),** from North Star's second handoff, with changes agreed by the founder:
   - Three tiers of salvage laser: Rivet Spark (a straight pulse), Riverfork (two more to the sides), Farbank Bell (held until

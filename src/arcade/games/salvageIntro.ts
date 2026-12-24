@@ -20,11 +20,11 @@ export function introPages(rig: Rig, touch: boolean): (IntroPage & { clip: Clip 
   return [
     { title: 'Clear the lane', text: `${['No', 'One', 'Two', 'Three'][MODULES]} dead satellites block the last ferry home. Tow each one to a recycler ring within ${LIMIT_TICKS / 3600} minutes.`, clip: CLIPS.ferry },
     { title: 'Fly the tug', text: `It moves forward by itself. ${touch ? 'Slide your thumb on the stick' : 'Use the arrow keys or WASD'} to steer around wreckage. Hit it ${HULL} times and the run ends.`, clip: CLIPS.fly },
-    { title: 'Catch a satellite', text: `Steer for the blue circle. When green brackets appear, press ${touch ? 'TOW' : 'Space'} to latch on.`, clip: CLIPS.latch },
+    { title: 'Catch a satellite', text: `Steer for the blue circle. When it gets green brackets, press ${touch ? 'TOW' : 'Space'} to latch on.`, clip: CLIPS.latch },
     { title: 'Tow it through the ring', text: 'The load swings wide behind you. Make small, early turns and bring it through the blue ring.', clip: CLIPS.ring },
     rig.tier === 3
-      ? { title: 'Split the big rocks', text: `${touch ? 'Hold down FIRE' : 'Hold F or the left mouse button'}, then let go when the game tells you. The shot swings your load. You can steer around instead.`, clip: CLIPS.split }
-      : { title: 'Use your laser', text: `${touch ? 'Tap FIRE' : 'Tap F or click'} to burst small rocks. Steer around the big cracked ones. Finish contracts to upgrade your laser.`, clip: CLIPS.burst },
+      ? { title: 'Split the big rocks', text: `Red brackets mark rocks to shoot, not tow. ${touch ? 'Hold down FIRE' : 'Hold F or the mouse button'}, then let go when told. The shot swings your load.`, clip: CLIPS.split }
+      : { title: 'Use your laser', text: `Red brackets mark rocks to shoot, not tow. ${touch ? 'Tap FIRE' : 'Tap F or click'}. Steer around the big cracked ones. Finish contracts to upgrade your laser.`, clip: CLIPS.burst },
     { title: 'Score big', text: `Each satellite is worth up to ${POINTS.module + HANDLING} points: tow it smoothly and don’t let it hit anything. The top score is ${MAX_SCORE.toLocaleString('en-US')}.`, clip: CLIPS.score },
   ]
 }
