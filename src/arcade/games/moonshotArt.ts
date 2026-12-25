@@ -1,4 +1,6 @@
 import { ASTRO_R as R, HELMETS, astronaut } from './space'
+import { stage, viewOf } from '../gfx/stage'
+import type { MoonFrame } from './moonshot3d/contract'
 
 /* ============================================================
    MOONSHOT'S ART: everything the game shows when effects are on.
@@ -7,6 +9,8 @@ import { ASTRO_R as R, HELMETS, astronaut } from './space'
    Helpers (fuel, bonfire, pad) wear a green chevron pointing up;
    the octo has a red warning mark instead.
    Effects off: moonshot.ts draws the original picture instead.
+   In 3D (moonshot3d/, loaded when wanted) the scene is drawn there and
+   only the words, marks and readings are drawn here, over the top.
    ============================================================ */
 
 type Ctx = CanvasRenderingContext2D
@@ -19,7 +23,7 @@ export interface Scene {
   p: { x: number; y: number; vx: number; vy: number; sx: number; sy: number }
   camX: number; camY: number; jx: number; jy: number; flash: number
   objs: readonly Thing[]; hold: Thing | null
-  bits: readonly { x: number; y: number; color: string }[]
+  bits: readonly { x: number; y: number; color: string; vx?: number; vy?: number; life?: number }[]
   pops: readonly { x: number; y: number; text: string; t: number; color: string }[]
   trail: readonly { x: number; y: number }[]
   skin: string; metres: number; bonus: number; puffs: number; calm: boolean
@@ -233,7 +237,7 @@ function hero(ctx: Ctx, x: number, y: number, sx: number, sy: number, look: numb
 }
 
 const MARKED = new Set(['fuel', 'fire', 'pad', 'octo'])                    // what wears a chevron or a warning
-const DUST: Pal = { '#3d3833': '#8f8576', '#6e655c': '#b5a996' }      // dust that would vanish against the ground
+export const DUST: Pal = { '#3d3833': '#8f8576', '#6e655c': '#b5a996' }      // dust that would vanish against the ground
 
 export function moonshotArt(g: Rules) {
   const { W, H, GROUND, PIVOT_X, PIVOT_Y, hash } = g
@@ -344,6 +348,13 @@ export function moonshotArt(g: Rules) {
   /** The shape every helper carries: a green chevron, pointing up because helpers throw you up. */
   const chevron = (ctx: Ctx, x: number, y: number, t: number, calm: boolean) => put(ctx, get('up'), x, y - (calm ? 0 : Math.floor(t * 3) % 2))
 
+  /** What an object wears above it: a helper its chevron, the octo a red warning. In 3D these are drawn over the picture. */
+  const markAt = (o: Thing) => o.kind === 'fuel' ? GROUND - 16 : o.kind === 'pad' ? Math.round(GROUND - 6 + (o.squash ?? 0) * 3) - 8 : GROUND - 18
+  function mark(ctx: Ctx, o: Thing, s: Scene) {
+    if (o.kind === 'octo') { if (s.hold !== o) put(ctx, get('alert'), o.x, markAt(o)) }
+    else if (!o.used || o.kind === 'pad') chevron(ctx, o.x, markAt(o), o.t, s.calm)
+  }
+
   function thing(ctx: Ctx, o: Thing, s: Scene) {
     const x = Math.round(o.x), t = s.calm ? 0 : o.t, bob = (rate: number, by: number) => o.y + Math.sin(t * rate) * by
     switch (o.kind) {
@@ -357,14 +368,14 @@ export function moonshotArt(g: Rules) {
         break
       case 'fuel':
         if (o.used) { ctx.fillStyle = '#101013'; ctx.fillRect(x - 5, GROUND, 10, 2); ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x - 3, GROUND - 1, 2, 1); ctx.fillRect(x + 1, GROUND - 1, 3, 1); break }
-        put(ctx, swapped['fuel-can']?.[0] ?? get('fuel'), o.x, GROUND - 5); chevron(ctx, o.x, GROUND - 16, o.t, s.calm)
+        put(ctx, swapped['fuel-can']?.[0] ?? get('fuel'), o.x, GROUND - 5); mark(ctx, o, s)
         break
       case 'fire': {
         if (o.used) ctx.globalAlpha = 0.4                                // its heat is spent
         const blink = s.calm || Math.floor(t * 8) % 2 ? 0 : 2, flip = Math.floor(t * 5) % 2      // a PNG has four frames: two colours, two ways round
         put(ctx, swapped.fire?.[blink + flip] ?? get(Math.floor(t * 6) % 2 ? 'fire2' : 'fire'), o.x, GROUND - 6)
         ctx.globalAlpha = 1
-        if (!o.used) chevron(ctx, o.x, GROUND - 18, o.t, s.calm)
+        mark(ctx, o, s)
         break
       }
       case 'pad': {                                                      // as wide as it really bounces: ten pixels each side
@@ -374,7 +385,7 @@ export function moonshotArt(g: Rules) {
         ctx.fillStyle = '#59e6ff'; ctx.fillRect(x - 10, y, 20, 3)
         ctx.fillStyle = '#d8fbff'; ctx.fillRect(x - 10, y, 19, 1)
         ctx.fillStyle = '#2a8fa6'; ctx.fillRect(x - 9, y + 2, 19, 1)
-        chevron(ctx, o.x, y - 8, o.t, s.calm)
+        mark(ctx, o, s)
         break
       }
       case 'rock': put(ctx, swapped.rock?.[0] ?? get('rock'), o.x, bob(1.5, 1)); break
@@ -388,7 +399,7 @@ export function moonshotArt(g: Rules) {
       case 'octo': {
         const im = swapped.octo?.[0] ?? get('octo'), y = GROUND - 6 + (Math.floor(t * 4) % 2), h = s.hold === o ? im.height - 2 : im.height
         ctx.drawImage(im, Math.round(o.x - im.width / 2), Math.round(y - im.height / 2) + im.height - h, im.width, h)
-        if (s.hold !== o) put(ctx, get('alert'), o.x, GROUND - 18)        // where a helper has its chevron, the octo has a red warning
+        mark(ctx, o, s)
       }
     }
   }
@@ -478,7 +489,7 @@ export function moonshotArt(g: Rules) {
   const high = (s: Scene) => s.p.y < -10, fired = (s: Scene) => s.phase === 'fly' && s.phaseT < 1.5
 
   /** A pop-up word. It stays in the picture and off the readings, and gives way to the left when the helmet needs the room. */
-  function words(ctx: Ctx, q: Scene['pops'][number], s: Scene, cx: number, cy: number) {
+  function wordAt(ctx: Ctx, q: Scene['pops'][number], s: Scene, cx: number, cy: number) {
     const half = Math.ceil(width(ctx, q.text) / 2) + 3, near = Math.max(0, Math.min(1, (30 - Math.abs(q.y - 8 - s.p.y)) / 12))
     const edge = cx + half, clear = Math.min(edge, s.p.x - 10 - half)
     const x = Math.max(q.x, edge + (clear - edge) * near) - Math.max(0, q.x - (cx + W - half)), left = x - half - cx, gone = s.p.y - s.camY <= -4
@@ -486,33 +497,93 @@ export function moonshotArt(g: Rules) {
     if (gone && y < 50 && Math.abs(x - s.p.x) < half + 22) y = 50        // below the arrow and its number
     if (left < 70 && high(s) && y < 33) y = 33
     if (left < 70 && fired(s) && y > 43 && y < 68) y = 68
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1.1 - q.t) * 2))
-    text(ctx, q.text, x, y + cy, q.color)
+    return { x, y: y + cy }
   }
-
-  function scene(ctx: Ctx, s: Scene) {
-    const { camY, p } = s, away = s.phase !== 'aim' && s.phase !== 'power'
-    let camX = s.camX, px = p.x
-    if (s.calm && s.phase === 'grabbed' && s.hold) {                      // less motion: no struggling in the octo's arms, and no view trembling with it
+  const fade = (q: Scene['pops'][number]) => Math.max(0, Math.min(1, (1.1 - q.t) * 2))
+  /** Distance flags every 100 m: a number steps up out of the way when an object's mark would touch it. */
+  function flags(ctx: Ctx, s: Scene, camX: number, each: (x: number, big: boolean, m: number, y: number) => void) {
+    const m0 = Math.floor((camX - g.START_X) / g.PX_PER_M / 100) * 100
+    for (let m = Math.max(100, m0); m <= m0 + 300; m += 100) {
+      const x = g.START_X + m * g.PX_PER_M, half = width(ctx, `${m}`) / 2 + 7
+      each(x, m % 1000 === 0, m, GROUND - (s.objs.some(o => MARKED.has(o.kind) && Math.abs(o.x - x - 1) < half) ? 25 : 15))
+    }
+  }
+  const number = (ctx: Ctx, x: number, big: boolean, m: number, y: number) => text(ctx, `${m}`, x + 1, y, big ? '#ffb020' : '#5fbf3c', 8)
+  /** Less motion: no struggling in the octo's arms, and no view trembling with it. */
+  function steady(s: Scene) {
+    let camX = s.camX, px = s.p.x
+    if (s.calm && s.phase === 'grabbed' && s.hold) {
       px = s.hold.x
       const rest = Math.max(0, px - 64)
       if (Math.abs(rest - camX) < 1.5) camX = rest
     }
+    return { camX, px }
+  }
+  const flying = (s: Scene) => s.phase !== 'aim' && s.phase !== 'power'
+
+  /* ---- in 3D ---- */
+  /** No run on: the picture before a start, and the one a run ends with. */
+  const idle = (s: Scene) => (s.phase === 'aim' && s.phaseT === 0) || (flying(s) && s.phase !== 'fly' && s.phaseT > 1.1)
+  function frameOf(s: Scene): MoonFrame {
+    const { camX, px } = steady(s), { p } = s
+    return {
+      s, camX, camY: s.camY, jx: s.calm ? 0 : s.jx, jy: s.calm ? 0 : s.jy, now: s.calm ? 0 : performance.now(), still: idle(s),
+      hero: flying(s) ? { x: px, y: p.y, sx: p.sx, sy: p.sy, vx: p.vx, vy: p.vy, look: p.vx >= 0 ? 1 : -1 } : null,
+    }
+  }
+  /** Everything the 2D canvas still draws over a 3D picture, at k device pixels to one of the game's. */
+  function overlay(ctx: Ctx, s: Scene, f: MoonFrame, k: number) {
+    const snap = (v: number) => Math.round(v * k) / k, cx = snap(f.camX), cy = snap(f.camY), h = f.hero
+    const near = (x: number, y: number) => h ? 0.25 + 0.75 * Math.max(0, Math.min(1, (Math.hypot(x - h.x, y - h.y) - 10) / 6)) : 1   // never over the astronaut
+    ctx.save(); ctx.translate(f.jx - cx, f.jy - cy)
+    flags(ctx, s, f.camX, (x, big, m, y) => { ctx.globalAlpha = near(x, y - 3); number(ctx, x, big, m, y) })
+    for (const o of s.objs) if (MARKED.has(o.kind) && o.x > f.camX - 40 && o.x < f.camX + W + 40) { ctx.globalAlpha = near(o.x, markAt(o)); mark(ctx, o, s) }
+    for (const q of s.pops) {                                            // words move, so they step by device pixels, not by the game's
+      const at = wordAt(ctx, q, s, f.camX, f.camY)
+      ctx.save(); ctx.translate(snap(at.x), snap(at.y)); ctx.globalAlpha = fade(q); text(ctx, q.text, 0, 0, q.color); ctx.restore()
+    }
+    ctx.restore()
+    if (flying(s)) {
+      if (h) ctx.globalAlpha = 0.25 + 0.75 * Math.max(0, Math.min(1, (Math.hypot(Math.max(0, h.x - f.camX - 66), Math.max(0, Math.abs(h.y - f.camY - 53) - 8)) - 5) / 4))
+      readings(ctx, s); ctx.globalAlpha = 1
+    }
+    glass(ctx, s)
+  }
+  let last: Scene | null = null
+  function in3d(ctx: Ctx, s: Scene) {
+    const v = viewOf<MoonFrame>(ctx)
+    if (!v?.frame(idle(s))) return false
+    const f = frameOf(s)
+    if (!v.render(f)) return false
+    overlay(ctx, s, f, v.k); if (f.still) v.flatten()
+    last = s
+    return true
+  }
+  /** The astronaut waiting by the cannon, drawn right after scene(). In 3D the same picture is taken again with them in it. */
+  function waiting(ctx: Ctx, x: number, y: number, sx: number, sy: number, look: number, skin: string, t: number) {
+    const v = viewOf<MoonFrame>(ctx), s = last
+    if (s && v?.state === '3d') {
+      const f: MoonFrame = { ...frameOf(s), hero: { x, y, sx, sy, vx: 0, vy: 0, look: look < 0 ? -1 : 1 } }
+      if (v.render(f)) { overlay(ctx, s, f, v.k); v.flatten(); return }
+      scene(ctx, s)                                                      // 3D has just failed: the classic picture, then the astronaut
+    }
+    hero(ctx, x, y, sx, sy, look, skin, t)
+  }
+
+  function scene(ctx: Ctx, s: Scene) {
+    if (in3d(ctx, s)) return
+    const { camY, p } = s, away = flying(s), { camX, px } = steady(s)
     const cx = Math.round(camX), cy = Math.round(camY)
     ctx.save()
     if (!s.calm && (s.jx || s.jy)) ctx.translate(s.jx, s.jy)
     backdrop(ctx, camX, camY)
     ctx.translate(-cx, -cy)
 
-    const m0 = Math.floor((camX - g.START_X) / g.PX_PER_M / 100) * 100
-    for (let m = Math.max(100, m0); m <= m0 + 300; m += 100) {
-      const x = g.START_X + m * g.PX_PER_M, big = m % 1000 === 0
+    flags(ctx, s, camX, (x, big, m, y) => {
       ctx.fillStyle = '#85858f'; ctx.fillRect(x, GROUND - 12, 1, 12)
       ctx.fillStyle = big ? '#ffb020' : '#4aa83a'; ctx.fillRect(x + 1, GROUND - 12, 5, 3)
-      // a number steps up out of the way when an object's mark would touch it
-      const half = width(ctx, `${m}`) / 2 + 7, marked = s.objs.some(o => MARKED.has(o.kind) && Math.abs(o.x - x - 1) < half)
-      text(ctx, `${m}`, x + 1, GROUND - (marked ? 25 : 15), big ? '#ffb020' : '#5fbf3c', 8)
-    }
+      number(ctx, x, big, m, y)
+    })
     if (away && p.y < GROUND) {                                          // their shadow: small when high, wide when about to land
       const w = Math.max(1, Math.round(6 - (GROUND - p.y) / 22))
       ctx.fillStyle = '#0a0a0e'; ctx.fillRect(Math.round(px) - w, GROUND + 1, w * 2 + 1, 2)
@@ -522,7 +593,7 @@ export function moonshotArt(g: Rules) {
     trail(ctx, s)
     if (!s.calm) for (const b of s.bits) { ctx.fillStyle = DUST[b.color] ?? b.color; dot(ctx, b.x, b.y) }
     if (away) { ctx.translate(cx, cy); readings(ctx, s); ctx.translate(-cx, -cy) }
-    for (const q of s.pops) words(ctx, q, s, cx, cy)
+    for (const q of s.pops) { const at = wordAt(ctx, q, s, cx, cy); ctx.globalAlpha = fade(q); text(ctx, q.text, at.x, at.y, q.color) }
     ctx.globalAlpha = 1
     if (away) hero(ctx, px, p.y, p.sx, p.sy, p.vx >= 0 ? 1 : -1, s.skin, s.calm ? 0 : performance.now() / 1000)
     if (s.phase === 'grabbed' && s.hold) for (const side of [-1, 1]) {   // the octo's arms close over them
@@ -531,9 +602,12 @@ export function moonshotArt(g: Rules) {
       ctx.fillStyle = '#ff2d2d'; ctx.fillRect(x - side * 2 - (side > 0 ? 1 : 0), GROUND - 14, 2, 2)
     }
     ctx.restore()
+    glass(ctx, s)
+  }
 
-    // on the glass
-    if (!away) { aim(ctx, s); return }
+  /** The readings that stay put on the glass, drawn the same over either picture. */
+  function glass(ctx: Ctx, s: Scene) {
+    if (!flying(s)) { aim(ctx, s); return }
     text(ctx, `${s.metres.toLocaleString('en-US')} M`, W / 2, 17, '#8dff6a', 16)
     for (let i = 0; i < g.PUFFS; i++) {                                  // jetpack puffs: full tanks, then empty outlines
       const x = 4 + i * 8, full = i < s.puffs
@@ -560,5 +634,8 @@ export function moonshotArt(g: Rules) {
     return true
   }
 
-  return { scene, cover, hero }
+  /** The game's 3D picture, under the 2D canvas. Its code (with three.js) loads only when a cabinet opens and wants it. */
+  const view = (ctx: Ctx, still: () => void) => stage<MoonFrame, Rules>(ctx, g, still, () => import('./moonshot3d'))
+
+  return { scene, cover, hero: waiting, view }
 }

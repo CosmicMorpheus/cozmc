@@ -74,6 +74,8 @@ export interface ArcadeGame {
   maxLives?: number
   /** on-screen buttons for touch screens, in display order; they press the same keys as a keyboard */
   touch?: TouchButton[]
+  /** this game can draw in 3D: its cabinet gets a graphics button (src/arcade/gfx/stage.ts) */
+  graphics3d?: true
   /** cosmetic skins, first one is the default */
   skins?: Skin[]
   /** paint a still frame for the cabinet thumbnail */

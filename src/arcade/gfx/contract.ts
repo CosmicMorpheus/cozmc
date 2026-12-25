@@ -1,0 +1,94 @@
+import type * as THREE from 'three'
+
+/* Shared by all three 3D games. Types and constants only: this file must never import three at run time. */
+export type TierName = 'high' | 'medium' | 'low'
+export interface Tier {
+  maxW: number; maxH: number            // drawing-buffer cap (always 4:3)
+  msaa: number                          // asked for; the pipeline clamps it to what RGBA16F supports
+  layered: boolean                      // true: TAA, motion blur and separate subject layer
+  shadowMap: number                     // square, texels
+  shadows: boolean                      // false: LightShadow.intensity 0 and the map is not refreshed
+  bloomLevels: number                   // 0 = off
+  contacts: number                      // most contact shadows in the soil shader
+  blurTaps: number
+  textures: 256 | 512
+  triangles: number; calls: number      // whole-frame ceilings, checked by tests
+}
+export const TIERS: Record<TierName, Tier> = {
+  high:   { maxW: 1280, maxH: 960, msaa: 4, layered: true,  shadowMap: 1024, shadows: true,  bloomLevels: 4, contacts: 12, blurTaps: 8, textures: 512, triangles: 35_000, calls: 80 },
+  medium: { maxW: 960,  maxH: 720, msaa: 4, layered: false, shadowMap: 512,  shadows: true,  bloomLevels: 2, contacts: 6,  blurTaps: 0, textures: 512, triangles: 15_000, calls: 55 },
+  low:    { maxW: 640,  maxH: 480, msaa: 4, layered: false, shadowMap: 512,  shadows: false, bloomLevels: 0, contacts: 6,  blurTaps: 0, textures: 256, triangles: 15_000, calls: 45 },
+}
+/** Mid-run relief, in order. None of these compiles a shader or changes sample counts. */
+export type Step = 0 | 1 | 2 | 3
+export const STEPS: readonly { scale: number; bloom: boolean; blur: boolean; shadows: boolean }[] = [
+  { scale: 1,    bloom: true,  blur: true,  shadows: true },
+  { scale: 0.8,  bloom: true,  blur: true,  shadows: true },
+  { scale: 0.65, bloom: true,  blur: false, shadows: true },
+  { scale: 0.65, bloom: false, blur: false, shadows: false },
+]
+export const LAYER = { world: 0, subject: 1, sky: 2 } as const
+
+/* ---------- stage.ts ---------- */
+export type ViewState = 'loading' | '3d' | 'classic' | 'unavailable'
+export interface BuildOptions { gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean }
+/** What a game's lazy chunk returns. Every method is called inside quiet(). */
+export interface Renderer3D<F> {
+  /** Build and compile in slices; `pause` resolves when it is safe to go on (never during a run). */
+  warm(pause: () => Promise<void>): Promise<void>
+  render(frame: F): void
+  resize(w: number, h: number): void                // drawing-buffer pixels, before STEPS scale
+  setStep(step: Step): void
+  readonly stats: { programs: number; calls: number; triangles: number }
+  dispose(): void
+}
+export interface Chunk<F, R> { create(rules: R, o: BuildOptions): Renderer3D<F> }
+export interface View<F> {
+  readonly state: ViewState
+  /** Device pixels per logical pixel of the 2D canvas while 3D draws (3 to 5). */
+  readonly k: number
+  /** Call from start(): a run is about to begin, so pause all building. */
+  begin(): void
+  /** Call once per drawn picture. Says whether to draw it in 3D; the only place 2D and 3D are swapped. */
+  frame(idle: boolean): boolean
+  /** Draw in 3D and ready the 2D canvas for the overlay. False: it failed, the 2D canvas is reset and black, draw classic now. */
+  render(frame: F): boolean
+  /** Put the 3D picture under what is on the 2D canvas. Same task as render(). */
+  flatten(): void
+  command(name: string): void
+  destroy(): void
+}
+
+/* ---------- env.ts, bakes.ts, materials.ts ---------- */
+export type Detail = 'soil' | 'rock' | 'fabric' | 'metal' | 'foil' | 'skin' | 'bark'
+export interface Baked { normal: THREE.Texture; orm: THREE.Texture }      // orm: r = occlusion, g = roughness, b = metalness (1)
+export interface Surface {
+  color: string; rough: number; metal?: number; detail?: Detail; normal?: number; repeat?: number
+  emissive?: string; glow?: number                                        // glow = emissiveIntensity, at most 3
+  vertexColors?: boolean; clearcoat?: number; iridescence?: number        // either of the last two makes it Physical
+  world?: boolean                                                         // world layer: weak environment, receives the shadow map, not clipped
+  side?: THREE.Side
+}
+export interface Materials {
+  surface(s: Surface): THREE.MeshStandardMaterial                         // cached by value; call only while building
+  glow(color: string, strength: number): THREE.MeshBasicMaterial          // additive, leaves alpha alone, no depth write
+  flat(color: string, order: number): THREE.MeshBasicMaterial             // marks on the ground: no depth test
+  dispose(): void
+}
+
+/* ---------- pipeline.ts ---------- */
+export interface PassInput { calm: boolean; still: boolean; cut: boolean; gapMs: number }
+export interface Pipeline {
+  resize(w: number, h: number): void
+  setStep(step: Step): void
+  /** Draw one picture to the screen. `still`: 8 jittered world renders first. `cut`: forget TAA history. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, input: PassInput): void
+  readonly targets: readonly THREE.WebGLRenderTarget[]                    // [scene target first], for compileAsync
+  dispose(): void
+}
+export type CreatePipeline = (r: THREE.WebGLRenderer, tier: TierName, o: { halfFloatOnly: boolean }) => Pipeline
+export type BakeEnvironment = (r: THREE.WebGLRenderer) => THREE.Texture   // a PMREM texture; caller disposes
+export type BakeDetails = (r: THREE.WebGLRenderer, size: 256 | 512) => Record<Detail, Baked>
+export type CreateMaterials = (env: THREE.Texture, details: Record<Detail, Baked>) => Materials
+/** Private random stream around any synchronous call into three. */
+export type Quiet = <T>(fn: () => T) => T

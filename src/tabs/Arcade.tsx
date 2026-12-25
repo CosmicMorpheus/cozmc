@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { GAMES } from '../arcade/games'
 import type { ArcadeGame, GameHandle, GameHud, GameSize, TouchButton } from '../arcade/types'
+import type { ViewState } from '../arcade/gfx/contract'
 import { plausible } from '../arcade/types'
 import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
@@ -210,6 +211,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [result, setResult] = useState<{ score: number; ms: number; detail?: string; day: number | null } | null>(null)
   const [newBest, setNewBest] = useState<'' | 'best' | 'daily'>('')
   const [muted, setMuted] = useState(sfx.muted)
+  const [graphics, setGraphics] = useState<ViewState>('classic')   // what a 3D game is drawing with (src/arcade/gfx/stage.ts says)
   const [postedFor, setPostedFor] = useState<typeof result>(null)   // the run whose post confirmed
   const [cheer, setCheer] = useState<RunOutcome | null>(null)
   const { scores, reload } = useChain('scores')
@@ -233,7 +235,9 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
 
   useEffect(() => {
     let last = 0
-    const h = game.create(canvas.current!, {
+    const screen = canvas.current!, onGraphics = (e: Event) => setGraphics((e as CustomEvent<ViewState>).detail)
+    screen.addEventListener('cozmc:graphics', onGraphics)           // before create(): it may say at once that 3D can't run here
+    const h = game.create(screen, {
       onHud(next) { const now = performance.now(); if (now - last > 80) { last = now; setHud(next) } },
       onEvent(type, v) {
         if (type === 'pause') { setGamePaused(!!v); return }
@@ -262,7 +266,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     }, { skin, size })
     handle.current = h
     document.fonts.load('700 8px Silkscreen').then(() => { if (handle.current === h) h.setSkin?.(skin) }, () => {})   // repaint the idle screen in the pixel font
-    return () => h.destroy()
+    return () => { screen.removeEventListener('cozmc:graphics', onGraphics); h.destroy() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game])
   useEffect(() => { handle.current?.setSkin?.(skin) }, [skin])
@@ -324,6 +328,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         <h1 className="cabinet__title">{game.title}{game.subtitle && <span className="cabinet__subtitle">{game.subtitle}</span>}</h1>
         {game.id === 'stardust-run' && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
+        {game.graphics3d && <button className="btn btn--sm btn--ghost" aria-pressed={graphics === '3d'} onClick={() => handle.current?.command?.(graphics === '3d' || graphics === 'loading' ? '3d-off' : '3d-on')}>
+          {graphics === '3d' ? 'Graphics: 3D' : graphics === 'classic' ? 'Graphics: Classic' : graphics === 'unavailable' ? '3D not available here' : phase === 'play' ? '3D from the next run' : '3D loading…'}</button>}
       </div>
 
       <div className="cabinet__mode">

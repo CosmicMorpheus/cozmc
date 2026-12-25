@@ -140,6 +140,7 @@ export const moonshot: ArcadeGame = {
   maxLives: 0,
   levelLabel: 'Fuel',
   touch: ['tap'],
+  graphics3d: true,
   skins: TIER_SKINS,
 
   drawCover(ctx) {
@@ -488,6 +489,7 @@ export const moonshot: ArcadeGame = {
     }
     const idle = () => { reset(); generate(W * 2); still() }
     const fx = effects(still), unload = loadArt(still)
+    const view = art.view(ctx, still)                     // the same picture in 3D, where it can
 
     addEventListener('keydown', onKey)
     canvas.addEventListener('pointerdown', onPointer)
@@ -497,15 +499,16 @@ export const moonshot: ArcadeGame = {
 
     return {
       start(o?: StartOptions) {
+        view.begin()
         rand = o?.seed != null ? rng(o.seed) : Math.random
         reset()
         t0 = last = performance.now(); running = true
         sfx.start(); hud()
       },
-      destroy() { unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
+      destroy() { view.destroy(); unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
-      command(name) { fx.command(name) },
+      command(name) { view.command(name); fx.command(name) },   // the view first: it gives the canvas back
     }
   },
 }
