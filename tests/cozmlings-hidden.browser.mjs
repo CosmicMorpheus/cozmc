@@ -5,7 +5,8 @@
      SITE=http://localhost:5200 node tests/cozmlings-hidden.browser.mjs        (PW_CHROMIUM may point at an installed Chrome/Chromium)
    Nothing on the site offers Cozmlings: no tab, menu entry, footer link, Home button or band, or cabinet panel, and the
    app manifest and the page's descriptions don't mention them (they speak of Starprints). None of their code is in the
-   build. Every #/cozmling address goes on to the Starprints page, replacing itself in the history.
+   build, not even the Cozmling tab's message that VITE_COZMLING_WALLET_ACCOUNT=1 would bring back. Every #/cozmling
+   address goes on to the Starprints page, replacing itself in the history.
    Nothing anyone saved is touched: a Cozmling saved in this browser is still there afterwards, and the Cozmling store
    is never opened. Outside requests are refused; nothing touches Algorand. */
 import assert from 'node:assert/strict'
@@ -110,6 +111,12 @@ try {
   assert.ok(files.length > 10, 'the build lists the files it precaches')
   assert.deepEqual(files.filter(f => COZMLING_CODE.test(f)), [], 'no Cozmling code is in the build')
   assert.deepEqual(requested.filter(p => COZMLING_CODE.test(p)), [], 'no Cozmling code was requested')
+  // nor is the Cozmling tab's own markup in the page's scripts, though this build has VITE_COZMLING_WALLET_ACCOUNT=1 (the
+  // live project sets it too): a hidden build is then the same whichever VITE_COZMLING_* switches it was made with
+  const scripts = [...new Set(html.match(/\/static\/[\w.-]+\.js/g) ?? [])]
+  const code = (await Promise.all(scripts.map(async p => (await page.request.get(`${SITE}${p}`)).text()))).join('\n')
+  assert.ok(scripts.length > 0, 'the page loads its scripts from /static/')
+  assert.ok(!code.includes('wallet-account preview'), 'the page’s scripts hold no Cozmling tab (no “wallet-account preview” message)')
 
   // nothing saved was touched, and the Cozmling store was never opened
   assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), raw, 'the Cozmling saved in this browser is still there, unchanged')

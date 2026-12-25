@@ -34,9 +34,9 @@ before trusting this page.
 1. **Keeping Starprints.** Turn it on: set `COZMC_STARPRINTS_ENABLED=1` on c0zmc, redeploy, then keep one with Mark's
    own wallet ("Steps to go live", step 4, in STARPRINT-NFT-REVIEW.md). If it stays off for now, Claude can change
    the page to say so before it asks for a wallet.
-2. **`fix/hidden-cozmling-branch`** (pushed, no pull request yet). c0zmc builds with `VITE_COZMLING_WALLET_ACCOUNT=1`,
-   and this fix keeps the Cozmling tab's leftover message out of live builds. It needs a pull request, a merge and a
-   deploy.
+2. **Deploy `main`.** It has the fix from `fix/hidden-cozmling-branch`, which keeps the Cozmling tab's leftover message
+   out of live builds (c0zmc builds with `VITE_COZMLING_WALLET_ACCOUNT=1`). Players can't reach that message, but the
+   live site carries it until the next deploy of `main`.
 3. **Pull request 9**: gallery pictures offline, open since 21 Dec. Test it again on today's `main`, then merge.
 4. **Do Cozmlings come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint minting
    is ready". Minting itself doesn't need them: the Starprints tab has its own mint panel ("Steps to go live", step 0,
@@ -105,11 +105,11 @@ These dates are in the code; nothing needs deploying.
 
 ## Work on branches, not in main
 
-On 25 Dec, 21 of the 55 other branches held commits that aren't in `main`. Pull request 9 is the only one open.
+On 25 Dec, 21 of the 57 other branches held commits that aren't in `main`. Pull request 9 is the only one open.
 
 | Branch | What | Last commit |
 |---|---|---|
-| `fix/hidden-cozmling-branch` | the fix in "Waiting on Mark", item 2 | 24 Dec |
+| `claude/sharp-shannon-cwuo7l` | a possible 3D-first direction for the arcade (`docs/arcade-next-direction.md`) | 25 Dec |
 | `claude/jolly-einstein-0volmw` | Nightshift Salvage, a new arcade game: 14 commits, with its own plan in `docs/asteroid-game/PLAN.md` on that branch | 24 Dec |
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
