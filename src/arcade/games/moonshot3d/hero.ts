@@ -17,6 +17,7 @@ import { CAPSULES, createPose, type Moment } from './heroPose'
 
 /** What the game tests for each thing: its radius, and its middle's height if it stands on the ground. */
 const SIZES: Partial<Record<Thing['kind'], number>> = { rock: 5, sat: 7, hole: 6, octo: 5, fire: 7, fuel: 5, coin: 3 }, HEIGHTS: Partial<Record<Thing['kind'], number>> = { octo: 6, fuel: 5, fire: 6 }
+const MOUTH = 13.9                                                        // along the gun from its pivot: just inside the lip. Whatever of the body is below it is in the barrel, and not drawn
 const JET = new Vector2()
 const TRAIL = 41, FINE = 3                                                // the game keeps 40 trail points, and the astronaut is the last
 interface Look extends Paint { light: string; edge: string; edgeGlow: number; coat: string; coat2: string; film: number; trail: string }
@@ -224,11 +225,11 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
         dress(s.skin)
         const o = moment, a = (s.angle * Math.PI) / 180; let x = 0, y = 0, size = 1; o.aim = -1; cut.value.set(0, 0, -1e5, 0)
         if (h) { x = h.x; y = Y(h.y); if (s.phase === 'captured') size = Math.min(1, (h.sx + h.sy) / 2)
-          if (fly && t < 0.35) cut.value.set(Math.cos(a), Math.sin(a), 11 - (x - rules.PIVOT_X) * Math.cos(a) - (y - Y(rules.PIVOT_Y)) * Math.sin(a), 1) } else {
+          if (fly && t < 0.35) cut.value.set(Math.cos(a), Math.sin(a), MOUTH - (x - rules.PIVOT_X) * Math.cos(a) - (y - Y(rules.PIVOT_Y)) * Math.sin(a), 1) } else {
           // in the gun's mouth: head and shoulders out while the angle swings, ducking lower as the charge builds
           const far = 22.4 - (s.phase === 'power' ? (3.4 + 1.6 * s.power) * soft(0, 0.25, t) : 0)
-          x = rules.PIVOT_X + Math.cos(a) * far; y = Y(rules.PIVOT_Y - Math.sin(a) * far); o.aim = a
-          cut.value.set(Math.cos(a), Math.sin(a), 11 - far, 0)
+          x = rules.PIVOT_X + Math.cos(a) * far; y = Y(rules.PIVOT_Y - Math.sin(a) * far); o.aim = a; o.charge = 22.4 - far
+          cut.value.set(Math.cos(a), Math.sin(a), MOUTH - far, 0)
         }
         const gone = lastPhase !== s.phase && (s.phase === 'aim' || (s.phase === 'fly' && t > 0.2)), dt = lastPhase === s.phase ? t - lastT : lastPhase === 'aim' && s.phase === 'power' ? t : Math.min(t, 0.04)
         o.dt = Math.max(0, Math.min(0.1, dt)); o.snap = (f.still && !(shown > 5 && lastPhase === s.phase && !!h && s.phase !== 'aim')) || !seen || loaded !== wasLoaded && !fly || gone || dt < 0 || dt > 0.25 || (fly && lastPhase === 'power') || (Math.hypot(x - lastX, y - lastY) > 60)
@@ -246,7 +247,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
         blink.value = s.calm ? 1 : 0.75 + 0.25 * Math.sin(f.now * 0.006)
         glass.uniforms.uHigh.value = soft(10, 220, y); glass.uniforms.uSeed.value = x * 0.004
         w.contact(x, y, 0, R * size)
-        if (h && y < 40) { w.contact(x + pose.hips.x * size, y + pose.hips.y * size, -2, 3.4 * size); w.contact(x + pose.feet.x * size, y + pose.feet.y * size, -2, 2.2 * size) }
+        if (h && y < 40) { w.contact(x + pose.hips.x * size, y + pose.hips.y * size, -2, 4.8 * size); w.contact(x + pose.feet.x * size, y + pose.feet.y * size, -2, 3.0 * size) }
 
         const age = (t - puffAt) / 0.46
         if (h && fly && age >= 0 && age < 1) {                            // two jets of cold gas out of the pack

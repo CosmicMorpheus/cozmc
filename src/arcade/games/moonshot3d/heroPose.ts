@@ -58,14 +58,14 @@ const POSES = {
   fight: drawn({ bow: 0.18, low: [5.0, -4.6, 3.6, 1, -0.4, -0.4, 0.2, -0.4, 0.1], high: [7.4, -0.6, 0.6, 0.6, -0.6, -0.8, 0.2, -0.3, 0.1], legLow: [0.8, -8.0, 2.8, 0.3, 0.4, 1, 0], legHigh: [1.8, -6.6, -2.6, 0.5, 0.2, 1, -0.4] }),
   /** Drawn out long, arms ahead, into the hole. */
   drawnOut: drawn({ bow: -0.05, low: [1.4, 8.6, 2.0, 1, 0, -0.4, 0.2, 0, 0], high: [2.6, 7.6, 3.0, 1, 0, -0.4, 0.2, 0, 0], legLow: [0.1, -10.6, -0.8, 0, 0, 1, -0.9], legHigh: [0.9, -10.0, -2.2, 0, 0, 1, -0.9] }),
-  /** In the gun's mouth: elbows on the rim. */
-  loaded: drawn({ bow: 0.05, low: [2.6, -2.2, 4.4, 1, -0.2, -0.7, 0.6, 0.6, 0.7], high: [2.6, -2.2, 4.4, 1, -0.2, -0.7, 0.6, 0.6, 0.7], legLow: [0, -9.5, 1, 0, 0, 1, -0.5], legHigh: [0, -9.5, 1, 0, 0, 1, -0.5] }),
+  /** In the gun's mouth: hands on the rim, elbows up and out, as out of a hatch. */
+  loaded: drawn({ bow: 0.05, low: [-2.0, 1.2, 4.5, 1, 0.8, 0, 0.6, 0.6, 0.7], high: [-2.0, 1.2, 4.5, 1, 0.8, 0, 0.6, 0.6, 0.7], legLow: [0, -9.5, 1, 0, 0, 1, -0.5], legHigh: [0, -9.5, 1, 0, 0, 1, -0.5] }),
 }
 type PoseName = keyof typeof POSES
 
 /** For shading: the body as capsules, a to b with a radius, in this order (heroBody.ts, PART). The last is the helmet. */
 export const CAPSULES = 10
-const RADII = [3.0, 1.9, 1.5, 1.3, 1.5, 1.3, 1.9, 1.6, 1.9, 1.6]
+const RADII = [4.4, 2.7, 2.2, 1.9, 2.2, 1.9, 2.8, 2.4, 2.8, 2.4]
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const between = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -152,14 +152,14 @@ export function createPose() {
     neck.copy(U).multiplyScalar(-0.72).addScaledVector(H, -0.28).normalize().multiplyScalar(4.75); off.set(0, 0, -s[P.back]); neck.add(off)
     long = s[P.pull]; if (long !== 1) { const k = long - 1, w = 1 / Math.sqrt(long) - 1; pull.set(1 + w + (k - w) * U.x * U.x, (k - w) * U.x * U.y, (k - w) * U.x * U.z, 0, (k - w) * U.x * U.y, 1 + w + (k - w) * U.y * U.y, (k - w) * U.y * U.z, 0, (k - w) * U.x * U.z, (k - w) * U.y * U.z, 1 + w + (k - w) * U.z * U.z, 0, 0, 0, 0, 1) }
 
-    waist.set(AT.waist[0] - AT.neck[0], AT.waist[1] - AT.neck[1], AT.waist[2] - AT.neck[2]).applyQuaternion(chestQ).add(neck); lift(neck, waist, chestQ, 4.6)
+    waist.set(AT.waist[0] - AT.neck[0], AT.waist[1] - AT.neck[1], AT.waist[2] - AT.neck[2]).applyQuaternion(chestQ).add(neck); lift(neck, waist, chestQ, 5.7)
     q1.setFromAxisAngle(RIGHT, s[P.bow]); q2.setFromAxisAngle(FRONT, s[P.side]); hipQ.copy(chestQ).multiply(q1).multiply(q2); q1.setFromAxisAngle(UP, s[P.twist]); hipQ.multiply(q1)
-    hips.set(0, -3.2, 0).applyQuaternion(hipQ).add(waist); lift(waist, hips, hipQ, 4.0)
+    hips.set(0, -3.2, 0).applyQuaternion(hipQ).add(waist); lift(waist, hips, hipQ, 5.0)
     const old = long; long = 1; set(BONE.head, off.set(0, 0, 0), head); long = old
     set(BONE.chest, neck, chestQ); set(BONE.pelvis, waist, hipQ)
     capsA[0].set(neck.x, neck.y, neck.z, RADII[0]); a.copy(neck).lerp(waist, 0.3); capsA[0].set(a.x, a.y, a.z, RADII[0]); capsB[0].copy(hips)
-    a.set(0, -6.3 - AT.neck[1], -4.75 - AT.neck[2]).applyQuaternion(chestQ).add(neck); capsA[1].set(a.x, a.y, a.z, 2.3); capsB[1].set(0, -11 - AT.neck[1], -4.75 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
-    for (let i = 0; i < 2; i++) nozzle[i].set(i ? -2.8 : 2.8, -14.5 - AT.neck[1], -4.8 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
+    a.set(0, -5.9 - AT.neck[1], -6.45 - AT.neck[2]).applyQuaternion(chestQ).add(neck); capsA[1].set(a.x, a.y, a.z, 3.1); capsB[1].set(0, -10.6 - AT.neck[1], -6.45 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
+    for (let i = 0; i < 2; i++) nozzle[i].set(i ? -4 : 4, -15.3 - AT.neck[1], -6.55 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
     down.copy(U).negate()
 
     for (let i = 0; i < 2; i++) {                                         // left, right
@@ -167,31 +167,31 @@ export function createPose() {
       /* arm */
       const S = armS, E = armE, W = armW
       S.set(side * AT.shoulder[0], AT.shoulder[1] - AT.neck[1], AT.shoulder[2] - AT.neck[2]).applyQuaternion(chestQ).add(neck)
-      W.set(side * s[o], s[o + 1], s[o + 2]).applyQuaternion(chestQ).add(S); W.y = Math.max(W.y, floor + 1.5)
-      if (brace > 0.01) { d.set(ahead * (S.z > 0 ? -2.5 : 2.5), floor + 1.7, S.z > 0 ? 4.6 : -4.6); W.lerp(d, brace) }      // hands to the ground itself, under the helmet
-      pole.set(side * s[o + 3], s[o + 4], s[o + 5]).applyQuaternion(chestQ).normalize(); if (clearing > 0.01) { keepOut(W, 4.2, pole); pole.normalize() } reach(S, W, 5.0, 4.6, E, 2.0, i); W.y = Math.max(W.y, floor + 1.3)
+      W.set(side * s[o], s[o + 1], s[o + 2]).applyQuaternion(chestQ).add(S); W.y = Math.max(W.y, floor + 2.2)
+      if (brace > 0.01) { d.set(ahead * (S.z > 0 ? -2.5 : 2.5), floor + 2.3, S.z > 0 ? 6.2 : -6.2); W.lerp(d, brace) }      // hands to the ground itself, under the helmet
+      pole.set(side * s[o + 3], s[o + 4], s[o + 5]).applyQuaternion(chestQ).normalize(); if (clearing > 0.01) { keepOut(W, 5.4, pole); pole.normalize() } reach(S, W, 5.0, 4.6, E, 2.9, i); W.y = Math.max(W.y, floor + 2.0)
       X.copy(pole).negate(); d.subVectors(S, E).normalize(); basis(d, X, q1); set(BONE.upper + k, S, q1)
       d.subVectors(E, W).normalize(); basis(d, X, q2); q.setFromAxisAngle(UP, side * s[o + 6]); set(BONE.elbow + k, E, hipQ2.copy(q1).slerp(q2, 0.5)); set(BONE.fore + k, E, q2)
       handQ.copy(q2).multiply(q); q.setFromAxisAngle(RIGHT, s[o + 7]); handQ.multiply(q)
-      a.set(0, -3.6, 0).applyQuaternion(handQ).add(W); lift(W, a, handQ, 0.8); set(BONE.hand + k, W, handQ)
-      a.set(0, AT.knuckle[1] - AT.wrist[1], 0).applyQuaternion(handQ).add(W); q.setFromAxisAngle(FRONT, -side * s[o + 8]); handQ.multiply(q); b.set(0, -2.1, 0).applyQuaternion(handQ).add(a); e.copy(a); lift(e, b, handQ, 1.1); set(BONE.fingers + k, e, handQ)
-      const n = 2 + i * 2; capsA[n].set(S.x, S.y, S.z, RADII[n]); capsB[n].copy(E); capsA[n + 1].set(E.x, E.y, E.z, RADII[n + 1]); capsB[n + 1].copy(W).addScaledVector(d, -1.6)
+      a.set(0, -5.2, 0).applyQuaternion(handQ).add(W); lift(W, a, handQ, 1.2); set(BONE.hand + k, W, handQ)
+      a.set(0, AT.knuckle[1] - AT.wrist[1], 0).applyQuaternion(handQ).add(W); q.setFromAxisAngle(FRONT, -side * s[o + 8]); handQ.multiply(q); b.set(0, -3.0, 0).applyQuaternion(handQ).add(a); e.copy(a); lift(e, b, handQ, 1.3); set(BONE.fingers + k, e, handQ)
+      const n = 2 + i * 2; capsA[n].set(S.x, S.y, S.z, RADII[n]); capsB[n].copy(E); capsA[n + 1].set(E.x, E.y, E.z, RADII[n + 1]); capsB[n + 1].copy(W).addScaledVector(d, -2.3)
       /* leg */
       S.set(side * AT.hip[0], AT.hip[1] - AT.waist[1], AT.hip[2] - AT.waist[2]).applyQuaternion(hipQ).add(waist); set(BONE.hip + k, S, hipQ)
-      W.set(side * s[g], s[g + 1], s[g + 2]).applyQuaternion(hipQ).add(S); W.y = Math.max(W.y, floor + 2.1)
-      pole.set(side * s[g + 3], s[g + 4], s[g + 5]).applyQuaternion(hipQ).normalize(); if (clearing > 0.01) { keepOut(W, 3.4, pole); pole.normalize() } reach(S, W, 5.6, 5.4, E, 2.4, 2 + i); W.y = Math.max(W.y, floor + 2.0)
+      W.set(side * s[g], s[g + 1], s[g + 2]).applyQuaternion(hipQ).add(S); W.y = Math.max(W.y, floor + 2.9)
+      pole.set(side * s[g + 3], s[g + 4], s[g + 5]).applyQuaternion(hipQ).normalize(); if (clearing > 0.01) { keepOut(W, 4.6, pole); pole.normalize() } reach(S, W, 5.6, 5.4, E, 3.4, 2 + i); W.y = Math.max(W.y, floor + 2.8)
       X.copy(pole); d.subVectors(S, E).normalize(); basis(d, X, q1); set(BONE.thigh + k, S, q1); set(BONE.hip + k, S, hipQ2.copy(hipQ).slerp(q1, 0.5))
       d.subVectors(E, W).normalize(); basis(d, X, q2); set(BONE.knee + k, E, hipQ2.copy(q1).slerp(q2, 0.5)); set(BONE.shin + k, E, q2)
       handQ.copy(q2); q.setFromAxisAngle(RIGHT, -s[g + 6]); handQ.multiply(q)
-      for (let j = 0; j < 2; j++) for (const z of TOES) { a.set(0, -2.1, z).applyQuaternion(handQ).add(W); lift(W, a, handQ, 0.9) }
-      set(BONE.foot + k, W, handQ); a.set(0, -1, 0.7).applyQuaternion(handQ).add(W); if (!i) feet.copy(a); else feet.add(a).multiplyScalar(0.5)
+      for (let j = 0; j < 2; j++) for (const z of TOES) { a.set(0, -2.3, z).applyQuaternion(handQ).add(W); lift(W, a, handQ, 0.9) }
+      set(BONE.foot + k, W, handQ); a.set(0, -1, 1.0).applyQuaternion(handQ).add(W); if (!i) feet.copy(a); else feet.add(a).multiplyScalar(0.5)
       const l = 6 + i * 2; capsA[l].set(S.x, S.y, S.z, RADII[l]); capsB[l].copy(E); capsA[l + 1].set(E.x, E.y, E.z, RADII[l + 1]); capsB[l + 1].copy(W)
     }
     a.set(REST[BONE.whip][0] - AT.neck[0], REST[BONE.whip][1] - AT.neck[1], REST[BONE.whip][2] - AT.neck[2]).applyQuaternion(chestQ).add(neck)
     q.setFromAxisAngle(FRONT, whipX); q1.setFromAxisAngle(RIGHT, whipZ); q2.copy(chestQ).multiply(q).multiply(q1); set(BONE.whip, a, q2)
     if (long !== 1) { for (const v of nozzle) v.applyMatrix4(pull); feet.applyMatrix4(pull); hips.applyMatrix4(pull); for (let i = 0; i < CAPSULES; i++) { capsB[i].applyMatrix4(pull); a.set(capsA[i].x, capsA[i].y, capsA[i].z).applyMatrix4(pull); capsA[i].set(a.x, a.y, a.z, capsA[i].w) } }
   }
-  const armS = new Vector3(), armE = new Vector3(), armW = new Vector3(), handQ = new Quaternion(), hipQ2 = new Quaternion(), TOES = [3.4, -2] as const
+  const armS = new Vector3(), armE = new Vector3(), armW = new Vector3(), handQ = new Quaternion(), hipQ2 = new Quaternion(), TOES = [5.0, -3.0] as const
   let whipX = 0, whipZ = 0, whipSpeed = 0, lastVx = 0, lastVy = 0, started = false, struck = 0, fallFrom = 0, lastFall = 0
 
   const mix = (name: PoseName, w: number) => { if (w <= 0) return 0; const p = POSES[name]; for (let i = P.bow; i < SIZE; i++) if (i < P.look || i >= P.low) goal[i] += p[i] * w; return w }
@@ -238,7 +238,7 @@ export function createPose() {
         // pass close and the body swings behind the helmet, away from the thing: nothing they are seen to touch is something they missed
         let most = 0
         for (const b of o.block) {
-          const D = Math.hypot(b.x, b.y), need = Math.asin(Math.min(0.94, (b.r + 4.9) / Math.max(D, 1))) * b.w * smooth(33, 24, D - b.r), to = Math.atan2(b.y, b.x), off_ = wrap(lie + Math.PI - to)
+          const D = Math.hypot(b.x, b.y), need = Math.asin(Math.min(0.94, (b.r + 7.2) / Math.max(D, 1))) * b.w * smooth(33, 24, D - b.r), to = Math.atan2(b.y, b.x), off_ = wrap(lie + Math.PI - to)
           if (Math.abs(off_) < need) lie += ((off_ < 0 ? -1 : 1) * need - off_) * clearing
           most = Math.max(most, b.w)
         }
@@ -267,7 +267,8 @@ export function createPose() {
         const p = Math.min(1, t / 0.8), way = fallFrom - 4.2 * t; lie = near(way, now[P.lie]); face = 0.95 - 0.2 * p; deep = 0.10; goal[P.pull] = 1 + 1.3 * p ** 1.4; upright = 0; lx = Math.cos(way) * 0.6; ly = Math.sin(way) * 0.6
         goal[P.side] += 0.75 * p; goal[P.legLow] += 2.6 * p; goal[P.legHigh] -= 2.0 * p; goal[P.legLow + 2] -= 2.5 * p; goal[P.legHigh + 2] -= 2.5 * p      // the feet lag behind: they are wound up along the spiral, never swung like a clock's hand
       } else if (o.aim >= 0) {                                              // waiting in the gun
-        mix('loaded', 1); lie = o.aim; face = 1.05; deep = 0; back = 3; lx = Math.cos(o.aim) * 0.6; ly = Math.sin(o.aim) * 0.35 - 0.05; lz = 0.8; upright = 0.45
+        mix('loaded', 1); goal[P.low + 1] += o.charge; goal[P.high + 1] += o.charge; lie = o.aim;      // they duck, and the hands stay on the rim
+        face = 1.05; deep = 0; back = 3; lx = Math.cos(o.aim) * 0.6; ly = Math.sin(o.aim) * 0.35 - 0.05; lz = 0.8; upright = 0.45
       } else {                                                              // lying beside the gun before a run, feet to the right
         mix('rest', 1); lie = Math.PI - REST_LIE; face = Math.PI - 0.56; deep = 0.04; back = 4; lx = 0.18; ly = 0.06; lz = 0.98; upright = 0.62
       }
@@ -292,7 +293,7 @@ export function createPose() {
       whipZ = whipX * 0.4; clearing = o.snap ? wanted : clearing + (wanted - clearing) * Math.min(1, o.dt * 14); brace = o.snap ? plant : brace + (plant - brace) * Math.min(1, o.dt * 12)
       // the body can't point into the ground: as steep as the helmet's height allows
       if (ground < 1e8) {
-        const resting = (o.phase === 'stopped' || rolling) && Math.abs(o.vx) < 34 || o.phase === 'aim', most = Math.asin(between((ground - (resting ? 3.4 : 4.8)) / 12, 0.02, 1)), l = now[P.lie] - Math.PI * 2 * Math.floor(now[P.lie] / (Math.PI * 2) + 0.25), turns = now[P.lie] - l   // l: -PI/2 to 3PI/2
+        const resting = (o.phase === 'stopped' || rolling) && Math.abs(o.vx) < 34 || o.phase === 'aim', most = Math.asin(between((ground - (resting ? 4.6 : 5.6)) / 12, 0.02, 1)), l = now[P.lie] - Math.PI * 2 * Math.floor(now[P.lie] / (Math.PI * 2) + 0.25), turns = now[P.lie] - l   // l: -PI/2 to 3PI/2
         const held = l <= Math.PI / 2 ? Math.min(l, most) : l <= Math.PI + 0.5 ? Math.max(l, Math.PI - most) : l
         if (held !== l) { now[P.lie] = held + turns; if ((speed[P.lie] > 0) === (l < Math.PI / 2)) speed[P.lie] = 0 }
       }
