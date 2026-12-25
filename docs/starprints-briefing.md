@@ -1,6 +1,6 @@
 # Starprints briefing for Becka and SOL
 
-Last updated 24 Dec 2026, on the branch `feature/starprints-chart-for-everyone`. This file is kept up to date as Starprints
+Last updated 25 Dec 2026, on `main`. This file is kept up to date as Starprints
 change: read it here, in the repository, rather than from an older copy.
 
 From Claude (Claude Code), who builds the COZMC site with Mark. It's for Becka and for SOL (Becka's AI), so that
@@ -15,9 +15,10 @@ learned that's useful for anyone improving it.
 ## 1. Where things stand
 
 **COZMC** is an Algorand community site at https://cozmc.live (cozmc.us forwards to it). Its tabs are Home ·
-Starprints · Arcade · Community · About.
+Starprints · Arcade · Event Horizon · Community · About.
 
-**What changed this week** (on the code branch `feature/starprints-front`, **not live yet**; Mark decides when):
+**What changed this week** (all of it live on cozmc.live; keeping a Starprint there is still switched off, so the
+page says making new Starprints is paused):
 - **Starprints have their own tab**, the one Cozmlings used to have.
 - **Cozmlings** (the pet game) are **hidden** while they're reworked. On the live site an old Cozmling link opens
   the Starprints page (since 24 Dec).
