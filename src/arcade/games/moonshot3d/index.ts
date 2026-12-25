@@ -1,5 +1,5 @@
 import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
-import { bakeDetails } from '../../gfx/bakes'
+import { bakeDetails, sheetsOf } from '../../gfx/bakes'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { bakeEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
@@ -119,30 +119,43 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
 
   return {
     debug,
-    async warm(pause) {
+    async warm(pause, tell) {
+      const OF = PARTS.length + 5
+      let done = 0
+      /** Say what comes next, and let the page draw that before the work holds it up. */
+      const say = async (what: string) => { if (tell) { tell(done++, OF, what); await pause() } }
       const run = async (fn: () => void) => { quiet(fn); await pause() }  // quiet() round each slice, never across an await
+      /* Hand each part's shaders to the graphics card as soon as the part exists, without waiting for them: a card that compiles in the background
+         works on them while the next parts draw their maps. With the scene's target bound: unbound, three prepares the wrong variants. */
+      const early = () => { renderer.setRenderTarget(pipeline.targets[0]); renderer.compile(scene, camera); renderer.setRenderTarget(null) }
       const kit = { scene, tier, rules, gl: renderer } as { -readonly [K in keyof Kit]: Kit[K] }
       let env!: ReturnType<typeof bakeEnvironment>, details!: ReturnType<typeof bakeDetails>
+      await say('light')
       await run(() => { env = bakeEnvironment(renderer); junk.push(() => env.dispose()) })
+      await say('surfaces')
       await run(() => { details = bakeDetails(renderer, tier.textures); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
       await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
-      for (const [name, make] of PARTS) await run(() => {
+      for (const [name, make] of PARTS) { await say(name); await run(() => {
         const n = scene.children.length
         parts.push(make(kit)); debug.owned[name] = scene.children.slice(n)
-      })
-      // compile with the scene's target bound: unbound, three prepares the wrong variants
+        early()
+      }) }
+      await say('shaders')
       await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(blank); parts.forEach(p => p.showAll()); cheapShadows(scene, o.tier === 'high' ? 0.95 : 1.15) })
       let compiled!: Promise<unknown>
       quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
       await compiled; await pause()
       // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
       const input = { calm: false, still: false, cut: true, gapMs: 16 }
+      await say('picture')
       await run(() => pipeline.render(scene, camera, sun, input))
+      await say('shadows')
       await run(() => { sun.shadow.needsUpdate = true; pipeline.render(scene, camera, sun, { ...input, cut: false }) })
       quiet(() => {
         const error = o.gl.getError()
         if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
         renderer.debug.checkShaderErrors = false; warm = true; cut = true
+        sheetsOf(details).rest()                                          // every map has been drawn by now
       })
     },
     render(f) {

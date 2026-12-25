@@ -1,4 +1,4 @@
-import { type Chunk, type Renderer3D, STEPS, type Step, TIERS, type TierName, type View, type ViewState } from './contract'
+import { type Chunk, type Progress, type Renderer3D, STEPS, type Step, TIERS, type TierName, type View, type ViewState } from './contract'
 import { quiet } from './quiet'
 
 /* ============================================================
@@ -20,10 +20,14 @@ const TIME_TO_READY = 8000                                                // ms 
 /** For the tests and the picture tools only (see hook()). The stage fills in the lower half. */
 export interface GfxHook {
   software?: boolean; tier?: TierName; governor?: boolean
+  /** ms of idle time to wait for 3D before giving up, in place of TIME_TO_READY; it counts on software WebGL too (the founder's preview page sets it) */
+  patience?: number
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
   renderer?: Renderer3D<unknown> | null; gl?: WebGL2RenderingContext | null; canvas?: HTMLCanvasElement | null; rules?: unknown
   /** resolves with the state once loading has ended, whichever way */
   ready?: Promise<ViewState>
+  /** the last build: what each slice was and when it began, in ms from the start of the build */
+  timeline?: [string, number][]
 }
 const hook = (): GfxHook | undefined =>
   (import.meta.env.DEV || import.meta.env.VITE_GFX_TEST === '1' ? (window as unknown as { __gfx?: GfxHook }).__gfx : undefined)
@@ -73,6 +77,14 @@ const drawnByProcessor = (gl: WebGL2RenderingContext) => {
   const info = gl.getExtension('WEBGL_debug_renderer_info')
   return !!info && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
 }
+
+/** Resolves once the page has had the chance to draw: after the next picture, or 60 ms where none comes (a hidden tab). */
+const painted = () => new Promise<void>(go => {
+  let open = false
+  const once = () => { if (!open) { open = true; go() } }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(once))
+  setTimeout(once, 60)
+})
 
 class Stopped extends Error {}
 class Unfit extends Error {}                                              // this browser or computer can't: 'unavailable', not 'classic'
@@ -174,13 +186,23 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     strip(); tier = t
     announce('loading')
     const mine = () => { if (gone || me !== job) throw new Stopped() }
-    let slice = Date.now(), waited = 0
+    let slice = Date.now(), waited = 0, told = false
+    const began = performance.now(), timeline: [string, number][] = []
+    if (test) test.timeline = timeline
+    /** How far the build has come, for a page that wants to show it. Where one does (the preview and the tools: the site shows nothing yet), the next
+        pause lets the page draw it before more work holds it up. Each such picture costs time on a slow computer, so the site's pauses stay as they were. */
+    const tell = (done: number, of: number, what: string) => {
+      if (gone || me !== job) return
+      told = !!test; timeline.push([what, Math.round(performance.now() - began)])
+      canvas.dispatchEvent(new CustomEvent<Progress>('cozmc:graphics-progress', { detail: { done, of, what } }))
+    }
     const pause = async () => {
       mine()
       if (running) await new Promise<void>(go => openGate.push(go))
-      else if (Date.now() - slice < 8) return
+      else if (!told && Date.now() - slice < 8) return
       do {
-        await new Promise<void>(go => setTimeout(go))
+        if (told) { told = false; await painted() }
+        else await new Promise<void>(go => setTimeout(go))
         mine()
         if (running) await new Promise<void>(go => openGate.push(go))
       } while (running)
@@ -189,7 +211,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     }
     const clock = setInterval(() => {                                     // counts idle time only
       if (gone || me !== job || ready) { clearInterval(clock); return }
-      if (!running && !document.hidden && (waited += 250) >= TIME_TO_READY && !test?.software) fail(new Error('not ready in time'))
+      if (!running && !document.hidden && (waited += 250) >= (test?.patience ?? TIME_TO_READY) && (!test?.software || test.patience)) fail(new Error('not ready in time'))
     }, 250)
     try {
       await new Promise<void>(go => setTimeout(go))                       // let create() finish and draw its picture
@@ -212,8 +234,9 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       await pause()
       const made = quiet(() => chunk.create(rules, { gl: context, canvas: c, tier: t, halfFloatOnly: !full }))
       r = made; built = t
-      await quiet(() => made.warm(pause))
+      await quiet(() => made.warm(pause, tell))
       await pause()
+      tell(1, 1, 'ready')
       if (context.isContextLost()) throw new Error('context lost while building')
       step = worst = 0; ready = true
       still()                                                             // the idle picture asks frame(), which puts 3D on

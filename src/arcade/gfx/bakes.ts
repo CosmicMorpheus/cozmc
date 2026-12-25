@@ -32,7 +32,11 @@ export const SUPPLIED: Partial<Record<SurfaceMap, Supplied>> = {}
 /** What materials.ts also uses. `mean` undoes the tint's average, so a surface keeps the colour it was given. */
 export interface Painted extends Baked { tint: Texture; mean: number }
 /** Every surface, one layer each. */
-export interface Sheets { relief: DataArrayTexture; tint: DataArrayTexture; size: number; mean: number[]; dispose(): void }
+export interface Sheets {
+  relief: DataArrayTexture; tint: DataArrayTexture; size: number; mean: number[]; dispose(): void
+  /** Building is over: the two shaders that draw the maps are given back. A map asked for later still gets drawn; it compiles them again. */
+  rest(): void
+}
 
 interface Recipe { id: number; relief: number; cavity: number; shade: [number, number, number]; light?: [number, number, number]; mean: number; spread: number }
 /** relief: how steep (10 = true to the drawing); cavity: how much the hollows darken; shade: what colour the darkest hollows turn; light: the cleanest parts
@@ -272,9 +276,15 @@ export const bakeDetails: BakeDetails = (r, size) => {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const look = (half: boolean) => ({ type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: half ? 1 : Math.min(4, r.capabilities.getMaxAnisotropy()) } as const)
 
+  /* The two shaders are compiled once and kept while the game is being built: every part that asks for a map of its own starts a new session,
+     and compiling them again each time held the start up for seconds. rest() gives them back. */
+  let kept: { draw: ShaderMaterial; finish: ShaderMaterial } | null = null, resting = false
+  const rest = () => { resting = true; kept?.draw.dispose(); kept?.finish.dispose(); kept = null }
+
   /** Get everything ready, draw, put everything back. */
   const session = (n: number, fn: (draw: (name: SurfaceMap) => void, out: (want: number, to: WebGLRenderTarget, layer?: number) => void) => void) => {
-    const field = new WebGLRenderTarget(n, n, look(true)), second = new WebGLRenderTarget(n, n, look(true)), draw = pass(FIELD), finish = pass(FINISH), quad = new Mesh(new PlaneGeometry(2, 2), draw), scene = new Scene(), was = r.getRenderTarget()
+    const { draw, finish } = kept ??= { draw: pass(FIELD), finish: pass(FINISH) }
+    const field = new WebGLRenderTarget(n, n, look(true)), second = new WebGLRenderTarget(n, n, look(true)), quad = new Mesh(new PlaneGeometry(2, 2), draw), scene = new Scene(), was = r.getRenderTarget()
     quad.frustumCulled = false; scene.add(quad); u.texel.value = 1 / n; u.less.value = Math.log2(512 / n)
     const run = (m: ShaderMaterial, to: WebGLRenderTarget, layer = 0) => { quad.material = m; r.setRenderTarget(to, layer); r.render(scene, camera) }
     fn(name => {
@@ -284,7 +294,9 @@ export const bakeDetails: BakeDetails = (r, size) => {
       u.field.value = field.texture; u.second.value = second.texture; u.given.value = mine?.color ?? null; u.hasColor.value = mine?.color ? 1 : 0
       u.relief.value = k.relief; u.cavity.value = k.cavity; u.shade.value.set(...k.shade); u.light.value.set(...(k.light ?? [1, 1, 1]))
     }, (want, to, layer) => { u.want.value = want; run(finish, to, layer) })
-    r.setRenderTarget(was); field.dispose(); second.dispose(); draw.dispose(); finish.dispose(); quad.geometry.dispose()
+    r.setRenderTarget(was); field.dispose(); second.dispose(); quad.geometry.dispose()
+    u.field.value = u.second.value = u.given.value = null                 // the kept shaders must not hold on to what has just been thrown away
+    if (resting) rest()
   }
   const meanOf = (name: SurfaceMap) => (SUPPLIED[name]?.color ? 0.66 : RECIPES[name].mean)
 
@@ -316,6 +328,6 @@ export const bakeDetails: BakeDetails = (r, size) => {
   }
   // hidden until it exists, so that going through all of them to throw them away does not draw them first
   for (const name of DETAILS) Object.defineProperty(all, name, { configurable: true, enumerable: false, get() { const value = make(name); Object.defineProperty(all, name, { value, enumerable: true }); return value } })
-  SHEETS.set(all, { relief: relief.texture as DataArrayTexture, tint: tint.texture as DataArrayTexture, size: n, mean: NAMES.map(meanOf), dispose() { relief.dispose(); tint.dispose() } })
+  SHEETS.set(all, { relief: relief.texture as DataArrayTexture, tint: tint.texture as DataArrayTexture, size: n, mean: NAMES.map(meanOf), rest, dispose() { rest(); relief.dispose(); tint.dispose() } })
   return all
 }

@@ -34,14 +34,18 @@ export type ViewState = 'loading' | '3d' | 'classic' | 'unavailable'
 export interface BuildOptions { gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean }
 /** What a game's lazy chunk returns. Every method is called inside quiet(). */
 export interface Renderer3D<F> {
-  /** Build and compile in slices; `pause` resolves when it is safe to go on (never during a run). */
-  warm(pause: () => Promise<void>): Promise<void>
+  /** Build and compile in slices; `pause` resolves when it is safe to go on (never during a run).
+      `tell` is called as each slice begins: how many are done, how many there are, and what this one is. It must not touch three. */
+  warm(pause: () => Promise<void>, tell?: Tell): Promise<void>
   render(frame: F): void
   resize(w: number, h: number): void                // drawing-buffer pixels, before STEPS scale
   setStep(step: Step): void
   readonly stats: { programs: number; calls: number; triangles: number }
   dispose(): void
 }
+export type Tell = (done: number, of: number, what: string) => void
+/** `detail` of the 'cozmc:graphics-progress' event on the game's canvas while the state is 'loading'. */
+export interface Progress { done: number; of: number; what: string }
 export interface Chunk<F, R> { create(rules: R, o: BuildOptions): Renderer3D<F> }
 export interface View<F> {
   readonly state: ViewState
