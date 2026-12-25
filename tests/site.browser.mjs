@@ -57,6 +57,7 @@ try {
     assert.equal(await page.locator('.cabinet.is-playing').count(), 0, `${game}: Space in the search doesn't start a run`)
     await page.keyboard.press('Escape')
     // during a run the game has its keys
+    if (await page.locator('.intro__skip').count()) await page.locator('.intro__skip').click()   // a game with an introduction opens on it the first time
     await page.locator('.cabinet').getByRole('button', { name: 'Start', exact: true }).click()
     await page.waitForTimeout(400)
     const key = game === 'moonshot' ? ' ' : 'ArrowLeft'
