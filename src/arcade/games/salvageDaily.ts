@@ -1,7 +1,7 @@
 import { seedFor } from '../../lib/daily'
 import { DAILY_RIG, FERRY_TICKS, LIMIT_TICKS, MAX_SCORE, RULES, STEPS, verify, type Recording } from './salvageEngine'
 
-export const SALVAGE_ID = 'salvage-preview'
+export const SALVAGE_ID = 'nightshift-salvage'
 
 const invalid = (why: string) => ({ ok: false, score: 0, ticks: 0, why })
 const integer = (n: number, low: number, high: number) => Number.isInteger(n) && n >= low && n <= high

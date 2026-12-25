@@ -82,7 +82,7 @@ function preloadApp(): Plugin {
 }
 
 /** The code loaded on demand that is precached with the app shell (each entry a folder or a file): every tab, the games'
-    art, the 3D scene of a game in the works (only a build that shows those games has it), the Cozmling panels beside
+    art, Nightshift Salvage's 3D scene, the Cozmling panels beside
     each cabinet and on Home (src/companion/: Buddy, Spotlight), and the rebuilt Cozmling page with its store, its
     observatory and the sky engine, and the arcade's Starprint cheer (src/cozmling/), and the Starprints maker's sky
     caster (src/starprints/cast.ts, with the sky engine: on the live site, where every Cozmling address goes on to

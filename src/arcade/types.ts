@@ -73,6 +73,8 @@ export interface ArcadeGame {
   title: string
   /** Optional second line of the title, e.g. a chapter name. */
   subtitle?: string
+  /** A shorter name for tight places (the player card's scores), when the title is long. */
+  shortTitle?: string
   tagline: string
   /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. */
   coverArt?: string

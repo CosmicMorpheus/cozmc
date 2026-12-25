@@ -54,11 +54,11 @@ const read = (key: string) => { try { return localStorage.getItem(key) } catch {
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
 
 /** Nightshift Salvage: The Scrap Belt (inside the team: Space Debris; its mission was once called Last Ferry),
- * built from simple shapes (docs/asteroid-game/PLAN.md). It is listed under IN_THE_WORKS in ./index.ts, so no
- * ordinary build shows it. The id is written into every score: this one is for test sites only, and the permanent
- * one is settled before the first public score, never after. */
+ * built from simple shapes (docs/asteroid-game/PLAN.md). Its id is written into every score and picks each day's
+ * Daily route, so it never changes. */
 export const salvage: ArcadeGame = {
-  id: SALVAGE_ID, title: 'Nightshift Salvage', subtitle: 'The Scrap Belt', playtest: true,
+  id: SALVAGE_ID, title: 'Nightshift Salvage', subtitle: 'The Scrap Belt', shortTitle: 'Nightshift',
+  coverArt: '/assets/nightshift-salvage/cover.webp',
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
   controls: ['Arrows or WASD to fly', 'Space to latch or detach', 'Tow each load through a ring', 'Tap F or click for small rocks'],
   width: W, height: H, maxScore: MAX_CHAIN, maxPerSecond: MAX_PER_SECOND, dailyLimits: { maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND },

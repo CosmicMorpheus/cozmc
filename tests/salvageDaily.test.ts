@@ -19,7 +19,7 @@ function fly() {
 const run = fly()
 
 test('a saved Daily replays under the expected rules on its original day', () => {
-  assert.equal(SALVAGE_ID, 'salvage-preview')
+  assert.equal(SALVAGE_ID, 'nightshift-salvage')
   const cached = JSON.parse(JSON.stringify(run))
   assert.deepEqual(verifyDaily(cached, day), { ok: true, score: run.score, ticks: run.ticks, why: '' })
   assert.deepEqual(cached, run)

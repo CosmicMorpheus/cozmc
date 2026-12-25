@@ -79,8 +79,8 @@ test('no new library was added for it', () => {
   // The server functions (netlify/) use these; the star readings call Claude through @anthropic-ai/sdk,
   // falcon-1024 checks quantum-account sign-ins, @netlify/blobs holds progress moving to a new address, and
   // @resvg/resvg-wasm with the DejaVu fonts draws each Starprint NFT's picture. The site itself gained none.
-  // (three, added later, draws the 3D scene of a game still in the works, Nightshift Salvage: it loads only when
-  // that cabinet opens, and an ordinary build has none of it. tests/salvage.test.ts, README "A game still being built".)
+  // (three, added later, draws the 3D scene of the arcade's Nightshift Salvage: it loads only when
+  // that cabinet opens. README, "Nightshift Salvage".)
   const serverOnly = ['@anthropic-ai/sdk', '@netlify/blobs', '@netlify/database', '@noble/curves', '@resvg/resvg-wasm', 'dejavu-fonts-ttf', 'falcon-1024', 'pg']
   assert.deepEqual(Object.keys(pkg.dependencies).filter(name => !serverOnly.includes(name)).sort(), ['@galaxypay/use-wallet-lute', '@perawallet/use-wallet-pera', '@phosphor-icons/react', '@txnlab/use-wallet-defly', '@txnlab/use-wallet-exodus', '@txnlab/use-wallet-react', 'algosdk', 'astronomy-engine', 'react', 'react-dom', 'three'])
   const imports = (dir: URL): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()

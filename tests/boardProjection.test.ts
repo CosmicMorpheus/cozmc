@@ -4,7 +4,7 @@ import type { ArcadeGame } from '../src/arcade/types'
 import type { ScoreTx } from '../src/lib/chain'
 import { gameBoard, projectRank } from '../src/lib/boards'
 
-const game = { id: 'salvage-preview', maxScore: 1850, maxPerSecond: 50 } as ArcadeGame
+const game = { id: 'nightshift-salvage', maxScore: 1850, maxPerSecond: 50 } as ArcadeGame
 const post = (player: string, score: number, time: number, day = 7): ScoreTx => ({
   game: game.id, player, score, time, day, txid: player + time, ms: 70_000, round: time, legacy: false,
 })

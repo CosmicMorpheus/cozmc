@@ -323,14 +323,14 @@ test('the instruments line up with the chase camera', () => {
   assert.ok(nextGate(s, 0).distance > 0)
 })
 
-test('it is a game in the works: in no ordinary build, and in no prize rotation', () => {
-  assert.ok(IN_THE_WORKS.includes(salvage)); assert.equal(salvage.playtest, true)
-  assert.ok(!GAMES.includes(salvage), 'tests run as an ordinary build does')
+test('it is a released game, and in no prize rotation until the founder picks a day', () => {
+  assert.ok(GAMES.includes(salvage), 'tests run as an ordinary build does'); assert.ok(!IN_THE_WORKS.includes(salvage))
+  assert.equal(salvage.playtest, undefined)
   for (const r of [DAILY_PRIZES.rotation, ...DAILY_PRIZES.rotationUpdates.map(u => u.rotation)]) assert.ok(!(r as readonly string[]).includes(salvage.id))
 })
 
 test('the cabinet: a stick, a laser button and a tow button, three points of hull, a 4:3 screen', () => {
-  assert.equal(salvage.id, 'salvage-preview')
+  assert.equal(salvage.id, 'nightshift-salvage')
   assert.deepEqual(salvage.touch, ['stick', 'laser', 'tow']); assert.equal(salvage.maxLives, HULL)
   assert.equal(salvage.width / salvage.height, 4 / 3); assert.equal(salvage.pauseButton, true)
 })

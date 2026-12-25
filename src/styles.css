@@ -868,13 +868,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard__face::before { content: ""; position: absolute; inset: 3.4%; border: 2px solid var(--tc); box-shadow: inset 0 0 0 4px #000, inset 0 0 0 5px color-mix(in srgb, var(--tc) 38%, transparent); pointer-events: none }
 .pcard__top { position: absolute; left: 8.5%; right: 8.5%; top: 6.6%; display: flex; justify-content: space-between; font: 700 max(13px, 3.6cqw) var(--label); letter-spacing: .06em; text-transform: uppercase; color: var(--tc) }
 .pcard__top span:first-child { color: var(--phos) }
-.pcard__window { position: absolute; left: 8.5%; right: 8.5%; top: 12%; height: 36%; display: grid; place-items: center; overflow: hidden; border: 1px solid #262626;
+.pcard__window { position: absolute; left: 8.5%; right: 8.5%; top: 12%; height: 29%; display: grid; place-items: center; overflow: hidden; border: 1px solid #262626;
   background: radial-gradient(1.5px 1.5px at 18% 22%, #f1efe6 50%, transparent 51%), radial-gradient(1.5px 1.5px at 76% 30%, #8f8f8f 50%, transparent 51%), radial-gradient(1.5px 1.5px at 30% 78%, #8f8f8f 50%, transparent 51%), radial-gradient(1.5px 1.5px at 86% 74%, #f1efe6 50%, transparent 51%), radial-gradient(1.5px 1.5px at 60% 12%, #5a5a5a 50%, transparent 51%), radial-gradient(60% 60% at 50% 50%, color-mix(in srgb, var(--tc) 20%, transparent), transparent), #000 }
-.pcard__art { width: 36cqw; height: auto; filter: drop-shadow(0 0 3cqw color-mix(in srgb, var(--tc) 55%, transparent)) }
-.pcard__name { position: absolute; left: 8.5%; right: 8.5%; top: 51%; font: 800 8.6cqw/1 var(--sans); font-stretch: 70%; text-transform: uppercase; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.pcard__tier { position: absolute; left: 8.5%; right: 8.5%; top: 59.6%; text-align: center; font: 700 3.8cqw var(--label); color: var(--tc); text-transform: uppercase; letter-spacing: .08em }
+.pcard__art { width: 32cqw; height: auto; filter: drop-shadow(0 0 3cqw color-mix(in srgb, var(--tc) 55%, transparent)) }
+.pcard__name { position: absolute; left: 8.5%; right: 8.5%; top: 43%; font: 800 8.6cqw/1 var(--sans); font-stretch: 70%; text-transform: uppercase; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pcard__tier { position: absolute; left: 8.5%; right: 8.5%; top: 51.6%; text-align: center; font: 700 3.8cqw var(--label); color: var(--tc); text-transform: uppercase; letter-spacing: .08em }
 .pcard__tier em { font-style: normal; color: var(--mist) }
-.pcard__stats { position: absolute; left: 9.5%; right: 9.5%; top: 66.5%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.4cqw 5cqw }
+.pcard__stats { position: absolute; left: 9.5%; right: 9.5%; top: 58.5%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.4cqw 5cqw }
 .pcard__stats > span { display: flex; justify-content: space-between; align-items: baseline; gap: 2cqw; min-width: 0; padding-bottom: .9cqw; border-bottom: 1px dotted rgba(255,255,255,.16) }
 .pcard__stats b { font: 700 max(12px, 2.7cqw) var(--label); letter-spacing: .05em; color: var(--dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
 .pcard__stats > span > span { font: 700 max(13px, 3.6cqw) var(--label); font-variant-numeric: tabular-nums; white-space: nowrap }
@@ -883,11 +883,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard__next { color: var(--phos); white-space: nowrap }
 /* Small cards: the labels stop shrinking at 12px, so the stats sit a little higher and tighter to clear the footer */
 @container (max-width: 400px) {
-  .pcard__stats { top: 64.6%; row-gap: 1cqw }
+  .pcard__stats { top: 57.2%; row-gap: 1cqw }
   .pcard__stats > span { padding-bottom: .4cqw; line-height: 1.15 }
 }
 @container (max-width: 300px) {
-  .pcard__stats { top: 63.8%; row-gap: .6cqw }
+  .pcard__stats { top: 56.8%; row-gap: .6cqw }
   .pcard__stats b, .pcard__foot { font-size: 11px }
   .pcard__stats > span > span { font-size: 12px }
 }
@@ -1843,7 +1843,7 @@ p, li, dd, figcaption { text-wrap: pretty }
 .ngb__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px }
 .ngb__close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 1px solid var(--line-3); background: rgba(0,0,0,.6); color: var(--mist); font: 700 20px/1 var(--sans); cursor: pointer }
 .ngb__close:hover, .ngb__close:focus-visible { color: var(--text); border-color: var(--phos) }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .ngb { grid-template-columns: 1fr }
   .ngb__art { aspect-ratio: 4 / 3 }   /* the arcade's covers are 4:3: on a phone show all of it */
   .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }
@@ -1858,7 +1858,7 @@ p, li, dd, figcaption { text-wrap: pretty }
 .ngb--free .ngb__prize { border-color: var(--phos-deep); background: rgba(10, 40, 12, .55) }
 .ngb--free .ngb__prize svg, .ngb--free .ngb__prize b { color: var(--phos) }
 .ngb--free .ngb__lead b { color: var(--phos) }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .ngb--flip { grid-template-columns: 1fr }
   .ngb--flip .ngb__art { order: 0 }
   .ngb--flip .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }

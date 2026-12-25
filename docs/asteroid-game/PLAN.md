@@ -1,12 +1,12 @@
 # A PlayStation-style space game for the COZMC arcade: plan
 
-By Claude (Claude Code) for Markus, 23 Dec 2026. Nothing here is merged or live. `NORTHSTAR-HANDOFF.md` asked
+By Claude (Claude Code) for Markus, 23 Dec 2026. **The game went live on cozmc.live on 25 Dec 2026** (`RELEASE-NIGHTSHIFT-SALVAGE.md`); what follows is its history. `NORTHSTAR-HANDOFF.md` asked
 North Star AI to review this plan; its review is in `NORTHSTAR-REVIEW.md`, and this page now follows it.
 
 Title: **Nightshift Salvage**, subtitle **The Scrap Belt** (Markus, 25 Dec 2026; the notes below call it by its earlier
 subtitle, Last Ferry). A free browser game is already called Scrap Belt, so that is not the main title; a basic web
-search found no game called Nightshift Salvage, and nobody has checked trademarks. Test-site id `salvage-preview`. The
-permanent id is settled before the first public score: the id is written into every score.
+search found no game called Nightshift Salvage, and nobody has checked trademarks. Its
+permanent id is `nightshift-salvage`, written into every score (test sites used `salvage-preview` until 25 Dec).
 
 ## Where it stands
 
@@ -42,13 +42,12 @@ from behind the tug:
 | Record inputs from the first build | Every run's inputs are recorded; the device keeps the last run and the day's best Daily run. Sending a posted run's recording to be checked is not built. `verify()` replays a recording with nothing drawn and checks its score |
 | One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK` with the run's code (`DEMO.fingerprint` in `salvageDemo.ts`) and `OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |
 | An attract sequence | The same recorded contract plays on the screen before a run |
-| "In playtest" on the shelf | Its card says so |
+| "In playtest" on the shelf | Its card said so until the launch |
 | A clean frame of the ferry for the share card | The last frame has the ferry alongside under green lights. **The share card itself has not been made and looked at** |
-| A temporary id on staging | `salvage-preview` |
+| A temporary id on staging | Was `salvage-preview`; `nightshift-salvage` since the launch |
 
-**How to see it:** `npm run dev`, then Arcade, then Nightshift Salvage. It is in no ordinary build and can never
-be in the live site's build (README, "A game still being built"). A test site shows it with
-`VITE_GAMES_IN_THE_WORKS=1`.
+**How to see it:** `npm run dev`, then Arcade, then Nightshift Salvage. It is a released game, in every build since
+25 Dec 2026.
 
 **The full picture (24 Dec 2026),** asked for by Markus, on every object in the scene:
 
