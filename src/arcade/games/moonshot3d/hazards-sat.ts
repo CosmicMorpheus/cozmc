@@ -132,7 +132,7 @@ function model(hi: boolean, low: boolean): BufferGeometry {
 }
 
 export function createSatellites({ mats, tier }: Kit, p: Painter) {
-  const hi = tier.triangles > 30_000, low = tier.textures < 512, k = hi ? 512 : 256, sheets = PAINTS.map(t => p.flat(k * 2, k, SHEET + t)), g = model(hi, low)
+  const hi = tier.triangles > 30_000, low = tier.textures < 512, k = hi ? 384 : low ? 256 : 208, sheets = PAINTS.map(t => p.flat(k * 2, k, SHEET + t)), g = model(hi, low)
   const look = patched(mats.surface({ color: '#ffffff', rough: 1, metal: 1, vertexColors: true }), 'satellite', {}, { common: '@\nattribute vec4 finish; varying vec4 vFinish;', begin_vertex: '@\nvFinish = finish;' }, {
     common: '@\nvarying vec4 vFinish;',
     roughnessmap_fragment: '@\nroughnessFactor = max(0.13, roughnessFactor * vFinish.x);', metalnessmap_fragment: '@\nmetalnessFactor *= vFinish.y;', emissivemap_fragment: '@\ntotalEmissiveRadiance += vColor.rgb * vFinish.z;',

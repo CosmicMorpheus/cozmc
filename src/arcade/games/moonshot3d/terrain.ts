@@ -103,7 +103,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
     const r = back ? 0.45 + chance() * 0.45 : big ? 2.0 + chance() * 1.5 : some ? 0.9 + chance() * 0.7 : 0.32 + 0.4 * chance() ** 2
     return new Vector4((i + chance() * 0.95) * (LONG / COUNT), z, r, chance())
   })
-  const w = fine ? 2560 : small ? 1280 : 1920, h = w / 4
+  const w = fine ? 2048 : small ? 1280 : 1600, h = w / 4
   const heightMap = bake(gl, w, h, 'height', HEIGHT.replaceAll('STONES', String(COUNT)), { stones: { value: stones } })
   const shape = keep(bake(gl, w, h, 'picture', SHADE, { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / w, 1 / h) } }))
   heightMap.dispose()
