@@ -53,12 +53,12 @@ const CARD_MS = 10_000
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
 
-/** Nightshift Salvage is a working title (inside the team: Space Debris) and this is its first mission, Last Ferry,
+/** Nightshift Salvage: The Scrap Belt (inside the team: Space Debris; its mission was once called Last Ferry),
  * built from simple shapes (docs/asteroid-game/PLAN.md). It is listed under IN_THE_WORKS in ./index.ts, so no
  * ordinary build shows it. The id is written into every score: this one is for test sites only, and the permanent
  * one is settled before the first public score, never after. */
 export const salvage: ArcadeGame = {
-  id: SALVAGE_ID, title: 'Nightshift Salvage', subtitle: 'Last Ferry', playtest: true,
+  id: SALVAGE_ID, title: 'Nightshift Salvage', subtitle: 'The Scrap Belt', playtest: true,
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
   controls: ['Arrows or WASD to fly', 'Space to latch or detach', 'Tow each load through a ring', 'Tap F or click for small rocks'],
   width: W, height: H, maxScore: MAX_CHAIN, maxPerSecond: MAX_PER_SECOND, dailyLimits: { maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND },
@@ -449,8 +449,8 @@ export const salvage: ArcadeGame = {
         running = true; played = true; paused = false; letGo(); sparks.length = 0; hooks.onEvent?.('towing', 0)
         message = undefined; latched = false; scrapeAt = -Infinity; told = ''; call(RADIO.start); scene?.cut(); shownFor = 0
         accumulator = 0; last = performance.now(); hud()
-        say(state.chain ? 'LEVEL 1: CLEAR THE LANE' : 'LAST FERRY: CLEAR THE LANE', CYAN, 3)
-        status(`Last Ferry. ${MODULES} dead satellites are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide. Your laser is ${LASER[rig.tier]}.`)
+        say(state.chain ? 'LEVEL 1: CLEAR THE LANE' : 'THE SCRAP BELT: CLEAR THE LANE', CYAN, 3)
+        status(`The Scrap Belt. ${MODULES} dead satellites are in the lane. Latch each one and tow it through a recycler ring. Mind the wreckage: the load swings wide. Your laser is ${LASER[rig.tier]}.`)
         sfx.start()
       },
       destroy() {

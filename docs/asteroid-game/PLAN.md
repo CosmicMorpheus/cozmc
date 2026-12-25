@@ -3,9 +3,10 @@
 By Claude (Claude Code) for Markus, 23 Dec 2026. Nothing here is merged or live. `NORTHSTAR-HANDOFF.md` asked
 North Star AI to review this plan; its review is in `NORTHSTAR-REVIEW.md`, and this page now follows it.
 
-Working title: **Nightshift Salvage** (inside the team: Space Debris), first mission **Last Ferry**. Test-site id
-`salvage-preview`. The public name and the permanent id are Markus's to pick, before the first public score:
-the id is written into every score.
+Title: **Nightshift Salvage**, subtitle **The Scrap Belt** (Markus, 25 Dec 2026; the notes below call it by its earlier
+subtitle, Last Ferry). A free browser game is already called Scrap Belt, so that is not the main title; a basic web
+search found no game called Nightshift Salvage, and nobody has checked trademarks. Test-site id `salvage-preview`. The
+permanent id is settled before the first public score: the id is written into every score.
 
 ## Where it stands
 

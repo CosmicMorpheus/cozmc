@@ -451,5 +451,5 @@ export function drawCover(ctx: CanvasRenderingContext2D) {
   drawWire(ctx, s, v)
   ctx.fillStyle = '#05050fb0'; ctx.fillRect(0, 22, W, 92)
   text(ctx, 'NIGHTSHIFT SALVAGE', W / 2, 58, 34, GOLD, 'center')
-  text(ctx, 'LAST FERRY', W / 2, 92, 14, WHITE, 'center')
+  text(ctx, 'THE SCRAP BELT', W / 2, 92, 14, WHITE, 'center')
 }
