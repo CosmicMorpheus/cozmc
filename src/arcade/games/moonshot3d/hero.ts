@@ -18,12 +18,12 @@ import { CAPSULES, createPose, type Moment } from './heroPose'
 const TRAIL = 41, FINE = 3                                                // the game keeps 40 trail points, and the astronaut is the last
 interface Look extends Paint { light: string; edge: string; edgeGlow: number; coat: string; coat2: string; film: number; trail: string }
 const LOOKS: Record<string, Look> = {
-  classic: { kind: 0, cloth: '#e9e7e1', accent: '#1d4fa3', trim: '#5b5d62', metal: '#b9bcc2', shell: '#fbfaf6', dust: 0.26, wear: 0.7, light: '#8dff6a', edge: '#aebfdc', edgeGlow: 0.10, coat: '#ffd592', coat2: '#d08434', film: 0, trail: '#8dff6a' },
-  comet: { kind: 1, cloth: '#7fa6bb', accent: '#22b7da', trim: '#3d5a69', metal: '#a9c3cf', shell: '#a9cfe0', dust: 0.04, wear: 0.3, light: '#59e6ff', edge: '#59e6ff', edgeGlow: 0.20, coat: '#7fe6ff', coat2: '#1b6d94', film: 0, trail: '#59e6ff' },
+  classic: { kind: 0, cloth: '#e9e7e1', accent: '#1d4fa3', trim: '#5b5d62', metal: '#b9bcc2', shell: '#e9e6de', dust: 0.26, wear: 0.7, light: '#8dff6a', edge: '#aebfdc', edgeGlow: 0.10, coat: '#ffd592', coat2: '#d08434', film: 0, trail: '#8dff6a' },
+  comet: { kind: 1, cloth: '#86a2b0', accent: '#2a9dbb', trim: '#3d5a69', metal: '#a9c3cf', shell: '#a9cfe0', dust: 0.04, wear: 0.3, light: '#59e6ff', edge: '#7fcfe6', edgeGlow: 0.14, coat: '#7fe6ff', coat2: '#1b6d94', film: 0, trail: '#59e6ff' },
   moon: { kind: 2, cloth: '#a5a199', accent: '#2e2e30', trim: '#3a3936', metal: '#807e78', shell: '#bdb9b0', dust: 0.55, wear: 1, light: '#8dff6a', edge: '#c3cad8', edgeGlow: 0.26, coat: '#b9b4a8', coat2: '#4a4740', film: 0, trail: '#8dff6a' },
-  planet: { kind: 3, cloth: '#487a4e', accent: '#86d468', trim: '#34493a', metal: '#8f9a90', shell: '#4f8a58', dust: 0.22, wear: 0.8, light: '#8dff6a', edge: '#a6f59a', edgeGlow: 0.34, coat: '#d8f0b0', coat2: '#3f7a4a', film: 0, trail: '#8dff6a' },
+  planet: { kind: 3, cloth: '#3f6146', accent: '#7fc05c', trim: '#34493a', metal: '#8f9a90', shell: '#466f4e', dust: 0.22, wear: 0.8, light: '#8dff6a', edge: '#a8d8a0', edgeGlow: 0.22, coat: '#d8f0b0', coat2: '#3f7a4a', film: 0, trail: '#8dff6a' },
   star: { kind: 4, cloth: '#ffc05c', accent: '#c9421c', trim: '#4a3520', metal: '#f0c070', shell: '#f5b54c', dust: 0.05, wear: 0.4, light: '#ffb020', edge: '#ffc861', edgeGlow: 0.32, coat: '#ff9a52', coat2: '#b83a10', film: 0, trail: '#ffb020' },
-  blackhole: { kind: 5, cloth: '#2e2b3a', accent: '#6b35b8', trim: '#1b1922', metal: '#3a3742', shell: '#2f2b3c', dust: 0.05, wear: 0.35, light: '#b06bff', edge: '#ab70ff', edgeGlow: 1.45, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff' },
+  blackhole: { kind: 5, cloth: '#2e2b3a', accent: '#6b35b8', trim: '#1b1922', metal: '#3a3742', shell: '#2f2b3c', dust: 0.05, wear: 0.35, light: '#b06bff', edge: '#9a68e0', edgeGlow: 0.80, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff' },
 }
 
 /** Change a material's shader, keeping whatever the factory had already done to it. */
@@ -62,13 +62,14 @@ varying vec2 vAt; varying vec3 vN, vP; uniform vec3 uCoat, uCoat2; uniform float
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 float f2(vec2 p) { return n2(p) * 0.5 + n2(p * 2.1 + 5.0) * 0.27 + n2(p * 4.3 + 9.0) * 0.15 + n2(p * 8.7) * 0.08; }
-const vec3 SUN = vec3(-0.551, 0.721, 0.421);
+const vec3 SUN = vec3(-0.590, 0.735, 0.334);
 vec3 world(vec3 d, float blur) {
   float a = atan(d.x, d.z), hills = 0.05 + 0.10 * n2(vec2(a * 2.4 + 3.0, 1.0)) + 0.05 * n2(vec2(a * 7.0, 4.0)) - uHigh * 0.16, e = d.y + uHigh * 0.22 + 0.10 * d.x * d.x - 0.02; vec3 c = vec3(0.004, 0.005, 0.008);
-  vec3 earth = normalize(vec3(0.62, 0.50, 0.60)); float disc = distance(d, earth); vec2 g = d.xy - earth.xy; c += mix(vec3(0.10, 0.28, 0.75), vec3(0.85, 0.92, 1.0), smoothstep(0.40, 0.7, f2(g * 26.0))) * 1.1 * smoothstep(0.085 + blur, 0.080 - blur, disc) * smoothstep(0.05, -0.05, dot(g, vec2(0.8, -0.5)));
+  vec3 earth = normalize(vec3(0.66, 0.60, 0.45)); float disc = distance(d, earth); vec2 g = d.xy - earth.xy; c += mix(vec3(0.10, 0.28, 0.75), vec3(0.85, 0.92, 1.0), smoothstep(0.40, 0.7, f2(g * 26.0))) * 0.7 * smoothstep(0.062 + blur, 0.056 - blur, disc) * smoothstep(0.03, -0.03, dot(g, vec2(0.8, -0.5)));
   float ridge = smoothstep(-0.008 - blur, 0.008 + blur, hills - e); vec3 slope = vec3(0.36, 0.35, 0.335) * (0.35 + 0.9 * f2(vec2(a * 9.0, d.y * 22.0))) * (0.55 - 0.45 * sin(a)); c = mix(c, slope, ridge);
   float t = 1.0 / max(-e, 0.004); vec2 q = d.xz * t; float far = smoothstep(0.0, 0.5, -e);          // the plain, sunlit, with craters and stones
-  float keep_ = smoothstep(0.02, 0.16, -e), soil = mix(0.52, f2(q * 1.4 + uSeed), keep_), pit = smoothstep(0.62, 0.78, n2(q * 0.9 + 11.0)) * keep_; vec3 ground = vec3(0.62, 0.61, 0.59) * (0.25 + 1.3 * soil) * (1.0 - 0.45 * pit) * mix(1.0, 0.30, far);
+  float keep_ = smoothstep(0.02, 0.16, -e), soil = mix(0.52, f2(q * 1.4 + uSeed), keep_), pit = smoothstep(0.62, 0.78, n2(q * 0.9 + 11.0)) * keep_; float near_ = smoothstep(0.05, 0.30, -e), grit = mix(0.5, n2(q * 9.0 + 3.0) * 0.55 + n2(q * 21.0) * 0.45, near_), rock = smoothstep(0.76, 0.80, n2(q * 3.4 + 7.0)) * near_, lee = smoothstep(0.73, 0.80, n2(q * 3.4 + vec2(6.78, 7.10))) * near_;
+  vec3 ground = vec3(0.60, 0.59, 0.575) * (0.10 + 1.15 * soil * soil + 0.55 * grit * soil) * (1.0 - 0.60 * pit) * (1.0 - 0.80 * lee * (1.0 - rock)) * (1.0 + 0.7 * rock) * mix(1.15, 0.26, far);
   ground *= 1.0 - 0.75 * smoothstep(0.55, 0.15, length((q - vec2(0.55, -0.42) * 0.9) * mat2(0.6, 0.8, -0.8, 0.6) * vec2(2.4, 0.8)));                                                              // their own shadow
   return mix(c, ground, smoothstep(0.004 + blur, -0.012 - blur, e));
 }
@@ -97,7 +98,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   const edge = { value: new Color() }, kind = { value: 0 }, light = { value: new Color() }, cut = { value: new Vector4(0, 0, -1e5, 0) }, back = { value: 0 }, weave = mats.surface({ color: '#ffffff', rough: 1, detail: 'fabric' }).normalMap
   const blink = { value: 1 }
   const plain = mats.surface({ color: '#ffffff', rough: 1, metal: 1 }), cloth = keep(plain.clone())
-  cloth.map = maps.suit[0].texture; cloth.normalMap = maps.suit[1].texture; cloth.envMapIntensity = 0.85
+  cloth.map = maps.suit[0].texture; cloth.normalMap = maps.suit[1].texture; cloth.envMapIntensity = 0.62
   const lights = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= suitSun;\n#endif')
   patch(cloth, plain, 'moonshot suit', { uA: { value: pose.capsA }, uB: { value: pose.capsB }, uBack: back, uEdge: edge, uKind: kind, uLight: light, uCut: cut, uWeave: { value: weave }, uBlink: blink }, {
     vert: [['#include <common>', '#include <common>\nattribute vec3 more; varying vec3 vMore, vHere; uniform float uKind;'],
@@ -115,7 +116,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   })
 
   const ballPlain = mats.surface({ color: '#ffffff', rough: 1, metal: 1 }), ball = keep(ballPlain.clone())
-  ball.map = maps.shell[0].texture; ball.normalMap = maps.shell[1].texture; ball.normalMapType = ObjectSpaceNormalMap   // only for its matrix: what is stored is how far the ball's own normal leans
+  ball.map = maps.shell[0].texture; ball.normalMap = maps.shell[1].texture; ball.envMapIntensity = 0.6; ball.normalMapType = ObjectSpaceNormalMap   // only for its matrix: what is stored is how far the ball's own normal leans
   patch(ball, ballPlain, 'moonshot helmet', { uEdge: edge }, {
     vert: [['#include <common>', '#include <common>\nvarying vec3 vBall;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvBall = position;']],
     frag: [['#include <common>', '#include <common>\nuniform vec3 uEdge; varying vec3 vBall;'],

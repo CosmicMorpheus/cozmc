@@ -7,7 +7,7 @@ import type { BakeEnvironment } from './contract'
    To use a photographed sky instead: new PMREMGenerator(r).fromEquirectangular(hdrTexture).texture. */
 const PAINT = /* glsl */`
 varying vec3 vDir;
-const vec3 SUN = vec3(-0.551, 0.721, 0.421);
+const vec3 SUN = vec3(-0.590, 0.735, 0.334);
 float h2(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
@@ -16,7 +16,7 @@ void main() {
   // the ground: grey dust in hard light, patchy with craters, brighter toward the horizon and most of all with the sun behind you
   vec2 g = d.xz / max(0.03, -d.y); float patch_ = fbm(g * 0.9) * 0.6 + fbm(g * 3.1 + 9.0) * 0.4;
   float near = smoothstep(0.0, -0.9, d.y);
-  vec3 ground = vec3(0.375, 0.363, 0.345) * mix(1.25, 0.55, near) * (1.0 - 0.18 * way) * mix(1.0, 0.45 + 1.1 * patch_, 0.75 * smoothstep(-0.02, -0.25, d.y));
+  vec3 ground = vec3(0.300, 0.290, 0.276) * mix(1.25, 0.55, near) * (1.0 - 0.18 * way) * mix(1.0, 0.45 + 1.1 * patch_, 0.75 * smoothstep(-0.02, -0.25, d.y));
   ground *= 1.0 - 0.75 * smoothstep(0.62, 0.95, -d.y);                    // the thing's own shadow, straight below
   // hills along the horizon: their sunlit sides face the sun, so they shine on the far side from it and are dark under it
   float a = atan(d.z, d.x), ridge = 0.035 + 0.13 * pow(fbm(vec2(cos(a), sin(a)) * 2.3 + 3.0), 1.6) + 0.02 * fbm(vec2(cos(a), sin(a)) * 11.0);

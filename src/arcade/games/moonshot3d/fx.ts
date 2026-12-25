@@ -64,7 +64,7 @@ vec2 field(vec3 p, float s) {
     float x = p.x + vSize.x, long_ = 27.0 * (1.0 - exp(-s * 16.0)) + 9.0 * s, u = x / long_, wide = 3.6 + 1.6 * smoothstep(0.0, 6.0, x) + 4.6 * u + 9.0 * s * (0.4 + u), r = length(p.yz) / wide;
     float big = cloud(vec3(x * 0.026 - s * 0.9, p.y * 0.045, p.z * 0.045) + seed), fine = cloud(vec3(x * 0.07 - s * 1.8, p.y * 0.12, p.z * 0.12) + seed.zxy);
     float body = 1.0 - r + (big - 0.5) * 1.3 + (fine - 0.5) * 0.8 * (0.4 + u) - 0.9 * u * u - 0.12, thin = exp(-s * 3.6);
-    return vec2(smoothstep(0.0, 0.35, body) * smoothstep(-0.6, 0.4, x) * 0.46 * thin, 1.55 - s * 7.0 + body * 0.4 + (fine - 0.5) * 0.7 - u * 0.65);
+    return vec2(smoothstep(0.0, 0.35, body) * smoothstep(-0.6, 0.4, x) * 0.46 * thin, 1.95 - s * 6.5 + body * 0.45 + (fine - 0.5) * 0.6 - u * 0.75);
   }
   if (vKind.x < 13.5) {                                                  // dust thrown off the ground: two low fans that run outward and fall back; y 0 is the ground
     float k = vKind.z, side = abs(p.x - vLean * s * 14.0), out_ = 1.0 - exp(-(s + 0.03) * 4.6), front = (3.5 + 19.0 * out_) * k, tall = (1.6 + 7.0 * out_ * (1.0 - 0.75 * smoothstep(0.35, 1.4, s))) * k;
@@ -139,7 +139,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
 
   const colours = new Map<string, Color>(), colour = (c: string) => { let v = colours.get(c); if (!v) colours.set(c, v = new Color(c)); return v }
   for (const c of ['#f1efe6', '#a3a199', '#59e6ff', '#ffd13a', '#ff5a1f', '#ff2d2d', '#ff6a1a', '#6e655c', '#3d3833', '#8c8a82', '#c9ccd6', ...Object.values(DUST)]) colour(c)
-  const SOOT = new Color(0.135, 0.125, 0.12), PALE = new Color(0.26, 0.255, 0.25), EARTHY = new Color(0.30, 0.285, 0.27), AIR = new Color(0.62, 0.86, 1), GOLD = colour('#ffd13a'), WARM = new Color(1, 0.46, 0.13), EMBER = new Color('#ff5a14'), FAR = new Color('#8f9ad0'), CYAN = colour('#59e6ff'), BURN = new Color(0.006, 0.0055, 0.005)
+  const SOOT = new Color(0.135, 0.125, 0.12), PALE = new Color(0.26, 0.255, 0.25), EARTHY = new Color(0.30, 0.285, 0.27), AIR = new Color(0.62, 0.86, 1), GOLD = colour('#ffd13a'), WARM = new Color(1, 0.46, 0.13), EMBER = new Color('#ff5a14'), FIRELIGHT = new Color(1, 0.30, 0.07), FAR = new Color('#8f9ad0'), CYAN = colour('#59e6ff'), BURN = new Color(0.006, 0.0055, 0.005)
 
   let n = 0, base = 0, chips = 0
   const put = (what: number, x: number, y: number, z: number, ax: number, ay: number, half: number, c: Color, alpha: number, age = 0, turn_ = 0, heat = 0, lean = 0) => {
@@ -214,8 +214,9 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
     const dx = Math.cos(a), dy = Math.sin(a), k = 7
     put(SKIRT, rules.PIVOT_X, 9, BEHIND - 8, 34, 0, 9, EARTHY, 0.95 * Math.min(1, s * 14), s, 3.3, 0.95)
     put(JET, x + dx * 15.6, y + dy * 15.6, BEHIND - 4, dx * 20, dy * 20, 13, PALE, Math.max(0, 1 - s / 1.3), s, 5.1, 1)
-    put(FLASH, x + dx * 2.5, y + dy * 2.5, BEHIND, 26, 0, 26, WARM, Math.max(0, 1 - s * 11) ** 1.5)
-    put(HALO, x + dx, y + dy, BEHIND, 13, 0, 13, EMBER, 0.5 * Math.max(0, 1 - s * 2.6) ** 2)      // the mouth stays hot a moment
+    put(FLASH, x + dx * 2.5, y + dy * 2.5, BEHIND, 26, 0, 26, WARM, Math.max(0, 1 - s * 7) ** 1.3)
+    put(FLASH, x - dx * 0.5, y - dy * 0.5, FRONT, 22, 0, 22, WARM, 1.0 * Math.max(0, 1 - s * 8.5) ** 1.2)      // and in front of the legs as they leave it
+    put(HALO, x + dx, y + dy, BEHIND, 13, 0, 13, FIRELIGHT, 0.45 * Math.max(0, 1 - s * 2.6) ** 2)      // the mouth stays hot a moment
     for (let i = 0; i < 22; i++) fly(x + dx, y + dy, a + (pick(i, k) - 0.5) * (0.35 + 0.8 * pick(i, k + 1)), 60 + 130 * pick(i, k + 2), s, 0.25 + 0.75 * pick(i, k + 3))
   }
 
@@ -224,7 +225,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
       if (s < 1.6) put(SKIRT, x, 11, BEHIND - 3, 40, 0, 11, EARTHY, Math.min(1, s * 12), s, k * 0.61, 1.35)
       if (s < 2.6) put(BLAST, x, 25, BEHIND, 34, 0, 31, SOOT, fade(s / 2.6, 0.55), s, k * 0.37, 1)
       put(FLASH, x, y + 3, BEHIND, 46, 0, 46, WARM, Math.max(0, 1 - s * 9) ** 1.5)
-      if (s < 0.9) halo(x, 9, BEHIND - 5, 46, 34, EMBER, 0.38 * (1 - s / 0.9) ** 2)
+      if (s < 0.9) halo(x, 9, BEHIND - 5, 46, 34, FIRELIGHT, 0.32 * (1 - s / 0.9) ** 2)
       for (let i = 0; i < 26; i++) fly(x, y, 0.15 + pick(i, k + 12) * 2.85, 45 + 100 * pick(i, k + 13) ** 1.5, s, 0.4 + 1.3 * pick(i, k + 14))
       for (let i = 0; i < 13; i++) throwShard(x, i, k, s)
     } else if (what === 'flare') {
@@ -267,7 +268,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
         put(SCORCH, o.x, 0.06, 0, 10, 0, 6, BURN, 0.9, 0, seed)
         if (o.used) { halo(o.x, 1.5, -6, 8, 5, EMBER, 0.10); continue }
         const beat = calm ? 1 : 0.92 + 0.05 * Math.sin(o.t * 11) + 0.04 * Math.sin(o.t * 23)
-        halo(o.x, 8, -6, 20 * beat, 18 * beat, EMBER, 0.12)
+        halo(o.x, 8, -6, 20 * beat, 18 * beat, FIRELIGHT, 0.10)
         put(FIRE, o.x, 11.4, 2.5, 9.5, 0, 11.4, WARM, 1, t + 3 + seed * 9, seed * 50)
         if (!calm) for (let i = 0; i < 9; i++) {                          // embers, carried up and going out
           const u = (o.t * (0.34 + 0.22 * chance(i + 3)) + chance(i)) % 1, sway = Math.sin(i * 2.4 + u * 7), px = o.x + sway * (1.5 + u * 4) + (chance(i + 9) - 0.5) * 5, l = 0.32 + 0.4 * (1 - u)

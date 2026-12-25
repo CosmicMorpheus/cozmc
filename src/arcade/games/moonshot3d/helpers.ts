@@ -353,7 +353,7 @@ float wRough, wMetal; vec3 wGlow, wSlope;`
 const WORN_COLOR = /* glsl */`
 #include <color_fragment>
 {
-  vec4 far = texture(uGrain, vAt * 0.043 + 0.17), mid = texture(uGrain, vAt * 0.151 + 0.31), near = texture(uGrain, vAt * 0.47), small = texture(uGrain, vAt * 1.13), cut = texture(uGrain, vAt.yzx * vec3(0.05, 1.3, 0.21));
+  vec4 far = texture(uGrain, vAt * 0.043 + 0.17), mid = texture(uGrain, vAt * 0.151 + 0.31), near = texture(uGrain, vAt * 0.47), small = texture(uGrain, vAt * 1.13), fine = texture(uGrain, vAt * 2.9), cut = texture(uGrain, vAt.yzx * vec3(0.05, 1.3, 0.21));
   vec3 face = normalize(vFace); float px = max(length(fwidth(vAt)), 1e-4), bend = min(length(fwidth(face)) / px, 9.0);      // how sharply the surface turns here: a bevel, a rim
   vec3 paint = diffuseColor.rgb, slope = ((far.yzw - 0.5) * 0.5 + (mid.yzw - 0.5) * 0.9 + (near.yzw - 0.5) * 0.7) * vFinish.w;
   float kind = vMark.w; wMetal = vFinish.y;
@@ -375,8 +375,8 @@ const WORN_COLOR = /* glsl */`
   }
   float rough = vFinish.x * (0.78 + 0.5 * mid.x), scratch = smoothstep(0.045, 0.0, abs(cut.x - 0.5)) * smoothstep(0.35, 0.65, far.x + 0.3 * near.x);
   // paint worn through: at edges first, then in scuffs, with a dark ring of primer round the bare steel
-  float chip = vWear.x, tatty = mid.x * 0.38 + near.x * 0.36 + small.x * 0.26 + 0.27 * smoothstep(2.2, 5.5, bend) + 0.10 * scratch - (0.98 - 0.55 * chip), soft = 0.02 + 0.10 * min(px, 1.0), bare = chip > 0.0 ? smoothstep(0.0, soft, tatty) : 0.0, ring = chip > 0.0 ? smoothstep(-0.05 - soft, 0.0, tatty) : 0.0;
-  paint = mix(paint, paint * 0.28 + vec3(0.012, 0.010, 0.009), ring); paint = mix(paint, vec3(0.31, 0.305, 0.30) * (0.55 + 0.7 * near.x), bare); wMetal = mix(wMetal, 0.8, bare); rough = mix(rough, 0.46, bare);
+  float chip = vWear.x, tatty = mid.x * 0.26 + near.x * 0.24 + small.x * 0.27 + fine.x * 0.23 + 0.27 * smoothstep(2.2, 5.5, bend) + 0.10 * scratch - (0.98 - 0.55 * chip), soft = 0.02 + 0.10 * min(px, 1.0), bare = chip > 0.0 ? smoothstep(0.0, soft, tatty) : 0.0, ring = chip > 0.0 ? smoothstep(-0.03 - soft, 0.0, tatty) : 0.0;
+  paint = mix(paint, paint * 0.50 + vec3(0.010, 0.008, 0.007), ring); paint = mix(paint, vec3(0.31, 0.305, 0.30) * (0.55 + 0.7 * near.x), bare); wMetal = mix(wMetal, 0.8, bare); rough = mix(rough, 0.46, bare);
   slope += (near.yzw - 0.5) * 0.8 * ring * (1.0 - bare);
   rough *= 1.0 - 0.22 * scratch * step(0.3, wMetal + chip); paint *= 1.0 + 0.35 * scratch * (wMetal + chip) - 0.10 * (1.0 - near.x);
   // moon dust: on what faces up, and thick near the ground
@@ -414,7 +414,7 @@ export function workshop(mats: Materials): Shop {
 }
 
 /* ---------------- models ---------------- */
-const RED: Dress = { c: '#8f140d', r: 0.52, chip: 0.56, bump: 0.35, dust: 0.75 }, ZINC: Dress = { c: '#8b9096', r: 0.42, m: 0.85, bump: 0.35, dust: 0.5 }, DARK: Dress = { c: '#3b3d42', r: 0.5, m: 0.7, bump: 0.4, dust: 0.6 }, RUBBER: Dress = { c: '#17181a', r: 0.82, bump: 0.4, dust: 0.8 }
+const RED: Dress = { c: '#7d1710', r: 0.55, chip: 0.56, bump: 0.35, dust: 0.75 }, ZINC: Dress = { c: '#8b9096', r: 0.42, m: 0.85, bump: 0.35, dust: 0.5 }, DARK: Dress = { c: '#3b3d42', r: 0.5, m: 0.7, bump: 0.4, dust: 0.6 }, RUBBER: Dress = { c: '#17181a', r: 0.82, bump: 0.4, dust: 0.8 }
 
 /** A pressed steel fuel can: two halves welded at a seam, crossed ribs, three carrying bars, a hinged cap with its lever. 9.6 wide, 10 high. */
 function canModel(hi: boolean) {
@@ -442,10 +442,10 @@ function shard(s: number, seed: number, across = 4): BufferGeometry {
   }
   for (const back of [0, 1]) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = back * w * w + j * w + i, b = a + 1, c = a + w, d = c + 1; idx.push(...(back ? [a, d, b, a, c, d] : [a, b, d, a, d, c])) }
   const flat = new BufferGeometry(); flat.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); flat.setIndex(idx)
-  const g = toCreasedNormals(flat, 0.6); flat.dispose()
+  const g = toCreasedNormals(flat, 1.3); flat.dispose()
   return g
 }
-const BURNT: Dress = { c: '#2b1613', r: 0.5, m: 0.7, chip: 0.45, bump: 0.7, dust: 0.35 }
+const BURNT: Dress = { c: '#1d1816', r: 0.6, m: 0.7, chip: 0.45, bump: 0.7, dust: 0.35 }
 /** The piece of a can that flies about when one blows (fx.ts). */
 export const debrisModel = () => weld([dress(shard(1.7, 11, 3), BURNT)], 0.5, 0)
 /** What is left of a can: the blown-out bottom, still standing in its own tears, and torn sheet round it. */
@@ -457,9 +457,9 @@ function wreckModel(hi: boolean) {
     if (j < up && i < around) { const p = j * (around + 1) + i; idx.push(p, p + around + 1, p + around + 2, p, p + around + 2, p + 1, p, p + around + 2, p + around + 1, p, p + 1, p + around + 2) }
   }
   const wall = new BufferGeometry(); wall.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); wall.setIndex(idx)
-  const crisp = toCreasedNormals(wall, 0.8); wall.dispose()
-  const list = [dress(crisp, { ...BURNT, c: '#3a100c' }, (_x, y) => 0.55 + 0.35 * y)]
-  for (let i = 0; i < 5; i++) list.push(dress(shard(1.5 + 1.2 * chance(i), i * 5 + 2, n).rotateX(-1.1 + chance(i + 3)).rotateY(chance(i + 5) * 6).translate([-6.6, -5, 5.6, 7, 2.5][i], 0.55, (chance(i + 7) - 0.3) * 4), i % 2 ? BURNT : { ...BURNT, c: '#5a130d' }))
+  const crisp = toCreasedNormals(wall, 1.5); wall.dispose()
+  const list = [dress(crisp, { ...BURNT, c: '#2a1613' }, (_x, y) => 0.55 + 0.35 * y)]
+  for (let i = 0; i < 5; i++) list.push(dress(shard(1.5 + 1.2 * chance(i), i * 5 + 2, n).rotateX(-1.1 + chance(i + 3)).rotateY(chance(i + 5) * 6).translate([-6.6, -5, 5.6, 7, 2.5][i], 0.55, (chance(i + 7) - 0.3) * 4), i % 2 ? BURNT : { ...BURNT, c: '#45160f' }))
   list.push(dress(spin([[0, -0.3], [1.38, -0.3], [1.38, 0.25], [1.1, 0.45], [0, 0.45]], 12, 0.1).rotateX(1.2).translate(-3.6, 1, 4.2), { ...ZINC, c: '#4c4a49', r: 0.6 }))      // the cap
   return weld(list, 0.5, 0.8, 0)
 }
@@ -535,7 +535,7 @@ function fireModel(hi: boolean, lit: boolean) {
 
 /** Struck gold: only the face and the edge, since a coin's back is its face again (see coinTurn). */
 function coinModel(hi: boolean) {
-  const n = hi ? 56 : 32, G: Dress = { c: '#f7b733', r: 0.33, m: 1, g: 0.25, bump: 0.10, dust: 0 }
+  const n = hi ? 56 : 32, G: Dress = { c: '#ffc866', r: 0.34, m: 1, g: 0.07, bump: 0.22, dust: 0 }
   const face = spin([[2.66, 0.10], [0, 0.10]], n, 0.01), rim = spin([[2.98, 0.24], [2.94, 0.34], [2.72, 0.34], [2.62, 0.10]], n, 0.05), edge = spin([[2.9, -0.30], [3, -0.22], [3, 0.24], [2.94, 0.34]], n, 0.03)
   const flat = [face, rim, edge].map(g => g.rotateX(Math.PI / 2))
   return weld([dress(flat[0], G, undefined, { kind: 'relief', relief: 1.9, at: tileAt(0, 5.9) }), dress(flat[1], { ...G, r: 0.26 }), dress(flat[2], { ...G, r: 0.36 }, undefined, { kind: 'reeds', relief: 72 })], 0.5, 0)
@@ -550,7 +550,7 @@ function flagModel(hi: boolean, big: boolean) {
   }
   front.computeVertexNormals()
   const back = front.clone(); back.index!.array.forEach((_, i, a) => { if (i % 3 === 0) { const q = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = q } }); back.computeVertexNormals()
-  const cloth: Dress = big ? { c: '#c98f22', r: 0.55, m: 0.3, bump: 0.7, dust: 0.12 } : { c: '#2f8a26', r: 0.7, bump: 0.7, dust: 0.12 }, tile = tileAt(2, 4.5, 4.5, 3.05, 8.95)
+  const cloth: Dress = big ? { c: '#b9852a', r: 0.62, m: 0.2, bump: 0.7, dust: 0.12 } : { c: '#2c7029', r: 0.78, bump: 0.7, dust: 0.12 }, tile = tileAt(2, 4.5, 4.5, 3.05, 8.95)
   return weld([
     dress(front, { ...cloth, g: 0.10 }, undefined, { kind: 'white', relief: 0, at: (x, y) => tile(x, Math.max(y, 8.78)) }), dress(back, { ...cloth, g: 0.05 }),
     dress(spin([[0.2, 0], [0.2, 5.6], [0.24, 5.6], [0.24, 6.1], [0.17, 6.1], [0.17, 11.8], [0, 11.85]], hi ? 10 : 6, 0.03), ZINC), dress(spin([[0.09, 0], [0.09, w + 0.1], [0, w + 0.12]], hi ? 7 : 5, 0.02).rotateZ(-Math.PI / 2).translate(0.1, 11.62, 0), ZINC),

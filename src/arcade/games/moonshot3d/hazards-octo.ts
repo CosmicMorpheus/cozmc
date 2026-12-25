@@ -146,8 +146,8 @@ vec3 bend(vec3 p, vec3 a) {
   vec3 s = sin(a), c = cos(a); p.yz = vec2(c.x * p.y - s.x * p.z, s.x * p.y + c.x * p.z); p.xz = vec2(c.y * p.x + s.y * p.z, -s.y * p.x + c.y * p.z); p.xy = vec2(c.z * p.x - s.z * p.y, s.z * p.x + c.z * p.y); return p;
 }
 vec3 flesh(float v) {
-  vec3 c = mix(vec3(0.045, 0.003, 0.010), vec3(0.22, 0.010, 0.026), smoothstep(0.0, 0.28, v)); c = mix(c, vec3(0.53, 0.034, 0.062), smoothstep(0.22, 0.48, v));
-  c = mix(c, vec3(0.80, 0.19, 0.18), smoothstep(0.48, 0.72, v)); return mix(c, vec3(0.92, 0.60, 0.50), smoothstep(0.74, 1.0, v));
+  vec3 c = mix(vec3(0.030, 0.003, 0.008), vec3(0.150, 0.009, 0.020), smoothstep(0.0, 0.28, v)); c = mix(c, vec3(0.42, 0.030, 0.048), smoothstep(0.22, 0.48, v));
+  c = mix(c, vec3(0.70, 0.17, 0.15), smoothstep(0.48, 0.72, v)); return mix(c, vec3(0.92, 0.60, 0.50), smoothstep(0.74, 1.0, v));
 }`,
   map_fragment: /* glsl */`
     float tone, open, wet = 0.5, vein = 0.0, eye = 0.0, amber = 0.0; vec3 bent, ball_ = vec3(0, 0, 1), iris = vec3(0.0);
@@ -175,7 +175,7 @@ vec3 flesh(float v) {
   roughnessmap_fragment: 'float roughnessFactor = mix(mix(0.44, 0.27, wet), 0.10, eye);',
   normal_fragment_maps: 'normal = normalize((viewMatrix * vec4(bent, 0.0)).xyz);',
   aomap_fragment: /* glsl */`
-    float shut = smoothstep(0.05, 0.75, open); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open * open; reflectedLight.directDiffuse *= mix(0.30, 1.0, shut); reflectedLight.directSpecular *= shut;
+    float shut = smoothstep(0.05, 0.75, open); reflectedLight.indirectDiffuse *= open * 0.6; reflectedLight.indirectSpecular *= open * open; reflectedLight.directDiffuse *= mix(0.30, 1.0, shut); reflectedLight.directSpecular *= shut;
     #if NUM_DIR_LIGHTS > 0
       // light soaks into flesh and comes out red just past the edge of the shade
       float sunny = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.16, 0.12) * directionalLights[0].color * 0.11 * smoothstep(-0.55, 0.05, sunny) * smoothstep(0.55, 0.0, sunny) * open * (1.0 - eye);
@@ -211,7 +211,7 @@ const HOLD = [
 
 export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
   const hi = tier.triangles > 30_000, low = tier.textures < 512
-  const g = hi ? shape(12, 22, 8) : low ? shape(6, 12, 5) : shape(7, 15, 5)
+  const g = hi ? shape(12, 30, 10) : low ? shape(6, 12, 5) : shape(7, 15, 5)
   const form = p.cube(hi ? 256 : low ? 96 : 160, SKIN), tone = p.cube(hi ? 192 : low ? 64 : 96, TONE), arm = p.flat(hi ? 1024 : 512, hi ? 256 : 128, STRIP)
   const data = new Float32Array(ROW * MOST * 4), pose = new DataTexture(data, ROW, MOST, RGBAFormat, FloatType), row = new InstancedBufferAttribute(new Float32Array(MOST).map((_, i) => i), 1), u = { uForm: map(form), uTone: map(tone), uArm: map(arm), uPose: { value: pose } }
   pose.minFilter = pose.magFilter = NearestFilter; pose.needsUpdate = true; g.setAttribute('row', row); g.userData.wholeShadow = true

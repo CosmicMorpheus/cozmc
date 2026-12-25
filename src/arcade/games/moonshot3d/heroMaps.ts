@@ -180,7 +180,7 @@ float field(vec3 d) { vec2 q = abs(vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.
 void bolt(vec3 d, float lon, float lat, float r, inout Skin s) { vec3 c = vec3(sin(lon) * cos(lat), sin(lat), cos(lon) * cos(lat)); float l = length(d - c) * 6.0 / r, m = 1.0 - smoothstep(0.85, 1.0, l); s.h += m * 0.05; s.ao *= 1.0 - 0.6 * groove(l - 1.12, 0.28); s.metal = mix(s.metal, 1.0, m); s.col = mix(s.col, metalic * 0.8, m); s.rough = mix(s.rough, 0.35, m); }
 Skin shell(vec3 d) {
   Skin s; vec3 p = d * 6.0; float f = field(d), side = abs(d.x), lat = asin(clamp(d.y, -1.0, 1.0)), n = fbm(p * 0.55), cut = 9.0;
-  s.h = (noise(p * 0.5) - 0.5) * 0.05; s.ao = 1.0; s.metal = 0.0; s.rough = 0.30 + 0.28 * n; s.col = shellc * (0.90 + 0.16 * n);
+  s.h = (noise(p * 0.5) - 0.5) * 0.05; s.ao = 1.0; s.metal = 0.0; s.rough = 0.36 + 0.30 * n; s.col = shellc * (0.80 + 0.28 * n) * (0.95 + 0.10 * noise(p * 9.0)); s.h += (noise(p * 14.0) - 0.5) * 0.008;
   float back = step(1.5, f);
   float shade = smoothstep(0.02, -0.02, max(abs(atan(d.x, d.z)) - 1.02, abs(lat - 0.90) - 0.135));   // the brow's sunshade, folded up
   if (kind > 3.5 && kind < 4.5) { vec3 a = cells(p * 0.85), b = cells(p * 2.1); s.metal = 1.0; s.rough = 0.20 + 0.18 * b.z; s.h += (a.y - a.x) * 0.06 + (b.y - b.x) * 0.02; s.col = shellc * mix(vec3(0.82, 0.70, 0.58), vec3(1.05), a.z); }
@@ -192,7 +192,7 @@ Skin shell(vec3 d) {
   cut = min(cut, abs(f - 1.36) * 3.4); cut = min(cut, abs(side - 0.17) * 6.0 + 9.0 * step(f, 1.36)); cut = min(cut, abs(d.z + 0.28) * 6.0 + 9.0 * step(side, 0.17)); cut = min(cut, abs(d.y + 0.62) * 6.0 + 9.0 * step(f, 1.36));
   float ridge = smoothstep(0.17, 0.15, side) * step(1.36, f) * smoothstep(-0.62, -0.58, d.y); s.h += ridge * 0.07; if (kind < 3.5 || kind > 4.5) { float mid = smoothstep(0.075, 0.065, side) * ridge; s.col = mix(s.col, accent, mid * 0.95); }
   s.h += smoothstep(1.36, 1.30, f) * 0.06;
-  float line = groove(cut, 0.085); s.h -= line * 0.10; s.ao *= 1.0 - 0.72 * line;
+  float line = groove(cut, 0.060); s.h -= line * 0.06; s.ao *= 1.0 - 0.50 * line;
   for (int i = 0; i < 6; i++) { float a = -1.35 + float(i) * 0.54; bolt(d, a, 1.0 - 0.10 * abs(a), 0.13, s); }
   bolt(d, 2.05, 0.75, 0.16, s); bolt(d, -2.05, 0.75, 0.16, s); bolt(d, 2.05, -0.4, 0.16, s); bolt(d, -2.05, -0.4, 0.16, s); bolt(d, 2.7, 0.2, 0.16, s); bolt(d, -2.7, 0.2, 0.16, s);
   vec2 q = vec2(atan(d.x, -d.z) * 6.0, lat * 6.0); vec2 v = vec2(abs(q.x) - 3.0, q.y - 1.6); if (abs(v.x) < 0.9 && abs(v.y) < 0.55 && d.z < 0.0) { float g = fract(v.y * 3.6); s.h -= 0.08 * smoothstep(0.2, 0.5, g) * smoothstep(1.0, 0.9, g); s.ao *= 1.0 - 0.7 * smoothstep(0.2, 0.6, g) * smoothstep(1.0, 0.9, g); }

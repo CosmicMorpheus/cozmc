@@ -112,8 +112,8 @@ void main() {
   h += pits(m * far * 1.0 + 0.37, ivec2(${n}, 64), ${q.seed + 30}, 0.34).x * ${(c * 0.34).toFixed(1)} * mix(1.0, 0.55, rock);
   h += pits(m * far * 3.0, ivec2(${n * 3}, 192), ${q.seed + 31}, 0.50).x * ${(c / 3 * 0.30).toFixed(1)} * mix(1.0, 0.60, rock);
   h += pits(m * far * 8.0, ivec2(${n * 8}, 512), ${q.seed + 32}, 0.55).x * ${(c / 8 * 0.44).toFixed(1)};
-  h += pits(m * far * 19.0, ivec2(${n * 19}, 1216), ${q.seed + 33}, 0.5).x * ${(c / 19 * 0.40).toFixed(1)};
-  h += fbm(m * vec2(24.0, 12.0), ivec2(${n * 24}, 768), ${q.seed + 51}, 3) * ${(c * 0.0035).toFixed(2)};
+  h += pits(m * far * 19.0, ivec2(${n * 19}, 1216), ${q.seed + 33}, 0.5).x * ${(c / 19 * 0.52).toFixed(1)};
+  h += fbm(m * vec2(24.0, 12.0), ivec2(${n * 24}, 768), ${q.seed + 51}, 3) * ${(c * 0.0065).toFixed(2)};
   gl_FragColor = pack(h);
 }` }
 

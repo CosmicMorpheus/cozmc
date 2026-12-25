@@ -159,7 +159,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
         #ifdef NO_SUN_SHADOWS                                            // no shadow map here: each thing throws a round shadow of its own size
           for (int i = 0; i < 12; i++) {
             if (i >= spotCount) break;
-            vec3 to = spots[i].xyz - vRel; float t = dot(to, vec3(-0.551, 0.721, 0.421)), miss = sqrt(max(0.0, dot(to, to) - t * t)), r1 = spots[i].w * 1.1;
+            vec3 to = spots[i].xyz - vRel; float t = dot(to, vec3(-0.590, 0.735, 0.334)), miss = sqrt(max(0.0, dot(to, to) - t * t)), r1 = spots[i].w * 1.1;
             sunny *= 1.0 - 0.9 * step(0.0, t) * smoothstep(r1 + t * 0.06, r1 * 0.7 - t * 0.04, miss) * smoothstep(40.0, 10.0, t);
           }
         #endif

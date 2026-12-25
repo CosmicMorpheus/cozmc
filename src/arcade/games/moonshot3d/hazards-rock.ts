@@ -90,11 +90,11 @@ export function createRocks({ mats, tier, gl: _ }: Kit, p: Painter) {
     const u = { uForm: map(form), uStain: map(stain) }, common = '@\nuniform highp samplerCube uForm; varying vec3 vDir;'
     looks.push(patched(base, 'rock', u, { common, begin_vertex: `@\nvDir = position; ${RAISE}` }, {
       common: '@\nuniform highp samplerCube uForm, uStain; uniform mat3 normalMatrix; varying vec3 vDir;',
-      map_fragment: `vec4 stain = textureCube(uStain, vDir); vec3 stone = mix(vec3(0.050, 0.044, 0.042), vec3(0.46, 0.42, 0.385), stain.r);
-        stone *= mix(vec3(1.0), vec3(1.16, 0.95, 0.78), stain.a); diffuseColor.rgb = mix(stone, vec3(0.31, 0.30, 0.295), stain.b * 0.42) * mix(0.55, 1.0, stain.g);`,
+      map_fragment: `vec4 stain = textureCube(uStain, vDir); vec3 stone = mix(vec3(0.036, 0.032, 0.030), vec3(0.40, 0.365, 0.335), stain.r);
+        stone *= mix(vec3(1.0), vec3(1.12, 0.96, 0.84), stain.a); diffuseColor.rgb = mix(stone, vec3(0.31, 0.30, 0.295), stain.b * 0.42) * mix(0.55, 1.0, stain.g);`,
       roughnessmap_fragment: 'float roughnessFactor = mix(0.72, 0.98, stain.b);',
       normal_fragment_maps: 'normal = normalize(normalMatrix * (textureCube(uForm, vDir).xyz * 2.0 - 1.0));',
-      aomap_fragment: 'reflectedLight.indirectDiffuse *= stain.g * 0.75; reflectedLight.indirectSpecular *= stain.g * stain.g; reflectedLight.directDiffuse *= mix(0.45, 1.0, smoothstep(0.1, 0.8, stain.g)); reflectedLight.directSpecular *= stain.g;',
+      aomap_fragment: 'reflectedLight.indirectDiffuse *= stain.g * 0.42; reflectedLight.indirectSpecular *= stain.g * stain.g; reflectedLight.directDiffuse *= mix(0.45, 1.0, smoothstep(0.1, 0.8, stain.g)); reflectedLight.directSpecular *= stain.g;',
     }))
     shades.push(shadowOf('rock', u, { common, begin_vertex: `@\n${RAISE}` })); pictures.push(form, stain)
   }

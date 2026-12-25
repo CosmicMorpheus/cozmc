@@ -28,7 +28,7 @@ const PARTS: readonly (readonly [string, CreatePart])[] = [
   ['backdrop', createBackdrop], ['cannon', createCannon], ['helpers', createHelpers], ['hazards', createHazards],
   ['hero', createHero], ['fx', createFx], ['terrain', createTerrain],
 ]
-const TO_SUN = new Vector3(-0.551, 0.721, 0.421).normalize(), SHADOW_BOX = 250
+const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
 
 /** What the gallery (kit3d) uses to look at one part up close. The game never touches it. */
 export interface Debug { camera: PerspectiveCamera; scene: Scene; renderer: WebGLRenderer; owned: Record<string, readonly { visible: boolean }[]>; before: (() => void) | null }
@@ -48,7 +48,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
   camera.layers.enableAll()
 
   /* ---- lights: all of them always there, so nothing ever recompiles ---- */
-  const sun = new DirectionalLight('#fff4e2', 3.4), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 45, 2)
+  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 45, 2)
   sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
   sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
   sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()

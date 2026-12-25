@@ -91,7 +91,7 @@ void main() {
   float r = length(at), turn = atan(at.y, at.x) / TAU + 0.5; vec2 dir = at / max(r, 1e-3); px = max(fwidth(at.x), fwidth(at.y));
   if (r > REACH + 1.2) discard;
   vec4 c = vec4(0.0);
-  over(c, vec3(0.0025, 0.0022, 0.0055), mix(0.55, 0.92, live) * smoothstep(mix(16.0, 27.0, live), 11.0, r) + live * 0.16 * smoothstep(REACH, 26.0, r));   // space darkens towards it
+  over(c, vec3(0.0025, 0.0022, 0.0055), mix(0.55, 0.92, live) * smoothstep(mix(16.0, 27.0, live), 11.0, r) + live * 0.10 * smoothstep(REACH, 24.0, r));   // space darkens towards it
 
   /* stars behind it, pulled round into arcs: each pixel shows the piece of sky its light came from */
   float ring = 10.4, from = r - ring * ring / max(r, 1.0) * (1.0 - 0.22 * r / REACH), far = smoothstep(26.0, 17.0, r) * smoothstep(CAUGHT, CAUGHT + 1.5, r) * mix(0.10, 1.0, live);
@@ -117,15 +117,15 @@ void main() {
 
     /* the edge of the pull: a hair line of bent light, brighter in places */
     float faint = 0.45 + 0.55 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(turn * TAU * 6.0 + t * 0.25)); 
-    c.rgb += vec3(0.40, 0.44, 0.78) * (line(r - REACH, 0.15) * 0.58 * faint + 0.045 * smoothstep(5.0, 0.0, REACH - r) * step(r, REACH));
+    c.rgb += vec3(0.40, 0.44, 0.78) * (line(r - REACH, 0.12) * 0.42 * faint + 0.020 * smoothstep(7.0, 0.0, REACH - r) * step(r, REACH));
 
     /* the good ring: three long arcs of green light with slim arrowheads, their points on the exact distance */
     float go = turn - t * 0.045, third = fract(go * 3.0), gone = abs(r - SLING), arc = smoothstep(0.0, 0.10, third) * smoothstep(0.90, 0.80, third);
-    float arrow = (fract(go * 12.0 + 0.5) - 0.5) * TAU * SLING / 12.0, tip = 1.0 - smoothstep(-px * 0.6, px * 0.6, max(abs(arrow + gone * 1.25 - 0.9) - 0.46, gone - 1.45));
+    float arrow = (fract(go * 12.0 + 0.5) - 0.5) * TAU * SLING / 12.0, tip = 1.0 - smoothstep(-px * 0.6, px * 0.6, max(abs(arrow + gone * 1.45 - 0.9) - 0.34, gone - 1.30));
     float ahead = 0.55 + 0.45 * smoothstep(0.1, 0.8, third);
     c.rgb *= 1.0 - 0.6 * smoothstep(2.4, 0.6, gone);
     c.rgb += vec3(0.05, 0.62, 0.17) * exp(-gone * 1.15) * 0.42 * arc;
-    over(c, vec3(0.14, 1.55, 0.42), max(line(r - SLING, 0.21) * arc * ahead, tip * step(0.12, third) * step(third, 0.88)));
+    over(c, vec3(0.14, 1.55, 0.42), max(line(r - SLING, 0.17) * arc * ahead, tip * step(0.12, third) * step(third, 0.88)));
   }
 
   /* the disc: tipped towards us by about 13 degrees and rolled a little */
@@ -151,7 +151,7 @@ void main() {
   } else c.rgb += vec3(0.16, 0.14, 0.20) * line(r - CAUGHT - 0.2, 0.14);
   over(c, one.rgb, one.a);
   if (live > 0.5) {
-    over(c, vec3(0.98, 0.020, 0.006), line(r - CAUGHT + 0.16, 0.30));                 // no return
+    over(c, vec3(1.05, 0.030, 0.008) * (0.72 + 0.55 * bright), line(r - CAUGHT + 0.10, 0.20)); c.rgb += vec3(0.55, 0.016, 0.004) * exp(-abs(r - CAUGHT + 0.3) * 2.6) * step(r, CAUGHT + 0.1);                 // no return
     float wave = vNow.z < 0.0 ? 99.0 : 6.0 + vNow.z * 46.0; c.rgb += vec3(1.5, 0.55, 0.2) * eat * eat * exp(-sq((r - wave) / 0.55)) * 0.7;
   }
   float whole = smoothstep(REACH + 1.2, REACH + 0.6, r); gl_FragColor = c * whole;
