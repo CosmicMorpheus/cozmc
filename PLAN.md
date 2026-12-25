@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 25 Dec 2026, 14:16 UTC**, against `main` fcc2e881, Netlify and the live site.
+**Last checked 25 Dec 2026, 22:30 UTC**, against `main` 19e9a46b, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -18,13 +18,14 @@ before trusting this page.
 
 | Part | State | Details |
 |---|---|---|
-| The site | cozmc.live runs `main` fcc2e881 (Netlify deploy `6b2e7919`, published 25 Dec 14:10 UTC). `npm run check:live` passes, and the live files match a build of `main` byte for byte. | CLAUDE.md |
+| The site | cozmc.live runs `main` 19e9a46b (Netlify deploy `6b2eecfb`, published 25 Dec 22:25 UTC). `npm run check:live` passes. | CLAUDE.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
 | Starprints | Anyone can choose a moment and see its sky. **Keeping one is switched off**: the server answers `starprints_off` because `COZMC_STARPRINTS_ENABLED` isn't `1` on c0zmc. A player who verifies a wallet is then told "Making new Starprints is paused for a moment." | STARPRINT-NFT-REVIEW.md |
 | Starprint NFTs | Off on cozmc.live. They are minted only on TestNet, at cozmc-preview.netlify.app. | STARPRINT-NFT-REVIEW.md |
 | Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. The issuer has 7.7 ALGO to spend, enough for about 75 cards at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
+| Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. **Not a prize game yet.** | RELEASE-NIGHTSHIFT-SALVAGE.md |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
 | Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
@@ -47,6 +48,9 @@ before trusting this page.
    - Bex's review of the Lab is pending.
 4. **Slingshot's open risks.** No outside firm has audited the contract. No answer is recorded to the legal question
    of betting with a token that has a price (SLINGSHOT.md; docs/slingshot-go-live.md, decision 3).
+5. **Nightshift Salvage's prizes and cover.** The day it joins the daily prizes (Claude suggests Thu 31 Dec, a Reaper
+   Relics day, which keeps the others in order). A replacement cover, if wanted, with word that COZMC may use the
+   picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
 
 ## Next: Starprint NFTs on MainNet
 
@@ -87,6 +91,7 @@ These dates are in the code; nothing needs deploying.
 - **31 Dec, 00:00 UTC:** Reaper Relics leaves the new-game banner on Home (`NEW_GAMES` in
   `src/components/NewGameBanner.tsx`).
 - **11 Jan 2027, 00:00 UTC:** Adrift leaves it too.
+- **15 Jan 2027, 00:00 UTC:** Nightshift Salvage leaves it too.
 
 ## Later
 
@@ -102,12 +107,11 @@ These dates are in the code; nothing needs deploying.
 
 ## Work on branches, not in main
 
-On 25 Dec, 20 of the 59 other branches held commits that aren't in `main`. No pull request is open.
+On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`. No pull request is open.
 
 | Branch | What | Last commit |
 |---|---|---|
 | `claude/sharp-shannon-cwuo7l` | a possible 3D-first direction for the arcade (`docs/arcade-next-direction.md`) | 25 Dec |
-| `claude/jolly-einstein-0volmw` | Nightshift Salvage, a new arcade game: 14 commits, with its own plan in `docs/asteroid-game/PLAN.md` on that branch | 24 Dec |
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
