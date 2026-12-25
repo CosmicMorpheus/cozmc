@@ -481,8 +481,11 @@ export function moonshotArt(g: Rules) {
 
   /** Height, and for a moment the angle and power just fired: at the left, where the course has already gone by. */
   function readings(ctx: Ctx, s: Scene) {
-    if (high(s)) text(ctx, `ALT ${Math.round((GROUND - s.p.y) / g.PX_PER_M)} M`, 4, 24, '#c9ccd6', 8, 'left')
-    if (!fired(s)) return
+    if (high(s)) height(ctx, s)
+    if (fired(s)) shot(ctx, s)
+  }
+  const height = (ctx: Ctx, s: Scene) => text(ctx, `ALT ${Math.round((GROUND - s.p.y) / g.PX_PER_M)} M`, 4, 24, '#c9ccd6', 8, 'left')
+  function shot(ctx: Ctx, s: Scene) {
     text(ctx, `ANGLE ${Math.round(s.angle)}`, 4, 50, '#f1efe6', 8, 'left')
     text(ctx, `POWER ${Math.round(s.power * 100)}`, 4, 60, '#f1efe6', 8, 'left')
   }
@@ -534,20 +537,32 @@ export function moonshotArt(g: Rules) {
   /** Everything the 2D canvas still draws over a 3D picture, at k device pixels to one of the game's. */
   function overlay(ctx: Ctx, s: Scene, f: MoonFrame, k: number) {
     const snap = (v: number) => Math.round(v * k) / k, cx = snap(f.camX), cy = snap(f.camY), h = f.hero
-    const near = (x: number, y: number) => h ? 0.25 + 0.75 * Math.max(0, Math.min(1, (Math.hypot(x - h.x, y - h.y) - 10) / 6)) : 1   // never over the astronaut
+    const near = (x: number, y: number) => h ? Math.max(0, Math.min(1, (Math.hypot(x - h.x, y - h.y) - 10) / 6)) : 1       // never over the astronaut
+    /** How far the helmet and its antenna are from a box on the glass, as 0 (touching) to 1. */
+    const clear = (x0: number, x1: number, y0: number, y1: number) => h ? Math.max(0, Math.min(1, (Math.hypot(Math.max(0, x0 - h.x + f.camX, h.x - f.camX - x1), Math.max(0, y0 - h.y - 7 + f.camY, h.y - 9 - f.camY - y1)) - 7) / 5)) : 1
     ctx.save(); ctx.translate(f.jx - cx, f.jy - cy)
     flags(ctx, s, f.camX, (x, big, m, y) => { ctx.globalAlpha = near(x, y - 3); number(ctx, x, big, m, y) })
-    for (const o of s.objs) if (MARKED.has(o.kind) && o.x > f.camX - 40 && o.x < f.camX + W + 40) { ctx.globalAlpha = near(o.x, markAt(o)); mark(ctx, o, s) }
+    for (const o of s.objs) if (MARKED.has(o.kind) && o.x > f.camX - 40 && o.x < f.camX + W + 40 && !(o.squash! > 0)) { ctx.globalAlpha = near(o.x, markAt(o)); mark(ctx, o, s) }
     for (const q of s.pops) {                                            // words move, so they step by device pixels, not by the game's
-      const at = wordAt(ctx, q, s, f.camX, f.camY)
+      const at = h ? beside(ctx, q, wordAt(ctx, q, s, f.camX, f.camY), h, f.camX) : wordAt(ctx, q, s, f.camX, f.camY)
       ctx.save(); ctx.translate(snap(at.x), snap(at.y)); ctx.globalAlpha = fade(q); text(ctx, q.text, 0, 0, q.color); ctx.restore()
     }
     ctx.restore()
     if (flying(s)) {
-      if (h) ctx.globalAlpha = 0.25 + 0.75 * Math.max(0, Math.min(1, (Math.hypot(Math.max(0, h.x - f.camX - 66), Math.max(0, Math.abs(h.y - f.camY - 53) - 8)) - 5) / 4))
-      readings(ctx, s); ctx.globalAlpha = 1
+      if (high(s)) { ctx.globalAlpha = clear(4, 62, 17, 25); height(ctx, s) }
+      if (fired(s)) { ctx.globalAlpha = clear(4, 66, 43, 61); shot(ctx, s) }
+      ctx.globalAlpha = 1
     }
-    glass(ctx, s)
+    const half = flying(s) ? width(ctx, `${s.metres.toLocaleString('en-US')} M`, 16) / 2 : 0
+    glass(ctx, s, 0.3 + 0.7 * clear(W / 2 - half, W / 2 + half, 4, 18))
+  }
+  /** A word never lies over the helmet: once the two would touch it stands wholly to one side, for as long as the word lasts. */
+  const sides = new WeakMap<object, number>()
+  function beside(ctx: Ctx, q: Scene['pops'][number], at: { x: number; y: number }, h: { x: number; y: number }, camX: number) {
+    const half = Math.ceil(width(ctx, q.text) / 2) + 2
+    let side = sides.get(q) ?? 0
+    if (!side && at.y > h.y - 13 && at.y - 7 < h.y + 8 && Math.abs(at.x - h.x) < half + 9) sides.set(q, side = h.x - camX - 10 - half * 2 >= 1 ? -1 : 1)
+    return side && Math.abs(at.y - 3 - h.y) < 20 ? { x: side < 0 ? Math.min(at.x, h.x - 10 - half) : Math.max(at.x, h.x + 10 + half), y: at.y } : at
   }
   let last: Scene | null = null
   function in3d(ctx: Ctx, s: Scene) {
@@ -606,9 +621,11 @@ export function moonshotArt(g: Rules) {
   }
 
   /** The readings that stay put on the glass, drawn the same over either picture. */
-  function glass(ctx: Ctx, s: Scene) {
+  function glass(ctx: Ctx, s: Scene, dim = 1) {
     if (!flying(s)) { aim(ctx, s); return }
+    if (dim < 1) ctx.globalAlpha = dim                                   // only ever in 3D: the helmet is passing behind the number
     text(ctx, `${s.metres.toLocaleString('en-US')} M`, W / 2, 17, '#8dff6a', 16)
+    if (dim < 1) ctx.globalAlpha = 1
     for (let i = 0; i < g.PUFFS; i++) {                                  // jetpack puffs: full tanks, then empty outlines
       const x = 4 + i * 8, full = i < s.puffs
       ctx.fillStyle = full ? '#59e6ff' : '#6b6b72'; ctx.fillRect(x, 5, 6, 8); ctx.fillRect(x + 2, 3, 2, 2)

@@ -413,7 +413,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
         bv += kick * 14; bv += (-bx * 420 - bv * 9) * step; bx = clamp(bx + bv * step, 0.16)
       } else { bx = bv = 0 }
       if (h) { vx0 = h.vx; vy0 = h.vy }
-      bend.value.set(bx * 0.25, -bx)
+      bend.value.set(bx * 0.25, s.phase === 'grabbed' ? 0.5 : -bx)      // held, it is bent aside, off the octo's face
       hue.value = (f.now / 1000 * 140 / 360) % 1; clock.value = (f.now / 1000) % 6.28318
 
       for (const k of skins) {

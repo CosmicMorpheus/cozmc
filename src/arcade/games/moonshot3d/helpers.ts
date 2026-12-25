@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CustomBlending, DynamicDrawUsage, ExtrudeGeometry, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh,
-  LatheGeometry, Matrix4, Mesh, type MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, SrcAlphaFactor, TubeGeometry, Vector2, Vector3, ZeroFactor,
+  LatheGeometry, Matrix4, Mesh, MeshDepthMaterial, type MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, SrcAlphaFactor, TubeGeometry, Vector2, Vector3, ZeroFactor,
 } from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Detail, Materials } from '../../gfx/contract'
@@ -101,13 +101,14 @@ export const dome = (r: number, across: number, down: number) => new SphereGeome
 /** A turned shape round the Y axis from [radius, height] pairs, bottom to top. */
 export const turned = (profile: readonly (readonly [number, number])[], sides: number) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)
 /** A stone: an uneven ball with chipped faces, its radius kept between `least` and `most`. */
-export function stone(r: number, detail: number, seed: number, rough = 0.12, crease = 0.5, least = 0, most = 99): BufferGeometry {
+export function stone(r: number, detail: number, seed: number, rough = 0.12, crease = 0.5, least = 0, most = 99, dent?: (x: number, y: number, z: number) => number): BufferGeometry {
   const g = new IcosahedronGeometry(1, detail), p = g.attributes.position, v = new Vector3()
   const cuts = Array.from({ length: 11 }, (_, i) => { const a = chance(seed + i) * 6.283, z = chance(seed + i + 40) * 2 - 1, q = Math.sqrt(1 - z * z); return new Vector3(Math.cos(a) * q, Math.sin(a) * q, z) })
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i)
     let k = 1 + rough * 0.35 * (Math.sin(v.x * 3.1 + seed) + Math.sin(v.y * 3.7 + seed * 2) * Math.cos(v.z * 2.9 + seed))
     cuts.forEach((c, j) => { const d = v.dot(c) * k, edge = 1 - rough * (0.35 + 0.9 * chance(seed + j + 80)); if (d > edge) k *= edge / d })
+    if (dent) k *= dent(v.x, v.y, v.z)
     v.multiplyScalar(Math.max(least, Math.min(most, k * r))); p.setXYZ(i, v.x, v.y, v.z)
   }
   const out = toCreasedNormals(g, crease)
@@ -136,6 +137,9 @@ export function painted(mats: Materials, detail: Detail, normal: number, repeat 
   m.customProgramCacheKey = () => key + '|painted'
   return m
 }
+
+/** A mesh with morph targets needs materials of its own, for the picture and for the shadow map: sharing one with plain meshes makes three look its shader up again every picture. */
+export function morphing(g: BufferGeometry, m: MeshStandardMaterial, shadow: MeshDepthMaterial): Mesh { const o = new Mesh(g, m); o.customDepthMaterial = shadow; return o }
 
 /* ---------------- light without a surface: flames and halos ---------------- */
 const FLAMES = 48, GLOWS = 96
@@ -241,8 +245,8 @@ function coinModel(hi: boolean) {
   const n = hi ? 24 : 18, round = turned([[3, -0.35], [3, 0.2], [2.7, 0.44], [2.25, 0.14], [0, 0.26]], n)
   const loop = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, k = 1 / (1 + Math.sin(a) ** 2); return [Math.cos(a) * k * 1.75, 0.3, -Math.sin(a) * Math.cos(a) * k * 2.3] as Point })
   return join([
-    tint(round, { ...GOLD, c: '#ffbd1a', g: 0.32, d: 0 }, (x, y, z) => { const r = Math.hypot(x, z); return r > 2.9 ? (Math.round((Math.atan2(z, x) / Math.PI) * n) % 2 ? 0.75 : 1) : r < 2.3 ? 0.6 + 0.04 * r : 1.1 }),
-    tint(bar(loop, 0.4, hi ? 32 : 22, 3, true), { c: '#ffe45e', r: 0.27, m: 0.2, g: 0.75, d: 0 }),
+    tint(round, { ...GOLD, c: '#ffb914', r: 0.25, m: 0.8, g: 0.19, d: 0 }, (x, y, z) => { const r = Math.hypot(x, z); return r > 2.9 ? (Math.round((Math.atan2(z, x) / Math.PI) * n) % 2 ? 0.75 : 1) : r < 2.3 ? 0.6 + 0.04 * r : 1.1 }),
+    tint(bar(loop, 0.4, hi ? 32 : 22, 3, true), { c: '#ffdf4a', r: 0.25, m: 0.45, g: 0.34, d: 0 }),
   ]).rotateX(Math.PI / 2)
 }
 function flagModel(hi: boolean, big: boolean) {
@@ -261,10 +265,10 @@ const coinTurn = (a: number) => { const h = a - Math.PI * Math.round(a / Math.PI
 
 export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
   const hi = tier.triangles > 20_000
-  const metal = painted(mats, 'metal', 0.2), bark = painted(mats, 'bark', 0.7), plain = painted(mats, 'metal', 0.05), flame = flameMaterial(), halo = haloMaterial()
+  const metal = painted(mats, 'metal', 0.2), springy = painted(mats, 'metal', 0.2), springShade = new MeshDepthMaterial(), bark = painted(mats, 'bark', 0.7), plain = painted(mats, 'metal', 0.05), flame = flameMaterial(), halo = haloMaterial()
   const can = canModel(hi), wreck = wreckModel(), pad = padModel(hi), fire = fireModel(hi, true), ash = fireModel(hi, false), coin = coinModel(hi), flag = flagModel(hi, false), gold = flagModel(hi, true)
 
-  const fuels = pool(16, () => subject(new Mesh(can, metal)), scene), spent = pool(16, () => subject(new Mesh(wreck, metal)), scene), pads = pool(16, () => subject(new Mesh(pad, metal)), scene)
+  const fuels = pool(16, () => subject(new Mesh(can, metal)), scene), spent = pool(16, () => subject(new Mesh(wreck, metal)), scene), pads = pool(16, () => subject(morphing(pad, springy, springShade)), scene)
   const fires = pool(16, () => subject(new Mesh(fire, bark)), scene), ashes = pool(16, () => subject(new Mesh(ash, bark)), scene), flags = pool(4, () => subject(new Mesh(flag, metal)), scene)
   const pools = [fuels, spent, pads, fires, ashes, flags]
   const coins = subject(new InstancedMesh(coin, plain, 48), false), m = new Matrix4(), tone = new Color()
@@ -294,7 +298,7 @@ export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
         const t = calm ? 0 : o.t
         if (o.kind === 'fuel') {
           const g = (o.used ? spent : fuels).take(); if (g) { g.position.set(X(o.x), 0, 0); g.rotation.y = o.used ? 0 : 0.2 }
-          if (!o.used) { w.contact(o.x, 4, 0, 5); glow(o.x, 5, -5, 14, 13, '#ffb020', 0.2) }
+          if (!o.used) { w.contact(o.x, 4, 0, 5); glow(o.x, 5, -5, 13, 12, '#ffb020', 0.11) }
         } else if (o.kind === 'pad') {
           const g = pads.take(), down = Math.max(0, Math.min(1, o.squash ?? 0)); if (!g) continue
           g.position.set(o.x, 0, 0); g.morphTargetInfluences![0] = down
@@ -316,14 +320,14 @@ export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
           w.contact(o.x, 1.5, 0, 6)
         } else if (o.kind === 'coin' && !o.used && n < 48) {
           coins.setMatrixAt(n++, m.makeRotationY(coinTurn(calm ? 0.35 : o.t * 5)).setPosition(o.x, Y(o.y), 0))
-          glow(o.x, Y(o.y), -3, 7.5, 7.5, '#ffb020', 0.2)
+          glow(o.x, Y(o.y), -3, 6.5, 6.5, '#ffb020', 0.10)
         }
       }
       coins.count = n; coins.instanceMatrix.needsUpdate = true; sent()
       const m0 = Math.floor((f.camX - rules.START_X) / rules.PX_PER_M / 100) * 100
       for (let d = Math.max(100, m0); d <= m0 + 300; d += 100) {
         const g = flags.take(); if (!g) break
-        g.position.set(rules.START_X + d * rules.PX_PER_M, 0, -4); g.geometry = d % 1000 ? flag : gold
+        g.position.set(rules.START_X + d * rules.PX_PER_M, 0, -4); g.geometry = d % 1000 ? flag : gold; w.contact(rules.START_X + d * rules.PX_PER_M, 1.2, -1, 2)
       }
       for (const p of pools) p.finish()
     },
@@ -333,6 +337,6 @@ export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
       nf = ng = 0; tongue(90, 60, 0, 1, 1, 1, 1); glow(60, 60, 0, 9, 9, '#59e6ff', 1); sent()
       coins.count = 1; coins.setMatrixAt(0, m.makeTranslation(180, 40, 0)); coins.instanceMatrix.needsUpdate = true
     },
-    dispose() { for (const o of [can, wreck, pad, fire, ash, coin, flag, gold, sheet, spot, metal, bark, plain, flame, halo, coins, flames, halos]) o.dispose() },
+    dispose() { for (const o of [can, wreck, pad, fire, ash, coin, flag, gold, sheet, spot, metal, springy, springShade, bark, plain, flame, halo, coins, flames, halos]) o.dispose() },
   }
 }

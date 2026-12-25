@@ -1,9 +1,9 @@
 import {
-  BufferAttribute, type BufferGeometry, CircleGeometry, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor,
+  BufferAttribute, type BufferGeometry, CircleGeometry, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshDepthMaterial, OneFactor, OneMinusSrcAlphaFactor,
   ShaderMaterial, SphereGeometry, Vector3,
 } from 'three'
 import { type CreatePart, pin, pool, subject, Y } from './contract'
-import { bar, block, chance, dome, IRON, join, type Look, painted, type Point, settle, STEEL, stone, tint, turned } from './helpers'
+import { bar, block, chance, dome, IRON, join, type Look, morphing, painted, type Point, settle, STEEL, stone, tint, turned } from './helpers'
 
 /* ============================================================
    THE COURSE'S HAZARDS: floating rocks, the satellite, the octo and
@@ -15,14 +15,17 @@ import { bar, block, chance, dome, IRON, join, type Look, painted, type Point, s
 
 /* ---------------- rock ---------------- */
 function rockModel(i: number, hi: boolean): BufferGeometry {
-  const g = stone(5.3, hi ? 4 : 3, 3 + i * 17, 0.15, 0.5, 4.65, 5.35), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
+  // big flats and one deep bite, in the outline too: it has to read as an asteroid when it is 40 pixels wide, never as a small planet
+  const bites = Array.from({ length: 5 }, (_, j) => { const a = (j / 5) * 6.283 + chance(i * 9 + j), y = (chance(i * 5 + j + 20) - 0.5) * 1.3, q = Math.sqrt(1 - y * y); return { x: Math.cos(a) * q, y, z: Math.sin(a) * q, r: 0.36 + 0.22 * chance(i + j * 3 + 60) } })
+  const hollow = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z); let k = 0; for (const b of bites) k = Math.max(k, 1 - Math.hypot(x / l - b.x, y / l - b.y, z / l - b.z) / b.r); return k }
+  const g = stone(5.55, hi ? 4 : 3, 3 + i * 17, 0.30, 0.42, 4.5, 5.5, (x, y, z) => 1 - 0.24 * Math.min(1, Math.max(0, hollow(x, y, z)) * 2.2)), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
   for (let k = 0; k < p.count; k += 3) {                                  // the stone picture is laid on each face from its own side, so it never stretches
     const q = [0, 0, 0]; for (let j = k; j < k + 3; j++) { q[0] += n.getX(j); q[1] += n.getY(j); q[2] += n.getZ(j) }
     const [a, b, c] = q.map(Math.abs)
     for (let j = k; j < k + 3; j++) { const x = p.getX(j), y = p.getY(j), z = p.getZ(j); if (c >= a && c >= b) uv.setXY(j, x / 9, y / 9); else if (a >= b) uv.setXY(j, z / 9 + 0.4, y / 9); else uv.setXY(j, x / 9, z / 9 + 0.7) }
   }
   // hollows darker, high edges paler: the picture of a stone worn by dust
-  return tint(g, { c: ['#b5a083', '#a99b95', '#c19c76', '#a29d94'][i], r: 0.86 }, (x, y, z) => 0.55 + 0.75 * Math.max(0, Math.min(1, (Math.hypot(x, y, z) - 4.55) / 0.8)))
+  return tint(g, { c: ['#a29d9a', '#a8a09a', '#9b9896', '#aaa097'][i], r: 0.9 }, (x, y, z) => (0.62 + 0.58 * Math.max(0, Math.min(1, (Math.hypot(x, y, z) - 4.5) / 0.9))) * (1 - 0.62 * Math.min(1, Math.max(0, hollow(x, y, z)) * 2.4)))
 }
 
 /* ---------------- satellite ---------------- */
@@ -103,7 +106,7 @@ function octoShape(hi: boolean, { sway = 0, roll = 0, snap = 0, hide = 0 }: Pose
   }
   const all = settle(join(list), [[0, 5, 0, 3.6]], 0.45), p = all.attributes.position
   if (hide) for (let i = 0; i < p.count; i++) {                            // holding someone, it stretches up to glare over them
-    const y = p.getY(i), u = Math.max(0, Math.min(1, (y - 2) / 3.5)); p.setY(i, y + 9 * u * u * (3 - 2 * u) * hide)
+    const y = p.getY(i), u = Math.max(0, Math.min(1, (y - 2) / 3.5)); const e = u * u * (3 - 2 * u) * hide; p.setY(i, y + 11.8 * e); p.setX(i, p.getX(i) * (1 + 0.22 * e) - 2 * e)
   }
   return all
 }
@@ -113,7 +116,11 @@ function gripShape(hi: boolean, open: number): BufferGeometry {
   for (const s of [-1, 1]) {
     const wrist: Point = [s * 6.4 * q, 3 + open * 4.5, 0]
     list.push(tint(bar([[s * 2.2, -8.5, -13], [s * 5.4 * q, -5.8, -5], [s * 7.6 * q, -1.2, -1], wrist], u => 1.55 - 0.65 * u, hi ? 12 : 7, hi ? 8 : 6), PINK, (_x, y) => 0.75 + 0.03 * (y + 8)))
-    list.push(...pincer(wrist, Math.PI / 2 + s * (0.95 - open * 0.9), 0.9, 0.75 * (1 - open), hi))
+    list.push(...pincer(wrist, Math.PI / 2 + s * (0.85 - open * 0.8), 0.95, 0.35 * (1 - open), hi))
+    // two more feelers curl over the lower shell, suckers showing
+    const lift = open * -4, tip: Point[] = [[s * 1.6, -9, -9], [s * 5.2, -8, -2], [s * 5.6, -5.4 + lift, 2.8], [s * 3.6, -4.0 + lift, 4.9], [s * 1.5, -4.3 + lift, 5.2]]
+    list.push(tint(bar(tip, u => 1.3 * (1 - u) ** 0.5 + 0.18, hi ? 14 : 8, hi ? 7 : 5), PINK, (_x, y) => 0.8 + 0.03 * (y + 8)))
+    for (const [x, y, z, r] of [[5.75, -5.3, 3.6, 0.5], [4.5, -4.2, 5.4, 0.44], [3.1, -3.9, 5.85, 0.36]]) list.push(tint(dome(r, 4, 3).scale(1, 1, 0.5).translate(s * x, y + lift, z), { c: '#ffc4cf', r: 0.4, d: 0 }))
   }
   return join(list)
 }
@@ -164,8 +171,11 @@ const holeMaterial = (reach: number, sling: number, caught: number) => new Shade
         // where the pull begins, and where a pass slings you on
         c.rgb += vec3(0.24, 0.09, 0.62) * 0.35 * smoothstep(5.0, 0.0, REACH - r) * step(r, REACH);
         over(c, vec3(0.42, 0.20, 1.05), ring(r, REACH, 0.6) * dashes(turn + t * 0.012, 32.0, 0.56, TAU * REACH));
-        c.rgb += vec3(1.0, 0.42, 0.03) * 0.16 * exp(-abs(r - SLING) * 0.9);
-        over(c, vec3(1.3, 0.52, 0.012), ring(r, SLING, 0.55) * dashes(turn - t * 0.03, 16.0, 0.62, TAU * SLING));
+        // the good ring: arrowheads running round, in the helpers' green, their points on the exact distance
+        c.rgb += vec3(0.10, 0.80, 0.08) * 0.13 * exp(-abs(r - SLING) * 0.9);
+        float run = (fract((turn - t * 0.05) * 12.0) - 0.5) * TAU * SLING / 12.0, off = abs(r - SLING);
+        over(c, vec3(0.02, 0.10, 0.02), smoothstep(2.7, 2.1, max(off * 1.15, abs(run - 0.2) * 0.85)) * 0.6);
+        over(c, vec3(0.30, 1.35, 0.16), smoothstep(px * 0.5, -px * 0.5, max(abs(run + off * 1.05 - 1.25) - 1.0, off - 1.75)));
       }
       // the disc, tipped towards us: its far half passes behind the hole, its near half in front
       vec2 q = mat2(0.965, -0.262, 0.262, 0.965) * at; vec2 e = vec2(q.x, q.y * 3.1); float er = length(e), ea = atan(e.y, e.x), k; vec3 hot = gas(er, ea, t, k);
@@ -186,22 +196,22 @@ const holeMaterial = (reach: number, sling: number, caught: number) => new Shade
         over(c, vec3(1.6, 0.42, 0.22), smoothstep(0.75 + px, 0.75 - px, length(at - vec2(-0.3, 0.35))) * 0.8);
       }
       if (q.y <= 0.0) over(c, disc.rgb, disc.a * 0.92);
-      if (live > 0.5) over(c, vec3(1.4, 0.012, 0.008), ring(r, CAUGHT, 0.55) * dashes(turn + t * 0.05, 10.0, 0.6, TAU * CAUGHT));
+      if (live > 0.5) over(c, vec3(1.4, 0.012, 0.008), ring(r, CAUGHT, 0.62));
       else over(c, vec3(0.13, 0.10, 0.21), ring(r, CAUGHT, 0.4) * 0.8);
       gl_FragColor = c;
     }`,
 })
 
 export const createHazards: CreatePart = ({ scene, mats, rules, tier }) => {
-  const hi = tier.triangles > 20_000, rough = painted(mats, 'rock', 0.75), metal = painted(mats, 'metal', 0.12), skin = painted(mats, 'skin', 0.22)
+  const hi = tier.triangles > 20_000, rough = painted(mats, 'rock', 0.75), metal = painted(mats, 'metal', 0.12), skin = painted(mats, 'skin', 0.22), gripSkin = painted(mats, 'skin', 0.22), skinShade = new MeshDepthMaterial(), gripShade = new MeshDepthMaterial()
   const stones = [0, 1, 2, 3].map(i => rockModel(i, hi)), sat = satModel(hi)
   // the lamp is its own little ball, lit or not
   const bulb = tint(new SphereGeometry(0.85, 8, 6), { c: '#ff0b05', r: 0.35, g: 1.0, d: 0 }), dark = tint(new SphereGeometry(0.85, 8, 6), { c: '#7a1410', r: 0.35, d: 0 })
   const octo = posed([{}, { sway: 1 }, { roll: 1 }, { snap: 1 }, { hide: 1 }].map(p => octoShape(hi, p))), arms = posed([gripShape(hi, 0), gripShape(hi, 1)])
 
-  const rocks = pool(16, i => subject(new Mesh(stones[i % 4], rough)), scene), octos = pool(16, () => subject(new Mesh(octo, skin)), scene)
+  const rocks = pool(16, i => subject(new Mesh(stones[i % 4], rough)), scene), octos = pool(16, () => subject(morphing(octo, skin, skinShade)), scene)
   const sats = pool(16, () => { const g = new Mesh(sat, metal), lamp = new Mesh(bulb, metal); lamp.position.y = 6.6; g.add(lamp); return subject(g, false) }, scene)
-  const grip = subject(new Mesh(arms, skin)); scene.add(grip)
+  const grip = subject(morphing(arms, gripSkin, gripShade)); scene.add(grip)
 
   const round = new CircleGeometry(rules.HOLE_REACH + 1.4, 48), now = new InstancedBufferAttribute(new Float32Array(HOLES * 3), 3); round.setAttribute('now', now)
   const space = holeMaterial(rules.HOLE_REACH, rules.HOLE_SLING, rules.HOLE_CATCH), holes = subject(new InstancedMesh(round, space, HOLES), false), m = new Matrix4()
@@ -252,6 +262,6 @@ export const createHazards: CreatePart = ({ scene, mats, rules, tier }) => {
       grip.visible = true; grip.position.set(100, 50, 0)
       now.setXYZ(0, 0, 0, 0); holes.setMatrixAt(0, m.makeTranslation(140, 60, 0)); send(1)
     },
-    dispose() { for (const o of [...stones, sat, bulb, dark, octo, arms, round, space, holes, rough, metal, skin]) o.dispose() },
+    dispose() { for (const o of [...stones, sat, bulb, dark, octo, arms, round, space, holes, rough, metal, skin, gripSkin, skinShade, gripShade]) o.dispose() },
   }
 }

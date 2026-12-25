@@ -9,10 +9,11 @@ import { quiet } from './quiet'
    Shared by the 3D games: nothing in this file knows which one.
    ============================================================ */
 
-const ON_KEY = 'cozmc-arcade-3d', TIER_KEY = 'cozmc-arcade-3d-tier', FX_KEY = 'cozmc-arcade-fx'
+const ON_KEY = 'cozmc-arcade-3d', TIER_KEY = 'cozmc-arcade-3d-tier', TRY_KEY = 'cozmc-arcade-3d-try', FX_KEY = 'cozmc-arcade-fx'
 const here: Record<string, string> = {}                                   // choices, while the browser refuses to save them
 const saved = (key: string) => { try { return here[key] ?? localStorage.getItem(key) } catch { return here[key] ?? null } }
 const save = (key: string, v: string) => { try { localStorage.setItem(key, v); delete here[key] } catch { here[key] = v } }
+const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 const ORDER: readonly TierName[] = ['low', 'medium', 'high']
 const TIME_TO_READY = 8000                                                // ms of idle time before giving up for this visit
 
@@ -32,11 +33,11 @@ export type Verdict = 'ok' | 'down' | 'down2' | 'classic'
 /** Watches the time between pictures during a run and says when to do less. It never says to do more. */
 export function governor() {
   const gaps = new Float64Array(60)
-  let n = 0, skip = 30, slow = 0, T = 1000 / 60, medians: number[] = []
+  let n = 0, skip = 30, slow = 0, T = 1000 / 60, known = false, medians: number[] = []
   const median = (a: ArrayLike<number>) => Float64Array.from(a).sort()[a.length >> 1]
   return {
     /** the display's own time between pictures: a phone locked to 30 a second isn't blamed on 3D */
-    set display(ms: number) { T = Math.max(1000 / 60, Math.min(34, ms)) },
+    set display(ms: number) { T = Math.max(1000 / 60, Math.min(34, ms)); known = true },
     get display() { return T },
     /** ignore the next 30 pictures: a run, a step or a return to the tab has just happened */
     settle() { n = 0; skip = 30; slow = 0 },
@@ -47,10 +48,13 @@ export function governor() {
       gaps[n++] = ms
       if (n < gaps.length) return 'ok'
       n = 0
-      const m = median(gaps), late = gaps.reduce((s, g) => s + (g > 1.5 * T ? 1 : 0), 0)
+      const m = median(gaps)
+      if (m < 0.9 * T) T = Math.max(1000 / 60, m)                         // timed while something held the page back: the display is faster than that
+      // not timed yet: it may be a display that shows 30 a second, so after one step only what is slower than that counts
+      const t = known || step === 0 ? T : 34, late = gaps.reduce((s, g) => s + (g > 1.5 * t ? 1 : 0), 0)
       medians.push(m)
-      const awful = m > 1.8 * T
-      slow = awful || m > 1.11 * T || late > gaps.length * 0.1 ? slow + 1 : 0
+      const awful = m > 1.8 * (known ? T : 34)
+      slow = awful || m > 1.11 * t || late > gaps.length * 0.1 ? slow + 1 : 0
       if (!awful && slow < 2) return 'ok'
       return step === 3 ? 'classic' : awful && step < 2 ? 'down2' : 'down'
     },
@@ -81,16 +85,24 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   let want = saved(ON_KEY) !== 'off', fx = saved(FX_KEY) !== 'off'
   let tier: TierName = (() => {
     const t = test?.tier ?? saved(TIER_KEY)
-    return ORDER.find(x => x === t) ?? (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'medium' : 'high')
+    return ORDER.find(x => x === t) ?? (coarse() ? 'medium' : 'high')
   })()
+  /* A better tier is only ever tried at the start of a visit, on a computer, and kept once a whole run went well with it. 'high' waits to be
+     tried; 'high?' is being tried, so finding it here means that the last try never came to an end; 'no' ends the matter. */
+  let trying = false
+  if (!test?.tier) {
+    const t = saved(TRY_KEY), up = ORDER.find(x => x === t)
+    if (t?.endsWith('?')) save(TRY_KEY, 'no')
+    else if (up && !coarse() && ORDER.indexOf(up) > ORDER.indexOf(tier)) { trying = true; tier = up; save(TRY_KEY, `${up}?`) }
+  }
   let r: Renderer3D<F> | null = null, glCanvas: HTMLCanvasElement | null = null, gl: WebGL2RenderingContext | null = null, lose: ((e: Event) => void) | null = null
   let built: TierName | null = null, ready = false, lost = false, losses = 0, job = 0
-  let running = false, starting = false                                   // starting: begin() was called and the run's first picture is still to come
+  let running = false, starting = false, asked = false                                   // starting: begin() was called and the run's first picture is still to come. asked: the player has just called for 3D
   let step: Step = 0, worst: Step = 0, cleanRuns = 0, noUp = false
   let k = 3, w = 0, h = 0, css = 0, dressed = false, was: string[] = []
   let drawing = false                                                     // inside frame() or render(): the game is drawing this very picture
   const repaint = (worn: boolean) => { if (worn && !running && !drawing) still() }
-  let lastAt = 0, probe = 0, probed = false, resized = false
+  let lastAt = 0, probe = 0, probed = false, looking = false, resized = false
   let openGate: (() => void)[] = []
   let settled: ((s: ViewState) => void) | null = null
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -151,7 +163,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   function fail(why: unknown, to: ViewState = why instanceof Unfit ? 'unavailable' : 'classic') {
     if (test) test.error = why
     if (import.meta.env.DEV && !(why instanceof Unfit)) console.warn('3D stopped:', why)
-    job++; want = false
+    job++; want = false; trying = false                                   // a try that failed stays marked 'high?', and is not made again
     const worn = dressed
     undress(); strip(); announce(to); repaint(worn)
   }
@@ -212,27 +224,33 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   /** The graphics context went away. Classic now; build once more at the next idle moment; a second loss ends it for this visit. */
   function dropped() {
     if (!lost || gone) return
+    if (!want || !fx) { job++; strip(); return }                          // nobody is looking at it: build it again if they ask
     if (++losses > 1) { fail(new Error('context lost twice')); return }
     const t = built ?? tier, worn = dressed
-    job++; undress(); strip(); announce('loading'); rebuild = t; repaint(worn)
+    trying = false; job++; undress(); strip(); announce('loading'); rebuild = t; repaint(worn)
     if (!running) later(next, 500)
   }
   let rebuild: TierName | null = null
   const next = () => { if (rebuild && !running && want && fx) { const t = rebuild; rebuild = null; void build(t) } }
-  const go = () => { if (ready) { announce('loading'); still() } else if (rebuild) { announce('loading'); later(next) } else void build(tier) }
+  const go = () => { if (ready) { asked = true; if (!running) still() } else if (rebuild) { announce('loading'); later(next) } else void build(tier) }
+
+  /** Switched off, a finished renderer waits half a minute for a change of mind, then gives its memory back. */
+  let spare = 0
+  const shelve = () => { const n = ++spare, put = () => { if (n !== spare || (want && fx) || !r) return; if (running) later(put, 5000); else strip() }; later(put, 30_000) }
 
   /* ---- speed ---- */
-  /** Time 30 pictures of an idle page, to learn the display's own rate. */
+  /** Time 30 pictures of an idle page, to learn the display's own rate. Asked for at every idle picture until it has come to an end once. */
   function look() {
-    if (probed || test?.governor === false) return
+    if (probed || looking || test?.governor === false) return
+    looking = true
     const id = ++probe, gaps: number[] = []
     let last = 0
     const tick = (now: number) => {
-      if (gone || running || id !== probe || document.hidden) return      // tried again at the next idle picture
+      if (gone || running || id !== probe || document.hidden) { if (id === probe) looking = false; return }      // tried again at the next idle picture
       if (last) gaps.push(now - last)
       last = now
       if (gaps.length < 30) { requestAnimationFrame(tick); return }
-      gov.display = gaps.sort((a, b) => a - b)[15]; probed = true
+      gov.display = gaps.sort((a, b) => a - b)[15]; probed = true; looking = false
       if (test) test.T = gov.display
     }
     requestAnimationFrame(tick)
@@ -246,15 +264,18 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (v !== 'classic') { setStep(Math.min(STEPS.length - 1, step + (v === 'down2' ? 2 : 1)) as Step); return }
     if (built === 'low') { save(TIER_KEY, 'classic'); fail(new Error('too slow'), 'unavailable'); return }
     const lower = ORDER[ORDER.indexOf(built!) - 1]                        // classic for the rest of this run, then one tier down
-    noUp = true; save(TIER_KEY, lower); undress(); strip(); tier = rebuild = lower; announce('loading')
+    noUp = true; if (trying) { trying = false; save(TRY_KEY, 'no') }
+    save(TIER_KEY, lower); undress(); strip(); tier = rebuild = lower; announce('loading')
   }
   /** Between runs: the only time the tier may change. */
   function afterRun() {
     if (!r || !built || test?.governor === false) return
     const at = ORDER.indexOf(built)
     let to = built
+    if (trying) { trying = false; if (worst === 0 && gov.easy) { save(TIER_KEY, built); save(TRY_KEY, '') } else save(TRY_KEY, 'no') }
     if (worst >= 2) { cleanRuns = 0; noUp = true; to = ORDER[Math.max(0, at - 1)] }
-    else if (worst === 0 && gov.easy) { if (++cleanRuns >= 2 && !noUp) { cleanRuns = 0; to = ORDER[Math.min(2, at + 1)] } }
+    // steady pictures only show that the display's own rate was met, not that a phone has time to spare: there a better tier is the player's to choose
+    else if (worst === 0 && gov.easy) { if (++cleanRuns >= 2 && !noUp && at < 2 && !coarse() && saved(TRY_KEY) !== 'no') { noUp = true; save(TRY_KEY, ORDER[at + 1]) } }
     else cleanRuns = 0
     if (to !== built) { save(TIER_KEY, to); rebuild = to; tier = to; later(next); return }
     worst = 0
@@ -269,11 +290,12 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (!running) still()
   }) : null
   seen?.observe(canvas)
-  const back = () => { gov.settle(); lastAt = 0 }
+  const back = () => { gov.settle(); lastAt = 0; if (dressed && !running && !document.hidden) look() }
   document.addEventListener('visibilitychange', back)
 
   function stop() {
-    gone = true; job++; timers.forEach(clearTimeout); timers.clear()
+    gone = true; job++; if (trying && !lost) save(TRY_KEY, tier)          // left before a run could tell: try again next time
+    timers.forEach(clearTimeout); timers.clear()
     const waiting = openGate; openGate = []; waiting.forEach(f => f())    // they wake, see it is over, and stop
     seen?.disconnect(); document.removeEventListener('visibilitychange', back)
     undress(); strip(); announce('classic')
@@ -289,12 +311,15 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     else if (running && !starting) { running = false; lastAt = 0; afterRun(); open(); if (rebuild) later(next, 50) }
     if (lost) dropped()
     if (state !== '3d') {
-      if (ready && r && want && fx && !running) { dress(); announce('3d'); look() } else { undress(); return false }
+      // everything is built by now, so it may also come on with a run's first picture, or in mid-flight if the player asks
+      if (ready && r && want && fx && (!running || starting || asked)) { dress(); announce('3d'); gov.settle(); lastAt = 0 } else { undress(); return false }
     } else if (running && idle === false) {
       const now = performance.now()
       watch(now); lastAt = now
       if (state !== '3d') return false                                  // the governor has just given up
     }
+    asked = false
+    if (!running) look()
     if (resized) dress()
     return true
   }
@@ -302,7 +327,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   const view: View<F> = {
     get state() { return state },
     get k() { return k },
-    begin() { running = starting = true; gov.newRun(); lastAt = 0; probe++; worst = step },
+    begin() { running = starting = true; gov.newRun(); lastAt = 0; probe++; looking = false; worst = step },
     frame(idle) {
       if (gone) return false
       drawing = true
@@ -328,7 +353,8 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       if (gone) return
       if (name === '3d-off' || name === 'fx-off') {
         if (name === '3d-off') { want = false; save(ON_KEY, 'off') } else fx = false
-        if (!ready) { job++; strip() }                                    // half built: stop. Finished: keep it for a change of mind.
+        asked = false
+        if (ready) shelve(); else { job++; strip() }                      // half built: stop
         undress(); announce('classic')
         if (name === '3d-off') still()
       } else if (name === '3d-on') {

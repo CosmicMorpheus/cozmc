@@ -71,6 +71,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
   const world: World = {
     visible, craters, contacts,
     contact(x, y, z, r) {
+      if (y > 60) return                                                  // too high up to darken anything
       const d = Math.hypot(x - eyeX, y - eyeY)
       let i = contacts.count
       if (i < tier.contacts) contacts.count++

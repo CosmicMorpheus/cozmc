@@ -71,8 +71,8 @@ export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'p
 /* ---------- the two mountain ranges ---------- */
 
 interface Range { z: number; tile: number; deep: number; low: number; high: number; foot: number; seed: number; cells: number; body: string; mist: string; haze: number }
-const NEAR: Range = { z: -1089, tile: 1536, deep: 300, low: -88, high: -13, foot: -112, seed: 3, cells: 10, body: '0.053, 0.054, 0.068', mist: '0.0150, 0.0122, 0.0310', haze: 0.10 }
-const FAR: Range = { z: -3323, tile: 3072, deep: 700, low: -215, high: 0, foot: -330, seed: 11, cells: 10, body: '0.045, 0.040, 0.060', mist: '0.0190, 0.0145, 0.0440', haze: 0.55 }
+const NEAR: Range = { z: -1089, tile: 1536, deep: 300, low: -88, high: -13, foot: -112, seed: 3, cells: 10, body: '0.053, 0.054, 0.068', mist: '0.0120, 0.0125, 0.0330', haze: 0.08 }
+const FAR: Range = { z: -3323, tile: 3072, deep: 700, low: -215, high: 0, foot: -330, seed: 11, cells: 10, body: '0.045, 0.040, 0.060', mist: '0.0130, 0.0150, 0.0480', haze: 0.66 }
 /** Where the light on the mountains comes from: the sun's side, lower than the real one, for long shadows. */
 const LOW_SUN = 'normalize(vec3(-0.80, 0.42, 0.42))'
 
@@ -150,7 +150,7 @@ void main() {
   // clouds: swirls drawn out along the winds, thin over the deserts
   vec2 w = p * vec2(9.0, 7.0), bend = vec2(fbm(w, ivec2(9, 64), 61, 3), fbm(w, ivec2(9, 64), 71, 3));
   float swirl = fbm(p * vec2(12.0, 14.0) + bend * vec2(2.6, 1.8), ivec2(12, 64), 81, 6), belt = 0.10 * cos(radians(lat) * 6.0) + 0.10 * smoothstep(35.0, 60.0, lines);
-  float cloud = smoothstep(-0.02, 0.34, swirl + belt - 0.16 * dry * isLand);
+  float cloud = smoothstep(-0.06, 0.28, swirl + belt - 0.16 * dry * isLand);
   gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), cloud);
 }`
 
@@ -159,10 +159,10 @@ const SKY_MAP = /* glsl */`uniform sampler2D art; uniform float given;
 void main() {
   vec2 p = vUv; vec2 q = p * vec2(5.0, 2.0);
   vec2 bend = vec2(fbm(q, ivec2(5, 64), 5, 2), fbm(q + 0.5, ivec2(5, 64), 15, 2));
-  float mid = 0.60 + 0.17 * sin(p.x * 6.2831853 + 0.6) + 0.05 * sin(p.x * 12.566371 + 2.0) + bend.y * 0.30, off = (p.y - mid) / 0.20;
+  float mid = 0.60 + 0.17 * sin(p.x * 6.2831853 + 0.6) + 0.05 * sin(p.x * 12.566371 + 2.0) + bend.y * 0.30, off = (p.y - mid) / 0.27;
   float band = exp(-off * off), cloud = fbm(q * 2.0 + bend * 1.1, ivec2(10, 64), 25, 6), hue = fbm(q + bend * 0.6 + 0.3, ivec2(5, 64), 35, 3);
   float lane = smoothstep(0.02, 0.34, fbm(q * 2.0 + bend * 1.2 + 0.2, ivec2(10, 64), 45, 6) - 0.02) * exp(-off * off * 2.5);
-  float gas = band * smoothstep(-0.40, 0.55, cloud) + 0.10 * smoothstep(-0.1, 0.6, cloud);
+  float gas = band * smoothstep(-0.40, 0.55, cloud) + 0.22 * smoothstep(-0.15, 0.6, cloud);
   vec3 c = vec3(0.0010, 0.0010, 0.0030) + gas * mix(vec3(0.0160, 0.0058, 0.0330), vec3(0.0020, 0.0175, 0.0230), smoothstep(-0.12, 0.26, hue)) * (1.0 - 0.72 * lane);
   c += vec3(0.0140, 0.0066, 0.0190) * pow(band * smoothstep(0.05, 0.55, cloud), 2.0);
   if (given > 0.5) c = pow(texture2D(art, p).rgb, vec3(2.2)) * 0.05;
@@ -197,11 +197,11 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
         }`,
       fragmentShader: /* glsl */`uniform sampler2D light; uniform float dim; varying vec2 vAt; varying float vY;
         void main() {
-          vec4 l = texture2D(light, vAt); vec3 rock = vec3(${q.body}) * mix(0.72, 1.28, l.a);
-          float sun = l.r * l.r * (0.55 + 0.75 * l.r), crest = smoothstep(0.10, 0.0, vAt.y);
-          vec3 c = rock * mix(0.45, 1.0, l.b) * (vec3(1.50, 1.30, 1.46) * sun * (1.0 + 0.7 * crest) + vec3(0.16, 0.26, 0.60) * l.g * 0.26 + vec3(0.036, 0.034, 0.075));
+          vec4 far = texture2D(light, vAt, 3.2), l = mix(far, texture2D(light, vAt, 0.8), 0.30); vec3 rock = vec3(${q.body}) * mix(0.72, 1.28, l.a);
+          float sun = 0.72 * smoothstep(0.06, 0.66, l.r) + 0.42 * l.r * l.r, crest = smoothstep(0.10, 0.0, vAt.y);
+          vec3 c = rock * mix(0.45, 1.0, l.b) * (vec3(1.06, 0.95, 1.00) * sun * (1.0 + 0.55 * crest) + vec3(0.10, 0.20, 0.52) * l.g * 0.30 + vec3(0.030, 0.036, 0.090));
           float low = smoothstep(${q.low * 0.45 + q.high * 0.55}, ${q.foot}.0, vY);                      // haze gathers in the valleys
-          c = mix(c, vec3(${q.mist}), clamp(${q.haze} + low * ${(0.86 - q.haze).toFixed(2)}, 0.0, 1.0));
+          c = mix(c, vec3(${q.mist}), clamp(${q.haze} + low * ${(0.92 - q.haze).toFixed(2)}, 0.0, 1.0));
           c /= pow(1.0 + pow(max(c.r, max(c.g, c.b)) / 0.054, 4.0), 0.25);                              // never bright enough to compete with play
           gl_FragColor = vec4(c * dim, 1.0);
         }`,
@@ -223,8 +223,8 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
       void main() {
         vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
         vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
-        float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 26.0);                                // a breath of light behind the mountains
-        gl_FragColor = vec4(c * c * 0.085 + vec3(0.0085, 0.0058, 0.0200) * near, 1.0);
+        float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 32.0);                                // a breath of light behind the mountains
+        gl_FragColor = vec4(c * c * 0.108 + vec3(0.0150, 0.0085, 0.0330) * near, 1.0);
       }`,
   })))
 
@@ -288,20 +288,20 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
     vertexShader: `varying vec2 at; ${PLACE} void main() { at = position.xy * 1.7; gl_Position = place(vec2(160.0, 22.0 - cam.y * 0.04) + vec2(at.x, -at.y) * 9.5); }`,
     fragmentShader: /* glsl */`uniform sampler2D map; uniform float turn; varying vec2 at;
       void main() {
-        const vec3 sun = vec3(-0.780, 0.360, 0.512);
+        const vec3 sun = vec3(-0.585, 0.290, 0.757);
         float r = length(at), side = dot(at / max(r, 0.001), normalize(sun.xy));
-        vec3 air = vec3(0.030, 0.110, 0.400) * smoothstep(-0.55, 0.9, side) * (0.55 * exp(-max(0.0, r - 1.0) * 16.0) + 0.10 * exp(-max(0.0, r - 1.0) * 5.0)) * smoothstep(1.7, 1.2, r);
+        vec3 air = vec3(0.030, 0.110, 0.400) * (0.16 + 0.84 * smoothstep(-0.55, 0.9, side)) * (0.55 * exp(-max(0.0, r - 1.0) * 16.0) + 0.10 * exp(-max(0.0, r - 1.0) * 5.0)) * smoothstep(1.7, 1.2, r);
         vec3 n = vec3(at, sqrt(max(0.0, 1.0 - r * r)));
         const float a = 0.33; vec3 s = vec3(cos(a) * n.x + sin(a) * n.y, -sin(a) * n.x + cos(a) * n.y, n.z); s.yz = mat2(0.951, 0.309, -0.309, 0.951) * s.yz;    // leaning, seen from a little north
         vec2 uv = vec2(atan(s.x, s.z) / 6.2831853 + turn, asin(clamp(s.y, -1.0, 1.0)) / 3.1415927 + 0.5);
-        vec4 t = textureGrad(map, uv, vec2(dFdx(at.x) * 0.16, 0.0), vec2(0.0, dFdx(at.x) * 0.32)); vec3 c = t.rgb * t.rgb;
+        vec4 t = textureGrad(map, uv, vec2(dFdx(at.x) * 0.16, 0.0), vec2(0.0, dFdx(at.x) * 0.32)); vec3 c = t.rgb * t.rgb; c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, step(c.b, c.r * 2.0) > 0.5 ? 0.68 : 1.0);
         float day = dot(n, sun), lit = smoothstep(-0.10, 0.85, day), dusk = smoothstep(-0.12, 0.05, day) * smoothstep(0.32, 0.06, day), wet = step(c.r * 2.0, c.b);
         float cloud = t.a * 0.92;
         c = mix(c * vec3(0.36), vec3(0.100, 0.112, 0.130), cloud) * lit * vec3(1.0, 0.97, 0.92);
         c += vec3(0.075, 0.070, 0.060) * pow(max(0.0, dot(n, normalize(sun + vec3(0.0, 0.0, 1.0)))), 34.0) * wet * (1.0 - cloud);              // sun on the sea
-        c += vec3(0.060, 0.022, 0.008) * dusk * (0.3 + cloud) + vec3(0.0014, 0.0028, 0.0080) * (0.35 + 0.65 * n.z);
+        c += vec3(0.018, 0.008, 0.005) * dusk * (0.3 + cloud) + vec3(0.0014, 0.0028, 0.0080) * (0.35 + 0.65 * n.z);
         c /= pow(1.0 + pow(dot(c, vec3(0.2126, 0.7152, 0.0722)) / 0.088, 4.0), 0.25);                                            // it sits behind the flight: never bright
-        float edge = pow(1.0 - n.z, 2.6); c = mix(c, vec3(0.018, 0.078, 0.300) * (0.03 + smoothstep(-0.25, 0.6, day)), clamp(edge * 0.95, 0.0, 1.0));
+        float edge = pow(1.0 - n.z, 2.6); c = mix(c, vec3(0.018, 0.078, 0.300) * (0.10 + smoothstep(-0.25, 0.6, day)), clamp(edge * 0.95, 0.0, 1.0));
         float inside = smoothstep(1.0 + fwidth(r) * 0.5, 1.0 - fwidth(r), r);
         gl_FragColor = vec4(mix(air, c, inside), inside);
       }`,
