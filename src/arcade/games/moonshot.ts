@@ -4,6 +4,7 @@ import { sfx } from '../sfx'
 import { rng } from '../../lib/daily'
 import { ASTRO_R as R, HELMETS, SPRITES, astronaut, sprite } from './space'
 import { notForTheGame } from '../keys'
+import { effects, loadArt, moonshotArt } from './moonshotArt'
 
 /* ============================================================
    MOONSHOT: a launch game in the spirit of Kitten Cannon.
@@ -121,10 +122,17 @@ function coin(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
   }
 }
 
+/** What effects-on draws; everything else in this file is the original picture, shown with effects off. */
+const art = moonshotArt({
+  W, H, GROUND, PIVOT_X, PIVOT_Y, START_X, PX_PER_M, PUFFS, ANG_MIN, ANG_MAX, MAX_POWER: 0.92,
+  HOLE_REACH, HOLE_SLING: 16, HOLE_CATCH: HOLE_CORE + 1, hash, text, cannon, earth: drawEarth,
+})
+
 export const moonshot: ArcadeGame = {
   id: 'moonshot',
   title: 'Moonshot',
   tagline: 'Fire the astronaut. How far can it go?',
+  coverArt: '/assets/moonshot/cover.png',
   controls: ['Space / tap: lock the angle, then the power', 'In flight: tap for a jetpack puff (3 per launch)', 'Fuel cans and pads boost you', 'Skim a black hole to slingshot; octos grab'],
   width: W, height: H,
   maxScore: 250_000,
@@ -135,6 +143,7 @@ export const moonshot: ArcadeGame = {
   skins: TIER_SKINS,
 
   drawCover(ctx) {
+    if (art.cover(ctx)) return
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
     for (let i = 0; i < 40; i++) { ctx.fillStyle = hash(i) < 0.2 ? '#e8e8e0' : '#4a4a46'; ctx.fillRect(Math.floor(hash(i + 9) * W), Math.floor(hash(i + 19) * (GROUND - 10)), 1, 1) }
     drawEarth(ctx, 160, 22)
@@ -361,7 +370,13 @@ export const moonshot: ArcadeGame = {
     function draw() {
       ctx.save()
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
-      if (shake) ctx.translate(Math.round((Math.random() - 0.5) * 6 * shake), Math.round((Math.random() - 0.5) * 6 * shake))
+      const jx = shake ? Math.round((Math.random() - 0.5) * 6 * shake) : 0, jy = shake ? Math.round((Math.random() - 0.5) * 6 * shake) : 0
+      if (fx.on) {
+        ctx.restore()
+        art.scene(ctx, { phase, phaseT, angle, power, p, camX, camY, jx, jy, flash, objs, hold, bits, pops, trail, skin, metres: metres(), bonus, puffs, calm: fx.calm })
+        return
+      }
+      if (shake) ctx.translate(jx, jy)
       // sky: two star layers that scroll slower than the ground
       for (const [f, n, c] of [[0.08, 30, '#4a4a46'], [0.2, 16, '#e8e8e0']] as [number, number, string][]) {
         for (let i = 0; i < n; i++) {
@@ -465,11 +480,14 @@ export const moonshot: ArcadeGame = {
       camX = 0; camY = 0; nextX = 200
     }
 
-    const idle = () => {
-      reset(); generate(W * 2)
+    /** The picture while no run is on: repainted when art arrives or effects are switched. */
+    const still = () => {
+      if (running) return
       draw()
-      astronaut(ctx, PIVOT_X + 14, GROUND - R, 1, 1, 1, skin, 0)
+      if (phase === 'aim') (fx.on ? art.hero : astronaut)(ctx, PIVOT_X + 14, GROUND - R, 1, 1, 1, skin, 0)
     }
+    const idle = () => { reset(); generate(W * 2); still() }
+    const fx = effects(still), unload = loadArt(still)
 
     addEventListener('keydown', onKey)
     canvas.addEventListener('pointerdown', onPointer)
@@ -484,9 +502,10 @@ export const moonshot: ArcadeGame = {
         t0 = last = performance.now(); running = true
         sfx.start(); hud()
       },
-      destroy() { cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
+      destroy() { unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
+      command(name) { fx.command(name) },
     }
   },
 }
