@@ -33,7 +33,7 @@ export const createHazards: CreatePart = kit => {
         } else if (o.kind === 'octo') {
           octo.add(f, o.x, t, s.calm, s.hold === o && s.phase === 'grabbed' ? (s.calm ? 9 : s.phaseT) : -1); w.contact(o.x, 4, -10, 6)
         } else if (o.kind === 'hole') {
-          const eating = s.hold === o; hole.add(o.x, o.y, t, o.used && !eating, eating && !s.calm ? s.phaseT : -1)
+          const eating = s.hold === o; hole.add(o.x, o.y, t, o.used && !eating, eating && !s.calm ? s.phaseT : -1); if (f.hero && !o.used && s.phase === 'fly') hole.guard(o.x, o.y, t, Math.hypot(o.x - f.hero.x, o.y - f.hero.y))
         }
       }
       rocks.finish(); sats.finish(); octo.finish(); hole.finish()
@@ -42,7 +42,7 @@ export const createHazards: CreatePart = kit => {
       for (const i of [0, 1, 2, 3]) { const o = rocks.all[i]; rock.dress(o, i); o.visible = true; o.position.set(20 + i * 20, 100, 0) }
       for (const i of [0, 1]) { const o = sats.all[i]; o.visible = true; o.position.set(110 + i * 30, 90, 0); sat.lamp(o, i === 0) }
       octo.start(); octo.add({ camX: 0, camY: 0, jx: 0, jy: 0, hero: null } as unknown as MoonFrame, 60, 0, false, -1); octo.finish()
-      hole.start(); hole.add(140, 64, 0, false, -1); hole.finish()
+      hole.start(); hole.add(140, 64, 0, false, -1); hole.guard(140, 64, 0, 5); hole.finish()
     },
     dispose() { rock.dispose(); sat.dispose(); octo.dispose(); hole.dispose() },
   }

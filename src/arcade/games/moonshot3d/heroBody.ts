@@ -12,7 +12,7 @@ export const R = 6                                                        // the
 export type P3 = readonly [number, number, number]
 /** Where the joints are at rest (left side; the right is its mirror). */
 export const AT = {
-  neck: [0, -4.6, -0.4], waist: [0, -11.3, -0.2], shoulder: [4.75, -7.1, -0.5], elbow: [4.75, -12.1, -0.5], wrist: [4.75, -16.7, -0.5], knuckle: [4.75, -18.6, -0.5],
+  neck: [0, -4.6, -0.4], waist: [0, -11.3, -0.2], shoulder: [5.15, -7.1, -0.5], elbow: [5.15, -12.1, -0.5], wrist: [5.15, -16.7, -0.5], knuckle: [5.15, -18.6, -0.5],
   hip: [2.0, -13.6, -0.1], knee: [2.0, -19.2, -0.1], ankle: [2.0, -24.6, -0.1],
 } as const satisfies Record<string, P3>
 /** Bones. Arms and legs: add ARM or LEG for the right side. The "half" bones stand between two others, so joints keep their volume. */
@@ -158,7 +158,7 @@ export function glassShape(n: number, m: number): BufferGeometry {
 
 /* ---- the whole suit ---- */
 /** y, half width, depth in front, depth behind */
-const TORSO = [[-4.55, 2.7, 2.5, 2.5], [-5.3, 3.5, 2.7, 2.6], [-6.2, 4.35, 3.0, 2.8], [-7.6, 4.5, 3.35, 2.8], [-9.2, 4.15, 3.35, 2.7], [-10.7, 3.65, 3.0, 2.6], [-11.4, 3.55, 2.9, 2.6], [-12.3, 3.95, 3.05, 2.95], [-13.4, 4.1, 2.95, 3.05], [-14.5, 3.7, 2.6, 2.8], [-15.4, 2.3, 2.0, 2.1], [-15.8, 0.05, 0.05, 0.05]] as const
+const TORSO = [[-4.55, 2.7, 2.5, 2.5], [-5.3, 3.7, 2.7, 2.6], [-6.2, 4.75, 3.0, 2.8], [-7.6, 4.9, 3.35, 2.8], [-9.2, 4.35, 3.35, 2.7], [-10.7, 3.65, 3.0, 2.6], [-11.4, 3.55, 2.9, 2.6], [-12.3, 3.95, 3.05, 2.95], [-13.4, 4.1, 2.95, 3.05], [-14.5, 3.7, 2.6, 2.8], [-15.4, 2.3, 2.0, 2.1], [-15.8, 0.05, 0.05, 0.05]] as const
 /** y from the shoulder, radius */
 const SLEEVE = [[1.95, 0.05], [1.75, 0.95], [1.1, 1.72], [0.2, 2.02], [-0.9, 1.98], [-1.9, 1.7], [-2.35, 1.62], [-3.1, 1.86], [-4.1, 1.72], [-4.7, 1.92], [-5.4, 1.88], [-6.0, 1.66], [-7.0, 1.72], [-8.0, 1.42], [-8.6, 1.34], [-9.4, 1.3]] as const
 /** y from the hip, radius */
@@ -170,7 +170,7 @@ export const SPAN = { torso: [-4.55, -15.8], arm: [1.95, -9.4], leg: [1.5, -11.6
 /** level 2: High. 1: Medium. 0: Low, about two thirds of Medium. */
 export function suitShape(level: number): BufferGeometry {
   const fine = level > 1
-  const s = new Suit(), { chest, pelvis, head, upper, elbow, fore, hand, fingers, hip, thigh, knee, shin, foot } = BONE, N = (hi: number, lo: number) => fine ? hi : level || lo < 5 ? lo : Math.max(5, Math.round(lo * 0.72))
+  const s = new Suit(), { chest, pelvis, head, upper, elbow, fore, hand, fingers, hip, thigh, knee, shin, foot } = BONE, N = (hi: number, lo: number) => fine ? hi : level || lo < 5 ? lo : Math.max(5, Math.round(lo * 0.62))
 
   /* cloth */
   const bodice = curve(TORSO), span = SPAN.torso
@@ -204,17 +204,17 @@ export function suitShape(level: number): BufferGeometry {
   const W = AT.wrist, palm = curve([[0.9, 1.2, 1.2], [0.2, 1.16, 1.2], [-0.4, 0.92, 1.12], [-1.2, 0.86, 1.3], [-1.9, 0.72, 1.32], [-2.2, 0.45, 1.05], [-2.3, 0.05, 0.05]])
   s.sheet(N(16, 10), rowsOf(7, 1), (a, b, to) => { const k = palm(b), p = a * Math.PI * 2; return to.set(W[0] + power(Math.sin(p), 2.4) * k[1], W[1] + k[0], W[2] + power(Math.cos(p), 2.4) * k[2]) }, (a, _, p) => inRect(ISLAND.glove, a, (p.y - W[1] + 2.3) / 3.2), () => [hand, 1], { both: true })
   const finger = (x: number, y: number, z: number, dir: P3, len: number, r: number, curl: number, bone: number) => {
-    const rad = curve([[0, r], [0.45, r * 1.05], [0.6, r], [0.82, r * 0.94], [0.95, r * 0.66], [1, 0.02]]), d = new Vector3(...dir).normalize(), side = new Vector3(0, 0, 1).cross(d).normalize().negate(), across = new Vector3().crossVectors(side, d), r0 = patch('mitten')
+    const rad = curve([[0, r], [0.45, r * 1.05], [0.6, r], [0.82, r * 0.98], [0.95, r * 0.78], [1, 0.02]]), d = new Vector3(...dir).normalize(), side = new Vector3(0, 0, 1).cross(d).normalize().negate(), across = new Vector3().crossVectors(side, d), r0 = patch('mitten')
     s.sheet(N(8, 5), fine ? rowsOf(6, 1) : [0, 1.5, 3, 4, 5], (a, b, to) => {
       const k = rad(b), p = a * Math.PI * 2, u = k[0] * len, bend = curl * k[0], cx = Math.sin(bend) * u * 0.6, cy = Math.cos(bend * 0.6) * u, nx = Math.cos(bend)
       return to.set(x, y, z).addScaledVector(d, cy + Math.sin(bend) * Math.sin(p) * k[1]).addScaledVector(side, cx - Math.sin(p) * k[1] * nx).addScaledVector(across, Math.cos(p) * k[1])
     }, (a, b) => inRect(r0, a, 0.96 - b * 0.18), () => [bone, 1], { both: true })
   }
-  ;[[-0.93, 2.25], [-0.31, 2.55], [0.31, 2.45], [0.92, 1.95]].forEach(([z, len]) => finger(W[0] - 0.05, W[1] - 1.85, W[2] - z, [0, -1, -z * 0.12], len, 0.41, 0.62, fingers))
-  finger(W[0] - 0.35, W[1] - 0.75, W[2] + 1.0, [-0.35, -0.7, 0.62], 2.0, 0.47, 0.45, hand)
+  ;[[-0.95, 1.85], [-0.32, 2.1], [0.32, 2.0], [0.95, 1.65]].forEach(([z, len]) => finger(W[0] - 0.05, W[1] - 1.85, W[2] - z, [0, -1, -z * 0.12], len, 0.50, 0.50, fingers))
+  finger(W[0] - 0.35, W[1] - 0.75, W[2] + 1.0, [-0.35, -0.8, 0.42], 1.75, 0.55, 0.4, hand)
 
   /* the pack: a box with round corners, its map by length along the outline */
-  const HX = 4.05, HZ = 1.85, C = 0.75, PZ = -4.75, per = 2 * (2 * HX - 2 * C) + 2 * (2 * HZ - 2 * C) + 2 * Math.PI * C
+  const HX = 4.45, HZ = 1.85, C = 0.75, PZ = -4.75, per = 2 * (2 * HX - 2 * C) + 2 * (2 * HZ - 2 * C) + 2 * Math.PI * C
   const box = (a: number, k: number, y: number, to: Vector3) => {
     let d = (((a % 1) + 1) % 1) * per; const fx = HX - C, fz = HZ - C, q = Math.PI * C / 2; let x = 0, z = 0
     if (d < fx) { x = d; z = HZ } else if ((d -= fx) < q) { x = fx + Math.sin(d / C) * C; z = fz + Math.cos(d / C) * C } else if ((d -= q) < 2 * fz) { x = HX; z = fz - d }
@@ -240,8 +240,8 @@ export function suitShape(level: number): BufferGeometry {
   { const g = lathe([[0.92, -0.42], [1.06, -0.36], [1.08, 0.3], [0.94, 0.4]], n); g.scale(3.62, 1, 2.86); s.put(g, 'titanium', chest, place(0, -11.15, -0.18)) }
   // arms: a bearing above the elbow, a cuff at the wrist; legs: a band above the boot
   const ring = (r: number, h: number, k = m) => lathe([[r - 0.14, -h], [r + 0.05, -h * 0.8], [r + 0.07, h * 0.8], [r - 0.14, h]], k)
-  s.put(ring(1.78, 0.26), 'titanium', upper, place(4.75, -9.42, -0.5), { both: true })
-  s.put(ring(1.42, 0.42), 'accent', fore, place(4.75, -15.95, -0.5), { both: true }); s.put(ring(1.36, 0.16), 'titanium', fore, place(4.75, -16.42, -0.5), { both: true })
+  s.put(ring(1.78, 0.26), 'titanium', upper, place(5.15, -9.42, -0.5), { both: true })
+  s.put(ring(1.42, 0.42), 'accent', fore, place(5.15, -15.95, -0.5), { both: true }); s.put(ring(1.36, 0.16), 'titanium', fore, place(5.15, -16.42, -0.5), { both: true })
   s.put(ring(1.98, 0.3), 'dark', shin, place(2, -23.7, -0.1), { both: true })
 
   // the chest unit, with its knobs, screen and connectors
@@ -255,11 +255,11 @@ export function suitShape(level: number): BufferGeometry {
   if (fine) pipe([[3.2, -5.2, -3.2], [4.0, -5.4, -0.4], [3.4, -6.5, 2.4], [2.2, -7.5, 3.4]], 0.27, 'dark')
 
   // the pack's hardware: two slim tanks, four thrusters, a handle, a beacon and an aerial
-  s.put(lathe([[0, -3.9], [0.5, -3.8], [0.8, -3.4], [0.84, 3.3], [0.55, 3.8], [0.3, 3.95], [0.28, 4.3], [0, 4.3]], N(14, 8)), 'gold', chest, place(4.55, -8.6, -4.9), { both: true })
-  for (const y of fine ? [-6.4, -10.7] : [-8.6]) s.put(ring(0.9, 0.16, N(14, 8)), 'dark', chest, place(4.55, y, -4.9), { both: true })
+  s.put(lathe([[0, -3.9], [0.5, -3.8], [0.8, -3.4], [0.84, 3.3], [0.55, 3.8], [0.3, 3.95], [0.28, 4.3], [0, 4.3]], N(14, 8)), 'gold', chest, place(4.95, -8.6, -4.9), { both: true })
+  for (const y of fine ? [-6.4, -10.7] : [-8.6]) s.put(ring(0.9, 0.16, N(14, 8)), 'dark', chest, place(4.95, y, -4.9), { both: true })
   const bell: [number, number][] = [[0.78, -1.25], [0.62, -0.6], [0.36, -0.1], [0.46, 0.15], [0.46, 0.5]]
-  s.put(lathe(bell, N(14, 9)), 'dark', chest, place(2.5, -13.3, -4.8), { both: true }); s.put(lathe([...bell].reverse().slice(2).map(([r, y]) => [r * 0.93, y] as const), N(14, 9)), 'black', chest, place(2.5, -13.3, -4.8), { both: true })
-  if (fine) s.put(lathe([[0.4, -0.7], [0.28, -0.1], [0.34, 0.2]], 10), 'dark', chest, place(3.55, -4.3, -5.4, 0, 0, 2.2), { both: true })
+  s.put(lathe(bell, N(14, 9)), 'dark', chest, place(2.8, -13.3, -4.8), { both: true }); s.put(lathe([...bell].reverse().slice(2).map(([r, y]) => [r * 0.93, y] as const), N(14, 9)), 'black', chest, place(2.8, -13.3, -4.8), { both: true })
+  if (fine) s.put(lathe([[0.4, -0.7], [0.28, -0.1], [0.34, 0.2]], 10), 'dark', chest, place(3.9, -4.3, -5.4, 0, 0, 2.2), { both: true })
   s.put(new TubeGeometry(new CatmullRomCurve3([[-1.5, -3.8, -4.9], [-1.35, -3.0, -4.9], [1.35, -3.0, -4.9], [1.5, -3.8, -4.9]].map(p => new Vector3(...p))), N(12, 6), 0.2, N(6, 4)), 'titanium', chest)
   s.put(new SphereGeometry(0.34, N(10, 6), N(6, 4)), 'light', chest, place(0, -5.3, -6.62), { glow: 2.4 })
   const whip = REST[BONE.whip], rod = (y: number) => place(whip[0], whip[1], whip[2], -0.35).multiply(place(0, y, 0))
@@ -278,7 +278,7 @@ export function suitShape(level: number): BufferGeometry {
     s.put(new SphereGeometry(0.26 * flat, N(8, 5), N(6, 4)), 'light', head, new Matrix4().makeTranslation(...facing(1.19, 0.62, 6.02).toArray()), { both: true, glow: 3 })
   }
   /* ---- for one suit only ---- */
-  const hoop = N(56, 30), tilt = place(0, 0, 0, 0.35, 0, 0.12)
+  const hoop = N(56, 30), tilt = place(0, 0, 0, -0.92, 0, 0.10)
   s.put(lathe([[6.12, -0.1], [6.42, -0.12], [6.55, 0], [6.42, 0.12], [6.12, 0.1]], hoop), 'titanium', head, tilt, { only: 3 })
   if (fine) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; s.put(new SphereGeometry(0.17, 6, 4), 'light', head, tilt.clone().multiply(place(Math.sin(a) * 6.5, 0, Math.cos(a) * 6.5)), { only: 3, glow: 2 }) }
   const ice = (x: number, y: number, z: number, h: number, rx: number, rz: number, bone: number) => { const g = new OctahedronGeometry(1, 0); g.scale(0.34 + h * 0.1, h, 0.3 + h * 0.08); s.put(g, 'light', bone, place(x, y, z, rx, h * 3, rz), { only: 1, glow: 0.12 }) }

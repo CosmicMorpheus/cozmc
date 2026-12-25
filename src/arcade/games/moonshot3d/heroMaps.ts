@@ -124,7 +124,7 @@ Skin suit(vec2 uv) {
     stripe(y, -0.75, -0.10, s); if (y < -9.2) webbing(abs(y + 9.75) - 0.24, round * 1.8, s);
     dusty(p, 0.45 + 0.55 * smoothstep(-4.5, -10.0, y), s);
   } else if (on(uv, ${rect(ISLAND.pack)}, at)) {                          // THE PACK: hard panels under a cloth cover
-    const float per = 22.312; float d = at.x * per - 3.3, y = mix(-13.1, -3.75, at.y), x = d - per * 0.5; bool rear = abs(x) < 4.05; vec2 q = vec2(rear ? x : mod(d, per * 0.5) - 5.58, y + 8.6); p = vec3(d + 60.0, y, rear ? 0.0 : 7.0);
+    const float per = 23.912; float d = at.x * per - 3.7, y = mix(-13.1, -3.75, at.y), x = d - per * 0.5; bool rear = abs(x) < 4.45; vec2 q = vec2(rear ? x : mod(d, per * 0.5) - 5.978, y + 8.6); p = vec3(d + 60.0, y, rear ? 0.0 : 7.0);
     s.col = shellc * (0.86 + 0.24 * fbm(p * 0.8)); s.rough = 0.42 + 0.3 * fbm(p * 2.0); s.ao = 1.0; s.h = (noise(p * 0.7) - 0.5) * 0.05; s.metal = 0.0;
     if (kind > 3.5 && kind < 4.5) { s.metal = 1.0; s.rough = 0.36 + 0.2 * noise(p * 3.0); }
     float cut = 9.0;
@@ -169,7 +169,7 @@ void main() {
   if (pass < 0.5) { gl_FragColor = vec4(sqrt(clamp(s.col, 0.0, 1.0)), clamp(s.ao, 0.0, 1.0)); return; }
   float e = 1.0 / 1024.0; vec2 per_; vec4 r = vec4(0.0); vec2 at, size = vec2(1.0);   // how many units one step is, so a slope is a slope everywhere
   if (on(vUv, ${rect(ISLAND.torso)}, at)) size = vec2(21.0, 11.25) / 0.492; else if (on(vUv, ${rect(ISLAND.arm)}, at)) size = vec2(10.5, 11.35) / vec2(0.492, 0.322); else if (on(vUv, ${rect(ISLAND.leg)}, at)) size = vec2(13.0, 13.1) / 0.492;
-  else if (on(vUv, ${rect(ISLAND.pack)}, at)) size = vec2(22.3, 9.35) / vec2(0.492, 0.292); else if (on(vUv, ${rect(ISLAND.boot)}, at)) size = vec2(9.0, 5.75) / vec2(0.242, 0.162); else if (on(vUv, ${rect(ISLAND.glove)}, at)) size = vec2(7.0, 3.2) / vec2(0.242, 0.162); else size = vec2(60.0, 40.0);
+  else if (on(vUv, ${rect(ISLAND.pack)}, at)) size = vec2(23.9, 9.35) / vec2(0.492, 0.292); else if (on(vUv, ${rect(ISLAND.boot)}, at)) size = vec2(9.0, 5.75) / vec2(0.242, 0.162); else if (on(vUv, ${rect(ISLAND.glove)}, at)) size = vec2(7.0, 3.2) / vec2(0.242, 0.162); else size = vec2(60.0, 40.0);
   vec2 d = vec2(suit(vUv + vec2(e, 0)).h - suit(vUv - vec2(e, 0)).h, suit(vUv + vec2(0, e)).h - suit(vUv - vec2(0, e)).h) / (2.0 * e * size);
   gl_FragColor = vec4(clamp(-d / sqrt(1.0 + dot(d, d)), -1.0, 1.0) * 0.5 + 0.5, clamp(s.rough, 0.05, 1.0), clamp(s.metal, 0.0, 1.0));
 }`

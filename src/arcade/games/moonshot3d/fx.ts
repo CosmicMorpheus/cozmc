@@ -1,8 +1,8 @@
 import {
-  BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector3,
+  BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector2, Vector3,
 } from 'three'
 import { DUST } from '../moonshotArt'
-import { type CreatePart, type MoonFrame, subject, type Thing, Y } from './contract'
+import { type CreatePart, DIST, type MoonFrame, subject, type Thing, Y } from './contract'
 import { chance, debrisModel, workshop } from './helpers'
 
 /* ============================================================
@@ -16,7 +16,7 @@ import { chance, debrisModel, workshop } from './helpers'
    bonfires burn, standing still.
    ============================================================ */
 
-const MOST = 360, MOMENTS = 10, BEHIND = -8, FRONT = 8, SHARDS = 26
+const MOST = 360, MOMENTS = 10, BEHIND = -8, FRONT = 8, DEEP = -25, SHARDS = 26
 /** What a square shows. From FIRE on they are volumes. */
 const GRIT = 0, SPARK = 1, HALO = 2, FLASH = 3, GLINT = 5, GAS = 6, MOTE = 7, SCORCH = 8, FIRE = 10, BLAST = 11, JET = 12, SKIRT = 13, PUFF = 14
 type Kind = '' | 'boom' | 'flare' | 'land' | 'crater' | 'chip' | 'puff' | 'coin' | 'boing'
@@ -24,12 +24,13 @@ type Kind = '' | 'boom' | 'flare' | 'land' | 'crater' | 'chip' | 'puff' | 'coin'
 const LASTS: Record<Kind, number> = { '': 0, boom: 6, flare: 0.9, land: 1, crater: 1.5, chip: 0.35, puff: 0.6, coin: 0.42, boing: 0.4 }
 const LAUNCH = 1.6
 
-const VERT = /* glsl */`attribute vec4 spot, axis, tint; attribute vec3 kind;      // spot: place and half width. axis: the long half axis, age, lean
+/* Bodies hang up to 18 units behind the play plane, so fire and gas stand at DEEP, behind them, and are moved there without moving on screen. */
+const VERT = /* glsl */`attribute vec4 spot, axis, tint; attribute vec3 kind; uniform vec2 uEye;      // spot: place and half width. axis: the long half axis, age, lean
 varying vec2 at; varying vec2 vSize; varying vec4 vTint; varying vec3 vKind; varying float vAge, vY, vLean; varying vec2 vWay;
 void main() {
   float l = max(length(axis.xy), 0.0001); vec2 along = axis.xy / l, p = position.xy;
   vec3 w = kind.x > 7.5 && kind.x < 8.5 ? vec3(spot.x + p.x * l, spot.y, spot.z + p.y * spot.w) : vec3(spot.xy + along * p.x * l + vec2(-along.y, along.x) * p.y * spot.w, spot.z);
-  at = p; vSize = vec2(l, spot.w); vTint = tint; vKind = kind; vAge = axis.z; vLean = axis.w; vWay = along; vY = w.y;
+  at = p; vSize = vec2(l, spot.w); vTint = tint; vKind = kind; vAge = axis.z; vLean = axis.w; vWay = along; vY = w.y; if (w.z < -12.0) w.xy = uEye + (w.xy - uEye) * (1.0 - w.z / ${DIST.toFixed(2)});
   gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.0);
 }`
 /* Colours leave multiplied by how solid they are, so smoke covers, fire adds, and one blend does for both. */
@@ -64,7 +65,7 @@ vec2 field(vec3 p, float s) {
     float x = p.x + vSize.x, long_ = 27.0 * (1.0 - exp(-s * 16.0)) + 9.0 * s, u = x / long_, wide = 3.6 + 1.6 * smoothstep(0.0, 6.0, x) + 4.6 * u + 9.0 * s * (0.4 + u), torn = 0.25 + 0.75 * smoothstep(0.03, 0.15, s), r = length(p.yz) / (wide * (0.45 + 0.55 * torn));
     float big = cloud(vec3(x * 0.026 - s * 0.9, p.y * 0.045, p.z * 0.045) + seed), fine = cloud(vec3(x * 0.07 - s * 1.8, p.y * 0.12, p.z * 0.12) + seed.zxy);
     float body = 1.0 - r + ((big - 0.5) * 1.3 + (fine - 0.5) * 0.8 * (0.4 + u)) * torn - 0.9 * u * u - 0.12, thin = exp(-s * 3.6);
-    return vec2(smoothstep(0.0, 0.35, body) * smoothstep(-0.6, 0.4, x) * 0.46 * thin, 1.95 - s * 6.5 + body * 0.45 + (fine - 0.5) * 0.6 - u * 0.75);
+    return vec2(smoothstep(0.0, 0.35, body) * smoothstep(-0.6, 0.4, x) * 0.46 * thin, 1.95 - s * 10.5 + body * 0.45 + (fine - 0.5) * 0.6 - u * 0.75);
   }
   if (vKind.x < 13.5) {                                                  // dust thrown off the ground: two low fans that run outward and fall back; y 0 is the ground
     float k = vKind.z, side = abs(p.x - vLean * s * 14.0), out_ = 1.0 - exp(-(s + 0.03) * 4.6), front = (3.5 + 19.0 * out_) * k, tall = (1.6 + 7.0 * out_ * (1.0 - 0.75 * smoothstep(0.35, 1.4, s))) * k;
@@ -88,7 +89,7 @@ void main() {
       vec2 f = field(p, s);
       if (f.x > 0.004) {
         float a = 1.0 - exp(-f.x * pace);
-        vec3 glow = vKind.x < 12.5 ? heat(f.y) * 1.1 : vec3(0.0);
+        vec3 glow = vKind.x < 12.5 ? heat(f.y) * 1.1 : vec3(0.0); if (vKind.x > 11.5) glow *= smoothstep(0.22, 0.55, f.y);      // a shot's gas is white hot, then grey: it never smoulders
         if (vKind.x > 10.5) {                                            // lit by the sun, through what lies between
           float shade = field(p + vec3(toSun * 3.0, 1.6), s).x; vec3 sun = mix(vec3(0.055, 0.060, 0.075), vec3(1.25, 1.17, 1.05), exp(-shade * 9.0));
           glow = glow * step(0.02, f.y) + vTint.rgb * sun * (1.0 - 0.85 * smoothstep(0.0, 0.3, f.y));      // what burns is soot, not smoke
@@ -131,7 +132,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
   const corners = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), spot = make(4), axis = make(4), tint = make(4), kind = make(3), all4 = [spot, axis, tint, kind] as const
   g.setAttribute('position', new BufferAttribute(corners, 3)); g.setIndex([0, 1, 2, 0, 2, 3])
   g.setAttribute('spot', spot); g.setAttribute('axis', axis); g.setAttribute('tint', tint); g.setAttribute('kind', kind)
-  const paint = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uGrain: { value: shop.grain } }, defines: { STEPS: tier.layered ? 20 : tier.bloomLevels ? 15 : 11 }, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })
+  const eye = new Vector2(), paint = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uGrain: { value: shop.grain }, uEye: { value: eye } }, defines: { STEPS: tier.layered ? 20 : tier.bloomLevels ? 15 : 11 }, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })
   const mesh = subject(new Mesh(g, paint), false); mesh.frustumCulled = false; mesh.renderOrder = 11; scene.add(mesh)
   /* ---- and one of torn metal ---- */
   const scrap = debrisModel(), shards = subject(new InstancedMesh(scrap, shop.many, SHARDS)); shards.frustumCulled = false; shards.instanceMatrix.setUsage(DynamicDrawUsage); shards.visible = false; scene.add(shards)
@@ -166,7 +167,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
   let next = 0, seeds = 0, firedAt = -1e9, firedAngle = 0
   const mark = (what: Kind, x: number, y: number, now: number, a = 0) => { const m = moments[next++ % MOMENTS]; m.kind = what; m.x = x; m.y = y; m.a = a; m.at = now; m.seed = ++seeds % 97 }
   const before: (MoonFrame['s']['bits'][number] | null)[] = Array.from({ length: MOST }, () => null), unused: (Thing | null)[] = Array.from({ length: 64 }, () => null)
-  let had = 0, waiting = 0, sprung: Thing | null = null
+  let puffed = -1e9, had = 0, waiting = 0, sprung: Thing | null = null
 
   /** What has just happened, read off the picture: new bits are at the end of the list, and their first colour says what threw them. The shot needs none of this: it follows the flight's own clock. */
   function notice(f: MoonFrame) {
@@ -178,7 +179,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
       const count = bits.length - i - 1, up = Y(b.y), a = (s.angle * Math.PI) / 180
       if (b.color === '#ffd13a') { if (Math.hypot(b.x - rules.PIVOT_X - Math.cos(a) * 15, up - 9 - Math.sin(a) * 15) > 12 || s.phaseT > 0.3) mark('boom', near(s.objs, 'fuel', b.x), 5, now) }
       else if (b.color === '#ff2d2d') mark('flare', near(s.objs, 'fire', b.x), 6, now)
-      else if (b.color === '#f1efe6') mark('puff', b.x, up, now, f.hero ? Math.atan2(-f.hero.vy, f.hero.vx) : 0)
+      else if (b.color === '#f1efe6') { puffed = now; mark('puff', b.x, up, now, f.hero ? Math.atan2(-f.hero.vy, f.hero.vx) : 0) }
       else if (b.color === '#6e655c' && up < 4) mark(count > 9 ? 'crater' : 'land', b.x, 0, now, f.hero ? f.hero.vx : 0)
       else mark('chip', b.x, up, now)
     }
@@ -213,24 +214,24 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
   function shot(x: number, y: number, a: number, s: number) {
     const dx = Math.cos(a), dy = Math.sin(a), k = 7
     put(SKIRT, rules.PIVOT_X, 9, BEHIND - 8, 34, 0, 9, EARTHY, 0.95 * Math.min(1, s * 14), s, 3.3, 0.95)
-    put(JET, x + dx * 15.6, y + dy * 15.6, BEHIND - 4, dx * 20, dy * 20, 13, PALE, Math.max(0, 1 - s / 1.3), s, 5.1, 1)
-    put(FLASH, x + dx * 2.5, y + dy * 2.5, BEHIND, 26, 0, 26, WARM, Math.max(0, 1 - s * 7) ** 1.3)
-    put(FLASH, x - dx * 0.5, y - dy * 0.5, FRONT, 22, 0, 22, WARM, 1.0 * Math.max(0, 1 - s * 8.5) ** 1.2)      // and in front of the legs as they leave it
-    put(HALO, x + dx, y + dy, BEHIND, 13, 0, 13, FIRELIGHT, 0.45 * Math.max(0, 1 - s * 2.6) ** 2)      // the mouth stays hot a moment
-    for (let i = 0; i < 22; i++) fly(x + dx, y + dy, a + (pick(i, k) - 0.5) * (0.35 + 0.8 * pick(i, k + 1)), 60 + 130 * pick(i, k + 2), s, 0.25 + 0.75 * pick(i, k + 3))
+    put(JET, x + dx * 17.6, y + dy * 17.6, DEEP, dx * 22, dy * 22, 12, PALE, Math.max(0, 1 - s / 1.3), s, 5.1, 1)
+    put(FLASH, x + dx * 2.5, y + dy * 2.5, DEEP, 40, 0, 40, WARM, 1.6 * Math.max(0, 1 - s * 7) ** 1.3)
+    put(FLASH, x - dx * 1.5, y - dy * 1.5, FRONT, 13, 0, 13, WARM, 0.45 * Math.max(0, 1 - s * 11) ** 1.2)      // a little of it in front: the flash lights the suit, it doesn't hide it
+    put(HALO, x + dx, y + dy, DEEP, 13, 0, 13, FIRELIGHT, 0.45 * Math.max(0, 1 - s * 2.6) ** 2)      // the mouth stays hot a moment
+    for (let i = 0; i < 22; i++) fly(x + dx, y + dy, a + (pick(i, k) - 0.5) * (0.35 + 0.8 * pick(i, k + 1)), 60 + 130 * pick(i, k + 2), s, 0.25 + 0.75 * pick(i, k + 3), i % 4 ? DEEP : FRONT)
   }
 
   function show(what: Kind, x: number, y: number, a: number, s: number, t: number, k: number) {      // s: seconds since. t: the same, 0 to 1
     if (what === 'boom') {
       if (s < 1.6) put(SKIRT, x, 11, BEHIND - 3, 40, 0, 11, EARTHY, Math.min(1, s * 12), s, k * 0.61, 1.35)
-      if (s < 2.6) put(BLAST, x, 25, BEHIND, 34, 0, 31, SOOT, fade(s / 2.6, 0.55), s, k * 0.37, 1)
-      put(FLASH, x, y + 3, BEHIND, 46, 0, 46, WARM, Math.max(0, 1 - s * 9) ** 1.5)
-      if (s < 0.9) halo(x, 9, BEHIND - 5, 46, 34, FIRELIGHT, 0.32 * (1 - s / 0.9) ** 2)
+      if (s < 2.6) put(BLAST, x, 25, DEEP, 34, 0, 31, SOOT, fade(s / 2.6, 0.55), s, k * 0.37, 1)
+      put(FLASH, x, y + 3, DEEP, 46, 0, 46, WARM, Math.max(0, 1 - s * 9) ** 1.5)
+      if (s < 0.9) halo(x, 9, DEEP, 46, 34, FIRELIGHT, 0.32 * (1 - s / 0.9) ** 2)
       for (let i = 0; i < 26; i++) fly(x, y, 0.15 + pick(i, k + 12) * 2.85, 45 + 100 * pick(i, k + 13) ** 1.5, s, 0.4 + 1.3 * pick(i, k + 14))
       for (let i = 0; i < 13; i++) throwShard(x, i, k, s)
     } else if (what === 'flare') {
-      put(BLAST, x, 17, BEHIND, 20, 0, 19, SOOT, fade(t, 0.5), 0.10 + s, k * 0.37, 0.58)
-      put(FLASH, x, y, BEHIND, 24, 0, 24, WARM, 0.7 * Math.max(0, 1 - s * 8))
+      put(BLAST, x, 17, DEEP, 20, 0, 19, SOOT, fade(t, 0.5), 0.10 + s, k * 0.37, 0.58)
+      put(FLASH, x, y, DEEP, 24, 0, 24, WARM, 0.7 * Math.max(0, 1 - s * 8))
       for (let i = 0; i < 20; i++) fly(x, 4, 0.5 + pick(i, k) * 2.15, 25 + 60 * pick(i, k + 1), s, 0.4 + 0.5 * pick(i, k + 2), BEHIND, 10)
     } else if (what === 'land' || what === 'crater') {
       const big = what === 'crater'
@@ -240,11 +241,10 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
         if (py > 0) put(GRIT, px, py, BEHIND + 1, l, 0, l * 0.85, EARTHY, 1, 0, pick(i, k + 3))
       }
     } else if (what === 'puff') {
-      const l = 7 * (0.45 + 0.55 * out(Math.min(1, t * 2))), px = -Math.cos(a), py = -Math.sin(a)
-      put(PUFF, x + px * (l + 1), y + py * (l + 1), BEHIND, -px * l, -py * l, 6, AIR, 0.55 * fade(t, 0.4), s, k * 0.3)
+      // the gas comes out of the pack: hero.ts draws it
     } else if (what === 'chip') {
-      put(FLASH, x, y, FRONT, 9, 0, 9, WARM, 0.55 * Math.max(0, 1 - s * 8) ** 2)
-      for (let i = 0; i < 8; i++) fly(x, y, pick(i, k) * 6.28, 20 + 50 * pick(i, k + 1), s, 0.12 + 0.23 * pick(i, k + 2), FRONT)
+      put(FLASH, x, y, FRONT, 9, 0, 9, WARM, 0.35 * Math.max(0, 1 - s * 9) ** 2)
+      for (let i = 0; i < 6; i++) fly(x, y, pick(i, k) * 6.28, 20 + 50 * pick(i, k + 1), s, 0.12 + 0.23 * pick(i, k + 2), FRONT)
     } else if (what === 'coin') {
       halo(x, y, FRONT, 4 + 5 * out(t), 4 + 5 * out(t), GOLD, 0.30 * (1 - t) ** 2)
       put(GLINT, x, y, FRONT, 7, 0, 7, GOLD, (1 - t) ** 2.5)
@@ -303,14 +303,14 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
   return {
     update(f, w) {
       const s = f.s
-      n = chips = 0; base = Math.round(f.camX)
+      n = chips = 0; base = Math.round(f.camX); eye.set(f.camX + rules.W / 2 - f.jx - base, 52 - f.camY + f.jy)
       lights(f, w)
-      if (s.calm || s.phase === 'aim' || s.phase === 'power') { for (const m of moments) m.kind = ''; had = waiting = 0; sprung = null; firedAt = -1e9; if (s.calm || !s.bits.length) { done(); return } }
+      if (s.calm || s.phase === 'aim' || s.phase === 'power') { for (const m of moments) m.kind = ''; had = waiting = 0; sprung = null; firedAt = puffed = -1e9; if (s.calm || !s.bits.length) { done(); return } }
       else { notice(f); remember(f, w.visible) }
       // the shot: its age is the flight's own clock, its place the mouth of the gun
       if (s.phase === 'fly') { firedAt = f.now - s.phaseT * 1000; firedAngle = (s.angle * Math.PI) / 180 }
       const since = (f.now - firedAt) / 1000, fired = since >= 0 && since < LAUNCH && f.camX < 90, mx = rules.PIVOT_X + Math.cos(firedAngle) * 15.2, my = Y(rules.PIVOT_Y) + Math.sin(firedAngle) * 15.2
-      if (fired) { shot(mx, my, firedAngle, since); w.light(3, mx + Math.cos(firedAngle) * 5, my + Math.sin(firedAngle) * 5, 8, '#ffc27a', 900 * Math.max(0, 1 - since * 4.5) ** 2) }
+      if (fired) { shot(mx, my, firedAngle, since); w.light(3, mx + Math.cos(firedAngle) * 5, my + Math.sin(firedAngle) * 5, 10, '#ffc890', 2600 * Math.max(0, 1 - since * 4.5) ** 2) }
       let burning = fired && since < 1
       for (const m of moments) if (m.kind) {
         const age = (f.now - m.at) / 1000, last = LASTS[m.kind]
@@ -324,7 +324,8 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
         const vx = b.vx ?? 0, vy = -(b.vy ?? 0), v = Math.hypot(vx, vy), cx = v > 1 ? vx / v : 1, cy = v > 1 ? vy / v : 0, left = Math.min(1, (b.life ?? 1) * 4), y = Y(b.y), c = colour(DUST[b.color] ?? b.color)
         if (y < 0) continue
         if (b.color.startsWith('#ff') || (b.color === '#f1efe6' && burning)) { const l = Math.min(4, 0.7 + v * 0.032); put(SPARK, b.x, y, burning ? BEHIND : FRONT, cx * l, cy * l, 0.34, EMBER, left) }
-        else if (b.color === '#59e6ff' || b.color === '#f1efe6' || (b.color === '#a3a199' && y > 12)) { const l = Math.min(4, 2.4 + v * 0.02); put(GAS, b.x, y, BEHIND, cx * l, cy * l, 2.4, AIR, 0.045 * left) }
+        else if (b.color === '#f1efe6' || (b.color === '#a3a199' && y > 12)) continue      // the jets are drawn by hero.ts
+        else if (b.color === '#59e6ff') { if (f.now - puffed > 900) { const l = 0.55 * (0.4 + 0.6 * left), spin = Math.abs(Math.sin(f.now * 0.013 + b.vx!)); put(GRIT, b.x, y, FRONT, cx * l, cy * l, l * (0.25 + 0.75 * spin), GOLD, 1, 0, 0.7); if (spin > 0.93) put(GLINT, b.x, y, FRONT, 2.2, 0, 2.2, GOLD, 0.7 * left) } }      // foil, turning over in the sun
         else { const l = (0.42 + Math.min(0.4, v * 0.005)) * (0.5 + 0.5 * left); put(GRIT, b.x, y, BEHIND, cx * l, cy * l, l * 0.85, c, 1, 0, (b.x * 0.13) % 1) }
       }
       if (f.hero && s.phase === 'fly') drift(f)

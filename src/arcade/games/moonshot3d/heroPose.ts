@@ -37,7 +37,13 @@ const POSES = {
   /** Shot out of the gun, or thrown up hard: a needle. */
   needle: drawn({ bow: -0.10, low: [1.2, -9.1, -1.6, 0.9, -0.2, -1, 0.2, 0, 0.5], high: [1.5, -8.9, -1.0, 1, -0.2, -0.8, 0.2, 0, 0.5], legLow: [0.1, -10.4, -1.6, 0.1, 0, 1, -0.75], legHigh: [0.3, -9.9, -2.9, 0.1, 0, 1, -0.85] }),
   /** Falling free: arms and knees apart, everything loose. */
-  loose: drawn({ bow: -0.16, side: 0.05, low: [5.6, 1.2, 3.4, 0.7, -1, -0.5, 0.3, 0.1, 0.35], high: [7.6, 1.6, 0.2, 0.2, -0.9, -0.6, 0.2, -0.1, 0.2], legLow: [1.7, -7.7, -4.6, 0.35, 0.1, 1, -0.5], legHigh: [2.4, -9.3, -1.6, 0.5, 0, 1, -0.4] }),
+  loose: drawn({ bow: -0.16, side: 0.05, low: [6.0, -3.6, 3.0, 0.8, -0.5, -0.7, 0.3, 0.1, 0.4], high: [7.6, 1.2, 0.0, 0.2, -0.9, -0.6, 0.2, -0.1, 0.3], legLow: [1.7, -7.7, -4.6, 0.35, 0.1, 1, -0.5], legHigh: [2.4, -9.3, -1.6, 0.5, 0, 1, -0.4] }),
+  /** Wide open, as swimmers float: a star. */
+  star: drawn({ bow: -0.24, side: -0.04, low: [8.6, -1.4, 1.6, 0.4, -0.7, -0.7, 0.15, 0, 0.25], high: [8.0, 4.2, -0.6, 0.6, -0.4, -0.8, 0.15, 0, 0.2], legLow: [3.6, -9.2, -2.2, 0.6, 0.1, 1, -0.5], legHigh: [4.4, -9.0, -0.6, 0.7, 0, 1, -0.45] }),
+  /** Loosely curled, one knee drawn up. */
+  curl: drawn({ bow: 0.34, side: 0.08, low: [3.8, -5.6, 5.0, 1, -0.5, -0.4, 0.3, 0.1, 0.55], high: [6.2, -4.2, 3.2, 1, -0.2, -0.6, 0.3, 0, 0.45], legLow: [1.0, -8.4, -3.2, 0.3, 0.2, 1, -0.4], legHigh: [1.5, -4.9, 1.8, 0.4, 0.6, 1, -0.05] }),
+  /** Drawn in to pass something close: arms along the chest, knees together. */
+  slim: drawn({ bow: 0.02, low: [0.6, -7.6, 3.2, 1, -0.2, -0.9, 0.3, 0.2, 0.5], high: [0.8, -7.8, 2.8, 1, -0.2, -0.8, 0.3, 0.2, 0.5], legLow: [-0.3, -10.4, -1.8, 0, 0.1, 1, -0.75], legHigh: [0.0, -10.0, -2.6, 0.1, 0.1, 1, -0.8] }),
   /** Reaching for the ground, knees coming up. */
   reach: drawn({ bow: 0.42, low: [2.9, 6.4, 5.2, 1, -0.2, -0.4, 0.4, -0.5, 0], high: [4.0, 5.2, 6.0, 1, 0, -0.3, 0.4, -0.5, 0.05], legLow: [0.9, -5.6, 2.6, 0.4, 0.4, 1, 0.1], legHigh: [1.7, -7.4, 0.0, 0.5, 0.4, 1, -0.1] }),
   /** Folded up by a bounce. */
@@ -73,7 +79,11 @@ export interface Moment {
   puff: number                                                            // seconds since the jets fired
   toHole: number                                                          // the way to the hole's middle, radians
   aim: number; charge: number                                             // in the gun: its angle, and how far down they duck
+  tries: number                                                           // jets used so far: a new way to fly after each
+  block: readonly Block[]                                                 // what they are about to pass, or have just passed
 }
+/** Something the helmet will miss: its middle from the helmet's (y up), its radius in the game, and how much it matters now, 0 to 1. */
+export interface Block { x: number; y: number; r: number; w: number }
 
 export function createPose() {
   const now = new Float32Array(SIZE), speed = new Float32Array(SIZE), goal = new Float32Array(SIZE), stiff = new Float32Array(SIZE).fill(11)
@@ -87,7 +97,16 @@ export function createPose() {
   const U = new Vector3(), F = new Vector3(), X = new Vector3(), V = new Vector3(), H = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), e = new Vector3(), pole = new Vector3(), off = new Vector3()
   const chestQ = new Quaternion(), hipQ = new Quaternion(), q = new Quaternion(), q1 = new Quaternion(), q2 = new Quaternion(), m = new Matrix4(), one = new Vector3(1, 1, 1), UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), FRONT = new Vector3(0, 0, 1)
   const neck = new Vector3(), waist = new Vector3(), pull = new Matrix4()
-  let floor = -1e9, long = 1, turning = 0
+  let floor = -1e9, long = 1, turning = 0, clearing = 0, brace = 0, ahead = 1, bounces = 0, block: readonly Block[] = []
+  const wrap = (v: number) => v - Math.PI * 2 * Math.round(v / (Math.PI * 2))
+  /** Near misses must look like misses: a hand or foot is moved out of the circle of whatever goes by, and the joint behind it bends away. */
+  const keepOut = (at: Vector3, pad: number, joint: Vector3) => {
+    for (const o of block) if (o.w > 0) {
+      const x = at.x - o.x, y = at.y - o.y, l = Math.hypot(x, y) || 1e-3, r = o.r + pad, in_ = clearing * o.w
+      if (l < r) { at.x += x / l * (r - l) * in_; at.y += y / l * (r - l) * in_ }
+      const k = in_ * smooth(r + 7, r + 1, l) * 1.6; joint.x += x / l * k; joint.y += y / l * k
+    }
+  }
   const bent = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
 
   const basis = (y: Vector3, z: Vector3, to: Quaternion) => {             // y kept, z as near as it can be
@@ -139,7 +158,7 @@ export function createPose() {
     set(BONE.chest, neck, chestQ); set(BONE.pelvis, waist, hipQ)
     capsA[0].set(neck.x, neck.y, neck.z, RADII[0]); a.copy(neck).lerp(waist, 0.3); capsA[0].set(a.x, a.y, a.z, RADII[0]); capsB[0].copy(hips)
     a.set(0, -6.3 - AT.neck[1], -4.75 - AT.neck[2]).applyQuaternion(chestQ).add(neck); capsA[1].set(a.x, a.y, a.z, 2.3); capsB[1].set(0, -11 - AT.neck[1], -4.75 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
-    for (let i = 0; i < 2; i++) nozzle[i].set(i ? -2.5 : 2.5, -14.5 - AT.neck[1], -4.8 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
+    for (let i = 0; i < 2; i++) nozzle[i].set(i ? -2.8 : 2.8, -14.5 - AT.neck[1], -4.8 - AT.neck[2]).applyQuaternion(chestQ).add(neck)
     down.copy(U).negate()
 
     for (let i = 0; i < 2; i++) {                                         // left, right
@@ -148,7 +167,8 @@ export function createPose() {
       const S = armS, E = armE, W = armW
       S.set(side * AT.shoulder[0], AT.shoulder[1] - AT.neck[1], AT.shoulder[2] - AT.neck[2]).applyQuaternion(chestQ).add(neck)
       W.set(side * s[o], s[o + 1], s[o + 2]).applyQuaternion(chestQ).add(S); W.y = Math.max(W.y, floor + 1.5)
-      pole.set(side * s[o + 3], s[o + 4], s[o + 5]).applyQuaternion(chestQ).normalize(); reach(S, W, 5.0, 4.6, E, 2.0, i); W.y = Math.max(W.y, floor + 1.3)
+      if (brace > 0.01) { d.set(ahead * (S.z > 0 ? -2.5 : 2.5), floor + 1.7, S.z > 0 ? 4.6 : -4.6); W.lerp(d, brace) }      // hands to the ground itself, under the helmet
+      pole.set(side * s[o + 3], s[o + 4], s[o + 5]).applyQuaternion(chestQ).normalize(); if (clearing > 0.01) { keepOut(W, 4.2, pole); pole.normalize() } reach(S, W, 5.0, 4.6, E, 2.0, i); W.y = Math.max(W.y, floor + 1.3)
       X.copy(pole).negate(); d.subVectors(S, E).normalize(); basis(d, X, q1); set(BONE.upper + k, S, q1)
       d.subVectors(E, W).normalize(); basis(d, X, q2); q.setFromAxisAngle(UP, side * s[o + 6]); set(BONE.elbow + k, E, hipQ2.copy(q1).slerp(q2, 0.5)); set(BONE.fore + k, E, q2)
       handQ.copy(q2).multiply(q); q.setFromAxisAngle(RIGHT, s[o + 7]); handQ.multiply(q)
@@ -158,7 +178,7 @@ export function createPose() {
       /* leg */
       S.set(side * AT.hip[0], AT.hip[1] - AT.waist[1], AT.hip[2] - AT.waist[2]).applyQuaternion(hipQ).add(waist); set(BONE.hip + k, S, hipQ)
       W.set(side * s[g], s[g + 1], s[g + 2]).applyQuaternion(hipQ).add(S); W.y = Math.max(W.y, floor + 2.1)
-      pole.set(side * s[g + 3], s[g + 4], s[g + 5]).applyQuaternion(hipQ).normalize(); reach(S, W, 5.6, 5.4, E, 2.4, 2 + i); W.y = Math.max(W.y, floor + 2.0)
+      pole.set(side * s[g + 3], s[g + 4], s[g + 5]).applyQuaternion(hipQ).normalize(); if (clearing > 0.01) { keepOut(W, 3.4, pole); pole.normalize() } reach(S, W, 5.6, 5.4, E, 2.4, 2 + i); W.y = Math.max(W.y, floor + 2.0)
       X.copy(pole); d.subVectors(S, E).normalize(); basis(d, X, q1); set(BONE.thigh + k, S, q1); set(BONE.hip + k, S, hipQ2.copy(hipQ).slerp(q1, 0.5))
       d.subVectors(E, W).normalize(); basis(d, X, q2); set(BONE.knee + k, E, hipQ2.copy(q1).slerp(q2, 0.5)); set(BONE.shin + k, E, q2)
       handQ.copy(q2); q.setFromAxisAngle(RIGHT, -s[g + 6]); handQ.multiply(q)
@@ -171,7 +191,7 @@ export function createPose() {
     if (long !== 1) { for (const v of nozzle) v.applyMatrix4(pull); feet.applyMatrix4(pull); hips.applyMatrix4(pull); for (let i = 0; i < CAPSULES; i++) { capsB[i].applyMatrix4(pull); a.set(capsA[i].x, capsA[i].y, capsA[i].z).applyMatrix4(pull); capsA[i].set(a.x, a.y, a.z, capsA[i].w) } }
   }
   const armS = new Vector3(), armE = new Vector3(), armW = new Vector3(), handQ = new Quaternion(), hipQ2 = new Quaternion(), TOES = [3.4, -2] as const
-  let whipX = 0, whipZ = 0, whipSpeed = 0, lastVx = 0, lastVy = 0, started = false, struck = 0
+  let whipX = 0, whipZ = 0, whipSpeed = 0, lastVx = 0, lastVy = 0, started = false, struck = 0, fallFrom = 0, lastFall = 0
 
   const mix = (name: PoseName, w: number) => { if (w <= 0) return 0; const p = POSES[name]; for (let i = P.bow; i < SIZE; i++) if (i < P.look || i >= P.low) goal[i] += p[i] * w; return w }
   const near = (angle: number, to: number) => angle + Math.PI * 2 * Math.round((to - angle) / (Math.PI * 2))
@@ -181,35 +201,57 @@ export function createPose() {
     update(o: Moment) {
       goal.fill(0); const { look, t, calm } = o, v = Math.hypot(o.vx, o.vy), T = o.now / 1000
       if (!started) o.snap = true
+      let wanted = 0, plant = 0; ahead = look; block = o.block
       let lie = look > 0 ? 0 : Math.PI, face = 0.95, deep = 0.32, lx = look * 0.62, ly = -0.05, lz = 0.78, upright = 0.25, back = 12, w = 0
       const ground = o.phase !== 'aim' && o.phase !== 'power' ? o.high : 1e9, rolling = o.high < 6.6 && Math.abs(o.vy) < 14
       const fold = between(o.fold * 1.35, 0, 1), tall = between(-o.fold * 1.5, 0, 1)
       if (o.phase === 'fly') {
         const dir = v > 6 ? Math.atan2(o.vy, o.vx) : lie, land = (o.vy + Math.sqrt(Math.max(0, o.vy * o.vy + 140 * Math.max(0, o.high - 6)))) / 70   // seconds to the ground
-        const sli = rolling ? 1 : 0, bra = o.vy < 30 ? smooth(0.75, 0.3, land) * (1 - sli) : 0, tuc = fold * (1 - sli * 0.6), up = Math.max(tall, smooth(70, 190, o.vy) * smooth(0.9, 0.35, t % 1e9 > 0.9 ? 0.35 + (1 - smooth(120, 230, o.vy)) * 0.55 : t))
+        const sli = rolling ? 1 : 0, settle = rolling ? smooth(34, 7, Math.abs(o.vx)) : 0, bra = o.vy < 30 ? smooth(0.75, 0.3, land) * (1 - sli) : 0, tuc = fold * (1 - sli * 0.6), up = Math.max(tall, smooth(70, 190, o.vy) * smooth(0.9, 0.35, t % 1e9 > 0.9 ? 0.35 + (1 - smooth(120, 230, o.vy)) * 0.55 : t))
         const jet = o.puff < 0.55 ? smooth(0, 0.05, o.puff) * smooth(0.55, 0.28, o.puff) : 0, free = Math.max(0, 1 - sli) * (1 - bra)
         const hang = free * (1 - up) * 0.30                                // they hang back from their path a little: head up, feet down
         lie = near(dir, 0); if (look < 0 && lie < 0) lie += Math.PI * 2
+        { const down_ = look > 0 ? -lie : lie - Math.PI, soon = smooth(0.95, 0.22, land) * (o.vy < 30 ? 1 : 0), most = 0.87 + (0.26 - 0.87) * soon; if (down_ > most) lie = look > 0 ? -most : Math.PI + most }      // never head first: at the steepest a shallow dive, nearly level by the time they touch down
         lie += (look > 0 ? 1 : -1) * hang * (1 - Math.abs(Math.sin(dir)))
         if (sli) lie = look > 0 ? 0.10 : Math.PI - 0.10
         w += mix('slide', sli * (1 - tuc)); w += mix('tuck', tuc); const rest = Math.max(0, 1 - w)
-        const n = mix('kick', jet * rest) , k = mix('reach', bra * (rest - n)), u = mix('needle', up * (rest - n - k)); w += n + k + u; w += mix('loose', Math.max(0, 1 - w))
-        deep = 0.34 * free * (1 - up * 0.5) + 0.06; face = 0.95 - 0.38 * sli
+        const n = mix('kick', jet * rest) , k = mix('reach', bra * (rest - n)), u = mix('needle', up * (rest - n - k)); w += n + k + u
+        const thin = mix('slim', clearing * Math.max(0, 1 - w)); w += thin
+        // three ways to fly, each easing into the next
+        const left = Math.max(0, 1 - w), turnOf = (((calm ? 0 : t / 2.1) + (o.tries + bounces) * 1.37) % 3 + 3) % 3, i0 = Math.floor(turnOf), part = smooth(0.35, 1, turnOf - i0); w += mix(FREE[i0], left * (1 - part)) + mix(FREE[(i0 + 1) % 3], left * part)
+        plant = bra * (1 - clearing * 0.5)
+        deep = 0.34 * free * (1 - up * 0.5) + 0.06; face = 0.95 - 0.38 * sli - 0.28 * bra * (1 - sli)
         if (!calm) {
           const calmDown = smooth(130, 20, Math.abs(o.vy)) * free * (1 - jet), roll = Math.sin(t * 1.35 + 0.6)
-          face += roll * 0.42 * calmDown; deep += Math.sin(t * 1.0) * 0.20 * calmDown; lie += Math.sin(t * 1.7) * 0.16 * calmDown + Math.sin(t * 2.9 + 1) * 0.035 * free
+          face += roll * 0.72 * calmDown * (1 - clearing); deep += Math.sin(t * 1.0) * 0.20 * calmDown; lie += Math.sin(t * 1.7) * 0.16 * calmDown + Math.sin(t * 2.9 + 1) * 0.035 * free
           // limbs drift, each in its own time
-          const s1 = (0.35 + 0.9 * calmDown) * free * (1 - up * 0.7)
+          const s1 = (0.70 + 0.6 * calmDown) * free * (1 - up * 0.7) * (1 - 0.85 * clearing), pedal = T * 3.1, kick_ = smooth(-10, 60, o.vy) * free * (1 - jet) * (1 - 0.8 * up) * (1 - clearing)
+          goal[P.legLow + 1] += Math.sin(pedal) * 1.5 * kick_; goal[P.legLow + 2] += Math.cos(pedal) * 2.6 * kick_; goal[P.legHigh + 1] -= Math.sin(pedal) * 1.5 * kick_; goal[P.legHigh + 2] -= Math.cos(pedal) * 2.6 * kick_      // treading, slowly, on the way up
           goal[P.low] += Math.sin(T * 1.9) * 0.7 * s1; goal[P.low + 1] += Math.sin(T * 1.43 + 1) * 1.5 * s1; goal[P.low + 2] += Math.sin(T * 2.3 + 2) * 0.9 * s1
           goal[P.high] += Math.sin(T * 1.63 + 4) * 0.7 * s1; goal[P.high + 1] += Math.sin(T * 1.21 + 5) * 1.7 * s1; goal[P.high + 2] += Math.sin(T * 2.05) * 1.0 * s1
           goal[P.legLow + 1] += Math.sin(T * 1.75 + 2) * 1.1 * s1; goal[P.legLow + 2] += Math.sin(T * 2.2) * 1.5 * s1; goal[P.legHigh + 1] += Math.sin(T * 1.55) * 0.9 * s1; goal[P.legHigh + 2] += Math.sin(T * 2.2 + 2.6) * 1.6 * s1
           if (sli) { const shake = Math.min(1, v / 80); goal[P.legHigh + 1] += (1.4 + Math.sin(T * 17) * 0.9) * shake; goal[P.legHigh + 2] -= (5.5 + Math.sin(T * 13) * 1.2) * shake; goal[P.legLow + 2] -= (2.6 + Math.sin(T * 19) * 0.8) * shake; goal[P.high] += 3.6 * shake; goal[P.high + 1] += Math.sin(T * 11) * 1.5 * shake; goal[P.high + 2] -= (5.4 + Math.sin(T * 9) * 1.2) * shake; lie += Math.sin(T * 21) * 0.03 * shake }
         }
-        const cd = Math.cos(dir), sn = Math.sin(dir); lx = cd * 0.66; ly = sn * 0.42 - 0.02 - 0.14 * bra; lz = 0.80
+        const cd = Math.cos(dir), sn = Math.sin(dir); lx = cd * 0.66; ly = sn * 0.36 - 0.02 + 0.22 * bra; lz = 0.80
         if (sli) { lx = look * 0.55; ly = 0.06; lz = 0.83 } upright = 0.30 + 0.35 * sli
+        // pass close and the body swings behind the helmet, away from the thing: nothing they are seen to touch is something they missed
+        let most = 0
+        for (const b of o.block) {
+          const D = Math.hypot(b.x, b.y), need = Math.asin(Math.min(0.94, (b.r + 4.9) / Math.max(D, 1))) * b.w * smooth(33, 24, D - b.r), to = Math.atan2(b.y, b.x), off_ = wrap(lie + Math.PI - to)
+          if (Math.abs(off_) < need) lie += ((off_ < 0 ? -1 : 1) * need - off_) * clearing
+          most = Math.max(most, b.w)
+        }
+        wanted = most
+        // almost stopped: they are already settling when the game says so
+        if (settle > 0) {
+          for (let i = P.bow; i < SIZE; i++) if ((i < P.look || i >= P.low) && i < P.back) goal[i] += (POSES.rest[i] - goal[i]) * settle
+          const m = (a: number, b: number) => a + (b - a) * settle
+          lie = m(lie, look > 0 ? REST_LIE : Math.PI - REST_LIE); face = m(face, 0.56); deep = m(deep, 0.04); back = m(back, 11); lx = m(lx, look * 0.26); ly = m(ly, 0.10); lz = m(lz, 0.96); upright = m(upright, 0.62)
+          if (!calm) goal[P.bow] += Math.sin(T * 2.6) * 0.05 * settle      // breathing hard
+        }
       } else if (o.phase === 'stopped') {
-        const wave = smooth(0.18, 0.5, t); mix('rest', 1); lie = look > 0 ? 0.13 : Math.PI - 0.13; face = 0.56; deep = 0.04; back = 11
-        const beat = calm || t > 1.05 ? 0.35 : Math.sin((t - 0.3) * 13)
+        const wave = smooth(0, 0.26, t); mix('rest', 1); lie = look > 0 ? REST_LIE : Math.PI - REST_LIE; face = 0.56; deep = 0.04; back = 11
+        const beat = calm || t > 1.05 ? 0.35 : Math.sin((t - 0.12) * 12)
         const h = P.high, lerp = (i: number, to: number) => { goal[h + i] += (to - goal[h + i]) * wave }
         lerp(0, 7.4 - 0.3 * beat); lerp(1, 0.6 + 2.1 * beat); lerp(2, -3.4); lerp(3, 0.2); lerp(4, -1); lerp(5, -0.2); lerp(6, 1.35); lerp(7, 0); lerp(8, 0)
         lx = look * 0.26; ly = 0.10; lz = 0.96; upright = 0.62
@@ -220,34 +262,36 @@ export function createPose() {
         goal[P.legLow + 1] += k * Math.sin(f) * 2.2; goal[P.legLow + 2] += k * Math.cos(f * 0.9) * 3; goal[P.legHigh + 1] += k * Math.sin(f + 2.4) * 2.4; goal[P.legHigh + 2] += k * Math.cos(f * 0.9 + 2.6) * 3.2
         goal[P.high] += k * Math.sin(f * 0.7) * 1.4; goal[P.high + 1] += k * Math.cos(f * 0.8) * 1.7; goal[P.low + 2] += k * Math.sin(f * 0.75 + 1) * 1.6; lx += k * Math.sin(f * 0.5) * 0.16
       } else if (o.phase === 'captured') {
-        mix('drawnOut', 1); lie = near(o.toHole, now[P.lie]); face = 0.9; deep = 0.12; const p = Math.min(1, t / 0.7); goal[P.pull] = 1 + 1.5 * p * p; upright = 0; lx = Math.cos(o.toHole) * 0.6; ly = Math.sin(o.toHole) * 0.6
+        mix('drawnOut', 1); if (t < lastFall || t < 0.03) fallFrom = near(o.toHole, now[P.lie]); lastFall = t
+        const p = Math.min(1, t / 0.8), way = fallFrom - 4.2 * t; lie = near(way, now[P.lie]); face = 0.95 - 0.2 * p; deep = 0.10; goal[P.pull] = 1 + 1.3 * p ** 1.4; upright = 0; lx = Math.cos(way) * 0.6; ly = Math.sin(way) * 0.6
+        goal[P.side] += 0.75 * p; goal[P.legLow] += 2.6 * p; goal[P.legHigh] -= 2.0 * p; goal[P.legLow + 2] -= 2.5 * p; goal[P.legHigh + 2] -= 2.5 * p      // the feet lag behind: they are wound up along the spiral, never swung like a clock's hand
       } else if (o.aim >= 0) {                                              // waiting in the gun
         mix('loaded', 1); lie = o.aim; face = 1.05; deep = 0; back = 3; lx = Math.cos(o.aim) * 0.6; ly = Math.sin(o.aim) * 0.35 - 0.05; lz = 0.8; upright = 0.45
       } else {                                                              // lying beside the gun before a run, feet to the right
-        mix('rest', 1); lie = Math.PI - 0.13; face = Math.PI - 0.56; deep = 0.04; back = 4; lx = 0.18; ly = 0.06; lz = 0.98; upright = 0.62
+        mix('rest', 1); lie = Math.PI - REST_LIE; face = Math.PI - 0.56; deep = 0.04; back = 4; lx = 0.18; ly = 0.06; lz = 0.98; upright = 0.62
       }
       if (look < 0 && o.phase !== 'captured' && o.phase !== 'aim') face = Math.PI - face
       goal[P.lie] = near(lie, now[P.lie]); goal[P.face] = face; goal[P.deep] = deep; goal[P.look] = lx; goal[P.look + 1] = ly; goal[P.look + 2] = lz; goal[P.up] = upright; goal[P.back] = back; goal[P.pull] ||= 1
 
       const jumpX = o.snap ? 0 : o.vx - lastVx, jumpY = o.snap ? 0 : o.vy - lastVy + 70 * o.dt; lastVx = o.vx; lastVy = o.vy
       if (o.snap) { now.set(goal); speed.fill(0); whipX = whipSpeed = 0; struck = 0; started = true } else if (o.dt > 0) {
-        const hit = Math.hypot(jumpX, jumpY)
+        const hit = Math.hypot(jumpX, jumpY); if (hit > 30) bounces++
         if (hit > 30 && !calm) {                                          // a knock: the limbs keep going the way they went
           const k = Math.min(1, 260 / hit) * 0.085; q.copy(chestQ).invert(); a.set(-jumpX * k, -jumpY * k, 0).applyQuaternion(q)
           for (const [i, side, s] of LIMBS) { speed[i] += a.x * side * s * (look > 0 ? 1 : -1); speed[i + 1] += a.y * s; speed[i + 2] += a.z * s }
           whipSpeed += between((jumpX - jumpY) * 0.05, -14, 14); struck = 1
         }
         struck = Math.max(0, struck - o.dt * 1.6)
-        const steps = Math.ceil(o.dt * 120), dt = o.dt / steps, fast = o.phase === 'grabbed' || o.phase === 'captured' ? 1.7 : 1 + 0.9 * fold + 0.5 * (o.puff < 0.3 ? 1 : 0), turn = o.phase === 'grabbed' ? 2 : 1 + 0.4 * fold
+        const steps = Math.ceil(o.dt * 120), dt = o.dt / steps, fast = o.phase === 'grabbed' || o.phase === 'captured' ? 1.7 : 1 + 0.9 * fold + 0.5 * (o.puff < 0.3 ? 1 : 0), turn = o.phase === 'grabbed' ? 2 : 1 + 0.4 * fold + 1.5 * clearing, chest_ = o.phase === 'fly' && o.puff < 0.3 ? 2.4 : 1
         for (let j = 0; j < steps; j++) {
-          for (let i = 0; i < SIZE; i++) { const k = stiff[i] * (i < P.low ? turn : fast), z = i < P.low || i >= P.back ? 0.95 : 0.62; speed[i] += ((goal[i] - now[i]) * k * k - 2 * z * k * speed[i]) * dt; now[i] += speed[i] * dt }
+          for (let i = 0; i < SIZE; i++) { const k = stiff[i] * (i < P.low ? turn : fast) * (i === P.lie ? chest_ : 1), z = i < P.low || i >= P.back ? 0.95 : 0.62; speed[i] += ((goal[i] - now[i]) * k * k - 2 * z * k * speed[i]) * dt; now[i] += speed[i] * dt }
           whipSpeed += (-whipX * 300 - whipSpeed * 5) * dt; whipX = between(whipX + whipSpeed * dt, -0.6, 0.6)
         }
       }
-      whipZ = whipX * 0.4
+      whipZ = whipX * 0.4; clearing = o.snap ? wanted : clearing + (wanted - clearing) * Math.min(1, o.dt * 14); brace = o.snap ? plant : brace + (plant - brace) * Math.min(1, o.dt * 12)
       // the body can't point into the ground: as steep as the helmet's height allows
       if (ground < 1e8) {
-        const most = Math.asin(between((ground - 4.8) / 12.5, 0.02, 1)), l = now[P.lie] - Math.PI * 2 * Math.floor(now[P.lie] / (Math.PI * 2) + 0.25), turns = now[P.lie] - l   // l: -PI/2 to 3PI/2
+        const resting = (o.phase === 'stopped' || rolling) && Math.abs(o.vx) < 34 || o.phase === 'aim', most = Math.asin(between((ground - (resting ? 3.4 : 4.8)) / 12, 0.02, 1)), l = now[P.lie] - Math.PI * 2 * Math.floor(now[P.lie] / (Math.PI * 2) + 0.25), turns = now[P.lie] - l   // l: -PI/2 to 3PI/2
         const held = l <= Math.PI / 2 ? Math.min(l, most) : l <= Math.PI + 0.5 ? Math.max(l, Math.PI - most) : l
         if (held !== l) { now[P.lie] = held + turns; if ((speed[P.lie] > 0) === (l < Math.PI / 2)) speed[P.lie] = 0 }
       }
@@ -259,4 +303,6 @@ export function createPose() {
     dispose() { skeleton.dispose() },
   }
 }
+const REST_LIE = 0.22                                                       // as far up as the chest can come with a helmet this size on the ground
+const FREE = ['loose', 'star', 'curl'] as const
 const LIMBS = [[P.low, 1, 1], [P.high, -1, 1], [P.legLow, 1, 1.25], [P.legHigh, -1, 1.25]] as const

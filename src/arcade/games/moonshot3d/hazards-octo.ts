@@ -5,7 +5,7 @@ import { ball } from './hazards-rock'
 
 /* ============================================================
    THE OCTOPUS: one draw call for all of them. The body is modelled as
-   a solid in a shader at load (mantle, brow horns, eye sockets, siphon,
+   a solid in a shader at load (mantle, eye mounds, siphon,
    web) and drawn as a ball of corners pushed out to it. The eight arms
    are tubes along curves: this file moves ten points for each arm, the
    shader bends the tube, and a strip of its own carries the suckers.
@@ -18,29 +18,27 @@ const ARMS = 8, POINTS = 10, ROW = ARMS * POINTS * 2 + 4, MOST = 16
 /* Shared by the pictures and the live shader. C: where the body's directions start. */
 const BODY = /* glsl */`
 const vec3 C = vec3(0.0, 5.0, -0.4); const float NEAR = 1.6, SPAN = 6.6;
-const vec3 EYE = vec3(2.32, 5.85, 2.55); const float ROUND = 1.62;
-const vec3 AHEAD = normalize(vec3(0.42, -0.02, 1.0)), ASIDE = normalize(vec3(1.0, 0.0, -0.42)), ABOVE = cross(AHEAD, ASIDE);`
+const vec3 EYE = vec3(2.95, 6.15, 2.0); const float ROUND = 1.42;
+const vec3 AHEAD = normalize(vec3(0.72, 0.02, 1.0)), ASIDE = normalize(vec3(1.0, 0.0, -0.72)), ABOVE = cross(AHEAD, ASIDE);`
 const FORM = BODY + /* glsl */`
 float egg(vec3 p, vec3 r) { float a = length(p / r), b = length(p / (r * r)); return a * (a - 1.0) / b; }
 float rod(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 q = p - a, d = b - a; float h = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return length(q - d * h) - mix(ra, rb, h); }
 vec2 tip(vec2 p, float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)) * p; }
 /** Where in the socket: x outward, y up, z ahead, in eye sizes */
 vec3 socket(vec3 p) { vec3 e = vec3(abs(p.x), p.yz) - EYE; return vec3(dot(e, ASIDE), dot(e, ABOVE), dot(e, AHEAD)) / ROUND; }
-/** Above 0 between the lids. The upper one hangs lower on the inside: a glare. */
-float between(vec2 q, float wide) { float s = max(0.0, 1.0 - q.x * q.x * 1.16); return min((0.36 + 0.24 * q.x + 0.30 * wide) * sqrt(s) - q.y, q.y + 0.52 * s - 0.03 * q.x); }
+/** Above 0 between the lids. Heavy and level: an animal's eye, half shut, with no mood in it. */
+float between(vec2 q, float wide) { float s = max(0.0, 1.0 - q.x * q.x * 1.16); return min((0.30 + 0.05 * q.x + 0.30 * wide) * sqrt(s) - q.y, q.y + 0.50 * s); }
 float solid(vec3 p, bool fine) {
   vec3 w = p + 0.22 * vec3(n3(p * 0.42, 1), n3(p * 0.42, 2), n3(p * 0.42, 3));
-  vec3 m = w - vec3(0.25, 7.55, -1.35); m.yz = tip(m.yz, 0.34); m.xy = tip(m.xy, -0.10);
-  float sag = 1.0 + 0.10 * m.y / 4.0;
-  float d = egg(m / vec3(sag, 1.0, sag), vec3(3.95, 4.05, 4.25));         // the mantle: a heavy sack, tipped back
+  vec3 m = w - vec3(0.55, 7.35, -1.7); m.yz = tip(m.yz, 0.62); m.xy = tip(m.xy, -0.30);
+  float sag = 1.0 + 0.16 * m.y / 4.0 + 0.05 * sin(m.y * 1.3 + 0.6);
+  float d = egg(m / vec3(sag, 1.0, sag), vec3(3.55, 4.75, 3.75));         // the mantle: a heavy sack, tipped back
   vec3 s = vec3(abs(w.x), w.yz);
   d = smin(d, egg(s - vec3(0.0, 4.75, 0.9), vec3(3.0, 2.3, 2.75)), 1.5);    // head
   float web = max(length(w.xz * vec2(1.0, 1.08) - vec2(0.0, -0.1)) - (2.15 + 2.7 * pow(clamp((4.6 - w.y) / 4.3, 0.0, 1.25), 1.6) + 0.55 * cos(atan(w.z, w.x) * 8.0 - 0.9) * smoothstep(3.6, 1.0, w.y)), abs(w.y - 2.6) - 1.9) * 0.72;
   d = smin(d, web, 1.3);
-  d = smin(d, length(vec3(abs(p.x), p.yz) - EYE) - ROUND * 1.08, 0.95);      // eye mounds
-  d = smin(d, rod(s, vec3(1.35, 6.95, 3.05), vec3(3.55, 7.75, 2.25), 0.30, 0.42), 0.55);   // brow folds
-  d = smin(d, rod(s, vec3(3.0, 7.45, 2.35), vec3(3.95, 9.1, 1.75), 0.52, 0.09), 0.5);      // the horns above the eyes
-  d = smin(d, rod(s, vec3(2.0, 7.4, 2.7), vec3(2.25, 8.35, 2.5), 0.34, 0.07), 0.35);
+  d = smin(d, length(vec3(abs(p.x), p.yz) - EYE) - ROUND * 1.12, 0.85);      // eye mounds
+  d = smin(d, rod(s, vec3(1.9, 7.15, 2.2), vec3(3.5, 7.2, 1.2), 0.42, 0.40), 0.7);      // one loose fold over each mound, level
   d = smin(d, rod(w, vec3(-2.2, 3.7, 1.8), vec3(-3.35, 3.05, 3.05), 0.75, 0.42), 0.5); d = max(d, -(length(p - vec3(-3.75, 2.85, 3.4)) - 0.55));   // siphon
   if (fine) {
     float top = smoothstep(3.5, 8.0, p.y), front = smoothstep(-1.0, 2.0, p.z); vec3 e = socket(p); float gap = between(e.xy, 0.35), eye = step(0.0, e.z) * smoothstep(-0.55, 0.0, gap);
@@ -77,7 +75,8 @@ vec4 paint(vec3 d) {
   vec3 n = normalize(vec3(solid(p + e.xyy, false) - solid(p - e.xyy, false), solid(p + e.yxy, false) - solid(p - e.yxy, false), solid(p + e.yyx, false) - solid(p - e.yyx, false)));
   float open = 1.0; for (int i = 1; i <= 4; i++) { float s = 0.16 * float(i * i); open -= max(0.0, s - solid(p + n * s, true)) * 0.62 / float(i * i) ; }
   vec3 q = socket(p); float gap = between(q.xy, 0.35), near = step(0.0, q.z) * smoothstep(1.0, 0.0, -gap);
-  float v = mottle(p, -0.10 * smoothstep(4.0, 9.0, p.y) + 0.06 * smoothstep(3.5, 1.0, p.y));
+  float v = mottle(p, -0.22 * smoothstep(5.0, 9.0, p.y) + 0.40 * smoothstep(5.6, 2.0, p.y));      // dark above, pale below, as sea animals are
+  v = mix(v, 0.80, 0.55 * smoothstep(0.12, 0.34, fbm3(p * 0.42 + 21.0, 3, 77)) * smoothstep(0.35, 0.75, cell3(p * 2.2, 78).x + 0.35));                // old chalky patches
   float wart = (1.0 - smoothstep(0.0, 0.45, cell3(p * 1.25, 11).x)) * step(0.55, cell3(p * 1.25, 11).z) * smoothstep(3.5, 8.0, p.y); v += 0.24 * wart;
   float bars = smoothstep(0.15, 0.55, sin(atan(q.y, q.x) * 9.0 + n3(p * 2.0, 9) * 2.0)) * near; v -= 0.24 * bars + 0.10 * near;   // dark rays round the eyes
   v = mix(v, 0.02, step(0.0, q.z) * smoothstep(-0.16, 0.02, gap));
@@ -146,8 +145,8 @@ vec3 bend(vec3 p, vec3 a) {
   vec3 s = sin(a), c = cos(a); p.yz = vec2(c.x * p.y - s.x * p.z, s.x * p.y + c.x * p.z); p.xz = vec2(c.y * p.x + s.y * p.z, -s.y * p.x + c.y * p.z); p.xy = vec2(c.z * p.x - s.z * p.y, s.z * p.x + c.z * p.y); return p;
 }
 vec3 flesh(float v) {
-  vec3 c = mix(vec3(0.030, 0.003, 0.008), vec3(0.150, 0.009, 0.020), smoothstep(0.0, 0.28, v)); c = mix(c, vec3(0.42, 0.030, 0.048), smoothstep(0.22, 0.48, v));
-  c = mix(c, vec3(0.70, 0.17, 0.15), smoothstep(0.48, 0.72, v)); return mix(c, vec3(0.92, 0.60, 0.50), smoothstep(0.74, 1.0, v));
+  vec3 c = mix(vec3(0.030, 0.003, 0.008), vec3(0.150, 0.009, 0.020), smoothstep(0.0, 0.28, v)); c = mix(c, vec3(0.34, 0.034, 0.050), smoothstep(0.22, 0.48, v));
+  c = mix(c, vec3(0.58, 0.20, 0.19), smoothstep(0.46, 0.72, v)); return mix(c, vec3(0.78, 0.56, 0.52), smoothstep(0.70, 1.0, v));
 }`,
   map_fragment: /* glsl */`
     float tone, open, wet = 0.5, vein = 0.0, eye = 0.0, amber = 0.0; vec3 bent, ball_ = vec3(0, 0, 1), iris = vec3(0.0);
@@ -155,12 +154,12 @@ vec3 flesh(float v) {
       vec3 d = normalize(vN); vec4 f = textureCube(uForm, d), s = textureCube(uTone, d); tone = s.r; open = s.g; wet = s.b; vein = s.a; bent = f.xyz * 2.0 - 1.0;
       vec3 e = C + d * (NEAR + SPAN * f.a); float side = sign(e.x); e = vec3(abs(e.x), e.yz) - EYE;
       vec2 q = vec2(dot(e, ASIDE), dot(e, ABOVE)) / ROUND; float wide = vT.x, l = max(0.0, 1.0 - q.x * q.x * 1.16);
-      float gap = min((0.36 + 0.24 * q.x + 0.30 * wide) * sqrt(l) - q.y, q.y + 0.52 * l - 0.03 * q.x), soft = fwidth(gap) + 0.012;
+      float gap = min((0.30 + 0.05 * q.x + 0.30 * wide) * sqrt(l) - q.y, q.y + 0.50 * l), soft = fwidth(gap) + 0.012;
       eye = dot(e, AHEAD) > 0.0 ? smoothstep(-soft, soft, gap) : 0.0;
       vec3 n = vec3(q, sqrt(max(0.05, 1.0 - dot(q, q)))); vec2 look = q - vec2(vEyes.x * side, vEyes.y); float r = length(look), a = atan(look.y, look.x);
       float fibre = 0.72 + 0.28 * sin(a * 31.0 + 5.0 * sin(a * 7.0)) * smoothstep(0.1, 0.4, r) + 0.18 * sin(r * 34.0 + 3.0 * sin(a * 5.0));
       float across = min(1.0, abs(look.x) / 0.56), slit = max(abs(look.y + 0.07 * cos(look.x * 7.5) - 0.03) - (0.035 + 0.115 * sqrt(1.0 - across * across)), (abs(look.x) - 0.56) * 0.9), s1 = fwidth(slit) + 0.015;
-      amber = smoothstep(0.0, s1, slit) * (1.0 - smoothstep(0.74, 0.90, r)) * smoothstep(0.0, 0.20, gap) * mix(0.35, 1.0, smoothstep(0.02, 0.42, (0.36 + 0.24 * q.x + 0.30 * wide) * sqrt(l) - q.y));
+      amber = smoothstep(0.0, s1, slit) * (1.0 - smoothstep(0.74, 0.90, r)) * smoothstep(0.0, 0.20, gap) * mix(0.35, 1.0, smoothstep(0.02, 0.42, (0.30 + 0.05 * q.x + 0.30 * wide) * sqrt(l) - q.y));
       iris = mix(vec3(1.0, 0.56, 0.06), vec3(0.70, 0.085, 0.006), smoothstep(0.15, 0.72, r)) * fibre; iris += vec3(0.9, 0.55, 0.12) * exp(-max(slit, 0.0) * 16.0) * 0.8;
       ball_ = normalize(ASIDE * n.x + ABOVE * n.y + AHEAD * n.z); ball_.x *= side; open *= smoothstep(0.3, 2.6, C.y + d.y * (NEAR + SPAN * f.a)); bent = normalize(mix(bent, ball_, eye));
       open *= mix(0.34, 1.0, smoothstep(0.6, 4.6, vPart.z - vPart.y)); bent = bend(normalize(bent), vTurn);
@@ -171,8 +170,9 @@ vec3 flesh(float v) {
     }
     tone = clamp(tone + 0.05 * vPart.w, 0.0, 1.0);
     diffuseColor.rgb = flesh(tone) * mix(vec3(1.0), vec3(0.62, 0.40, 0.55), vein * 0.35); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004, 0.002, 0.002) + iris * 0.16 * amber, eye);
+    float dusty = (1.0 - eye) * 0.62 * smoothstep(3.4, 0.2, vPart.z) * smoothstep(0.30, 0.62, tone * 0.3 + open * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.185, 0.17), dusty);      // moon dust on what touches the ground
     diffuseColor.rgb *= mix(vec3(0.42, 0.24, 0.30), vec3(1.0), smoothstep(0.1, 0.85, open));`,
-  roughnessmap_fragment: 'float roughnessFactor = mix(mix(0.44, 0.27, wet), 0.10, eye);',
+  roughnessmap_fragment: 'float roughnessFactor = mix(mix(mix(0.46, 0.27, wet), 0.9, dusty), 0.10, eye);',
   normal_fragment_maps: 'normal = normalize((viewMatrix * vec4(bent, 0.0)).xyz);',
   aomap_fragment: /* glsl */`
     float shut = smoothstep(0.05, 0.75, open); reflectedLight.indirectDiffuse *= open * 0.6; reflectedLight.indirectSpecular *= open * open; reflectedLight.directDiffuse *= mix(0.30, 1.0, shut); reflectedLight.directSpecular *= shut;
@@ -180,7 +180,8 @@ vec3 flesh(float v) {
       // light soaks into flesh and comes out red just past the edge of the shade
       float sunny = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.16, 0.12) * directionalLights[0].color * 0.11 * smoothstep(-0.55, 0.05, sunny) * smoothstep(0.55, 0.0, sunny) * open * (1.0 - eye);
     #endif`,
-  emissivemap_fragment: 'totalEmissiveRadiance += iris * eye * amber * vT.y;',
+  emissivemap_fragment: `totalEmissiveRadiance += iris * eye * amber * vT.y * 1.35;
+    { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2); totalEmissiveRadiance += vec3(0.50, 0.42, 0.52) * rim * open * smoothstep(-0.3, 0.7, normal.y + 0.3 * normal.x) * 0.55; }      // a pale wet edge: it stands out from the hills by light alone`,
 }
 
 /** One body and eight tubes. Arm corners: x = along it, y = round it. */
@@ -228,7 +229,7 @@ export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
     if (used >= MOST) return
     const o = used * ROW * 4, hero = held >= 0 ? f.hero : null, grip = hero ? 1 - (1 - clamp(held / 0.26)) ** 3 : 0, wild = 1 + grip * 0.9, s = (w: number, a = 0) => (calm ? 0.3 * Math.sin(a) : Math.sin(t * w + a))
     pin(dummy, x, 124, -10, f)
-    const k = dummy.scale.x * (1 + 0.16 * grip), bx = dummy.position.x, by = dummy.position.y, bz = dummy.position.z, rise = grip * 11.4 + 0.22 * s(2.1), flare = grip * 0.62
+    const k = dummy.scale.x * (1 + 0.16 * grip), bx = dummy.position.x, by = dummy.position.y, bz = dummy.position.z, rise = grip * 11.4 + 0.22 * s(2.1), flare = grip * 0.22
     const tx = hero ? clamp((hero.x - x) / 12, -1, 1) : f.hero ? clamp((f.hero.x - x) / 60, -1, 1) : -0.5, ty = hero ? -1 : f.hero ? clamp((Y(f.hero.y) - 8) / 70, -0.3, 1) : 0.1
     const b = o + (ROW - 4) * 4
     put(b, bx, by, bz, k); put(b + 4, rise, grip * 0.42 - 0.05 + 0.03 * s(1.7), tx * 0.22, 0.04 * s(1.3, 1) + grip * 0.05 * s(9))

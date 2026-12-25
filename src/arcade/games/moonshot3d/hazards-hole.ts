@@ -1,5 +1,5 @@
 import {
-  CircleGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DataUtils, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial,
+  CircleGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DataUtils, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, RedFormat, RingGeometry, ShaderMaterial,
 } from 'three'
 import { map, type Painter } from './hazards-bake'
 import { type Kit, subject, Y } from './contract'
@@ -13,9 +13,9 @@ import { type Kit, subject, Y } from './contract'
    scientific films.
 
    The game's three distances are drawn exactly:
-     36  the pull begins    a faint hair line
-     16  slingshot          green arcs with slim arrowheads, running round
-      6  the point of no return: the shadow's own edge, red
+     36  the pull begins    torn wisps of dust, no line
+     16  slingshot          three streams of green gas with slim arrowheads, running round
+      6  the point of no return: the shadow's own edge, a broken white-hot line with barbs pointing in
    Sizes in the shader are game units; the hole itself is measured in
    its own radii (`HOLE` game units each).
    ============================================================ */
@@ -47,6 +47,16 @@ vec4 paint(vec2 uv) {
   return vec4(0.5 + 1.15 * thread(uv + vec2(0, warp), 1.0, 46.0, 3), 0.5 + 1.2 * thread(uv + vec2(0, warp * 2.0), 1.6, 9.0, 21), 0.5 + 1.1 * thread(uv, 5.0, 12.0, 31), smoothstep(0.30, 0.62, thread(uv, 9.0, 90.0, 41) * 1.6));
 }`
 
+/* The point of no return: a white-hot broken ring with barbs that point inward, beating slowly. Its form says no as clearly as its colour. */
+const BARRIER = /* glsl */`
+vec4 barrier(float r, float turn, float t) {
+  float in_ = CAUGHT - r, go = turn * 26.0 + t * 0.05, id = floor(go), rnd = fract(sin(mod(id, 26.0) * 12.9898) * 43758.5453), f = fract(go) - 0.5 - (rnd - 0.5) * 0.4 + in_ * 0.10;
+  float beat = 0.8 + 0.2 * sin(t * 4.0), len = 0.7 + 1.5 * rnd, wide = 0.30 * max(0.0, 1.0 - in_ / len), soft_ = px * 0.5 + 0.02, ang = px * 1.6 + 0.02;
+  float line_ = exp(-pow((in_ + 0.02) / max(0.13, px * 0.6), 2.0)) * (0.55 + 0.45 * sin(turn * 44.0 + 3.0 * sin(turn * 18.85 + t * 0.6)));
+  float barb = smoothstep(wide + ang, max(0.0, wide - ang), abs(f)) * smoothstep(-soft_, soft_, in_) * smoothstep(len, len * 0.6, in_);
+  float a = clamp(line_ * 1.1 + barb * 0.9, 0.0, 1.0);
+  return vec4(mix(vec3(1.15, 0.10, 0.02), vec3(2.2, 1.0, 0.45), clamp(line_ + exp(-max(in_, 0.0) * 2.2) * barb * 0.7, 0.0, 1.0)) * beat, 1.0) * a;
+}`
 const SHADER = /* glsl */`
 uniform highp sampler2D uBent, uGas; varying vec2 at; varying vec3 vNow;
 const float TAU = 6.2831853, HOLE = CAUGHT / 2.5980762, INNER = 2.35, OUTER = 5.9;
@@ -86,15 +96,16 @@ vec4 gas(float u, vec2 q, float t, float side, float eat) {
   vec3 c = heat(hot) * min(1.6, doppler * doppler) * (0.42 + 0.78 * threads * knots);
   return vec4(c * (1.0 + 1.1 * smoothstep(0.85, 1.4, hot)), clamp(dens * (1.25 + 0.5 * eat), 0.0, 1.0));
 }
+${BARRIER}
 void main() {
   float t = vNow.x, live = 1.0 - vNow.y, eat = vNow.z < 0.0 ? 0.0 : exp(-vNow.z * 1.7);
   float r = length(at), turn = atan(at.y, at.x) / TAU + 0.5; vec2 dir = at / max(r, 1e-3); px = max(fwidth(at.x), fwidth(at.y));
   if (r > REACH + 1.2) discard;
   vec4 c = vec4(0.0);
-  over(c, vec3(0.0025, 0.0022, 0.0055), mix(0.55, 0.92, live) * smoothstep(mix(16.0, 27.0, live), 11.0, r) + live * 0.06 * smoothstep(REACH, 22.0, r));   // space darkens towards it
+  over(c, vec3(0.0025, 0.0022, 0.0055), mix(0.55, 0.92, live) * smoothstep(mix(16.0, 27.0, live), 11.0, r));   // space darkens towards it
 
   /* stars behind it, pulled round into arcs: each pixel shows the piece of sky its light came from */
-  float ring = 10.4, from = r - ring * ring / max(r, 1.0) * (1.0 - 0.22 * r / REACH), far = smoothstep(26.0, 17.0, r) * smoothstep(CAUGHT, CAUGHT + 1.5, r) * mix(0.10, 1.0, live);
+  float ring = 10.4, from = r - ring * ring / max(r, 1.0) * (1.0 - 0.22 * r / REACH) + 7.0 * eat * exp(-sq((r - 6.0 - max(vNow.z, 0.0) * 40.0) / 3.0)), far = smoothstep(26.0, 17.0, r) * smoothstep(CAUGHT, CAUGHT + 1.5, r) * mix(0.10, 1.0, live);
   vec2 sky = dir * from; float stretch = max(0.12, abs(from) / r), across = 1.0 + ring * ring / (r * r);
   for (int k = 0; k < 2; k++) {
     float size = k == 0 ? 3.1 : 1.7; vec2 g = sky / size + float(k) * 17.0, id = floor(g), w = (fract(g) - 0.5 - (vec2(rnd(id), rnd(id + 7.7)) - 0.5) * 0.6) * size;
@@ -111,21 +122,21 @@ void main() {
     vec2 uv = vec2(wind * 1.0 - t * 0.012, fall), dx = dFdx(at), dy = dFdy(at); float g = px / (TAU * r);
     vec4 n = textureGrad(uGas, uv.yx * vec2(1.0, 1.0), vec2(px * 0.03, 0.0), vec2(0.0, g)), n2 = textureGrad(uGas, vec2(fall * 0.5 + 0.3, wind * 2.0 + 0.2), vec2(px * 0.02, 0.0), vec2(0.0, g * 2.0));
     float streak = pow(smoothstep(0.52, 0.86, n.r), 1.6) * smoothstep(0.25, 0.75, n.g) + 0.6 * pow(smoothstep(0.56, 0.9, n2.r), 2.0);
-    float zone = smoothstep(REACH - 1.0, 25.0, r) * smoothstep(10.0, 17.0, r);
+    float zone = smoothstep(REACH - 1.0, 21.0, r) * smoothstep(10.0, 17.0, r);
     c.rgb += mix(vec3(0.95, 0.46, 0.22), vec3(0.26, 0.30, 0.62), smoothstep(14.0, 27.0, r)) * streak * zone * 0.62;
     float haze = exp(-max(0.0, r - 9.0) * 0.26); c.rgb += vec3(0.34, 0.085, 0.022) * haze * 0.24 * (0.7 + 0.6 * n.g);
 
-    /* the edge of the pull: a hair line of bent light, brighter in places */
-    float faint = 0.45 + 0.55 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(turn * TAU * 6.0 + t * 0.25)); 
-    c.rgb += vec3(0.40, 0.44, 0.78) * (line(r - REACH, 0.11) * 0.24 * faint + 0.012 * smoothstep(7.0, 0.0, REACH - r) * step(r, REACH));
+    /* where the pull begins: no line, only torn wisps of dust that start there and nowhere further out */
+    c.rgb += vec3(0.34, 0.38, 0.66) * smoothstep(REACH, REACH - 1.2, r) * smoothstep(REACH - 8.0, REACH - 1.2, r) * (0.0 + 0.40 * pow(smoothstep(0.42, 0.85, n.g), 1.5) * smoothstep(0.35, 0.75, n.r));
 
-    /* the good ring: three long arcs of green light with slim arrowheads, their points on the exact distance */
-    float go = turn - t * 0.045, third = fract(go * 3.0), gone = abs(r - SLING), arc = smoothstep(0.0, 0.10, third) * smoothstep(0.90, 0.80, third);
-    float arrow = (fract(go * 12.0 + 0.5) - 0.5) * TAU * SLING / 12.0, tip = 1.0 - smoothstep(-px * 0.6, px * 0.6, max(abs(arrow + gone * 1.45 - 0.9) - 0.34, gone - 1.30));
-    float ahead = 0.55 + 0.45 * smoothstep(0.1, 0.8, third);
-    c.rgb *= 1.0 - 0.6 * smoothstep(2.4, 0.6, gone);
-    c.rgb += vec3(0.05, 0.62, 0.17) * exp(-gone * 1.15) * 0.42 * arc;
-    over(c, vec3(0.14, 1.55, 0.42), max(line(r - SLING, 0.17) * arc * ahead, tip * step(0.12, third) * step(third, 0.88)));
+    /* the good ring: three streams of lit gas that ride round at the exact distance, thin and torn behind, bright at the front, with slim arrowheads in them */
+    float go = turn - t * 0.045, third = fract(go * 3.0), gone = abs(r - SLING), arc = smoothstep(0.02, 0.75, third) * smoothstep(0.93, 0.86, third);
+    vec4 wisp = textureGrad(uGas, vec2(go * 1.0, r * 0.30), vec2(px / (TAU * r), 0.0), vec2(0.0, px * 0.30));
+    float torn = smoothstep(0.30, 0.72, wisp.r), broad = mix(0.30, 1.05, third), body_ = exp(-sq((r - SLING - (wisp.g - 0.5) * 1.2) / broad)) * (0.06 + 1.1 * torn * torn), core_ = exp(-sq((r - SLING - (wisp.g - 0.5) * 0.5) / max(0.11, px * 0.65))) * (0.15 + 0.85 * torn);
+    float arrow = (fract(go * 12.0 + 0.5) - 0.5) * TAU * SLING / 12.0, tip = (1.0 - smoothstep(-px * 0.5, px * 0.5 + 0.12, max(abs(arrow + gone * 1.6 - 0.9) - 0.22, gone - 1.05))) * step(0.12, third) * step(third, 0.88);
+    c.rgb *= 1.0 - 0.5 * smoothstep(2.2, 0.4, gone) * arc;
+    c.rgb += vec3(0.05, 0.80, 0.42) * body_ * arc * 0.85 + vec3(0.30, 1.35, 0.85) * core_ * arc * arc;
+    over(c, vec3(0.26, 1.45, 0.88) * (0.8 + 0.4 * third), tip * (0.35 + 0.65 * arc));
   }
 
   /* the disc: tipped towards us by about 13 degrees and rolled a little */
@@ -141,18 +152,17 @@ void main() {
   vec4 three_ = gas(u3, h / max(u3, 0.05), t, side, eat);
   if (live < 0.5) { float g1 = dot(one.rgb, vec3(0.3)), g2 = dot(two.rgb, vec3(0.3)); one.rgb = vec3(0.105, 0.095, 0.125) * min(g1, 1.2); two.rgb = vec3(0.105, 0.095, 0.125) * min(g2, 1.0); one.a *= 0.75; two.a *= 0.6; three_ *= 0.0; }
   float open = smoothstep(CAUGHT - px * 0.5, CAUGHT + px * 0.5, r);
-  over(c, vec3(0.0), 1.0 - open);
+  over(c, vec3(0.0), 1.0 - open); float cooler = 1.0 - 0.35 * smoothstep(8.0, 10.5, r); one.rgb *= cooler; two.rgb *= cooler;      // past the edge that counts it is only light, and looks it
   over(c, three_.rgb, three_.a * open); over(c, two.rgb, two.a * open);
   float bright = 0.62 + 0.75 * smoothstep(0.7, -0.9, dq.x);
   if (live > 0.5) {
-    c.rgb += vec3(2.7, 1.75, 0.95) * bright * line(r - CAUGHT - 0.40, 0.09) * (0.9 + eat);   // the photon ring
+    c.rgb += vec3(2.7, 1.75, 0.95) * bright * line(r - CAUGHT - 0.40, 0.09) * (0.9 + 2.0 * eat);   // the photon ring
     c.rgb += vec3(0.40, 0.012, 0.004) * exp(-(CAUGHT - r) * 1.5) * step(r, CAUGHT);          // the drop, glowing from its edge
     c.rgb += vec3(0.9, 0.20, 0.05) * 0.30 * exp(-abs(r - CAUGHT) * 1.3);
   } else c.rgb += vec3(0.16, 0.14, 0.20) * line(r - CAUGHT - 0.2, 0.14);
   over(c, one.rgb, one.a);
   if (live > 0.5) {
-    over(c, vec3(1.05, 0.030, 0.008) * (0.72 + 0.55 * bright), line(r - CAUGHT + 0.10, 0.20)); c.rgb += vec3(0.55, 0.016, 0.004) * exp(-abs(r - CAUGHT + 0.3) * 2.6) * step(r, CAUGHT + 0.1);                 // no return
-    float wave = vNow.z < 0.0 ? 99.0 : 6.0 + vNow.z * 46.0; c.rgb += vec3(1.5, 0.55, 0.2) * eat * eat * exp(-sq((r - wave) / 0.55)) * 0.7;
+    vec4 no = barrier(r, turn, t); over(c, no.rgb / max(no.a, 1e-3), no.a);      // no return
   }
   float whole = smoothstep(REACH + 1.2, REACH + 0.6, r); gl_FragColor = c * whole;
 }`
@@ -166,13 +176,20 @@ export function createHole({ scene, rules, tier }: Kit, p: Painter) {
     vertexShader: 'attribute vec3 now; varying vec2 at; varying vec3 vNow; void main() { at = position.xy; vNow = now; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
     fragmentShader: SHADER,
   })
+  /* the same edge once more, thin, over the astronaut while they pass: they must never hide what they have to miss */
+  const warn = new ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { much: { value: 0 }, time: { value: 0 } }, defines: { CAUGHT: rules.HOLE_CATCH.toFixed(2) },
+    vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float much, time; varying vec2 at; float px;\n${BARRIER}\nvoid main() { px = max(fwidth(at.x), fwidth(at.y)); gl_FragColor = barrier(length(at), atan(at.y, at.x) / 6.2831853 + 0.5, time) * much; }` }), band = new RingGeometry(4, 6.6, 36), over = subject(new Mesh(band, warn), false)
+  over.renderOrder = 12; over.visible = false; scene.add(over)
   const holes = subject(new InstancedMesh(round, look, MOST), false); let used = 0
   holes.renderOrder = -4; holes.frustumCulled = false; holes.instanceMatrix.setUsage(DynamicDrawUsage); now.setUsage(DynamicDrawUsage); scene.add(holes)
   return {
-    start() { used = 0 },
+    start() { used = 0; over.visible = false },
+    /** The astronaut is this near to a hole's middle: draw its edge over them. */
+    guard(x: number, y: number, t: number, near: number) { if (near > 17) return; over.visible = true; over.position.set(x, Y(y), 0); warn.uniforms.much.value = 0.6 * Math.min(1, (17 - near) / 3); warn.uniforms.time.value = t },
     /** t: seconds, spent: already used up, since: seconds since it swallowed the astronaut, or -1 */
     add(x: number, y: number, t: number, spent: boolean, since: number) { if (used < MOST) { now.setXYZ(used, t, spent ? 1 : 0, since); holes.setMatrixAt(used++, m.makeTranslation(x, Y(y), 0)) } },
     finish() { holes.count = used; if (used) holes.instanceMatrix.needsUpdate = now.needsUpdate = true },
-    dispose() { for (const o of [table, threads, round, look, holes]) o.dispose() },
+    dispose() { for (const o of [table, threads, round, look, holes, warn, band]) o.dispose() },
   }
 }

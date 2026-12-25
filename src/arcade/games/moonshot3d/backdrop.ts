@@ -92,11 +92,15 @@ const LOW_SUN = 'normalize(vec3(-0.84, 0.36, 0.40))'
 /* The country from above. u runs across, v away from us. */
 const heights = (q: Country) => { const c = q.cell, n = q.tile / c; return /* glsl */`
 uniform vec4 peaks[${q.peaks.length}];
+float worn(vec2 p, float much) {
+  return pits(p + 0.37, ivec2(${n}, 64), ${q.seed + 30}, 0.34).x * ${(c * 0.34).toFixed(1)} * much * 0.9 + pits(p * 3.0, ivec2(${n * 3}, 192), ${q.seed + 31}, 0.50).x * ${(c / 3 * 0.30).toFixed(1)} * much
+    + pits(p * 8.0, ivec2(${n * 8}, 512), ${q.seed + 32}, 0.55).x * ${(c / 8 * 0.44).toFixed(1)} * much + pits(p * 19.0, ivec2(${n * 19}, 1216), ${q.seed + 33}, 0.5).x * ${(c / 19 * 0.52).toFixed(1)} * much;
+}
 float soft(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
 void main() {
   vec2 at = vUv * vec2(${q.tile}.0, ${q.deep}.0), m = at / ${c}.0;          // m: in cells, which must fit the tile exactly
   vec2 bend = vec2(fbm(m, ivec2(${n}, 64), ${q.seed + 40}, 4), fbm(m + 0.5, ivec2(${n}, 64), ${q.seed + 41}, 4));
-  vec2 bent = at + bend * ${(c * 0.62).toFixed(1)};
+  vec2 bent = at + bend * ${(c * 0.34).toFixed(1)};
   float h = 0.0, rock = 0.0;
   for (int i = 0; i < ${q.peaks.length}; i++) {                             // old, worn massifs: long even slopes, rounded heads, a clear foot
     vec4 k = peaks[i]; vec2 d = vec2(mod(bent.x - k.x + ${q.tile / 2}.0, ${q.tile}.0) - ${q.tile / 2}.0, (bent.y - k.y) * 0.80) / k.z;
@@ -104,16 +108,15 @@ void main() {
     h = soft(h, up, ${(q.tile / 70).toFixed(1)}); rock = max(rock, smoothstep(0.03, 0.30, t));
   }
   // shoulders and hollows down the slopes, broad first
-  float spur = ridges(m * 1.0 + bend * 0.7 + 3.1, ivec2(${n}, 64), ${q.seed + 5}, 4) - 0.55;
-  h += rock * spur * ${(c * 0.13).toFixed(1)} + rock * fbm(m * 3.0 + bend, ivec2(${n * 3}, 192), ${q.seed + 50}, 4) * ${(c * 0.030).toFixed(1)};
+  h += rock * fbm(m * 1.0 + 3.1, ivec2(${n}, 64), ${q.seed + 5}, 2) * ${(c * 0.24).toFixed(1)} + rock * fbm(m * 3.0, ivec2(${n * 3}, 192), ${q.seed + 50}, 3) * ${(c * 0.045).toFixed(1)};
   h += (1.0 - rock) * fbm(m * 1.0, ivec2(${n}, 64), ${q.seed + 55}, 3) * ${(c * 0.07).toFixed(1)};       // the plain rolls a little
   // hit by everything for four billion years: a few wide craters, many small ones, all worn
-  vec2 far = vec2(1.0, 0.55);                                                                           // they shrink with distance, but not to slivers
-  h += pits(m * far * 1.0 + 0.37, ivec2(${n}, 64), ${q.seed + 30}, 0.34).x * ${(c * 0.34).toFixed(1)} * mix(1.0, 0.55, rock);
-  h += pits(m * far * 3.0, ivec2(${n * 3}, 192), ${q.seed + 31}, 0.50).x * ${(c / 3 * 0.30).toFixed(1)} * mix(1.0, 0.60, rock);
-  h += pits(m * far * 8.0, ivec2(${n * 8}, 512), ${q.seed + 32}, 0.55).x * ${(c / 8 * 0.44).toFixed(1)};
-  h += pits(m * far * 19.0, ivec2(${n * 19}, 1216), ${q.seed + 33}, 0.5).x * ${(c / 19 * 0.52).toFixed(1)};
-  h += fbm(m * vec2(24.0, 12.0), ivec2(${n * 24}, 768), ${q.seed + 51}, 3) * ${(c * 0.0065).toFixed(2)};
+  // on the plain they are drawn longer than they are, or distance would press them to slivers; on a slope that faces us they are round
+  float flat_ = 0.0, steep = 0.0;
+  if (rock < 0.98) flat_ = worn(m * vec2(1.0, 0.55), 1.0);
+  if (rock > 0.02) steep = worn(m, 0.62);
+  h += mix(flat_, steep, rock);
+  h += fbm(m * vec2(24.0, 20.0), ivec2(${n * 24}, 1280), ${q.seed + 51}, 3) * ${(c * 0.0050).toFixed(2)};
   gl_FragColor = pack(h);
 }` }
 
@@ -138,8 +141,9 @@ void main() {
 
 /** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
     Playing shows this picture; no slope is ever stretched over a few triangles. */
-function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean) {
-  const mw = fine ? 3072 : w, mh = fine ? 1024 : 768, texel = { value: new Vector2(1 / mw, 1 / mh) }
+function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean) {
+  const mw = fine ? 2560 : 2048, mh = fine ? 2560 : small ? 1024 : 1536,      // as fine up a slope as across it, or a steep face is smeared downwards
+     texel = { value: new Vector2(1 / mw, 1 / mh) }
   const map = bake(r, mw, mh, 'height', heights(q), { peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', lights(q), { map: { value: map.texture }, texel })
   // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
@@ -159,8 +163,8 @@ function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: bool
     fragmentShader: /* glsl */`uniform sampler2D light; varying vec2 vAt;
       void main() {
         vec4 l = texture2D(light, vAt); float sun = l.r * l.r;
-        float c = (0.020 + 1.45 * pow(sun, 1.6)) * mix(0.35, 1.0, l.g) * mix(0.62, 1.38, l.b);
-        gl_FragColor = vec4(sqrt(clamp(c * 0.80, 0.0, 1.0)), 1.0, 0.0, 1.0);
+        float c = (0.006 + 1.10 * pow(sun, 1.5)) * mix(0.30, 1.0, l.g) * mix(0.80, 1.20, l.b);
+        gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0, 0.0, 1.0);
       }`,
   })
   const sheet: Mesh<BufferGeometry, ShaderMaterial> = new Mesh(strip, brush), scene = new Scene(), was = r.getRenderTarget(), auto = r.autoClear, colour = r.getClearColor(new Color()), alpha = r.getClearAlpha()
@@ -247,7 +251,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
 
   /* ---- mountains: each country is one picture on one upright sheet that follows the camera; the picture slides past ---- */
   const mountains = (q: Country, w: number, h: number, order: number) => {
-    const map = keep(panorama(gl, q, w, h, fine)), seen = W * (1 - q.z / 586.41) * 1.06
+    const map = keep(panorama(gl, q, w, h, fine, small)), seen = W * (1 - q.z / 586.41) * 1.06
     const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
       uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
@@ -256,9 +260,9 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
         void main() {
           vec2 t = texture2D(map, vAt, -0.4).rg; if (t.g < 0.03) discard;
           float l = t.r / t.g; l *= l;
-          vec3 c = mix(vec3(0.0030, 0.0036, 0.0062), vec3(0.0700, 0.0688, 0.0672), l);                    // sunlit dust is a little warm, shade a little blue
-          c = mix(c, vec3(0.0070, 0.0078, 0.0115), ${q.haze.toFixed(2)}) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
-          c /= pow(1.0 + pow(c.r / 0.0465, 6.0), 0.16667);                                                   // never bright enough to compete with play
+          vec3 c = mix(vec3(0.0016, 0.0020, 0.0036), vec3(0.1060, 0.1036, 0.1002), l);                    // sunlit dust is a little warm, shade a little blue
+          c = mix(c, vec3(0.0050, 0.0056, 0.0085), ${q.haze.toFixed(2)}) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
+          c /= pow(1.0 + pow(c.r / 0.0700, 3.0), 0.33333);                                                   // never bright enough to compete with play
           gl_FragColor = vec4(c * dim, 1.0) * t.g;
         }`,
     }))
@@ -344,20 +348,20 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
     vertexShader: `varying vec2 at; ${PLACE} void main() { at = position.xy * 1.7; gl_Position = place(vec2(160.0, 22.0 - cam.y * 0.04) + vec2(at.x, -at.y) * 9.5); }`,
     fragmentShader: /* glsl */`uniform sampler2D map; uniform float turn; varying vec2 at;
       void main() {
-        const vec3 sun = vec3(-0.585, 0.290, 0.757);
+        const vec3 sun = vec3(-0.792, 0.392, 0.468);
         float r = length(at), side = dot(at / max(r, 0.001), normalize(sun.xy)), over = max(0.0, r - 1.0);
-        vec3 air = vec3(0.020, 0.065, 0.175) * smoothstep(-0.35, 0.9, side) * (0.85 * exp(-over * 42.0) + 0.05 * exp(-over * 9.0)) * smoothstep(1.7, 1.2, r);
+        vec3 air = vec3(0.020, 0.065, 0.175) * smoothstep(-0.10, 0.9, side) * (0.85 * exp(-over * 42.0) + 0.05 * exp(-over * 9.0)) * smoothstep(1.7, 1.2, r);
         vec3 n = vec3(at, sqrt(max(0.0, 1.0 - r * r)));
         const float a = 0.33; vec3 s = vec3(cos(a) * n.x + sin(a) * n.y, -sin(a) * n.x + cos(a) * n.y, n.z); s.yz = mat2(0.951, 0.309, -0.309, 0.951) * s.yz;    // leaning, seen from a little north
         vec2 uv = vec2(atan(s.x, s.z) / 6.2831853 + turn, asin(clamp(s.y, -1.0, 1.0)) / 3.1415927 + 0.5), dx = vec2(dFdx(at.x) * 0.13, 0.0), dy = vec2(0.0, dFdx(at.x) * 0.26);
         vec4 t = textureGrad(map, uv, dx, dy); vec3 c = t.rgb * t.rgb;
-        float day = dot(n, sun), lit = max(0.0, day), soft = smoothstep(-0.06, 0.16, day) * (0.12 + 0.88 * pow(lit, 0.85)), wet = step(c.r * 2.0, c.b);
+        float day = dot(n, sun), lit = max(0.0, day), soft = smoothstep(-0.12, 0.30, day) * (0.12 + 0.88 * pow(lit, 0.85)), wet = step(c.r * 2.0, c.b);
         float cloud = t.a, thick = cloud - textureGrad(map, uv + vec2(-0.006, 0.004), dx, dy).a;                                 // which side of a cloud the sun is on
         vec3 cover = vec3(0.108, 0.110, 0.114) * (1.0 + 0.55 * clamp(thick, -0.6, 0.6));
         c = mix(c * 0.40, cover, smoothstep(0.0, 0.95, cloud)) * soft * mix(vec3(1.25, 0.72, 0.45), vec3(1.0), smoothstep(0.0, 0.30, day));
         c += vec3(0.050, 0.046, 0.038) * pow(max(0.0, dot(n, normalize(sun + vec3(0.0, 0.0, 1.0)))), 60.0) * wet * (1.0 - cloud);              // sun on the sea
         float edge = 1.0 - n.z; c += vec3(0.0070, 0.0190, 0.0480) * soft * (0.18 + 1.5 * edge * edge);                            // the air in between: thickest at the edge
-        c += vec3(0.00030, 0.00045, 0.00090);
+        c += vec3(0.0022, 0.0029, 0.0058) * (0.75 + 0.5 * edge) + t.rgb * t.rgb * vec3(0.004, 0.005, 0.009);      // its night: the full Moon shines on it, so it is a globe and no hole in the sky
         c /= pow(1.0 + pow(dot(c, vec3(0.2126, 0.7152, 0.0722)) / 0.086, 5.0), 0.2);                                             // it sits behind the flight: never bright
         float inside = smoothstep(1.0 + fwidth(r) * 0.5, 1.0 - fwidth(r), r);
         gl_FragColor = vec4(mix(air, c, inside), inside);

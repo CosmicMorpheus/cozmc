@@ -534,17 +534,27 @@ export function moonshotArt(g: Rules) {
       hero: flying(s) ? { x: px, y: p.y, sx: p.sx, sy: p.sy, vx: p.vx, vy: p.vy, look: p.vx >= 0 ? 1 : -1 } : null,
     }
   }
+  type Body = NonNullable<MoonFrame['hero']>
+  const tail = { x: 0, y: 0 }                                            // from the feet to the helmet, 20 units along the way they fly
+  /** How far a box is from the line down the middle of the astronaut, helmet to boots. They reach 7 to either side of it. */
+  function apart(h: Body, x0: number, x1: number, y0: number, y1: number) {
+    const v = Math.hypot(h.vx, h.vy), slow = v < 30; tail.x = slow ? 20 * h.look : (h.vx / v) * 20; tail.y = slow ? 0 : (h.vy / v) * 20
+    let d = 1e9
+    for (let i = 0; i <= 5; i++) { const x = h.x - (tail.x * i) / 5, y = Math.min(118, h.y - (tail.y * i) / 5); d = Math.min(d, Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y0 - y, y - y1))) }
+    return d
+  }
   /** Everything the 2D canvas still draws over a 3D picture, at k device pixels to one of the game's. */
   function overlay(ctx: Ctx, s: Scene, f: MoonFrame, k: number) {
     const snap = (v: number) => Math.round(v * k) / k, cx = snap(f.camX), cy = snap(f.camY), h = f.hero
-    const near = (x: number, y: number) => h ? Math.max(0, Math.min(1, (Math.hypot(x - h.x, y - h.y) - 10) / 6)) : 1       // never over the astronaut
-    /** How far the helmet and its antenna are from a box on the glass, as 0 (touching) to 1. */
-    const clear = (x0: number, x1: number, y0: number, y1: number) => h ? Math.max(0, Math.min(1, (Math.hypot(Math.max(0, x0 - h.x + f.camX, h.x - f.camX - x1), Math.max(0, y0 - h.y - 7 + f.camY, h.y - 9 - f.camY - y1)) - 7) / 5)) : 1
+    /** Never over the astronaut, all of them: 0.15 where a box would touch, 1 once it is four units clear. */
+    const near = (x: number, y: number, half = 5, up = 5) => h ? 0.15 + 0.85 * Math.max(0, Math.min(1, (apart(h, x - half, x + half, y - up, y + up) - 7) / 4)) : 1
+    /** The same for a box on the glass, where words go out altogether. */
+    const clear = (x0: number, x1: number, y0: number, y1: number) => h ? Math.max(0, Math.min(1, (apart(h, x0 + f.camX, x1 + f.camX, y0 + f.camY, y1 + f.camY) - 7) / 5)) : 1
     ctx.save(); ctx.translate(f.jx - cx, f.jy - cy)
-    flags(ctx, s, f.camX, (x, big, m, y) => { ctx.globalAlpha = near(x, y - 3); number(ctx, x, big, m, y) })
+    flags(ctx, s, f.camX, (x, big, m, y) => { ctx.globalAlpha = near(x, y - 4, width(ctx, `${m}`) / 2, 4); number(ctx, x, big, m, y) })
     for (const o of s.objs) if (MARKED.has(o.kind) && o.x > f.camX - 40 && o.x < f.camX + W + 40 && !(o.squash! > 0)) { ctx.globalAlpha = near(o.x, markAt(o)); mark(ctx, o, s) }
     for (const q of s.pops) {                                            // words move, so they step by device pixels, not by the game's
-      const at = h ? beside(ctx, q, wordAt(ctx, q, s, f.camX, f.camY), h, f.camX) : wordAt(ctx, q, s, f.camX, f.camY)
+      const at = h ? beside(ctx, q, wordAt(ctx, q, s, f.camX, f.camY), h, f.camX, f.camY) : wordAt(ctx, q, s, f.camX, f.camY)
       ctx.save(); ctx.translate(snap(at.x), snap(at.y)); ctx.globalAlpha = fade(q); text(ctx, q.text, 0, 0, q.color); ctx.restore()
     }
     ctx.restore()
@@ -558,11 +568,17 @@ export function moonshotArt(g: Rules) {
   }
   /** A word never lies over the helmet: once the two would touch it stands wholly to one side, for as long as the word lasts. */
   const sides = new WeakMap<object, number>()
-  function beside(ctx: Ctx, q: Scene['pops'][number], at: { x: number; y: number }, h: { x: number; y: number }, camX: number) {
+  function beside(ctx: Ctx, q: Scene['pops'][number], at: { x: number; y: number }, h: Body, camX: number, camY: number) {
     const half = Math.ceil(width(ctx, q.text) / 2) + 2
     let side = sides.get(q) ?? 0
     if (!side && at.y > h.y - 13 && at.y - 7 < h.y + 8 && Math.abs(at.x - h.x) < half + 9) sides.set(q, side = h.x - camX - 10 - half * 2 >= 1 ? -1 : 1)
-    return side && Math.abs(at.y - 3 - h.y) < 20 ? { x: side < 0 ? Math.min(at.x, h.x - 10 - half) : Math.max(at.x, h.x + 10 + half), y: at.y } : at
+    const x = side && Math.abs(at.y - 3 - h.y) < 20 ? (side < 0 ? Math.min(at.x, h.x - 10 - half) : Math.max(at.x, h.x + 10 + half)) : at.x
+    let y = at.y
+    if (apart(h, x - half, x + half, y - 7, y) < 7) {                    // the body streams out behind the helmet: over it, or under it, whichever is nearer
+      const over = Math.min(h.y, h.y - tail.y) - 9, below = Math.max(h.y, h.y - tail.y) + 16
+      y = (y < h.y - tail.y / 2 || below > GROUND - 4) && over - camY > 28 ? Math.min(y, over) : Math.max(y, below)
+    }
+    return { x, y }
   }
   let last: Scene | null = null
   function in3d(ctx: Ctx, s: Scene) {

@@ -30,11 +30,11 @@ const land = (x: number, z: number) => profile(z) + swell(x, z)
 
 /* ---- a deadly pit: a raised, broken rim, a ledge of rubble just under the play line, then a sheer drop into the dark ---- */
 const PIT = 19
-const uneven = (a: number) => 0.5 * Math.sin(a * 5 + 1) + 0.3 * Math.sin(a * 11 + 2) + 0.2 * Math.sin(a * 17 + 4)
+const uneven = (a: number) => 0.42 * Math.sin(a * 5 + 1) + 0.30 * Math.sin(a * 11 + 2 + Math.sin(a * 3)) + 0.32 * Math.sin(a * 17 + 4 + 2 * Math.sin(a * 2))
 const pit = (r: number, a: number) => {
-  const z = HOLE.at + Math.sin(a) * r * HOLE.z, u = uneven(a), rim = (0.9 + 0.7 * smooth(-1, 8, z)) * (1 + 0.45 * u)
+  const z = HOLE.at + Math.sin(a) * r * HOLE.z, u = uneven(a), rim = (0.9 + 1.1 * smooth(-1, 6, z) * (1 - 0.75 * smooth(12, 21, z))) * (1 + 0.7 * u)
   if (r >= 1) return rim * (1 - smooth(1, 1.42, r)) ** 1.6 - 0.3 * smooth(1.2, 1.45, r)
-  const ledge = 1.5 * smooth(1, 0.86, r), drop = smooth(-0.6 + 0.8 * u, 3.4 + 0.8 * u, z) * smooth(0.995, 0.66, r)
+  const ledge = (1.5 + 0.5 * u) * smooth(1, 0.86, r), drop = smooth(-0.6 + 0.8 * u, 3.4 + 0.8 * u, z) * smooth(0.995, 0.66, r)
   return rim * smooth(0.93, 1, r) - ledge - PIT * drop
 }
 
@@ -150,9 +150,9 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
           vec4 wall = texture2D(shape, vec2(vShape.x * 1.5 + 0.31, vPit.y * 1.5 / ${DEEP}.0 + 0.45)), layer = texture2D(shape, vec2(vShape.x * 0.25, vPit.y * 5.0 / ${DEEP}.0 + 0.2));
           dust = mix(dust * 1.25, 0.45 + 0.9 * wall.a + 0.9 * (layer.a - 0.35), inside);
           vec2 s = vec2(-0.795, 0.607) / vec2(${HOLE.x}, ${HOLE.z}.0); float b = dot(at, s), a2 = dot(s, s), far = (-b + sqrt(max(0.0, b * b - a2 * (r * r - 1.0)))) / a2;       // how far to the rim, towards the sun
-          float reach = under - 0.4 - far * 0.065 + (wall.a - 0.36) * 4.0;
-          sunny = mix(sunny, (1.0 - smoothstep(-0.7, 0.9, reach)) * (0.4 + 1.6 * wall.b), inside);
-          thrown = 0.8;
+          float reach = under - 0.9 - far * 0.19 + (wall.a - 0.36) * 5.0;
+          sunny = mix(sunny, (1.0 - smoothstep(-0.7, 0.9, reach)) * (0.35 + 1.9 * wall.b) * (0.75 + 0.7 * smoothstep(0.30, 0.50, layer.a)), inside);
+          thrown = 0.8 + 0.9 * smoothstep(1.32, 1.04, r) * (1.0 - inside);      // the lip: fresh pale rock
         #endif
         diffuseColor.rgb *= min(dust * (1.0 + 0.40 * thrown), 1.7) * vec3(0.965, 0.985, 1.05);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -176,7 +176,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
           float reach1 = spots[i].w * 1.85; outgoingLight *= 1.0 - 0.92 * clamp(to.y * 1.4 / sqrt(d2), 0.0, 1.0) * min(1.0, reach1 * reach1 / d2);
         }
         #ifdef IN_HOLE
-          outgoingLight *= mix(1.0, exp(-max(0.0, under - 1.0) * 0.40), inside);
+          outgoingLight *= mix(1.0, exp(-max(0.0, under - 2.5) * 0.30), inside); outgoingLight += vec3(0.0100, 0.0094, 0.0086) * dust * inside * exp(-under * 0.10) * smoothstep(1.0, 3.0, under);      // a little light comes back up off the floor
         #endif
         outgoingLight += vec3(0.0009, 0.0011, 0.0022) * (1.0 - min(1.0, sunny));     // shade is lit by the Earth alone
         outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.112, 5.0), 0.2);      // never brighter than what stands on it
@@ -184,7 +184,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
     }
     return m
   }
-  const WINDOW = 288, columns = fine ? 48 : 32, rows = fine ? [61, 54, 47, 41, 35, 30, 25, 21, 17, 13, 10, 7, 0, -9, -14, -18, -22, -26, -30, -35] : [61, 49, 38, 29, 21, 14, 10, 7, 0, -9, -15, -20, -25, -30, -35]
+  const WINDOW = 288, columns = fine ? 48 : 26, rows = fine ? [61, 54, 47, 41, 35, 30, 25, 21, 17, 13, 10, 7, 0, -9, -14, -18, -22, -26, -30, -35] : [61, 49, 38, 29, 21, 14, 10, 7, 0, -9, -15, -20, -25, -30, -35]
   const ground = keep(new BufferGeometry()), put = (g: BufferGeometry, name: string, list: number[], n: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(list), n))
   {
     const at: number[] = [], up: number[] = [], uv: number[] = [], index: number[] = [], e = 0.5
@@ -202,7 +202,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
   const soil = new Mesh(ground, soilOf(false)); soil.receiveShadow = true; soil.renderOrder = -20; soil.frustumCulled = false; scene.add(soil)
 
   /* ---- pits ---- */
-  const ringRadii = fine ? [0, 0.4, 0.58, 0.68, 0.76, 0.83, 0.89, 0.94, 0.98, 1, 1.03, 1.08, 1.16, 1.28, 1.45] : [0, 0.45, 0.64, 0.76, 0.86, 0.94, 0.985, 1.02, 1.12, 1.45], spokes = fine ? 60 : small ? 32 : 40
+  const ringRadii = fine ? [0, 0.4, 0.58, 0.68, 0.76, 0.83, 0.89, 0.94, 0.98, 1, 1.03, 1.08, 1.16, 1.28, 1.45] : [0, 0.45, 0.64, 0.76, 0.86, 0.94, 0.985, 1.02, 1.12, 1.45], spokes = fine ? 72 : small ? 32 : 40
   const dish = keep(new BufferGeometry()), shift = new InstancedBufferAttribute(new Float32Array(HOLES), 1).setUsage(DynamicDrawUsage)
   {
     const at: number[] = [], up: number[] = [], uv: number[] = [], index: number[] = [], e = 0.15
@@ -240,7 +240,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
       if (vShine.a == 0.0) outgoingLight *= vec3(0.92, 0.98, 1.10) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.100, 5.0), 0.2);
       #include <opaque_fragment>`)
   } })
-  const kinds = [[fine ? 5 : small ? 2 : 3, 0.35, 12], [fine ? 2 : 1, 0.30, 44], [fine ? 1 : 0, 0.25, 90]].map(([detail, wear, most]) => {      // big, middling and small
+  const kinds = [[fine ? 5 : small ? 1 : 2, 0.35, 12], [fine ? 2 : 1, 0.30, 44], [fine ? 1 : 0, 0.25, 90]].map(([detail, wear, most]) => {      // big, middling and small
     const o = keep(new InstancedMesh(boulder(detail, wear), real, most)); o.receiveShadow = true; o.renderOrder = -20; o.frustumCulled = false; o.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(o); return o
   })
   /** A short survey stake with a red lamp, one behind each end of a pit's opening. Red means danger everywhere in this game. */
@@ -266,7 +266,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
     fragmentShader: `uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; varying float v, along; varying vec2 rel, ends; void main() {
       float open = 1.0; for (int i = 0; i < 12; i++) { if (i >= spotCount) break; float up = spots[i].y - rel.y, r = spots[i].w * 1.25; open *= 1.0 - 0.62 * smoothstep(1.0, 0.25, abs(spots[i].x - rel.x) / r) * smoothstep(13.0, 5.0, up) * smoothstep(-12.0, -2.0, spots[i].z + ${DIST.toFixed(2)}); }      // things stand on it, so it is dark under them
       vec4 dust = texture2D(shape, vec2(along, (${NEAR - 2}.0 + v * 2.0) / ${DEEP}.0)), grit = texture2D(shape, vec2(along * 3.0, 0.2 + v * 0.02)); float edge = smoothstep(0.10, 0.50, v + (grit.a - 0.38) * 1.1);
-      if (min(ends.x, ends.y) + (grit.a - 0.4) * 5.0 < 0.5) discard;
+      float end = min(ends.x, ends.y); if (end + (grit.a - 0.4) * 3.0 < 0.25 || v < 0.75 * (1.0 - end / 2.4) + (grit.a - 0.4) * 1.6 * step(end, 3.0)) discard;      // it breaks away to a point over the last two units
       gl_FragColor = vec4(mix(vec3(0.080), vec3(0.315, 0.308, 0.300), edge) * (0.62 + 0.55 * dust.a + 0.45 * grit.b) * mix(0.85, 1.0, min(1.0, dust.b * 2.5)) * open, 1.0); }`,      // about #85858f, crumbling along its lower edge
   })), LINES), false))
   const under = keep(new ShaderMaterial({

@@ -298,8 +298,8 @@ function marksPicture(): DataTexture {
   const DRAW: ((x: number, y: number) => Spot)[] = [
     (x, y) => {                                                            // the coin: the mark stands proud of a dished field, beads inside the rim
       const r = Math.hypot(x, y), d = infinity(x, y, 0.56), up = Math.sqrt(clamp(1 - (d / 0.125) ** 2)), a = Math.atan2(y, x), bead = Math.hypot((((a / Math.PI) * 24 + 48) % 1 - 0.5) * r * 0.1309, r - 0.835)
-      const rays = 0.008 * Math.sin(a * 60) * smooth(0.45, 0.7, r) * smooth(0.79, 0.74, r) * smooth(0.10, 0.2, d)
-      return [0.085 * up ** 0.7 + 0.05 * Math.sqrt(clamp(1 - (bead / 0.042) ** 2)) + rays - 0.03 * r * r, 0, (1 - 0.42 * smooth(0.10, 0.135, d) * smooth(0.95, 0.88, r)) * (1 - 0.45 * smooth(0.24, 0.12, d) * smooth(0.09, 0.13, d))]
+      const rays = 0.002 * Math.sin(a * 60) * smooth(0.45, 0.7, r) * smooth(0.79, 0.74, r) * smooth(0.10, 0.2, d)
+      return [0.105 * up ** 0.7 + 0.022 * Math.sqrt(clamp(1 - (bead / 0.042) ** 2)) + rays - 0.03 * r * r, smooth(0.125, 0.085, d), (1 - 0.66 * smooth(0.10, 0.135, d) * smooth(0.95, 0.88, r)) * (1 - 0.45 * smooth(0.24, 0.12, d) * smooth(0.09, 0.13, d))]
     },
     (x, y) => {                                                            // the can's front: a sunk panel, two crossed ribs, a round boss; the painted arrow
       const sunk = box(x, y, 0.84, 0.84, 0.22), rib = Math.min(Math.abs(x - y), Math.abs(x + y)) * 0.7071, boss = Math.hypot(x, y) - 0.60, k = Math.min(rib, boss - 0.02)
@@ -373,7 +373,8 @@ const WORN_COLOR = /* glsl */`
     vec2 u = vMark.xy, w = fwidth(u), g = abs(fract(u) - 0.5) * 2.0; float clear_ = 1.0 - smoothstep(0.35, 0.9, max(w.x, w.y)); g = smoothstep(vec2(0.35), vec2(0.65), g);
     float web = max(g.x, g.y); paint *= mix(0.72, 0.10 + 1.0 * web, clear_); wGlow = vec3(0.0);
   }
-  float rough = vFinish.x * (0.78 + 0.5 * mid.x), scratch = smoothstep(0.045, 0.0, abs(cut.x - 0.5)) * smoothstep(0.35, 0.65, far.x + 0.3 * near.x);
+  float shiny = kind > 0.5 && kind < 1.5 ? texture(uMarks, vMark.xy).x : 0.0;      // a coin's mark is polished by hands, the field round it is not
+  paint *= 1.0 + 0.30 * shiny; float rough = vFinish.x * (0.78 + 0.5 * mid.x) * (1.0 - 0.35 * shiny), scratch = smoothstep(0.045, 0.0, abs(cut.x - 0.5)) * smoothstep(0.35, 0.65, far.x + 0.3 * near.x);
   // paint worn through: at edges first, then in scuffs, with a dark ring of primer round the bare steel
   float chip = vWear.x, tatty = mid.x * 0.26 + near.x * 0.24 + small.x * 0.27 + fine.x * 0.23 + 0.27 * smoothstep(2.2, 5.5, bend) + 0.10 * scratch - (0.98 - 0.55 * chip), soft = 0.02 + 0.10 * min(px, 1.0), bare = chip > 0.0 ? smoothstep(0.0, soft, tatty) : 0.0, ring = chip > 0.0 ? smoothstep(-0.03 - soft, 0.0, tatty) : 0.0;
   paint = mix(paint, paint * 0.50 + vec3(0.010, 0.008, 0.007), ring); paint = mix(paint, vec3(0.31, 0.305, 0.30) * (0.55 + 0.7 * near.x), bare); wMetal = mix(wMetal, 0.8, bare); rough = mix(rough, 0.46, bare);
@@ -384,7 +385,7 @@ const WORN_COLOR = /* glsl */`
   paint = mix(paint, vec3(0.215, 0.205, 0.195) * (0.75 + 0.5 * near.x), lies * 0.88); wMetal *= 1.0 - lies; rough = mix(rough, 0.97, lies); slope *= 1.0 - 0.4 * lies;
   // cracks that glow, hotter inside
   float crack = vWear.z > 0.0 ? smoothstep(0.045, 0.0, abs(mid.x - 0.5) * (0.5 + 1.2 * near.x)) * smoothstep(0.42, 0.80, far.x * 0.7 + 0.4 * small.x + 0.12 * vWear.z) : 0.0;
-  wGlow = max(vFinish.z, 0.0) * paint + crack * vWear.z * mix(vec3(0.75, 0.05, 0.002), vec3(1.5, 0.42, 0.03), crack * crack);
+  wGlow = max(vFinish.z, 0.0) * paint * (1.0 + 3.5 * shiny) + crack * vWear.z * mix(vec3(0.75, 0.05, 0.002), vec3(1.5, 0.42, 0.03), crack * crack);
   wRough = clamp(rough, 0.16, 1.0); wSlope = slope - face * dot(slope, face); diffuseColor.rgb = paint;
 }`
 interface Shop { solid: MeshStandardMaterial; many: MeshStandardMaterial; bendy: MeshStandardMaterial; grain: Data3DTexture; marks: DataTexture; dispose(): void }
@@ -535,10 +536,10 @@ function fireModel(hi: boolean, lit: boolean) {
 
 /** Struck gold: only the face and the edge, since a coin's back is its face again (see coinTurn). */
 function coinModel(hi: boolean, lo: boolean) {
-  const n = hi ? 56 : lo ? 24 : 32, G: Dress = { c: '#ffc866', r: 0.34, m: 1, g: 0.07, bump: 0.22, dust: 0 }
+  const n = hi ? 48 : lo ? 14 : 22, G: Dress = { c: '#ffce74', r: 0.32, m: 1, g: 0.11, bump: 0.16, dust: 0 }
   const face = spin([[2.66, 0.10], [0, 0.10]], n, 0.01), rim = spin([[2.98, 0.24], [2.94, 0.34], [2.72, 0.34], [2.62, 0.10]], n, 0.05), edge = spin([[2.9, -0.30], [3, -0.22], [3, 0.24], [2.94, 0.34]], n, 0.03)
   const flat = [face, rim, edge].map(g => g.rotateX(Math.PI / 2))
-  return weld([dress(flat[0], G, undefined, { kind: 'relief', relief: 1.9, at: tileAt(0, 5.9) }), dress(flat[1], { ...G, r: 0.26 }), dress(flat[2], { ...G, r: 0.36 }, undefined, { kind: 'reeds', relief: 72 })], 0.5, 0)
+  return weld([dress(flat[0], G, undefined, { kind: 'relief', relief: 1.9, at: tileAt(0, 5.9) }), dress(flat[1], { ...G, r: 0.24, g: 0.42 }, (x, y) => 0.78 + 0.42 * Math.max(-0.6, (y - x) * 0.24)), dress(flat[2], { ...G, r: 0.36 }, undefined, { kind: 'reeds', relief: 72 })], 0.5, 0)
 }
 
 /** As they are planted on the Moon: a thin jointed pole, a rod along the top to hold the cloth out, and nylon still creased from its folds. */
@@ -594,7 +595,7 @@ export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
       const m0 = Math.floor((f.camX - rules.START_X) / rules.PX_PER_M / 100) * 100
       for (let d = Math.max(100, m0); d <= m0 + 300; d += 100) {
         const g = flags.take(); if (!g) break
-        g.position.set(rules.START_X + d * rules.PX_PER_M, 0, -4); g.geometry = d % 1000 ? flag : gold; w.contact(rules.START_X + d * rules.PX_PER_M, 1, -3, 1.6)
+        pin(g, rules.START_X + d * rules.PX_PER_M, 124, -26, f); g.geometry = d % 1000 ? flag : gold; w.contact(rules.START_X + d * rules.PX_PER_M, 1, -3, 1.6)
       }
       for (const p of pools) p.finish()
     },
