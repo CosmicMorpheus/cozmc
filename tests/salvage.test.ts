@@ -323,10 +323,11 @@ test('the instruments line up with the chase camera', () => {
   assert.ok(nextGate(s, 0).distance > 0)
 })
 
-test('it is a released game, and in no prize rotation until the founder picks a day', () => {
+test('it is a released game, and a prize game from 31 Dec 2026, never before', () => {
   assert.ok(GAMES.includes(salvage), 'tests run as an ordinary build does'); assert.ok(!IN_THE_WORKS.includes(salvage))
   assert.equal(salvage.playtest, undefined)
-  for (const r of [DAILY_PRIZES.rotation, ...DAILY_PRIZES.rotationUpdates.map(u => u.rotation)]) assert.ok(!(r as readonly string[]).includes(salvage.id))
+  assert.ok(!(DAILY_PRIZES.rotation as readonly string[]).includes(salvage.id))
+  assert.equal(DAILY_PRIZES.rotationUpdates.find(u => u.rotation.includes(salvage.id))?.start, '2026-12-31')
 })
 
 test('the cabinet: a stick, a laser button and a tow button, three points of hull, a 4:3 screen', () => {

@@ -1,6 +1,6 @@
 /* ============================================================
    THE NEW-GAME BANNERS on Home, right under the welcome, one per launch:
-     Nightshift Salvage: The Scrap Belt, live since 25 Dec 2026 (outside the prizes for now);
+     Nightshift Salvage: The Scrap Belt, live since 25 Dec 2026, which joins the daily prizes on Thursday 31 Dec;
      Reaper Relics: The Eclipse Gate, which joins the daily prizes on Monday 21 Dec 2026
        (before it: Infinity Maze, until 14 Dec);
      Adrift, the word rescue, rebuilt on 20 Dec 2026 with Rescue Run (free, outside the prizes).
@@ -42,10 +42,9 @@ export const NEW_GAMES: Launch[] = [
     subtitle: 'The Scrap Belt',
     art: '/assets/nightshift-salvage/cover.webp', artWidth: 1280, artHeight: 960,
     artPosition: 'left center',       // the title and the tug are on the left; the satellite's far panel can go
-    until: '2027-01-15T00:00:00Z',    // three weeks after it went live (25 Dec)
+    until: '2027-01-15T00:00:00Z',    // 15 days after its first prize day (Thu 31 Dec)
     lead: <>Fly a salvage tug through a belt of wreckage. Latch three dead satellites, tow each one through its recycler ring, and clear the lane before the <b>last ferry</b> leaves.</>,
-    href: '#/arcade/nightshift-salvage', prize: false,
-    note: <><b>Free to play, no wallet needed.</b> Climb 20 levels in Free Play, or fly the same route as everyone else in the Daily Challenge. It isn’t a prize game yet.</>,
+    href: '#/arcade/nightshift-salvage', prize: true,
     second: { label: 'Daily Challenge', href: '#/arcade/nightshift-salvage/daily' },
   },
   {

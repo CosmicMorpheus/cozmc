@@ -139,7 +139,7 @@ Names, thresholds and the pixel badges can all be edited there.
 ## Daily prizes (Arcade › Daily prizes)
 
 From **Monday 9 Nov 2026** the weekly giveaway is replaced by daily high-score prizes: **9,000 COZMC every day**.
-- Each UTC day has one **prize game**, rotating Moon Bounce → Moonshot → Brick by Brick.
+- Each UTC day has one **prize game**, rotating Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze (from 31 Dec 2026; the dated entries in `rotationUpdates` keep earlier days as they were).
 - That day's **Daily Challenge** board for it decides the winners. Each wallet's best paid run posted that day counts, and ties go to the earlier post.
 - The top three win **5,000 / 3,000 / 1,000 COZMC**.
 - The logic is in `src/lib/dailyPrize.ts`, and the site and the payout job both use it, so they always agree.
@@ -345,7 +345,7 @@ It also works offline once the site has loaded, as long as anything it loads on 
 - `src/arcade/games/salvage.ts`: the cabinet (keys, the mouse, the touch stick and buttons, a controller). `salvageDemo.ts` is a recorded contract it plays before a run and replays unseen as a check that the device works the rules out like every other; `npx tsx tests/makeSalvageDemo.ts` writes it again after a change to the rules.
 - `src/arcade/games/salvageIntro.ts`: the introduction's words and the parts of the demo that act them out. `src/arcade/Intro.tsx` shows it for any game whose handle has `intro` and `showIntro`. If the demo is recorded again, move the clips to match; `tests/salvageIntro.test.ts` checks them.
 - Its cover (`public/assets/nightshift-salvage/cover.webp`) is a picture of the game's own 3D scene with the title set in Silkscreen.
-- **Prizes.** It isn't a prize game yet. `RELEASE-NIGHTSHIFT-SALVAGE.md` has the entry to add once the founder picks a day.
+- **Prizes.** It joins the daily prizes at **00:00 UTC on Thursday 31 Dec 2026** (the 2026-12-31 entry in `DAILY_PRIZES.rotationUpdates`). From then the prize game rotates Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze, one a day. `RELEASE-NIGHTSHIFT-SALVAGE.md` has the Discord notice.
 - Tests: `tests/salvage.test.ts` (a test pilot, `tests/salvageBot.ts`, finishes the contract on several seeds).
 
 ### A game still being built

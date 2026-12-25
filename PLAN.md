@@ -25,7 +25,7 @@ before trusting this page.
 | Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. The issuer has 7.7 ALGO to spend, enough for about 75 cards at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
-| Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. **Not a prize game yet.** | RELEASE-NIGHTSHIFT-SALVAGE.md |
+| Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
 | Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
@@ -48,8 +48,8 @@ before trusting this page.
    - Bex's review of the Lab is pending.
 4. **Slingshot's open risks.** No outside firm has audited the contract. No answer is recorded to the legal question
    of betting with a token that has a price (SLINGSHOT.md; docs/slingshot-go-live.md, decision 3).
-5. **Nightshift Salvage's prizes and cover.** The day it joins the daily prizes (Claude suggests Thu 31 Dec, a Reaper
-   Relics day, which keeps the others in order). A replacement cover, if wanted, with word that COZMC may use the
+5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
+   RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
 
 ## Next: Starprint NFTs on MainNet
@@ -88,6 +88,8 @@ These dates are in the code; nothing needs deploying.
 
 - **27 Dec, 00:00 UTC:** the 10M burn's comet banner leaves the fire strip on every page (`BURN_MILESTONES` in
   `src/config.ts`).
+- **31 Dec, 00:00 UTC:** Nightshift Salvage becomes the prize game and joins the rotation, now six games
+  (`DAILY_PRIZES.rotationUpdates` in `src/config.ts`).
 - **31 Dec, 00:00 UTC:** Reaper Relics leaves the new-game banner on Home (`NEW_GAMES` in
   `src/components/NewGameBanner.tsx`).
 - **11 Jan 2027, 00:00 UTC:** Adrift leaves it too.
