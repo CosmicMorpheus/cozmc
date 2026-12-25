@@ -14,11 +14,11 @@ function cabinet(t: TestContext, coarse: boolean, contracts = 0) {
   let now = 0, frame: FrameRequestCallback
   const events = new EventTarget(), saved = new Map([['cozmc-salvage-contracts', String(contracts)]])
   const noop = () => {}, gradient = () => ({ addColorStop: noop })
-  const ctx = new Proxy({ createLinearGradient: gradient, createRadialGradient: gradient, measureText: () => ({ width: 10 }) },
+  const ctx = new Proxy({ createLinearGradient: gradient, createRadialGradient: gradient, measureText: () => ({ width: 10 }), fillText: (w: string) => words.push(w) },
     { get: (obj, key) => Reflect.get(obj, key) ?? noop })
   const canvas = Object.assign(new EventTarget(), { style: {}, getContext: () => ctx }) as unknown as HTMLCanvasElement
   const pads: Gamepad[] = []
-  const results: GameResult[] = [], messages: string[] = [], huds: GameHud[] = []; let shown = -1e9
+  const results: GameResult[] = [], messages: string[] = [], huds: GameHud[] = [], words: string[] = []; let shown = -1e9
   const globals = {
     navigator: { getGamepads: () => pads },
     window: events, document: new EventTarget(), performance: { now: () => now },
@@ -49,7 +49,7 @@ function cabinet(t: TestContext, coarse: boolean, contracts = 0) {
     assert.ok(saved.has(key), 'the cabinet saved a complete run')
     return JSON.parse(saved.get(key)!) as Recording
   }
-  return { game, events, canvas, advance, finish, pads, results, messages, saved, huds }
+  return { game, events, canvas, advance, finish, pads, results, messages, saved, huds, words }
 }
 
 for (const touch of [true, false]) test(`${touch ? 'touch' : 'mouse'} interruptions never release a charged shot`, t => {
@@ -181,4 +181,15 @@ test('a turn held on the card between levels is flown as the level begins, and a
   const run = finish(), after = run.changes.filter(c => c[0] >= began)
   assert.ok(after[0][0] === began && after[0][1] < 0, 'turning left from the first tick'); assert.ok(after.slice(0, 8).every(c => c[3] === 0), 'with nothing fired or latched')
   assert.ok(saved.size)
+})
+
+test('nothing is left over the last frame of a won run: the share card is made from it', t => {
+  const { game, pads, results, words, advance } = cabinet(t, false), day = 20812, seed = seedFor(salvage.id, day)
+  const fly = gunner(60), state = createSalvageState(seed), buttons = Array.from({ length: 10 }, () => ({ pressed: false })), axes = [0, 0]
+  pads.push({ id: 'Test Pad', connected: true, buttons, axes } as unknown as Gamepad)
+  const axis = (v = 0) => Math.sign(v) * (0.12 + 0.56 * Math.abs(v) ** (1 / 1.35))
+  game.start({ seed, day })
+  while (!state.over) { const i = fly(state); axes[0] = axis(i.x); axes[1] = axis(-(i.y ?? 0)); buttons[0].pressed = !!i.tow; buttons[7].pressed = !!i.fire; tickSalvage(state, i); advance(1) }
+  assert.equal(results[0].victory, 'Ferry crossed'); assert.ok(words.includes('LANE CLEAR. THE FERRY IS CROSSING'))
+  words.length = 0; advance(5); assert.ok(words.length); assert.ok(!words.some(w => /CROSSING/.test(w)), words.join(' | '))
 })

@@ -145,7 +145,7 @@ test('the instruments stay on the ring until the load is through it, not just th
     if (s.towing >= 0) {
       const { gate, distance } = gateAhead(s), m = s.modules[s.towing]
       assert.equal(gate, nextGate(s, m.z).gate)
-      if (distance < 0) { between++; assert.ok(s.tug.vz < CRUISE * 0.8, 'and the tug stays slow') }
+      if (distance < 0) { between++; assert.ok(s.tug.vz < CRUISE * (SPEED.dock + 0.1), 'and the tug stays slow') }
     }
     tickSalvage(s, botInput(s))
   }
@@ -405,7 +405,7 @@ test('Rivet Spark: one straight pulse bursts small wreckage, three break a mediu
   { const { s, h } = range(1, 'rock'); assert.deepEqual(kinds(tapFire(s)), ['burst']); assert.ok(h.gone) }
   { const { s, h } = range(1, 'rock', 7); assert.deepEqual(kinds(tapFire(s)), []); assert.ok(!h.gone, 'nothing to the side') }
   { const { s, h } = range(1, 'asteroid', 0, 100); assert.deepEqual(kinds([...tapFire(s), ...tapFire(s)]), ['crack', 'crack']); assert.ok(!h.gone); assert.deepEqual(kinds(tapFire(s)), ['burst']); assert.ok(h.gone) }
-  { const { s, h } = range(1, 'marked'); assert.deepEqual(kinds(tapFire(s, 60)), ['shrug']); assert.ok(!h.gone, 'too big for it, however long it is held') }
+  { const { s, h } = range(1, 'marked'); assert.deepEqual(kinds(tapFire(s, 50)), ['shrug']); assert.ok(!h.gone, 'too big for it, however long it is held') }
 })
 
 test('Riverfork: the same tap also sends a pulse out to each side', () => {

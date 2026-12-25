@@ -18,11 +18,11 @@ function acted(clip: { from: number; to: number }) {
 
 test('each page of the introduction is acted out by the recorded contract', () => {
   const near = (clip: { from: number; to: number }, tick: number) => ({ from: Math.max(clip.from, tick - 3), to: Math.min(clip.to, tick + 3) })
-  assert.ok(acted(near(CLIPS.latch, 410)).includes('latch'))
-  assert.ok(acted(near(CLIPS.ring, 1209)).includes('deliver'))
-  assert.ok(acted(near(CLIPS.burst, 55)).includes('burst'))
-  assert.ok(acted(near(CLIPS.split, 1910)).includes('split'))
-  assert.ok(acted(near(CLIPS.score, 2487)).includes('deliver'))
+  assert.ok(acted(near(CLIPS.latch, 329)).includes('latch'))
+  assert.ok(acted(near(CLIPS.ring, 980)).includes('deliver'))
+  assert.ok(acted(near(CLIPS.burst, 51)).includes('burst'))
+  assert.ok(acted(near(CLIPS.split, 1562)).includes('split'))
+  assert.ok(acted(near(CLIPS.score, 2014)).includes('deliver'))
   assert.ok(demoAt(CLIPS.ferry.from).state.ferry > 0 && !demoAt(CLIPS.ferry.to).state.over)
   for (const c of Object.values(CLIPS)) assert.ok(c.from <= c.still && c.still < c.to && c.to < DEMO.ticks)
   assert.equal(fingerprint(demoAt(1e9).state), fingerprint(replay(DEMO)))

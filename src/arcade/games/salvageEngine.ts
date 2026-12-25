@@ -22,35 +22,35 @@
 
 export const TICK_MS = 1000 / 60
 /** The version of these rules. A recording replays only under the rules it was made with: raise this with any change to them. */
-export const RULES = 8
+export const RULES = 9
 
 export const LANE = { halfWidth: 34, halfHeight: 22, lap: 1800, leg: 600 } as const
 export const MODULES = 3
 /** Lane units a tick at normal cruise, which is what the speeds below are measured against. */
-export const CRUISE = 0.5
+export const CRUISE = 0.6
 /** With a load on: faster on the open straight after a module (more so on a fast contract), back to cruise by the rock, slower
  * coming up on a gate, which starts this far short of it. Only the way forward changes: steering, the clock and the laser don't. */
-export const SPEED = { straight: 1.1, fast: 1.2, dock: 0.7 } as const
+export const SPEED = { straight: 1.1, fast: 1.2, dock: 0.8 } as const
 export const APPROACH_FROM = 95
 /** The tug's top sideways speed, and how quickly it takes it up (less with a load). Letting go steadies it. */
-export const STEER = 0.42, RESPONSE = 0.12, TOW_RESPONSE = 0.085
+export const STEER = 0.42, RESPONSE = 0.15, TOW_RESPONSE = 0.11
 export const TUG_RADIUS = 2, CARGO_RADIUS = 2.6
 export const TETHER = 11
 /** A module is latched on a line as long as it is far away; the winch then takes it in at least this much a tick, down to TETHER. */
-export const REEL = 0.1
+export const REEL = 0.12
 /** The winch holds a towed module back by this much, which draws it in behind the tug in a second or two; and how much of its sideways swing it keeps each tick. */
-export const WINCH_LAG = 0.12, SWING_KEPT = 0.988
+export const WINCH_LAG = 0.144, SWING_KEPT = 0.9856
 /** The fastest a module can ever move, in tow or let go. */
-export const CARGO_MAX = 0.9
+export const CARGO_MAX = 1.08
 /** A module can be latched when it is this far ahead and this close to the tug's line. */
-export const LATCH = { near: 0.5, far: 20, reach: 7.5 } as const
+export const LATCH = { near: 0.5, far: 24, reach: 7.5 } as const
 /** The first module of all can be latched from further off: a second and a half to read the prompt and press, not two thirds of one.
  * Not on later levels, where a rock to split follows it: a load caught that far out is still beside the tug when the halves part. */
-export const latchFar = (id: number, level = 1) => id === 0 && level === 1 ? 45 : LATCH.far
+export const latchFar = (id: number, level = 1) => id === 0 && level === 1 ? 54 : LATCH.far
 export const GATE_RADIUS = 9
 export const HULL = 3, SAFE_TICKS = 90, CARGO_SAFE_TICKS = 45
 export const LIMIT_TICKS = 5 * 60 * 60
-export const FERRY_TICKS = 300
+export const FERRY_TICKS = 240
 /** A module let go keeps drifting this long, then settles in the lane where it is. */
 export const LOOSE_TICKS = 240
 
@@ -63,7 +63,7 @@ export const WEAR = { scrape: 0.4, jerk: 0.04 } as const
 /** How far off the tug's line a load swings, on average over its whole tow: full points at the first, none at the second. */
 export const SWING = { best: 0.5, worst: 6 } as const
 /** The load's sideways speed as it docks: full points when still, none at this. */
-export const DOCK_SPEED = 0.2
+export const DOCK_SPEED = 0.24
 /** Where things sit along a leg: the module, the lights that open the straight, where the straight ends, the rock on the tow line,
  * the last wreckage, the gate. The slowdown for the gate (APPROACH_FROM) starts once the tug is past that last wreckage. */
 export const MODULE_AT = 250, STRAIGHT_AT = 260, EASE_AT = 330, ROCK_AT = 375, LAST_AT = 452, GATE_AT = 560
@@ -74,9 +74,9 @@ export type Tier = 1 | 2 | 3
 export const LASER = { 1: 'Rivet Spark', 2: 'Riverfork', 3: 'Farbank Bell' } as const
 /** Ticks to charge, ticks before it charges again, ticks between pulses; a shot's speed and reach, how far off a target still counts,
  * the sideways speed of the angled pulses, and how hard a charged shot swings the load out. */
-export const WAYLIGHT = { charge: 45, cool: 120, gap: 5, speed: 4, range: 110, aim: 1, spread: 0.5, recoil: 0.35 } as const
+export const WAYLIGHT = { charge: 38, cool: 100, gap: 5, speed: 4.8, range: 110, aim: 1, spread: 0.6, recoil: 0.42 } as const
 /** The pieces of a split asteroid: how far from its middle they start, how fast they part and for how long. */
-export const SPLIT = { from: 3.4, drift: 0.08, ticks: 130 } as const
+export const SPLIT = { from: 3.4, drift: 0.096, ticks: 108 } as const
 /** What a contract is flown with. Every Daily run has the same; Free Play earns it, one finished contract at a time. */
 export interface Rig { tier: Tier; fast: boolean }
 export const DAILY_RIG: Rig = { tier: 3, fast: false }
@@ -87,9 +87,9 @@ export const levelTicks = (level: number) => Math.max(130, 300 - 20 * (level - 1
 export const extras = (level: number) => clamp(2 * (level - 1), 0, 2 * EXTRA_AT.length * MODULES)
 /** Where along a leg the added wreckage can sit: in the gaps between what is always there. */
 export const EXTRA_AT = [45, 208, 300, 414, 498] as const
-/** The clear space the added wreckage leaves beside the straight line from one mark to the next: less each level. */
 /** On the first leg the slot nearest the start is moved out to here, and kept off the line dead ahead, so no level opens on a hit. */
 const FIRST_AT = 72
+/** The clear space the added wreckage leaves beside the straight line from one mark to the next: less each level. */
 export const clearance = (level: number) => Math.max(2.5, 12 - level)
 /** A crossing in Free Play earns the next upgrade. */
 export const upgraded = (r: Rig): Rig => r.tier < 3 ? { tier: (r.tier + 1) as Tier, fast: r.fast } : { tier: 3, fast: true }
@@ -500,7 +500,7 @@ export function tickSalvage(s: SalvageState, input: Input = {}): SalvageEvent[] 
       }
       const speed = Math.sqrt(m.vx * m.vx + m.vy * m.vy + m.vz * m.vz)
       if (speed > CARGO_MAX) { m.vx *= CARGO_MAX / speed; m.vy *= CARGO_MAX / speed; m.vz *= CARGO_MAX / speed }
-      const pull = clamp(pullNow / 0.25, 0, 1)
+      const pull = clamp(pullNow / 0.3, 0, 1)
       if (pull > 0.6 && s.tension <= 0.6) { m.condition = Math.max(0, m.condition - WEAR.jerk); ev.push({ type: 'taut' }) }
       const sx = m.x - tug.x, sy = m.y - tug.y
       m.swing += Math.sqrt(sx * sx + sy * sy); m.towed++

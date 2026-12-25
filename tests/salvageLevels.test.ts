@@ -97,7 +97,7 @@ test('a Free Play run can’t pass as a Daily one', () => {
 })
 
 test('latching at the prompt, then splitting the first leg’s rock, doesn’t throw the pieces into the load', () => {
-  assert.equal(latchFar(0), 45); assert.equal(latchFar(0, 3), LATCH.far)
+  assert.equal(latchFar(0), 54); assert.equal(latchFar(0, 3), LATCH.far)
   for (const at of [45, 60, 85]) {
     let hits = 0
     for (let i = 0; i < 20; i++) {

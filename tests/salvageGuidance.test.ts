@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { advice, AMBER, CAM, drawHud, lateSplit, lesson, PHOS, RED } from '../src/arcade/games/salvageArt'
-import { createSalvageState, DAILY_RIG, lockable, sighted, tickSalvage, WAYLIGHT, type SalvageState } from '../src/arcade/games/salvageEngine'
+import { createSalvageState, CRUISE, DAILY_RIG, lockable, sighted, tickSalvage, WAYLIGHT, type SalvageState } from '../src/arcade/games/salvageEngine'
 import { gunner } from './salvageBot'
 
 /** Isolate a charged shot at the second satellite's rock. Fly the real projectile from release to impact. */
@@ -33,7 +33,7 @@ test('a charged hit keeps its own aim in flight even as the pilot turns away', (
 })
 
 test('the final release prompt still allows time for the tug to move on the firing tick', () => {
-  const edge = approach(38.5)
+  const edge = approach(38.01 + CRUISE)
   assert.equal(edge.word(), 'LET GO OF F')
   tickSalvage(edge.s)
   assert.equal(edge.word(), 'ON TARGET')

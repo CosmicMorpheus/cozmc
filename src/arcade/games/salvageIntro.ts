@@ -7,13 +7,13 @@ import { HANDLING, HULL, LIMIT_TICKS, MAX_SCORE, MODULES, POINTS, createSalvageS
 /** Ticks of the recorded contract: where a page's clip starts and ends, and the moment shown to someone who asked for less motion. */
 export interface Clip { from: number; to: number; still: number; /** a tick to freeze on for a second and a bit: a sight the recorded pilot is too quick to show */ hold?: number }
 export const CLIPS = {
-  ferry: { from: 3775, to: 4050, still: 3900 },
-  fly: { from: 90, to: 330, still: 200 },
-  latch: { from: 330, to: 560, still: 410, hold: 410 },
-  ring: { from: 1000, to: 1215, still: 1130 },
-  burst: { from: 0, to: 110, still: 40 },
-  split: { from: 1745, to: 2030, still: 1880 },
-  score: { from: 2330, to: 2495, still: 2440 },
+  ferry: { from: 3058, to: 3278, still: 3165 },
+  fly: { from: 60, to: 275, still: 165 },
+  latch: { from: 265, to: 450, still: 328, hold: 328 },
+  ring: { from: 810, to: 986, still: 915 },
+  burst: { from: 0, to: 105, still: 35 },
+  split: { from: 1425, to: 1660, still: 1535 },
+  score: { from: 1885, to: 2020, still: 1975 },
 } satisfies Record<string, Clip>
 
 export function introPages(rig: Rig, touch: boolean, daily = false): (IntroPage & { clip: Clip })[] {

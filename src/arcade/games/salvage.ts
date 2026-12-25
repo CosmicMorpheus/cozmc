@@ -2,7 +2,7 @@ import type { ArcadeGame, GameHooks, GameResult, StartOptions } from '../types'
 import { FIRE_CANCEL_EVENT, STICK_EVENT, notForTheGame, tilt } from '../keys'
 import { sfx } from '../sfx'
 import {
-  DAILY_RIG, HANDLING, HULL, LASER, LEVELS, MAX_CHAIN, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, ahead, cleanBonus, createSalvageState, extras, fingerprint, levelTicks, played as asInput, recorder, replay, rigFor, tickSalvage,
+  DAILY_RIG, HANDLING, HULL, LASER, LEVELS, MAX_CHAIN, MAX_RATE, MAX_SCORE, MODULES, POINTS, RULES, TICK_MS, ahead, cleanBonus, createSalvageState, extras, FERRY_TICKS, fingerprint, levelTicks, played as asInput, recorder, replay, rigFor, tickSalvage,
   type Input, type Rig, type SalvageEvent, type SalvageState,
 } from './salvageEngine'
 import { AMBER, CAM, CYAN, H, PHOS, RED, TOW_CAM, W, drawCover, drawHud, drawWire, lateSplit, lesson, type Card, type Message, type Recoil, type Spark, type View } from './salvageArt'
@@ -316,7 +316,7 @@ export const salvage: ArcadeGame = {
             }
             break
           case 'settle': status('The satellite you let go has settled in the lane. It is still in the way.'); break
-          case 'lane-clear': sfx.start(); say('LANE CLEAR. THE FERRY IS CROSSING', PHOS, 4.5); call(RADIO.ferry, 4.8); status('The lane is clear. The lights turn green and the last ferry crosses.'); break
+          case 'lane-clear': sfx.start(); say('LANE CLEAR. THE FERRY IS CROSSING', PHOS, FERRY_TICKS / 60 - 0.5); call(RADIO.ferry, FERRY_TICKS / 60 - 0.2); status('The lane is clear. The lights turn green and the last ferry crosses.'); break
           case 'level': levelUp(e); break
           case 'over': break
         }
@@ -324,6 +324,7 @@ export const salvage: ArcadeGame = {
     }
     function finish() {
       running = false; accumulator = 0; letGo(); hud(); hooks.onEvent?.('towing', 0)
+      message = radio = recoil = undefined   // the clock that would fade them has stopped, and the share card is made from this frame
       const run = rec.finish(state)
       if (run.day != null) {   // the day's best run has its own place, so playing on doesn't lose the one that was posted
         let keepBest = false
