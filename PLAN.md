@@ -38,10 +38,9 @@ before trusting this page.
    and this fix keeps the Cozmling tab's leftover message out of live builds. It needs a pull request, a merge and a
    deploy.
 3. **Pull request 9**: gallery pictures offline, open since 21 Dec. Test it again on today's `main`, then merge.
-4. **Do Cozmlings still come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint
-   minting is ready", and the go-live steps begin by bringing them back (step 0, because the mint panel was in the
-   Cozmling pages). Both were written on 21 Dec, just before Starprints got their own tab, which has the mint panel
-   too.
+4. **Do Cozmlings come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint minting
+   is ready". Minting itself doesn't need them: the Starprints tab has its own mint panel ("Steps to go live", step 0,
+   in STARPRINT-NFT-REVIEW.md).
 5. **People and roles**, still open in WEBSITE-REVIEW.md and SIX-PATHS.md:
    - Is "The host confirms each seat" right, and who is the host?
    - Who answers support, handles account deletion and pays late prizes when Mark is away?
@@ -54,25 +53,33 @@ before trusting this page.
 
 ## Next: Starprint NFTs on MainNet
 
-Every step is Mark's; Claude prepares and tests. The full lists are in STARPRINT-NFT-REVIEW.md: "Mark's MainNet
-checklist", "How the launch runs" and "Steps to go live".
+The code is ready (checked 25 Dec): each kept Starprint's page has the mint panel, and player cards already run on
+MainNet with the same engine. What's left is Mark's: decisions, two accounts, settings on c0zmc and a deploy. Claude
+deploys `main` when asked and checks the result. Setting by setting, the steps are in STARPRINT-NFT-REVIEW.md: "Mark's
+MainNet checklist", "How the launch runs" and "Steps to go live".
 
-1. Switch keeping Starprints on (above).
-2. Rehearse on TestNet with a real wallet (Pera or Lute in TestNet mode) at cozmc-preview: mint, receive, and check on
-   the explorer.
-3. Decide three things:
-   - the metadata host: today `cozmc.live/api/starprint-meta/N`; ARC-19 on IPFS is suggested, which needs provider keys;
-   - the final artwork: Becka's review of the NFT picture, section 2 of docs/starprints-briefing.md;
-   - the Genesis edition's policy, terms and public page.
-4. Check whether the checklist's "hatch decided by the server" still applies. It was written for Cozmling eggs, but
-   Cozmlings are no longer minted, and the server casts each Starprint's chart when the Starprint is made.
-5. Make a new issuer account and a separate cold manager account. Set the switches on c0zmc; only Mark enters the
-   issuer's recovery words. Deploy outside 00:00–01:00 UTC.
-6. Launch:
-   - set a daily cap of 1, mint the first Starprint from Mark's own wallet and check it on the explorer;
-   - then raise the cap to 20;
-   - top up when spendable ALGO drops below 2 (`node scripts/starprint-report.mjs`);
-   - review after 30 days.
+1. **Decide three things:**
+   - the metadata host. Each NFT's address, today `cozmc.live/api/starprint-meta/N`, is written into it for good, so
+     cozmc.live must keep serving it. ARC-19 on IPFS removes that tie but needs provider keys and code work;
+   - the NFT picture: the birth chart the server draws. Reviewing it is Becka's first task
+     (docs/starprints-briefing.md);
+   - the Genesis edition's policy, terms and public page. Nothing is written for them yet.
+2. **Turn keeping Starprints on** ("Waiting on Mark", item 1): only a kept Starprint can be minted.
+3. **Rehearse on TestNet at cozmc-preview** with a real wallet: mint, receive, check on the explorer. Not on cozmc.live:
+   a TestNet mint there takes a serial number from MainNet's sequence, so the first MainNet Starprint wouldn't be #1.
+4. **Make two accounts:** an issuer for Starprints only, with about 2 ALGO to start (each Starprint costs it 0.102
+   ALGO), and a manager kept offline.
+5. **Check the player cards' settings first.** Without `COZMC_CARD_ISSUER_MNEMONIC` on c0zmc, player cards use the
+   Starprint issuer settings. Move their values to the `COZMC_CARD_*` names first, or the new issuer takes over player
+   cards too.
+6. **Set the Starprint settings on c0zmc**, with a daily cap of 1. Only Mark enters the issuer's words, and no build
+   flag is needed. Then deploy outside 00:00–01:00 UTC.
+7. **Mint the first Starprint from Mark's own wallet** and check it on the explorer. Then raise the cap to 20.
+8. **Run it:** top up when spendable ALGO drops below 2 (`node scripts/starprint-report.mjs`; about 15 ALGO a week at
+   20 a day), and review the cost after 30 days.
+
+The checklist's "hatch decided by the server" was written for Cozmling eggs, and Cozmlings are no longer minted: Mark
+to confirm it no longer applies.
 
 ## Happens by itself
 
