@@ -219,6 +219,7 @@ export function createMaps(gl: WebGLRenderer, size: number) {
   const brush = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
   const a = brush(SUIT), b = brush(SHELL), page = new Mesh(new PlaneGeometry(2, 2), a), eye: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   page.frustumCulled = false
+  const was = gl.getRenderTarget(); gl.setRenderTarget(suit[0]); for (const m of [a, b]) { page.material = m; gl.compile(page, eye) } gl.setRenderTarget(was)      // started now, needed only for the first suit: other parts are made meanwhile
   return {
     suit, shell,
     paint(p: Paint) {
