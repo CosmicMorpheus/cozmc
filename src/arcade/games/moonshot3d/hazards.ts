@@ -18,7 +18,7 @@ function rockModel(i: number, hi: boolean): BufferGeometry {
   // big flats and one deep bite, in the outline too: it has to read as an asteroid when it is 40 pixels wide, never as a small planet
   const bites = Array.from({ length: 5 }, (_, j) => { const a = (j / 5) * 6.283 + chance(i * 9 + j), y = (chance(i * 5 + j + 20) - 0.5) * 1.3, q = Math.sqrt(1 - y * y); return { x: Math.cos(a) * q, y, z: Math.sin(a) * q, r: 0.36 + 0.22 * chance(i + j * 3 + 60) } })
   const hollow = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z); let k = 0; for (const b of bites) k = Math.max(k, 1 - Math.hypot(x / l - b.x, y / l - b.y, z / l - b.z) / b.r); return k }
-  const g = stone(5.55, hi ? 4 : 3, 3 + i * 17, 0.30, 0.42, 4.5, 5.5, (x, y, z) => 1 - 0.24 * Math.min(1, Math.max(0, hollow(x, y, z)) * 2.2)), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
+  const g = stone(5.55, hi ? 4 : 3, 3 + i * 17, 0.30, 0.42, 4.7, 5.35, (x, y, z) => 1 - 0.24 * Math.min(1, Math.max(0, hollow(x, y, z)) * 2.2)), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
   for (let k = 0; k < p.count; k += 3) {                                  // the stone picture is laid on each face from its own side, so it never stretches
     const q = [0, 0, 0]; for (let j = k; j < k + 3; j++) { q[0] += n.getX(j); q[1] += n.getY(j); q[2] += n.getZ(j) }
     const [a, b, c] = q.map(Math.abs)
