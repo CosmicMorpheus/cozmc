@@ -54,6 +54,12 @@ same mint engine as Starprints (`netlify/cozmling/mint.mjs`, now shared by both;
   moment: "Player Card #<serial>", unit `COZCARD`, its own serials (not shared with Starprints). A player can mint
   again later, after a new tier or best, and collect each edition. One card waits for its fee per wallet: pressing
   Mint again before paying re-takes that same card with the latest stats; once the payment is handed in, it's fixed.
+- **One card a week per wallet** (the founder's call, 24 Dec 2026; Starprints have the same rule, counted separately). A wallet can start a new card only 7 days after
+  its last paid one, per network; the server refuses earlier with `card_weekly` (429) and the time it may mint next
+  (`nextMintAt`, also in the GET list), and the page's button says when, as does the card itself ("Next mint Dec 27"
+  in its footer, where "ASA …" is otherwise; the time instead if it's today). The week runs from when the fee was handed
+  in (a card's `created_at` is set then), however long ago the card was first taken. The check runs before the player
+  is asked to pay, so a fee already paid is always honoured, never refused. No database change.
 - **Everything the card shows** goes on it: the name on the card (NFD or short address), tier, holding, holder rank,
   burned, daily streak, each game's best (whatever games the card lists, so new games like Nightshift Salvage come
   along without a change here) and badges earned. The server checks the shape, that the tier is the one the holding
@@ -135,6 +141,13 @@ birthday, birth time or anything about the player. A test checks this.
 - **Ownership and limits**: only the verified owner of a Starprint can mint it (a Starprint being minted can't be removed), with a daily cap
   (`COZMC_STARPRINT_DAILY_CAP`, default 20). A payment that was already made always gets its mint, even if
   the cap is reached in the meantime.
+- **One Starprint a week per wallet** (the founder's call, 24 Dec 2026; the same rule as player cards, `weekly` in
+  `netlify/cozmling/mint.mjs`): a wallet can start minting another only 7 days after its last paid one, counted from
+  the payment, per network. Earlier, the server answers `starprint_weekly` (429) with `nextMintAt`, which the GET list
+  carries too, and the mint panel on the Starprints page says when ("Next Starprint from Sun, Dec 27, 08:11 PM").
+  The check also runs each time an unpaid Starprint is about to be offered for payment. A fee already paid is always
+  honoured, so the one gap is a deliberate race: two Starprints both offered for payment (two tabs) and both paid
+  before either is handed in. Saving a Starprint (keeping its chart) has no weekly limit, only minting it.
 - **Keys**: the TestNet issuer key is made by the preview database and never leaves it. The MainNet issuer key
   is read only from the environment (a Netlify secret) and never written to the database (tested).
 - **MainNet guard rails**:
@@ -163,29 +176,50 @@ birthday, birth time or anything about the player. A test checks this.
 
 Prerequisites, before any MainNet switch:
 
-1. **Set up production** (see "Production on cozmc.us" below), and finish the hatch decided by the server (launch
-   plan section 1), which is still to come.
+1. **Set up production** (see "Production on cozmc.live" below). Done: wallet sign-in and player cards run on
+   cozmc.live. The hatch decided by the server (launch plan section 1) was written for Cozmling eggs. Cozmlings are
+   no longer minted (the mint refuses them), and the server casts each Starprint's chart when the Starprint is
+   made, so Mark to confirm it no longer applies.
 2. **Do a full TestNet rehearsal with a real wallet.** Use Pera or Lute in TestNet mode and run mint, receive
-   and the explorer check on the preview. The site's wallet setup is MainNet-only, so this is the check that
-   signing a TestNet payment works on a phone.
+   and the explorer check on the preview (cozmc-preview, with its own database), not on cozmc.live (see "Steps to
+   go live", step 5). The site's wallet setup is MainNet-only, so this is the check that signing a TestNet payment
+   works on a phone.
 3. **Make these decisions:**
-   - the metadata host: today it is cozmc.live/api/starprint-meta/N; the launch plan suggests ARC-19 with IPFS
-     on two providers, which needs provider keys;
-   - the final artwork (today it uses the card face as a placeholder);
-   - the Genesis edition policy, terms and the public page.
+   - the metadata host: today it is cozmc.live/api/starprint-meta/N, written into each asset for good (an asset's
+     URL can't change), so cozmc.live must keep serving it for as long as the NFTs exist. The launch plan
+     suggests ARC-19 with IPFS on two providers, which removes that tie but needs provider keys and code work;
+   - the final artwork: the picture is the birth chart the server draws (`/api/starprint-image/<serial>.png`).
+     Reviewing it is Becka's first task (`docs/starprints-briefing.md`, section 2);
+   - the Genesis edition policy, terms and the public page. Nothing is written for them yet. Serial numbers come
+     from one sequence shared by TestNet and MainNet, and a Starprint takes its number when the player first
+     presses Mint, whether or not they pay, so the numbers minted can have gaps.
 
 When those are done:
 
 1. Create a **new issuer account** for Starprints only, and a **separate cold account** as the manager, kept
-   offline.
-2. In Netlify, on the **production** site only, set:
+   offline. Use a wallet whose recovery phrase opens no other account. Fund the issuer with about 2 ALGO to start
+   (see "How the launch runs").
+2. **Check the player cards' settings first.** Player cards use the Starprint issuer settings unless they have
+   their own (`netlify/cozmling/mint-runtime.mjs`). If `COZMC_CARD_ISSUER_MNEMONIC` isn't among the live site's
+   settings, the live cards run on `COZMC_STARPRINT_ISSUER_MNEMONIC`, `COZMC_STARPRINT_MANAGER` and
+   `COZMC_STARPRINT_ISSUER_ADDRESS`. Copy those values into `COZMC_CARD_ISSUER_MNEMONIC` (secret),
+   `COZMC_CARD_MANAGER` and `COZMC_CARD_ISSUER_ADDRESS` before changing them, or the new Starprint issuer takes
+   over player cards too.
+3. In Netlify, on the **production** site only, set:
    - `COZMC_STARPRINT_ISSUER_MNEMONIC`: the issuer's recovery phrase, marked **secret**, Functions scope.
      Only Mark enters this; Claude never sees it.
+   - `COZMC_STARPRINT_ISSUER_ADDRESS`: the issuer's address. Needed with a 24-word key (newer Pera accounts);
+     with a 25-word key it's optional and, when set, checked.
    - `COZMC_STARPRINT_MANAGER`: the cold manager address.
    - `COZMC_STARPRINT_MINT=1`, `COZMC_STARPRINT_NETWORK=mainnet`, `COZMC_STARPRINT_MAINNET=1`.
-   - The build flag `VITE_COZMC_STARPRINT_MINT=1`.
-3. Deploy outside **00:00–01:00 UTC** (the daily prize payout). Change switches and the cap outside that hour
-   too.
+   - `COZMC_STARPRINTS_ENABLED=1`, if keeping Starprints isn't on yet (only a kept Starprint can be minted), and
+     `COZMC_STARPRINT_DAILY_CAP=1` to start.
+   - No build flag. `VITE_COZMC_STARPRINT_MINT=1` only adds the mint panel to the Cozmling pages, which the live
+     site leaves out while Cozmlings are hidden. The Starprints tab's panel, on each kept Starprint's page,
+     follows the server's settings.
+4. Deploy outside **00:00–01:00 UTC** (the daily prize payout). Change switches and the cap outside that hour
+   too. If a setting is wrong, `/api/starprint-mint` answers 503 with a `reason` naming the check
+   (`mint_setup_*`), never the key.
 
 ## How many Starprints a player can have (decided Nov 17, 2026)
 
@@ -294,19 +328,23 @@ Starprints kept only in a browser still hatch in the browser; they can't be mint
 
 ### Steps to go live (outside 00:00–01:00 UTC)
 
-0. **Cozmlings back on cozmc.live** (hidden since Dec 21, 2026): set `COZMLINGS_ON_LIVE = true` in `src/config.ts`,
-   merge into `main` and deploy it; `npm run check:live` then expects them on the site. Until then nobody can reach
-   the mint panel on cozmc.live, whatever the switches below say.
-1. **The database is ready.** cozmc.us already has its own Netlify Database. The next live deploy applies the
+0. **Cozmlings can stay hidden** (since Dec 21, 2026). Starprints have their own tab now, and each kept Starprint's
+   page there has the mint panel, so minting doesn't need the Cozmling pages. Bringing them back
+   (`COZMLINGS_ON_LIVE = true` in `src/config.ts`) is Mark's separate call; CLAUDE.md ties it to live minting being
+   ready.
+1. ✅ **The database is ready.** cozmc.us already has its own Netlify Database. The next live deploy applies the
    account tables to it (`20261118000000_cozmc_accounts.sql`) before publishing, with every switch still off.
    Nothing to run.
 2. **Before each switch change, take a snapshot** in Netlify (Data & Storage → Database → Snapshots). Netlify also
    takes one automatically on every publish.
-3. **Set the production settings with the game and mint switches off**, and deploy. Check that the site works and
-   that wallet sign-in works.
+3. ✅ **Set the production settings with the game and mint switches off**, and deploy. Check that the site works and
+   that wallet sign-in works. (Done: wallet sign-in and player cards run on cozmc.live.)
 4. **Turn Starprints on**: set `COZMC_STARPRINTS_ENABLED=1`, redeploy (the deploy applies schema 9), then make a
-   Starprint with your own wallet.
-5. **Turn minting on, on TestNet first**: set `COZMC_STARPRINT_MINT=1` and run a TestNet mint on the live site.
+   Starprint with your own wallet. Still off on 25 Dec 2026: the live site answers `starprints_off`.
+5. **Turn minting on, on TestNet first**: set `COZMC_STARPRINT_MINT=1` and run a TestNet mint on the live site. Or
+   skip this step once the rehearsal on cozmc-preview has passed. While it's on, every player on cozmc.live mints on
+   TestNet, and each TestNet mint takes a serial number from the same sequence as MainNet's, so the first MainNet
+   Starprint would no longer be #1.
 6. **MainNet**: follow "Mark's MainNet checklist" and "How the launch runs" above. Cap of 1, your own first mint,
    then 20.
 

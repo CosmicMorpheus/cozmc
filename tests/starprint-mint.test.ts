@@ -170,8 +170,19 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     const good = await pay(10_000, asked.fee.note); n6.advance(3)
     const paidMint = await s6.mint(payerAddr, sixth, { feeTxid: good })
     assert.equal(paidMint.status, 'confirmed'); assert.equal(paidMint.feeTxid, good); assert.equal(n6.created.length, 1)
-    // the same payment can't pay for a second Starprint
+    // one Starprint a week per wallet, from when it was paid for: the next is refused and says when, the list too
     const seventh = await companion(payerAddr)
+    const early = await s6.mint(payerAddr, seventh).catch(e => e)
+    assert.deepEqual([early.message, early.status], ['starprint_weekly', 429])
+    assert.ok(Math.abs(Date.parse(early.fields.nextMintAt) - (Date.now() + 7 * 864e5)) < 60_000, 'a week from the payment')
+    assert.equal((await s6.list(payerAddr)).nextMintAt, early.fields.nextMintAt)
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM starprint_mints WHERE companion_id = $1', [seventh])).rows[0].n, 0, 'nothing started')
+    const weekAgo = (id: string, days = 7) => db.query(`UPDATE starprint_mints SET created_at = now() - make_interval(days => $2) WHERE companion_id = $1`, [id, days])
+    await weekAgo(sixth, 6)
+    await assert.rejects(s6.mint(payerAddr, seventh), /starprint_weekly/, 'six days on: still not')
+    await weekAgo(sixth)
+    assert.equal((await s6.list(payerAddr)).nextMintAt, null)
+    // the same payment can't pay for a second Starprint
     await s6.mint(payerAddr, seventh)
     await assert.rejects(s6.mint(payerAddr, seventh, { feeTxid: good }), /fee_invalid/)
     assert.equal(n6.created.length, 1)
@@ -195,6 +206,12 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     assert.equal(finished.status, 'confirmed'); assert.equal(finished.feeTxid, paidElsewhere)
     assert.equal(n6.created.length, before + 1, 'one asset, one payment')
     assert.equal((await s6b.mint(payerAddr, otherDevice)).assetId, finished.assetId, 'asking again changes nothing')
+    // a wallet can leave several Starprints waiting for their fee. Once one is paid for, the others are refused when next
+    // offered for payment (seventh, waiting since before), but one already paid for is always minted
+    await assert.rejects(s6.mint(payerAddr, seventh), /starprint_weekly/, 'not offered for payment the same week')
+    const seventhFee = (await s6.list(payerAddr)).mints.find((m: any) => m.companionId === seventh).fee
+    const paidLate = await pay(10_000, seventhFee.note); n6.advance(3)
+    assert.equal((await s6.mint(payerAddr, seventh, { feeTxid: paidLate })).status, 'confirmed', 'already paid for: minted')
 
     // 7. delivery: only after the player opts in, exactly once, and the issuer no longer holds it
     const optIn = async (who: algosdk.Account, asset: number) => {

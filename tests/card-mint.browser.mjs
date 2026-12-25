@@ -3,7 +3,8 @@
    (or npm run test:browser -- card-mint; SHOTS=<folder> saves screenshots).
    Covers: nothing shows where card minting is off; the TestNet and MainNet wording; Mint sends the card as the page
    shows it and asks the wallet to sign exactly the 0.01 fee with this card's note; a card waiting for its fee is carried
-   on, not doubled; minted editions are listed with their state. Nothing reaches Algorand. */
+   on, not doubled; minted editions are listed with their state; one card a week: until then the button says when the
+   next can be minted, and a refusal says so too. Nothing reaches Algorand. */
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -27,7 +28,7 @@ const card = {
 const bundle = await build({
   stdin: {
     contents: `import { createRoot } from 'react-dom/client'; import { CardMintPanel } from './src/cards/CardMint'
-      createRoot(document.getElementById('root')).render(<div className="pcard-side"><CardMintPanel card={${JSON.stringify(card)}} /></div>)`,
+      createRoot(document.getElementById('root')).render(<div className="pcard-side"><CardMintPanel card={${JSON.stringify(card)}} onNextMint={at => { window.__nextMint = at }} /></div>)`,
     resolveDir: root, loader: 'tsx', sourcefile: 'card-entry.tsx',
   },
   bundle: true, write: false, format: 'esm', target: 'es2022', jsx: 'automatic', outdir: 'out', splitting: true,
@@ -44,7 +45,7 @@ const fee = (ref = 'a') => ({ network: 'testnet', receiver: issuer, amountMicro:
 const row = (over = {}) => ({ companionId: '11111111-1111-4111-8111-111111111111', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: 'cozmc.algo', feeTxid: null, delivery: null, fee: fee(), ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, indexerStatus = 404, stored = null } = {}) {
+async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, indexerStatus = 404, stored = null, nextMintAt = null, postStatus = 200 } = {}) {
   const context = await browser.newContext({ viewport: { width: 640, height: 900 } })
   const posts = []
   await context.route('**/*', async route => {
@@ -55,8 +56,9 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost, s
     if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
     if (url.pathname === '/api/card-mint') {
       if (!enabled) return route.fulfill({ status: 404, json: { error: 'disabled' } })
-      if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn, mints: signedIn ? mints : [] } })
+      if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn, nextMintAt, mints: signedIn ? mints : [] } })
       const body = req.postDataJSON(); posts.push(body)
+      if (postStatus !== 200) return route.fulfill({ status: postStatus, json: onPost(body) })
       return route.fulfill({ json: { mint: onPost ? onPost(body) : row({ companionId: body.cardId }) } })
     }
     if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname === '/v2/status') return route.fulfill({ json: { 'last-round': 5000 } })
@@ -161,6 +163,36 @@ try {
     await page.getByRole('alert').waitFor({ timeout: 60_000 })
     const asked = await page.evaluate(() => window.__signRequests.length)
     assert.equal(asked, paysAgain ? 1 : 0, paysAgain ? 'a dead payment is let go and paid again' : 'no second payment while the indexer is failing')
+    await close()
+  }
+  // 7. one card a week: minted this week, the button waits and says when; a card already paid for still finishes
+  {
+    const next = new Date(Date.now() + 3 * 864e5).toISOString()
+    const minted = row({ companionId: '66666666-6666-4666-8666-666666666666', serial: 12, status: 'confirmed', assetId: 9003, delivery: { status: 'delivered', txid: 'X' }, fee: undefined })
+    const { page, posts, errors, close } = await open({ mints: [minted], nextMintAt: next })
+    const button = page.getByRole('button', { name: /^Next card from / })
+    await button.waitFor()
+    assert.ok(await button.isDisabled())
+    assert.match(await text(page), /You can mint one card a week\. Your next card can be minted from /)
+    if (shots) await page.locator('.pcard-mint').screenshot({ path: `${shots}/card-mint-weekly.png` })
+    assert.equal(posts.length, 0)
+    assert.equal(await page.evaluate(() => window.__nextMint), next, 'the card itself is told the date (src/tabs/Card.tsx)')
+    assert.deepEqual(errors, [])
+    await close()
+    const paidAlready = row({ companionId: '77777777-7777-4777-8777-777777777777', serial: 13, feeFound: 'F'.repeat(52) })
+    const second = await open({ mints: [minted, paidAlready], nextMintAt: next })
+    assert.ok(await second.page.getByRole('button', { name: 'Finish minting (already paid)' }).isEnabled())
+    assert.equal(await second.page.evaluate(() => window.__nextMint), null, 'nothing to wait for while a paid card can finish')
+    await second.close()
+  }
+  // 8. the server refuses with card_weekly (the page didn't know yet): it says when, and the button waits
+  {
+    const next = new Date(Date.now() + 2 * 864e5).toISOString()
+    const { page, close } = await open({ postStatus: 429, onPost: () => ({ error: 'card_weekly', nextMintAt: next }) })
+    await page.getByRole('button', { name: 'Mint my card for 0.01 TestNet ALGO' }).click()
+    await page.getByRole('alert').waitFor()
+    assert.match(await page.getByRole('alert').innerText(), /^You can mint one card a week\. Your next card can be minted from /)
+    assert.ok(await page.getByRole('button', { name: /^Next card from / }).isDisabled())
     await close()
   }
   console.log('Player card mint panel browser test passed.')

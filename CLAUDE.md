@@ -15,6 +15,7 @@ Before editing, check and say:
    | Starprints test (TestNet, own database) | cozmc-preview | https://cozmc-preview.netlify.app |
 
 4. **New branches** say what they do: `feature/guardian-gallery`, `fix/lab-confirmation`, `docs/<topic>`. Leave existing branch names as they are.
+5. **The plan:** read `PLAN.md` (what's live, what's waiting on the founder, what's next) and say what in it bears on the task. When a deploy, a merge, a switch or a decision changes something there, update it.
 
 ## Deploying to cozmc.live
 

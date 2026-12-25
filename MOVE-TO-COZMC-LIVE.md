@@ -39,7 +39,7 @@ Each step only after the one before it works.
    - `src/config.ts`: `SITE_URL = 'https://cozmc.live'`
    - `netlify.toml`: delete the two `cozmc.live → cozmc.us` redirect rules (otherwise the addresses bounce); add www.cozmc.live → cozmc.live
 4. ✅ (7 Dec) **Netlify setting:** production `COZMC_ACCOUNT_ORIGIN` = `https://cozmc.live` (takes effect with the next deploy).
-5. ✅ deployed 7 Dec (`6b1707c1`; rollback point `6b17064d`), primary domain: pending. **Deploy `main`** (the CLAUDE.md steps), then **Domain management → cozmc.live → Options → Set as primary domain**.
+5. ✅ deployed 7 Dec (`6b1707c1`; rollback point `6b17064d`); cozmc.live is the primary domain (checked 25 Dec). **Deploy `main`** (the CLAUDE.md steps), then **Domain management → cozmc.live → Options → Set as primary domain**.
 6. ✅ (7 Dec: check:live passes on cozmc.live; real hand-over cozmc.us → cozmc.live checked in a browser, desktop and phone) **Verify:** `npm run check:live -- https://cozmc.live` and `npm run check:live` (cozmc.us still serves its page and the
    hand-over server). In a browser: open an old cozmc.us link with a hash route, sign in, play, check a Cozmling.
 

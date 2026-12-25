@@ -11,6 +11,8 @@
      description calls the stats a snapshot of the card, not independently verified.
    - One card waiting for its fee per wallet: pressing Mint again before paying refreshes that same card with the
      latest stats, rather than starting another. Once its payment is handed in, the snapshot is fixed.
+   - One mint a week per wallet (weekly, mint.mjs; the founder's call, 24 Dec 2026): a wallet can start a new card only
+     7 days after its last paid one, counted from the payment. A fee already paid is always honoured, never refused.
    - Its own table (playercard_mints, the same columns as starprint_mints) and serials, unit COZCARD, notes
      cozmc:card:v1:..., its description at /api/card-meta/<serial> and picture at /api/card-image/<serial>.png. */
 import { CozmlingRequestError } from './http.mjs'
@@ -20,7 +22,8 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{1
 const GAME_ID = /^[a-z0-9-]{1,32}$/
 export const MAX_GAMES = 16
 const LIMIT = 1e15
-
+/** One player card a week per wallet: the rule all weekly kinds share (weekly, mint.mjs). */
+export { MINT_INTERVAL_DAYS as CARD_MINT_INTERVAL_DAYS, nextMintAt as nextCardMintAt } from './mint.mjs'
 /** Characters a picture (an SVG, src/cards/image.ts) can't hold or shouldn't show: controls, line and paragraph
     separators, noncharacters and lone surrogates. A card name with one would break its NFT's picture for good. */
 // eslint-disable-next-line no-control-regex
@@ -65,7 +68,7 @@ export function cardSnapshot(card, takenAt = new Date()) {
 }
 
 export const CARD_KIND = {
-  id: 'card', table: 'playercard_mints', unit: 'COZCARD', label: 'Player Card', note: 'cozmc:card:v1', metaPath: 'card-meta',
+  id: 'card', table: 'playercard_mints', unit: 'COZCARD', label: 'Player Card', note: 'cozmc:card:v1', metaPath: 'card-meta', weekly: true,
   async prepare(client, wallet, id, { card, network }) {
     if (typeof id !== 'string' || !UUID.test(id)) throw new CozmlingRequestError('invalid_companion', 400)
     const traits = cardSnapshot(card)
