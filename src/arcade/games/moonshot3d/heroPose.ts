@@ -102,9 +102,10 @@ export function createPose() {
   /** Near misses must look like misses: a hand or foot is moved out of the circle of whatever goes by, and the joint behind it bends away. */
   const keepOut = (at: Vector3, pad: number, joint: Vector3) => {
     for (const o of block) if (o.w > 0) {
-      const x = at.x - o.x, y = at.y - o.y, l = Math.hypot(x, y) || 1e-3, r = o.r + pad, in_ = clearing * o.w
-      if (l < r) { at.x += x / l * (r - l) * in_; at.y += y / l * (r - l) * in_ }
-      const k = in_ * smooth(r + 7, r + 1, l) * 1.6; joint.x += x / l * k; joint.y += y / l * k
+      const r = o.r + pad, D = Math.hypot(o.x, o.y) || 1, at_ = Math.hypot(at.x - o.x, at.y - o.y), in_ = clearing * o.w
+      const x = (at.x - o.x) / r - o.x / D * 1.3, y = (at.y - o.y) / r - o.y / D * 1.3, l = Math.hypot(x, y) || 1e-3, out = in_ * smooth(r + 4, r, at_), far = Math.max(r, at_)      // always out on the helmet's side: beyond it, the arm would cross the thing
+      at.x += (o.x + x / l * far - at.x) * out; at.y += (o.y + y / l * far - at.y) * out
+      const k = in_ * smooth(r + 7, r + 1, at_) * 1.6; joint.x += x / l * k; joint.y += y / l * k
     }
   }
   const bent = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]

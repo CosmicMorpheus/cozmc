@@ -150,7 +150,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
           vec4 wall = texture2D(shape, vec2(vShape.x * 1.5 + 0.31, vPit.y * 1.5 / ${DEEP}.0 + 0.45)), layer = texture2D(shape, vec2(vShape.x * 0.25, vPit.y * 5.0 / ${DEEP}.0 + 0.2));
           dust = mix(dust * 1.25, 0.45 + 0.9 * wall.a + 0.9 * (layer.a - 0.35), inside);
           vec2 s = vec2(-0.795, 0.607) / vec2(${HOLE.x}, ${HOLE.z}.0); float b = dot(at, s), a2 = dot(s, s), far = (-b + sqrt(max(0.0, b * b - a2 * (r * r - 1.0)))) / a2;       // how far to the rim, towards the sun
-          float reach = under - 0.9 - far * 0.19 + (wall.a - 0.36) * 5.0;
+          float reach = under - 0.9 - far * 0.12 + (wall.a - 0.36) * 5.0;
           sunny = mix(sunny, (1.0 - smoothstep(-0.7, 0.9, reach)) * (0.35 + 1.9 * wall.b) * (0.75 + 0.7 * smoothstep(0.30, 0.50, layer.a)), inside);
           thrown = 0.8 + 0.9 * smoothstep(1.32, 1.04, r) * (1.0 - inside);      // the lip: fresh pale rock
         #endif

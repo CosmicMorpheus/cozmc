@@ -229,7 +229,7 @@ export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
     if (used >= MOST) return
     const o = used * ROW * 4, hero = held >= 0 ? f.hero : null, grip = hero ? 1 - (1 - clamp(held / 0.26)) ** 3 : 0, wild = 1 + grip * 0.9, s = (w: number, a = 0) => (calm ? 0.3 * Math.sin(a) : Math.sin(t * w + a))
     pin(dummy, x, 124, -10, f)
-    const k = dummy.scale.x * (1 + 0.16 * grip), bx = dummy.position.x, by = dummy.position.y, bz = dummy.position.z, rise = grip * 11.4 + 0.22 * s(2.1), flare = grip * 0.22
+    const k = dummy.scale.x * (1 + 0.16 * grip), bx = dummy.position.x, by = dummy.position.y, bz = dummy.position.z, rise = grip * 11.4 + 0.22 * s(2.1), flare = grip * -0.42
     const tx = hero ? clamp((hero.x - x) / 12, -1, 1) : f.hero ? clamp((f.hero.x - x) / 60, -1, 1) : -0.5, ty = hero ? -1 : f.hero ? clamp((Y(f.hero.y) - 8) / 70, -0.3, 1) : 0.1
     const b = o + (ROW - 4) * 4
     put(b, bx, by, bz, k); put(b + 4, rise, grip * 0.42 - 0.05 + 0.03 * s(1.7), tx * 0.22, 0.04 * s(1.3, 1) + grip * 0.05 * s(9))

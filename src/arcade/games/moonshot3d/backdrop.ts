@@ -262,7 +262,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
           float l = t.r / t.g; l *= l;
           vec3 c = mix(vec3(0.0016, 0.0020, 0.0036), vec3(0.1060, 0.1036, 0.1002), l);                    // sunlit dust is a little warm, shade a little blue
           c = mix(c, vec3(0.0050, 0.0056, 0.0085), ${q.haze.toFixed(2)}) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
-          c /= pow(1.0 + pow(c.r / 0.0700, 3.0), 0.33333);                                                   // never bright enough to compete with play
+          c /= pow(1.0 + pow(c.r / 0.0535, 3.0), 0.33333);                                                   // never bright enough to compete with play
           gl_FragColor = vec4(c * dim, 1.0) * t.g;
         }`,
     }))

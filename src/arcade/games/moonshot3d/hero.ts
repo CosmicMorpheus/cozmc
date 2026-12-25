@@ -201,13 +201,13 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   function passing(things: readonly Thing[], h: { x: number; y: number; vx: number; vy: number }) {
     for (const b of blocks) { b.w = 0; b.gap = 1e9 }
     for (const o of things) {
-      const r = SIZES[o.kind], dx = o.x - h.x; if (!r || o.used || Math.abs(dx) > 44) continue
-      const oy = HEIGHTS[o.kind], dy = oy ? h.y - Y(oy) : h.y - o.y, gap = Math.hypot(dx, dy) - r - R; if (gap > 26) continue
+      const r = SIZES[o.kind], dx = o.x - h.x; if (!r || o.used || Math.abs(dx) > 66) continue
+      const oy = HEIGHTS[o.kind], dy = oy ? h.y - Y(oy) : h.y - o.y, gap = Math.hypot(dx, dy) - r - R; if (gap > 46) continue
       let hit = false                                                     // will the helmet itself touch it? Then nobody need get out of its way
       if (o.kind !== 'hole') for (let i = 1; i < 15 && !hit; i++) { const s = i * 0.028; hit = Math.hypot(dx - h.vx * s, dy + h.vy * s + 35 * s * s) < r + R }
       if (hit) continue
       let worst = blocks[0]; for (const b of blocks) if (b.gap > worst.gap) worst = b
-      if (gap < worst.gap) { worst.gap = gap; worst.x = dx; worst.y = dy; worst.r = r; worst.w = soft(26, 12, gap) }
+      if (gap < worst.gap) { worst.gap = gap; worst.x = dx; worst.y = dy; worst.r = r; worst.w = soft(46, 20, gap) }
     }
   }
   const knot = (i: number, n: number, s: Path, h: { x: number; y: number } | null) => s[Math.max(0, Math.min(n - 1, i))] ?? h!
@@ -251,9 +251,9 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
         const age = (t - puffAt) / 0.46
         if (h && fly && age >= 0 && age < 1) {                            // two jets of cold gas out of the pack
           const force = Math.min(1, age * 9) * (1 - age) ** 1.3, reach = 6 + 16 * Math.min(1, age * 3), wide = 3.0 + 4.5 * age, d = JET.set(-0.27 * h.look, -0.96), l = Math.hypot(d.x, d.y) || 1, nx = -d.y / l, ny = d.x / l      // the gas goes against the push the game gives, whichever way they lie
-          for (let i = 0; i < 2; i++) { const p = pose.nozzle[i], k = i * 4, z = p.z + 0.5; jetAt.setXYZ(k, p.x - nx * wide, p.y - ny * wide, z); jetAt.setXYZ(k + 1, p.x + nx * wide, p.y + ny * wide, z); jetAt.setXYZ(k + 2, p.x - nx * wide + d.x * reach, p.y - ny * wide + d.y * reach, z); jetAt.setXYZ(k + 3, p.x + nx * wide + d.x * reach, p.y + ny * wide + d.y * reach, z) }
+          for (let i = 0; i < 2; i++) { const p = pose.nozzle[i], k = i * 4, z = p.z - 3.5; jetAt.setXYZ(k, p.x - nx * wide, p.y - ny * wide, z); jetAt.setXYZ(k + 1, p.x + nx * wide, p.y + ny * wide, z); jetAt.setXYZ(k + 2, p.x - nx * wide + d.x * reach, p.y - ny * wide + d.y * reach, z); jetAt.setXYZ(k + 3, p.x + nx * wide + d.x * reach, p.y + ny * wide + d.y * reach, z) }
           jetAt.needsUpdate = true; jets.visible = true; jets.position.set(x, y, 0); flame.uniforms.uForce.value = force; flame.uniforms.uTime.value = t % 10
-          w.light(1, x + pose.nozzle[0].x + d.x * 4, Math.max(2, y + pose.nozzle[0].y + d.y * 4), 5, '#9fe4ff', 150 * force)
+          w.light(1, x + pose.nozzle[0].x + d.x * 4, Math.max(2, y + pose.nozzle[0].y + d.y * 4), 5, '#bfe6ff', 80 * force)
         }
       } else seen = false
       lastT = t; lastPhase = s.phase
