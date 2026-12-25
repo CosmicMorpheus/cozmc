@@ -534,16 +534,16 @@ function fireModel(hi: boolean, lit: boolean) {
 }
 
 /** Struck gold: only the face and the edge, since a coin's back is its face again (see coinTurn). */
-function coinModel(hi: boolean) {
-  const n = hi ? 56 : 32, G: Dress = { c: '#ffc866', r: 0.34, m: 1, g: 0.07, bump: 0.22, dust: 0 }
+function coinModel(hi: boolean, lo: boolean) {
+  const n = hi ? 56 : lo ? 24 : 32, G: Dress = { c: '#ffc866', r: 0.34, m: 1, g: 0.07, bump: 0.22, dust: 0 }
   const face = spin([[2.66, 0.10], [0, 0.10]], n, 0.01), rim = spin([[2.98, 0.24], [2.94, 0.34], [2.72, 0.34], [2.62, 0.10]], n, 0.05), edge = spin([[2.9, -0.30], [3, -0.22], [3, 0.24], [2.94, 0.34]], n, 0.03)
   const flat = [face, rim, edge].map(g => g.rotateX(Math.PI / 2))
   return weld([dress(flat[0], G, undefined, { kind: 'relief', relief: 1.9, at: tileAt(0, 5.9) }), dress(flat[1], { ...G, r: 0.26 }), dress(flat[2], { ...G, r: 0.36 }, undefined, { kind: 'reeds', relief: 72 })], 0.5, 0)
 }
 
 /** As they are planted on the Moon: a thin jointed pole, a rod along the top to hold the cloth out, and nylon still creased from its folds. */
-function flagModel(hi: boolean, big: boolean) {
-  const w = 5.6, h = 3.5, nx = hi ? 22 : 12, ny = hi ? 12 : 6, front = new PlaneGeometry(w, h, nx, ny), p = front.attributes.position
+function flagModel(hi: boolean, big: boolean, lo: boolean) {
+  const w = 5.6, h = 3.5, nx = hi ? 22 : lo ? 8 : 12, ny = hi ? 12 : lo ? 5 : 6, front = new PlaneGeometry(w, h, nx, ny), p = front.attributes.position
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i) / w + 0.5, v = 0.5 - p.getY(i) / h, fold = (q: number, at: number, s: number) => s * Math.exp(-(((q - at) / 0.045) ** 2)), slack = v * (0.35 + 0.65 * u)
     p.setXYZ(i, 0.24 + u * w * (1 - 0.03 * v), 11.55 - v * h - 0.25 * v * u + 0.06 * Math.sin(u * 9) * v, 0.55 * slack * Math.sin(u * 7.5 + v * 1.5 + 0.6) + 0.20 * slack * Math.sin(u * 19 - v * 6) + 0.16 * v * Math.sin(u * 4 + v * 11) + fold(u, 0.34, 0.12) - fold(u, 0.67, 0.12) + fold(v, 0.5, 0.10))
@@ -562,8 +562,8 @@ const coinTurn = (a: number) => { const h = a - Math.PI * Math.round(a / Math.PI
 
 /* Everything here is solid. Flames, smoke, sparks, scorch marks and halos are fx.ts's, which looks for the same objects. */
 export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
-  const hi = tier.triangles > 30_000, shop = workshop(mats), { solid, many, bendy } = shop, shade = new MeshDepthMaterial()
-  const can = canModel(hi), wreck = wreckModel(hi), pad = padModel(hi), fire = fireModel(hi, true), ash = fireModel(hi, false), coin = coinModel(hi), flag = flagModel(hi, false), gold = flagModel(hi, true)
+  const hi = tier.triangles > 30_000, lo = !tier.shadows, shop = workshop(mats), { solid, many, bendy } = shop, shade = new MeshDepthMaterial()
+  const can = canModel(hi), wreck = wreckModel(hi), pad = padModel(hi), fire = fireModel(hi, true), ash = fireModel(hi, false), coin = coinModel(hi, lo), flag = flagModel(hi, false, lo), gold = flagModel(hi, true, lo)
 
   const fuels = pool(16, () => subject(new Mesh(can, solid)), scene), spent = pool(16, () => subject(new Mesh(wreck, solid)), scene), pads = pool(16, () => subject(morphing(pad, bendy, shade)), scene)
   const fires = pool(16, () => subject(new Mesh(fire, solid)), scene), ashes = pool(16, () => subject(new Mesh(ash, solid)), scene), flags = pool(4, () => subject(new Mesh(flag, solid)), scene)

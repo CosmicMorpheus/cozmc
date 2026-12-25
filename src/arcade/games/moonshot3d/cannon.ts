@@ -23,7 +23,7 @@ const bolts = (n: number, r: number, y: number, size: number, d: Dress, outward:
 
 /** Along Y: the breech at -7.4, the mouth at 15. The side towards us is +Z. */
 function barrelModel(hi: boolean, lo: boolean): BufferGeometry {
-  const n = hi ? 32 : lo ? 13 : 18, fine = hi ? 0.14 : 0, soot = (_x: number, y: number) => 1 - 0.6 * Math.max(0, Math.min(1, (y - 12.4) / 2.6)), list: BufferGeometry[] = [
+  const n = hi ? 32 : lo ? 12 : 18, fine = hi ? 0.14 : 0, soot = (_x: number, y: number) => 1 - 0.6 * Math.max(0, Math.min(1, (y - 12.4) / 2.6)), list: BufferGeometry[] = [
     dress(spin([[0, -7.4], [2.2, -7.4], [2.2, -6.8], [4.1, -6.8], [4.7, -6.2], [4.7, -4.9], [5.3, -4.9], [5.3, -4.1], [4.6, -4.1]], n, fine), GUN),                    // breech
     dress(spin([[4.75, -4.1], [4.75, 5.05]], n), PAINT), dress(spin([[4.75, 4.2], [5.05, 4.2], [5.05, 5.05], [4.6, 5.05]], n, fine), PAINT),                        // the painted jacket
     dress(spin([[4.6, 5], [4.6, 11.6]], n), GUN),
@@ -53,7 +53,7 @@ function barrelModel(hi: boolean, lo: boolean): BufferGeometry {
 }
 /** What the barrel slides in: a clamp with its trunnions, two recoil cylinders with bright rods, and the toothed arc that aims it. Turns, but does not kick. */
 function cradleModel(hi: boolean, lo: boolean): BufferGeometry {
-  const n = hi ? 32 : lo ? 13 : 18, fine = hi ? 0.12 : 0, list: BufferGeometry[] = [
+  const n = hi ? 32 : lo ? 12 : 18, fine = hi ? 0.12 : 0, list: BufferGeometry[] = [
     dress(spin([[4.8, -3.6], [5.6, -3.6], [5.6, -2.3], [4.8, -2.3]], n, fine), GUN), dress(spin([[4.8, 2.7], [5.6, 2.7], [5.6, 3.9], [4.8, 3.9]], n, fine), GUN),
     ...[-1, 1].flatMap(s => [
       dress(spin([[2.1, 5], [2.1, 6.3], [1.5, 6.6], [1.5, 8.1], [1.15, 8.35], [0, 8.35]], hi ? 22 : 14, s > 0 ? 0.12 : 0).rotateX((s * Math.PI) / 2), STEEL),
@@ -63,7 +63,7 @@ function cradleModel(hi: boolean, lo: boolean): BufferGeometry {
   for (const a of [1.95, -1.95]) {                                         // recoil cylinders, low on either side
     list.push(round(dress(spin([[0, -4.6], [1.0, -4.6], [1.0, 2.9], [0.55, 2.9]], hi ? 14 : 8, fine).translate(0, 0, 6.3), PAINT), a), round(dress(spin([[0.42, 2.9], [0.42, 10.8], [0, 10.8]], hi ? 10 : 6, 0).translate(0, 0, 6.3), CHROME), a), round(dress(beam(hi, 1.2, 0.8, 1.6, 0.12).translate(0, 10.7, 5.9), STEEL), a))
   }
-  const teeth = hi ? 22 : lo ? 7 : 10, arc: [number, number][] = [], inner: [number, number][] = []
+  const teeth = hi ? 22 : lo ? 6 : 10, arc: [number, number][] = [], inner: [number, number][] = []
   for (let i = 0; i < teeth; i++) for (const [q, r] of [[0, 5.5], [0.35, 5.95], [0.65, 5.95], [0.95, 5.5]]) { const a = Math.PI * 0.98 + ((i + q) / teeth) * Math.PI * 0.62; arc.push([Math.cos(a) * r, Math.sin(a) * r]) }
   for (let i = 8; i >= 0; i--) { const a = Math.PI * 0.98 + (i / 8) * Math.PI * 0.62; inner.push([Math.cos(a) * 4.5, Math.sin(a) * 4.5]) }
   list.push(dress(plate([...arc, ...inner], 0.55, 0.06, [], false).rotateZ(-0.35).translate(0, 0, 6.35), STEEL))
@@ -74,7 +74,7 @@ function cradleModel(hi: boolean, lo: boolean): BufferGeometry {
 const TIP = new Matrix4().makeRotationX(Math.PI / 2)
 /** A rover's wheel: woven wire tyre with metal treads, on a dished hub. */
 function wheel(x: number, z: number, hi: boolean, lo: boolean): BufferGeometry[] {
-  const R = 3.1, s = Math.sign(z), n = z < 0 ? (hi ? 12 : lo ? 7 : 9) : hi ? 28 : lo ? 12 : 16, b = hi && z > 0, turn = (g: BufferGeometry) => g.rotateX((s * Math.PI) / 2).translate(x, R, z), list = [
+  const R = 3.1, s = Math.sign(z), n = z < 0 ? (hi ? 12 : lo ? 6 : 9) : hi ? 28 : lo ? 11 : 16, b = hi && z > 0, turn = (g: BufferGeometry) => g.rotateX((s * Math.PI) / 2).translate(x, R, z), list = [
     turn(dress(spin([[2.2, -0.95], [2.75, -1.05], [3.0, -0.6], [3.0, 0.6], [2.75, 1.05], [2.2, 0.95]], n, b ? 0.2 : 0), { c: '#54575c', r: 0.62, m: 0.7, bump: 1.6, dust: 1 })),
     turn(dress(spin([[2.45, 0.5], [2.2, 0.72], [1.3, 0.35], [0.95, 0.35], [0.95, 0.85], [0.7, 1.05], [0, 1.05]], n, b ? 0.08 : 0), { ...STEEL, c: '#8a8d92', dust: 0.8 })),
   ]
