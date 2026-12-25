@@ -1,4 +1,4 @@
-import { DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
+import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
 import { bakeDetails } from '../../gfx/bakes'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { bakeEnvironment } from '../../gfx/env'
@@ -67,6 +67,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
   const data = new Float32Array(tier.contacts * 4), far = new Float64Array(tier.contacts)
   const contacts = { count: 0, data }
   let eyeX = 0, eyeY = 0, best = -Infinity
+  const tones = new Map<string, Color>(), tone = (c: string) => { let v = tones.get(c); if (!v) tones.set(c, v = new Color(c)); return v }
   const world: World = {
     visible, craters, contacts,
     contact(x, y, z, r) {
@@ -82,7 +83,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
     },
     light(priority, x, y, z, color, strength) {
       if (priority <= best || strength <= 0 || o.tier === 'low') return
-      best = priority; lamp.position.set(x, y, z); lamp.color.set(color); lamp.intensity = strength
+      best = priority; lamp.position.set(x, y, z); lamp.color.copy(tone(color)); lamp.intensity = strength
     },
   }
 

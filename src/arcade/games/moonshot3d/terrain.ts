@@ -33,10 +33,10 @@ const HEIGHT = /* glsl */`uniform vec4 stones[STONES];
 void main() {
   vec2 p = vUv, m = p * vec2(${LONG}.0, ${DEEP}.0); float z = ${NEAR}.0 - m.y, calm = mix(0.35, 1.0, smoothstep(5.0, 13.0, abs(z)));
   float h = 1.5 * fbm(p * vec2(16.0, 4.0), ivec2(16, 64), 1, 4);
-  h += calm * (pits(p * vec2(36.0, 9.0), ivec2(36, 64), 11, 0.5).x * 14.2 * 0.9 + pits(p * vec2(72.0, 18.0) + 0.4, ivec2(72, 64), 12, 0.4).x * 7.1) + pits(p * vec2(160.0, 40.0), ivec2(160, 64), 13, 0.30).x * 3.2 * 0.9;
+  h += calm * (pits(p * vec2(36.0, 9.0), ivec2(36, 64), 11, 0.62).x * 14.2 * 1.15 + pits(p * vec2(72.0, 18.0) + 0.4, ivec2(72, 64), 12, 0.28).x * 7.1) + pits(p * vec2(160.0, 40.0), ivec2(160, 64), 13, 0.13).x * 3.2 * 0.9;
   float drift = noise(p * vec2(20.0, 5.0), ivec2(20, 64), 21) * 3.0, where = smoothstep(0.02, 0.35, noise(p * vec2(12.0, 5.0) + 0.5, ivec2(12, 64), 22));     // soft ripples, in patches
-  h += where * 0.13 * 0.85 * sin(6.2831853 * (p.x * 128.0 + p.y * 14.0 + drift));
-  h += 0.16 * fbm(p * vec2(256.0, 64.0), ivec2(256, 64), 31, 3);
+  h += where * 0.075 * sin(6.2831853 * (p.x * 128.0 + p.y * 14.0 + drift));
+  h += 0.09 * fbm(p * vec2(256.0, 64.0), ivec2(256, 64), 31, 3);
   for (int i = 0; i < STONES; i++) {
     vec2 d = vec2(mod(m.x - stones[i].x + ${WIDE}.0, ${LONG}.0) - ${WIDE}.0, z - stones[i].y); float r = stones[i].z, q = length(d) / r;
     h += q < 1.0 ? r * 1.25 * sqrt(1.0 - q * q) : -0.16 * r * exp(-(q - 1.0) * 3.0);
@@ -52,7 +52,7 @@ void main() {
   float sun = 1.0, round = 0.0;
   for (int i = 1; i <= 28; i++) { float t = 0.25 + 9.0 * pow(float(i) / 28.0, 1.7); vec2 at = p + vec2(-0.795, -0.607) * t / size; sun = min(sun, 1.0 - smoothstep(-0.03, 0.05 + t * 0.05, h(at) - o - t * 0.40)); }
   for (int i = 0; i < 16; i++) { float a = float(i) * 2.4, r = 0.6 + 2.4 * float(i) / 16.0; round += clamp((h(p + vec2(cos(a), sin(a)) * r / size) - o) / r, -0.6, 0.6) / 16.0; }
-  float young = pits(p * vec2(36.0, 9.0), ivec2(36, 64), 11, 0.5).y * 0.26 + pits(p * vec2(72.0, 18.0) + 0.4, ivec2(72, 64), 12, 0.4).y * 0.20;
+  float young = pits(p * vec2(36.0, 9.0), ivec2(36, 64), 11, 0.62).y * 0.26 + pits(p * vec2(72.0, 18.0) + 0.4, ivec2(72, 64), 12, 0.28).y * 0.20;
   float dust = 0.62 + 0.36 * fbm(p * vec2(10.0, 3.0), ivec2(10, 64), 41, 5) + young - 0.8 * max(round, -0.12);
   gl_FragColor = vec4(clamp(g * 0.25 + 0.5, 0.0, 1.0), sun, clamp(dust * 0.6, 0.0, 1.0));
 }`
@@ -102,26 +102,32 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
           for (int i = 0; i < ${HOLES}; i++) { vec2 d = (vRel.xz - holes[i].xz) / vec2(${HOLE.x}, ${HOLE.z}.0); float r = length(d); if (r < 1.0) discard; thrown += smoothstep(2.1, 1.05, r) * (0.55 + 0.45 * sin(atan(d.y, d.x) * 13.0 + 2.0 * sin(atan(d.y, d.x) * 5.0))); }
         #endif
         #include <map_fragment>
-        soil = texture2D(shape, vShape); sunny = soil.b; diffuseColor.rgb *= min(soil.a / 0.6 * (1.0 + 0.20 * thrown), 1.0) * vec3(0.97, 0.985, 1.05);`)
+        soil = texture2D(shape, vShape); sunny = soil.b; diffuseColor.rgb *= min(soil.a / 0.6 * (1.0 + 0.45 * thrown), 1.35) * vec3(0.96, 0.97, 1.12);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 slope = (soil.rg - 0.5) * 4.0;
         #ifdef IN_HOLE
           float r2 = dot(vIn, vIn), inside = 1.0 - smoothstep(0.96, 1.02, sqrt(r2)); slope *= mix(1.0, 0.45, inside); sunny = mix(sunny, 1.0, inside * 0.6);
           vec2 s = vec2(-0.795, 0.607) / vec2(${HOLE.x}, ${HOLE.z}.0); float b = dot(vIn, s), a = dot(s, s), t = (-b + sqrt(max(0.0, b * b - a * (r2 - 1.0)))) / a;       // how far to the rim, towards the sun
           float under = (1.0 - pow(r2, 1.2)) * mix(1.5, 6.0, smoothstep(0.0, 9.0, vIn.y * ${HOLE.z}.0 + ${HOLE.at}.0)) + 1.0;
-          sunny *= mix(1.0, 1.0 - smoothstep(-0.25, 0.35, under - t * 0.42), inside); float lit = smoothstep(0.35, 0.95, dot(vIn, vec2(0.94, -0.34)));                                                  // the wall that faces the sun
-          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.20, 0.20, 0.26), vec3(1.65, 1.62, 1.62), max(lit, 0.45 * r2 * r2 * r2)), inside) * (1.0 + 0.62 * smoothstep(0.88, 1.0, sqrt(r2)) * smoothstep(1.34, 1.04, sqrt(r2)));
+          sunny *= mix(1.0, 1.0 - smoothstep(-0.25, 0.35, under - t * 0.42), inside); float lit = smoothstep(0.50, 1.0, dot(vIn, vec2(0.94, -0.34)));                                                  // the wall that faces the sun
+          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.10, 0.10, 0.15), vec3(2.5, 2.4, 2.35), max(lit, 0.40 * r2 * r2 * r2 * r2)), inside) * (1.0 + 1.1 * smoothstep(0.88, 1.0, sqrt(r2)) * smoothstep(1.34, 1.04, sqrt(r2)));
         #endif
-        normal = normalize(normal + (viewMatrix * vec4(-slope.x * 1.6, 0.0, -slope.y * 1.6, 0.0)).xyz);`)
+        normal = normalize(normal + (viewMatrix * vec4(-slope.x * 2.2, 0.0, -slope.y * 2.2, 0.0)).xyz);`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.directDiffuse *= sunny; reflectedLight.directSpecular *= sunny;`)
         .replace('#include <opaque_fragment>', `
-        outgoingLight *= mix(1.0, 0.66, smoothstep(-58.0, -72.0, vRel.y));                      // falls away into the dark towards us
+        outgoingLight *= mix(vec3(0.93), vec3(0.50, 0.50, 0.60), smoothstep(-55.0, -73.0, vRel.y));                      // falls away into the dark towards us
         for (int i = 0; i < 12; i++) {                                   // soft dark where something is close above the ground
           if (i >= spotCount) break;
           vec3 to = spots[i].xyz - vRel; float d2 = max(dot(to, to), 0.01);
           outgoingLight *= 1.0 - 0.75 * clamp(to.y / sqrt(d2), 0.0, 1.0) * min(1.0, spots[i].w * spots[i].w / d2);
         }
+        #ifdef IN_HOLE
+          float edge = length(vIn), lip = smoothstep(0.93, 1.0, edge) * smoothstep(1.11, 1.02, edge) * (0.55 + 0.45 * smoothstep(-0.6, 0.9, dot(normalize(vIn), vec2(0.5, 0.86))));
+          outgoingLight = mix(outgoingLight * mix(0.62, 1.0, smoothstep(0.55, 0.98, edge)), vec3(0.112, 0.108, 0.122), lip * 0.85);      // a pale lip all round: this is somewhere you fall in
+        #endif
+        outgoingLight += vec3(0.0008, 0.0010, 0.0045) * (1.0 - sunny);     // shade on the Moon is cold
+        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.128, 6.0), 1.0 / 6.0);      // never brighter than what stands on it
         #include <opaque_fragment>`)
     }
     return m

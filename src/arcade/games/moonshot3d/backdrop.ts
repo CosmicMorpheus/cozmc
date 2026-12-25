@@ -71,8 +71,8 @@ export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'p
 /* ---------- the two mountain ranges ---------- */
 
 interface Range { z: number; tile: number; deep: number; low: number; high: number; foot: number; seed: number; cells: number; body: string; mist: string; haze: number }
-const NEAR: Range = { z: -1089, tile: 1536, deep: 300, low: -88, high: -13, foot: -112, seed: 3, cells: 10, body: '0.053, 0.054, 0.068', mist: '0.0085, 0.0078, 0.0165', haze: 0.14 }
-const FAR: Range = { z: -3323, tile: 3072, deep: 700, low: -215, high: 0, foot: -330, seed: 11, cells: 10, body: '0.045, 0.040, 0.060', mist: '0.0150, 0.0125, 0.0330', haze: 0.62 }
+const NEAR: Range = { z: -1089, tile: 1536, deep: 300, low: -88, high: -13, foot: -112, seed: 3, cells: 10, body: '0.053, 0.054, 0.068', mist: '0.0150, 0.0122, 0.0310', haze: 0.10 }
+const FAR: Range = { z: -3323, tile: 3072, deep: 700, low: -215, high: 0, foot: -330, seed: 11, cells: 10, body: '0.045, 0.040, 0.060', mist: '0.0190, 0.0145, 0.0440', haze: 0.55 }
 /** Where the light on the mountains comes from: the sun's side, lower than the real one, for long shadows. */
 const LOW_SUN = 'normalize(vec3(-0.80, 0.42, 0.42))'
 
@@ -89,7 +89,7 @@ float H(vec2 uv) {
   vec2 bend = vec2(noise(m * 2.0 + 0.3, ivec2(${q.cells * 2}, 64), ${q.seed + 40}), noise(m * 2.0 + 0.7, ivec2(${q.cells * 2}, 64), ${q.seed + 41}));
   float away = smoothstep(0.0, 0.25, m.y);
   float top = mix(${q.low}.0, ${q.high}.0, skyline(x + bend.x * 0.2 * away, 1.0 - away)) + ${foot}.0;
-  float spur = ridges(m * vec2(3.0, 2.2) + bend * 0.30 + vec2(0.0, 3.1), ivec2(${q.cells * 3}, 64), ${q.seed + 5}, 4);
+  float spur = ridges(m * vec2(2.0, 3.4) + bend * 0.45 + vec2(0.0, 3.1), ivec2(${q.cells * 2}, 64), ${q.seed + 5}, 4);
   float h = top - down * 0.74 + (spur - 0.60) * ${(small * 1.25).toFixed(1)} * smoothstep(0.0, 0.22, m.y);
   float mound = noise(vec2(x * 1.5 + 0.4, 7.3), ivec2(${q.cells * 1.5}, 64), ${q.seed + 20}) * 0.5 + 0.5;
   float hill = (0.25 + mound) * ${small.toFixed(1)} - abs(down - ${(q.deep * 0.6).toFixed(1)}) * 0.55 + (spur - 0.6) * ${(small * 0.8).toFixed(1)};
@@ -198,10 +198,11 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
       fragmentShader: /* glsl */`uniform sampler2D light; uniform float dim; varying vec2 vAt; varying float vY;
         void main() {
           vec4 l = texture2D(light, vAt); vec3 rock = vec3(${q.body}) * mix(0.72, 1.28, l.a);
-          vec3 c = rock * l.b * (vec3(1.02, 0.97, 0.93) * l.r * 1.55 + vec3(0.18, 0.26, 0.52) * l.g * 0.20 + vec3(0.032, 0.033, 0.055));
+          float sun = l.r * l.r * (0.55 + 0.75 * l.r), crest = smoothstep(0.10, 0.0, vAt.y);
+          vec3 c = rock * mix(0.45, 1.0, l.b) * (vec3(1.50, 1.30, 1.46) * sun * (1.0 + 0.7 * crest) + vec3(0.16, 0.26, 0.60) * l.g * 0.26 + vec3(0.036, 0.034, 0.075));
           float low = smoothstep(${q.low * 0.45 + q.high * 0.55}, ${q.foot}.0, vY);                      // haze gathers in the valleys
           c = mix(c, vec3(${q.mist}), clamp(${q.haze} + low * ${(0.86 - q.haze).toFixed(2)}, 0.0, 1.0));
-          c /= pow(1.0 + pow(max(c.r, max(c.g, c.b)) / 0.043, 4.0), 0.25);                              // never bright enough to compete with play
+          c /= pow(1.0 + pow(max(c.r, max(c.g, c.b)) / 0.054, 4.0), 0.25);                              // never bright enough to compete with play
           gl_FragColor = vec4(c * dim, 1.0);
         }`,
     }))
@@ -223,7 +224,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
         vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
         vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
         float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 26.0);                                // a breath of light behind the mountains
-        gl_FragColor = vec4(c * c * 0.05 + vec3(0.0060, 0.0046, 0.0135) * near, 1.0);
+        gl_FragColor = vec4(c * c * 0.085 + vec3(0.0085, 0.0058, 0.0200) * near, 1.0);
       }`,
   })))
 
