@@ -34,7 +34,8 @@ before trusting this page.
 1. **Keeping Starprints.** Turn it on: set `COZMC_STARPRINTS_ENABLED=1` on c0zmc, redeploy, then keep one with Mark's
    own wallet ("Steps to go live", step 4, in STARPRINT-NFT-REVIEW.md). If it stays off for now, Claude can change
    the page to say so before it asks for a wallet.
-2. **Pull request 9**: gallery pictures offline, open since 21 Dec. Test it again on today's `main`, then merge.
+2. **Deploy `main`.** It has gallery pictures offline (pull request 9): the service worker keeps each gallery image a
+   page has shown, so that page shows it offline too.
 3. **Do Cozmlings come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint minting
    is ready". Minting itself doesn't need them: the Starprints tab has its own mint panel ("Steps to go live", step 0,
    in STARPRINT-NFT-REVIEW.md).
@@ -102,7 +103,7 @@ These dates are in the code; nothing needs deploying.
 
 ## Work on branches, not in main
 
-On 25 Dec, 21 of the 58 other branches held commits that aren't in `main`. Pull request 9 is the only one open.
+On 25 Dec, 20 of the 58 other branches held commits that aren't in `main`. No pull request is open.
 
 | Branch | What | Last commit |
 |---|---|---|
@@ -110,7 +111,6 @@ On 25 Dec, 21 of the 58 other branches held commits that aren't in `main`. Pull 
 | `claude/jolly-einstein-0volmw` | Nightshift Salvage, a new arcade game: 14 commits, with its own plan in `docs/asteroid-game/PLAN.md` on that branch | 24 Dec |
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
-| `claude/eager-curie-jbtzw9` | pull request 9 | 21 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |
 | `claude/gallant-rubin-ww42tc` | the COZMC brand kit PDF | 3 Dec |
