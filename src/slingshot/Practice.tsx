@@ -2,7 +2,7 @@
    SLINGSHOT, practice mode: what Event Horizon shows until the house contract is open.
    The real scene, rings, odds and limits, with pretend COZMC and no wallet. Each result is rolled
    in the browser the way the contract rolls it from the beacon (1 to 1,000,000; escape if
-   roll × ring ≤ 970,000), and the wait is shortened. Nothing here reaches the chain.
+   roll × ring ≤ 950,000), and the wait is shortened. Nothing here reaches the chain.
    It is built from the real page's parts (slingshot.css), so it looks like the game it stands in for.
    ============================================================ */
 import { useEffect, useRef, useState } from 'react'
@@ -14,9 +14,9 @@ import { countdown, msToReset, utcDay } from '../lib/daily'
 import { Icon } from '../components/Pixel'
 import './slingshot.css'
 
-const RTP_BPS = 9_700, WINNING = 970_000
+const RTP_BPS = 9_500, WINNING = 950_000   // the live house since 20 Dec 2026
 /** The opening limits the house is planned to open with (SLINGSHOT.md). */
-const TIERS = [{ m: 2, limit: 250_000 }, { m: 5, limit: 100_000 }, { m: 10, limit: 50_000 }, { m: 100, limit: 5_000 }]
+const TIERS = [{ m: 2, limit: 100_000 }, { m: 5, limit: 40_000 }, { m: 10, limit: 20_000 }, { m: 100, limit: 2_000 }]   // the live 10M house's
 const START = 10_000, FAUCET = 1
 const WAIT_MS = 6_000                   // the real beacon takes 15 to 35 seconds
 const STORE = 'cozmc:slingshot:practice'
@@ -123,7 +123,7 @@ export function Practice({ banner }: { banner?: React.ReactNode }) {
       <div className="sling__grid">
         <div className="sling__play">
           <div className="hud" aria-live="off">
-            <span>House <b>25M</b></span>
+            <span>House <b>10M</b></span>
             <span>You <b>{compact(Math.floor(saved.balance))}</b> <span className="muted">pretend</span></span>
           </div>
           <div className="screen crt sling__screen">
@@ -135,6 +135,7 @@ export function Practice({ banner }: { banner?: React.ReactNode }) {
             </div>
             {phase === 'done' && shown && (
               <div className={`sling__result${shown.won ? ' is-won' : ''}`} role="status" aria-live="polite">
+                <img className="sling__result-art" src={shown.won ? '/assets/slingshot/escaped.webp' : '/assets/slingshot/swallowed.webp'} alt="" width={480} height={480} decoding="async" onError={e => { e.currentTarget.hidden = true }} />
                 <p className="sling__verdict">{shown.won ? 'Escaped' : 'Swallowed'}</p>
                 <p className="sling__sum">{shown.won
                   ? <><b>+{fmt(shown.stake * shown.m, 2)}</b> pretend COZMC at {shown.m}×</>

@@ -18,8 +18,13 @@ export const MAINNET_ALGOD = 'https://mainnet-api.algonode.cloud'
 function switchesFrom(env, production) {
   return {
     game: production ? env.COZMC_GAME_ENABLED === '1' : env.COZMC_GAME_ENABLED !== '0',
+    // making Starprints (/api/starprints): production COZMC_STARPRINTS_ENABLED=1; previews on unless it is 0
+    starprints: production ? env.COZMC_STARPRINTS_ENABLED === '1' : env.COZMC_STARPRINTS_ENABLED !== '0',
     mint: env.COZMC_STARPRINT_MINT === '1',
     mintPaused: env.COZMC_STARPRINT_PAUSED === '1',
+    // player card NFTs (card-mint.mjs): their own switch and pause, off unless set, on previews and production alike
+    cardMint: env.COZMC_CARD_MINT === '1',
+    cardMintPaused: env.COZMC_CARD_PAUSED === '1',
   }
 }
 
@@ -180,7 +185,7 @@ export async function previewAccount(config) {
 }
 
 /** The instant pause (scripts/starprint-pause.mjs): read on every request, so it needs no redeploy. */
-export async function mintPausedNow(db) {
-  const { rows: [row] } = await db.query("SELECT value FROM cozmc_runtime_flags WHERE name = 'starprint_paused'")
+export async function mintPausedNow(db, name = 'starprint_paused') {
+  const { rows: [row] } = await db.query('SELECT value FROM cozmc_runtime_flags WHERE name = $1', [name])
   return row?.value === true
 }

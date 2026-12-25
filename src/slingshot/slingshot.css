@@ -20,6 +20,7 @@
 /* the result, along the bottom: the scene above it stays in view */
 .sling__result { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; justify-items: center; gap: 8px; padding: 26px 16px 18px; text-align: center;
   background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .86) 34%) }
+.sling__result-art { width: clamp(76px, 12vw, 128px); height: auto; aspect-ratio: 1; margin-bottom: -6px; filter: drop-shadow(0 0 14px rgba(0, 0, 0, .8)) }
 .sling__verdict { font: 700 32px/1 var(--pixel); text-transform: uppercase; color: var(--blood); text-shadow: 0 0 18px rgba(255, 45, 45, .55) }
 .sling__result.is-won .sling__verdict { color: var(--ring); text-shadow: 0 0 18px color-mix(in srgb, var(--ring) 60%, transparent) }
 .sling__sum { font-size: 1.05rem; color: var(--text) }
@@ -96,4 +97,46 @@
   .sling__status p { font-size: 12px }
   .sling__result { padding: 20px 10px 12px; gap: 6px }
   .sling__why { font-size: 12.5px }
+}
+
+/* live burns */
+.sling__feed { grid-column: 1 / -1; --pad: clamp(18px, 2.4vw, 26px); padding: var(--pad) }   /* the panel's padding, which the banner spans */
+/* The total on HumbleShaman's burn banner (public/assets/slingshot/burn-banner.webp): 15∶2, across the whole panel and
+   along its bottom right, its left 40% plain dark. The total stays on the dark part: beside the art when it fits in 40%
+   of the width, otherwise above it. The ::after holds the art's place: 60% wide and, at 9∶2, as tall as the art (2/15 of the width). */
+.sling__burned { display: flex; flex-wrap: wrap; align-items: center; margin: 4px calc(-1 * var(--pad)) 14px;
+  background: #0a0806 url("/assets/slingshot/burn-banner.webp") right bottom / 100% auto no-repeat }
+.sling__burned > div { flex: 1 1 auto; min-width: 0; padding: 14px 12px 14px var(--pad) }
+.sling__burned::after { content: ""; flex: 0 0 60%; aspect-ratio: 9 / 2 }
+.sling__feed-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 18px; margin: 4px 0 10px }
+.sling__feed dt { font: 700 11px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
+.sling__feed dd { margin: 2px 0 0; font: 700 18px/1.2 var(--label); font-variant-numeric: tabular-nums }
+.sling__feed .sling__feed-total { color: #ffb020; font-size: 24px; text-shadow: 0 0 14px rgba(255, 90, 31, .45) }
+.sling__feed-total small { font-size: 12px; color: var(--mist) }
+/* HumbleShaman's flame: a 16×16 sprite drawn at 4× (flame.png), shown at 16 px in the rows and 24 px by the total, where it
+   flickers when motion is allowed (flame-4frames.png: the still, then three more frames, 160 ms each). Its space is kept
+   before the picture loads. */
+.burn-flame { display: inline-block; flex: 0 0 1em; font-size: 16px; width: 1em; height: 1em; vertical-align: middle; image-rendering: pixelated;
+  background: url("/assets/slingshot/flame.png") 0 0 / 1em 1em no-repeat }
+.burn-flame--total { font-size: 24px }
+@media (max-width: 480px) { .burn-flame--total { font-size: 16px } }
+@media (prefers-reduced-motion: no-preference) {
+  .burn-flame--total { background-image: url("/assets/slingshot/flame-4frames.png"); background-size: 4em 1em; animation: burn-flicker 640ms steps(4, end) infinite }
+}
+@keyframes burn-flicker { from { background-position-x: 0 } to { background-position-x: -4em } }
+.sling__feed-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid }
+.sling__feed-list li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line-2); font-size: 14px; font-variant-numeric: tabular-nums }
+.sling__feed-list li:last-child { border-bottom: 0 }
+.sling__feed-list a { color: inherit }
+.sling__feed-list a.muted { font-size: 12.5px; white-space: nowrap }
+.sling__feed-burn { color: #ffb020; white-space: nowrap }
+.sling__feed-x { font-family: var(--pixel); color: var(--mist) }
+.sling__feed-won { color: var(--phos) }
+.sling__feed-lost { color: #ff8a7a }
+.sling__feed-fire { background: linear-gradient(90deg, rgba(255, 90, 31, .12), transparent 70%) }
+.sling__feed-fire .sling__feed-burn { font-weight: 700 }
+.sling__feed-fire a { color: #ffb020 !important }
+@media (max-width: 560px) {
+  .sling__feed-list li { grid-template-columns: minmax(0, 1fr) auto }
+  .sling__feed-list li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2 }
 }

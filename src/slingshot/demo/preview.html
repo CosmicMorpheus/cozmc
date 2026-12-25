@@ -29,6 +29,7 @@ h1{margin:0;font:700 40px/1.05 var(--pixel);letter-spacing:.02em;color:var(--tex
 .blink{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
 .result{position:absolute;left:0;right:0;bottom:0;display:grid;justify-items:center;gap:8px;padding:30px 16px 18px;text-align:center;background:linear-gradient(180deg,transparent,rgba(0,0,0,.88) 34%)}
 .result p{margin:0}
+.result .art{width:clamp(76px,12vw,128px);height:auto;margin-bottom:-6px;filter:drop-shadow(0 0 14px rgba(0,0,0,.8))}
 .verdict{font:700 32px/1 var(--pixel);text-transform:uppercase;color:var(--blood);text-shadow:0 0 18px rgba(255,45,45,.55)}
 .result.won .verdict{color:var(--ring);text-shadow:0 0 18px color-mix(in srgb,var(--ring) 60%,transparent)}
 .sum b{font:700 1.3rem var(--mono)}.result.won .sum b{color:var(--ring)}
@@ -77,7 +78,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:14px 0;font-s
   <p class="note"><b>Practice preview.</b> Pretend COZMC, no wallet. The rings, odds and limits are the real game’s, but each result is rolled in your browser rather than by Algorand’s randomness beacon, and the wait is 6 seconds instead of 15 to 35.</p>
   <div class="grid">
     <div>
-      <div class="hud"><span>Your pretend COZMC <b id="balance">10,000</b></span><span>House <b>25M</b></span></div>
+      <div class="hud"><span>Your pretend COZMC <b id="balance">10,000</b></span><span>House <b>10M</b></span></div>
       <div class="screen">
         <canvas id="screen" aria-label="A black hole with coloured rings, and the astronaut on its launch pad"></canvas>
         <p class="status" id="status" role="status" aria-live="polite" hidden></p>

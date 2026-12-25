@@ -43,7 +43,8 @@ export function Home({ go, onBurn }: { go: (t: TabId, sub?: string) => void; onB
           <p className="hero__lead">Play free arcade games, help test an indie game or meet the community on Discord. COZMC is a community on Algorand of players, builders and creators, and what it turns into is something we decide together.</p>
           <div className="row hero__actions">
             <button className="btn btn--phos" onClick={() => go('arcade')}><Icon name="play" size={10} /> Play free</button>
-            {!COZMLINGS_HIDDEN && <a className="btn btn--ghost" href="#/cozmling">Meet the Cozmlings</a>}
+            {COZMLINGS_HIDDEN ? <a className="btn btn--ghost" href="#/starprints"><Icon name="starprint" size={11} /> Make your Starprint</a>
+              : <a className="btn btn--ghost" href="#/cozmling">Meet the Cozmlings</a>}
           </div>
           <p className="hero__links">
             <a className="hero__lab" href="#/arcade/playtest-lab"><Icon name="lab" size={13} /> Help test a game in the Playtest Lab <span aria-hidden="true">→</span></a>

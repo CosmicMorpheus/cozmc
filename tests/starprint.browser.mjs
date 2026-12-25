@@ -2,7 +2,8 @@
    a simulated mint service. Run from the COZMC checkout with Playwright installed:
      node tests/starprint.browser.mjs            (PW_CHROMIUM may point at an installed Chrome/Chromium)
    Covers: the fee and privacy wording on TestNet and MainNet, each state (new, paying, minting, ready to
-   receive, delivered), and that Mint asks the wallet to sign exactly the 0.01 fee with this mint's note.
+   receive, delivered), that Mint asks the wallet to sign exactly the 0.01 fee with this mint's note, and one a week:
+   until then the button says when the next can be minted (one already paid for still finishes).
    Nothing reaches Algorand: every outside request is answered or blocked here. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -34,7 +35,7 @@ const fee = { network: 'testnet', receiver: issuer, amountMicro: 10000, note: 'c
 const row = (over = {}) => ({ companionId: 'c-1', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: null, feeTxid: null, delivery: null, fee, ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-async function open({ network = 'testnet', mints = [], onPost, paused = false } = {}) {
+async function open({ network = 'testnet', mints = [], onPost, paused = false, nextMintAt = null, postStatus = 200 } = {}) {
   const context = await browser.newContext()
   const posts = []
   await context.route('**/*', async route => {
@@ -42,8 +43,9 @@ async function open({ network = 'testnet', mints = [], onPost, paused = false } 
     if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
     if (url.pathname === '/api/starprint-mint') {
-      if (route.request().method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused, mints } })
+      if (route.request().method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused, nextMintAt, mints } })
       const body = route.request().postDataJSON(); posts.push(body)
+      if (postStatus !== 200) return route.fulfill({ status: postStatus, json: onPost(body) })
       return route.fulfill({ json: { mint: onPost ? onPost(body) : row() } })
     }
     if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname === '/v2/transactions/params') {
@@ -70,7 +72,7 @@ try {
     assert.match(t, /Starprint NFT \(TestNet\)/)
     assert.match(t, /Live minting on Algorand MainNet is in the works and coming shortly\. For now Starprints are minted on TestNet only\./)
     assert.match(t, /Mint fee: 0\.01 TestNet ALGO plus a 0\.001 network fee, the same 0\.01 as on MainNet/)
-    assert.match(t, /Never its birthplace, birthday, story or anything else about you/)
+    assert.match(t, /its Sun, Moon and Rising signs, element and archetype, and a picture of its birth chart\. Never its birthplace or anything about you/)
     await page.getByLabel('Include the name “Orbi”').check()
     await page.getByRole('button', { name: 'Mint for 0.01 TestNet ALGO' }).click()
     await page.getByRole('alert').waitFor()
@@ -123,6 +125,32 @@ try {
     assert.equal(await button.isDisabled(), true)
     assert.match(await text(page), /paused for a moment\. Anything already paid for is kept/)
     assert.deepEqual(errors, [])
+    await close()
+  }
+  // 6. one a week: minted another this week, the button waits and says when; one whose fee is already paid finishes
+  {
+    const next = new Date(Date.now() + 3 * 864e5).toISOString()
+    const { page, posts, errors, close } = await open({ nextMintAt: next })
+    const button = page.getByRole('button', { name: /^Next Starprint from / })
+    await button.waitFor()
+    assert.equal(await button.isDisabled(), true)
+    assert.match(await text(page), /You can mint one Starprint a week\. Your next one can be minted from /)
+    if (process.env.SHOTS) await page.locator('.sl-mint').screenshot({ path: `${process.env.SHOTS}/starprint-weekly.png` })
+    assert.equal(posts.length, 0)
+    assert.deepEqual(errors, [])
+    await close()
+    const paid = await open({ nextMintAt: next, mints: [row({ feeFound: 'F'.repeat(52) })] })
+    assert.equal(await paid.page.getByRole('button', { name: 'Finish minting (already paid)' }).isEnabled(), true)
+    await paid.close()
+  }
+  // 7. the server refuses with starprint_weekly (the page didn't know yet): it says when, and the button waits
+  {
+    const next = new Date(Date.now() + 2 * 864e5).toISOString()
+    const { page, close } = await open({ postStatus: 429, onPost: () => ({ error: 'starprint_weekly', nextMintAt: next }) })
+    await page.getByRole('button', { name: 'Mint for 0.01 TestNet ALGO' }).click()
+    await page.getByRole('alert').waitFor()
+    assert.match(await page.getByRole('alert').innerText(), /^You can mint one Starprint a week\. Your next one can be minted from /)
+    assert.equal(await page.getByRole('button', { name: /^Next Starprint from / }).isDisabled(), true)
     await close()
   }
   console.log('Starprint panel browser test passed.')

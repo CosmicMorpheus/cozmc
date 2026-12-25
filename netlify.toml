@@ -5,10 +5,26 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# A minted Starprint's image (netlify/functions/starprint-image.mts) draws its chart with the WebAssembly renderer and
+# the DejaVu Sans font (it has every zodiac and planet symbol), shipped with that function.
+[functions.starprint-image]
+  included_files = ["node_modules/@resvg/resvg-wasm/index_bg.wasm", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf"]
+
+# A minted player card's picture (netlify/functions/card-image.mts) is drawn the same way.
+[functions.card-image]
+  included_files = ["node_modules/@resvg/resvg-wasm/index_bg.wasm", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf"]
+
 [[headers]]
   for = "/static/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Starprint birthplace search files (scripts/build-geonames-places.mjs): a day in the browser; a new build of the data
+# goes in a new folder (g2...) when it must reach everyone at once.
+[[headers]]
+  for = "/places/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
 
 # Security headers on every page and file (cozmc.live, cozmc.us and the test projects deployed from this code).
 # tests/headers.browser.mjs (npm run test:browser) serves the built site with these headers, read with Netlify's own

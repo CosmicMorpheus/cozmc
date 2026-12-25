@@ -50,6 +50,8 @@ const point = (lon: number): AnglePoint => ({ lon: round6(norm360(lon)), sign: s
 const momentAccuracy = (rule: CelestialBirthRecord['rule'], place: Birthplace): string =>
   rule === 'chosen-day-hatch-minute' ? `To the second: the birthday its player chose, at the time of day its egg hatched, on ${place.fictional ? 'the observatory’s' : `${place.name}’s`} clock.`
   : rule === 'hatch-moment' ? 'To the second: the moment its egg hatched, as this browser recorded it.'
+  : rule === 'chosen-day-chosen-time' ? `To the minute: the chosen birthday and time, on ${place.fictional ? 'the observatory’s' : `${place.name}’s`} clock.`
+  : rule === 'chosen-day-midday' ? `The chosen birthday at midday on ${place.fictional ? 'the observatory’s' : `${place.name}’s`} clock: the time of birth isn’t known, so the Moon may be a few degrees out and there is no Rising sign or houses.`
   : 'To the second: the moment its sky was given.'
 
 export interface CastInput {

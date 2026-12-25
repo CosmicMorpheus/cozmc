@@ -18,9 +18,12 @@ test('production runs on cozmc.us only with every production setting, and its sw
   assert.equal(config.origin, 'https://cozmc.us')
   assert.equal(config.production, true)
   assert.equal(config.walletSecret.length, 32)
-  assert.deepEqual(config.switches, { game: false, mint: false, mintPaused: false }, 'game and minting off until switched on')
-  assert.deepEqual(readConfig('production', { ...prod, COZMC_GAME_ENABLED: '1', COZMC_STARPRINT_MINT: '1', COZMC_STARPRINT_PAUSED: '1' }, LIVE_SITE).switches,
-    { game: true, mint: true, mintPaused: true })
+  assert.deepEqual(config.switches, { game: false, starprints: false, mint: false, mintPaused: false, cardMint: false, cardMintPaused: false },
+    'game, Starprints and minting (Starprints and player cards) off until switched on')
+  assert.deepEqual(readConfig('production', { ...prod, COZMC_GAME_ENABLED: '1', COZMC_STARPRINTS_ENABLED: '1', COZMC_STARPRINT_MINT: '1', COZMC_STARPRINT_PAUSED: '1' }, LIVE_SITE).switches,
+    { game: true, starprints: true, mint: true, mintPaused: true, cardMint: false, cardMintPaused: false })
+  assert.deepEqual(readConfig('production', { ...prod, COZMC_CARD_MINT: '1', COZMC_CARD_PAUSED: '1' }, LIVE_SITE).switches,
+    { game: false, starprints: false, mint: false, mintPaused: false, cardMint: true, cardMintPaused: true }, 'player cards have their own switch and pause')
 })
 
 test('production can also run at cozmc.live, on the same database, so the move keeps every account', () => {
@@ -106,6 +109,10 @@ test('real PostgreSQL: the instant pause takes effect on the next request, and r
     assert.match((await run('on')).stdout, /PAUSED/)
     assert.equal(await mintPausedNow(db), true)
     assert.match((await run('off')).stdout, /running/)
+    assert.equal(await mintPausedNow(db), false)
+    // player cards: their own pause, which leaves Starprints' alone
+    assert.match((await promisify(execFile)('node', ['scripts/starprint-pause.mjs', 'on', '--cards'], { env: { ...process.env, DATABASE_URL: url.toString() } })).stdout, /Player card minting is PAUSED/)
+    assert.equal(await mintPausedNow(db, 'card_paused'), true)
     assert.equal(await mintPausedNow(db), false)
   } finally {
     await db.end()

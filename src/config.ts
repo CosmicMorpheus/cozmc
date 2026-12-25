@@ -28,8 +28,8 @@ export const SITE_HOST = new URL(SITE_URL).host
     for good once SITE_URL is cozmc.live: it is what old links and bookmarks reach. */
 export const FORMER_SITE_URLS = ['https://cozmc.us', 'https://www.cozmc.us'].filter(url => url !== SITE_URL)
 /** Cozmlings on the live site. false (since 21 Dec 2026, the founder's call): every build Netlify makes for cozmc.live
-    leaves them out (no tab, menu entry, Home band or arcade panel; #/cozmling shows a note that live Starprint
-    minting is coming shortly), while previews and local work keep them, so Starprints go on minting on TestNet at
+    leaves them out (no tab, menu entry, Home band or arcade panel; #/cozmling goes on to #/starprints, since
+    24 Dec 2026), while previews and local work keep them, so Starprints go on minting on TestNet at
     cozmc-preview. Nothing anyone saved is touched. Set true, then deploy main, to bring them back (vite.config.ts). */
 export const COZMLINGS_ON_LIVE = false
 export const HAYSTACK_INVITE = 'https://links.hay.app/invite?ref=go2dglG2YeuDyFMozQpSN'
@@ -85,6 +85,8 @@ export const NOTE_BURN = 'cozmc:burn:v1:'
 export const NOTE_SCORE = 'cozmc:arcade:v1:'
 /** A Starprint mint fee payment; the mint reference follows it. */
 export const NOTE_STARPRINT_FEE = 'cozmc:starprint:v1:fee:'
+/** A player card mint fee payment (netlify/cozmling/card-mint.mjs); the mint reference follows it. */
+export const NOTE_CARD_FEE = 'cozmc:card:v1:fee:'
 /** Scores are only read from this round onward (keeps the indexer search fast). */
 export const ARCADE_START_ROUND = 66_060_000
 
@@ -96,6 +98,8 @@ export const ARCADE_START_ROUND = 66_060_000
 export const SCORE_FEE_ALGO = 0.1
 /** Minting a Starprint costs 0.01 ALGO (Mark's price), on TestNet and MainNet. On MainNet it buys and burns COZMC like a score. */
 export const STARPRINT_FEE_ALGO = 0.01
+/** Minting a player card costs the same 0.01 ALGO, which on MainNet buys and burns COZMC (the server's FEE_MICRO). */
+export const CARD_FEE_ALGO = 0.01
 /** Each wallet may have up to 10 Starprints (Mark's cap). The server enforces it; this only shapes the button. */
 export const STARPRINTS_PER_WALLET = 10
 export const PACT_POOL_APP = 3744648325        // Pact ALGO/COZMC weighted pool

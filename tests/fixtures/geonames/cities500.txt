@@ -1,0 +1,11 @@
+5328041	Beverly Hills	Beverly Hills		34.07362	-118.40036	P	PPL	US		CA				34109			America/Los_Angeles	2024-01-01
+5368361	Los Angeles	Los Angeles		34.05223	-118.24368	P	PPL	US		CA				3971883			America/Los_Angeles	2024-01-01
+4671654	Austin	Austin		30.26715	-97.74306	P	PPL	US		TX				931830			America/Chicago	2024-01-01
+5128581	New York City	New York City		40.71427	-74.00597	P	PPL	US		NY				8804190			America/New_York	2024-01-01
+5128638	York	York		40.5	-74.0	P	PPL	US		NY				600			America/New_York	2024-01-01
+2633352	York	York		53.95763	-1.08271	P	PPL	GB		ENG				153717			Europe/London	2024-01-01
+2643743	London	London		51.50853	-0.12574	P	PPL	GB		ENG				8961989			Europe/London	2024-01-01
+2988507	Paris	Paris		48.85341	2.3488	P	PPL	FR		11				2138551			Europe/Paris	2024-01-01
+6094817	Ottawa	Ottawa		45.41117	-75.69812	P	PPL	CA		08				812129			America/Toronto	2024-01-01
+9999999	Réunion Test	Reunion Test		48.9	2.4	P	PPL	FR		11				700			Europe/Paris	2024-01-01
+9999998	Bad Zone	Bad Zone		10	10	P	PPL	FR		11				900			America/Los_Angeles	2024-01-01

@@ -2,7 +2,9 @@
    receives it in their wallet. The player pays the mint fee from their wallet: 0.01 ALGO on both networks.
    - TestNet (the rehearsal): 0.01 TestNet ALGO, paid to the COZMC issuer. No value.
    - MainNet (when Mark switches it on): 0.01 ALGO that buys COZMC and burns it, like posting a score.
-   Then the player opts in to the new asset and the issuer sends it to them. */
+   Then the player opts in to the new asset and the issuer sends it to them.
+   One Starprint a week per wallet (the server's rule, netlify/cozmling/mint.mjs): until then the button says when the
+   next can be minted. One already paid for always finishes. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import type algosdkType from 'algosdk'
@@ -34,6 +36,7 @@ const REASONS: Record<string, string> = {
 const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
 const reason = (error: unknown, net: Net) => {
   const c = code(error)
+  if (c === 'starprint_weekly') return weekly(nextOf(error))
   if (c && REASONS[c]) return REASONS[c]
   if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
   const text = error instanceof Error ? error.message : ''
@@ -43,14 +46,27 @@ const reason = (error: unknown, net: Net) => {
   if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
   return 'That couldn’t be finished just now. Try again: you won’t be charged twice.'
 }
+/** A starprint_weekly refusal's nextMintAt: when this wallet may mint its next Starprint. */
+const nextOf = (error: unknown) => {
+  const v = error instanceof AccountRequestError ? (error.payload as { nextMintAt?: unknown } | null)?.nextMintAt : undefined
+  return typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : undefined
+}
+/** "Sun, Dec 27, 08:11 PM", in the player's own time. */
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const weekly = (iso?: string | null) => `You can mint one Starprint a week. Your next one can be minted ${iso ? `from ${when(iso)}` : 'in a few days'}.`
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-export function StarprintMintPanel({ companion, wallet }: { companion: AdventurerCompanion; wallet: string }) {
+/** companion: a Starprint (src/starprints/: its id and name), or, on the Cozmling page, a hatched Cozmling.
+    open: shown open (the Starprints page). onMint: told the mint's state whenever it changes (the weekly chart's key). */
+export function StarprintMintPanel({ companion, wallet, open = false, onMint }: {
+  companion: Pick<AdventurerCompanion, 'companionId' | 'name'>; wallet: string; open?: boolean; onMint?: (mint: StarprintMint | null, network: Net) => void
+}) {
   const { activeAddress, signTransactions, algodClient } = useWallet()
   const [mint, setMint] = useState<StarprintMint | null | undefined>(undefined)
   const [net, setNet] = useState<Net>('testnet')
   const [feeMicro, setFeeMicro] = useState(10_000)
   const [paused, setPaused] = useState(false)
+  const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one a week: when this wallet may mint its next
   const [includeName, setIncludeName] = useState(false)
   const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
   const [note, setNote] = useState('')
@@ -66,11 +82,13 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
       setNet(info.network === 'mainnet' ? 'mainnet' : 'testnet')
       if (Number.isInteger(info.feeMicro)) setFeeMicro(info.feeMicro!)
       setPaused(info.paused === true)
+      setNextMintAt(typeof info.nextMintAt === 'string' ? info.nextMintAt : null)
       setMint(info.mints.find(m => m.companionId === id) ?? null)
     } catch (error) { if (!task.signal.aborted) { setMint(null); setNote(reason(error, net)) } }
   }, [wallet, id, net])
 
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
+  useEffect(() => { if (mint !== undefined) onMint?.(mint, net) }, [mint, net, onMint])
   // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it
   useEffect(() => {
     if (mint?.status !== 'submitted' && mint?.status !== 'queued' && mint?.delivery?.status !== 'sending') return
@@ -148,6 +166,8 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     try { await task() }
     catch (error) {
       if (code(error) === 'fee_invalid') remember(id, null)
+      const next = code(error) === 'starprint_weekly' ? nextOf(error) : undefined
+      if (next) setNextMintAt(next)
       setNote(reason(error, net))
     } finally { setStep('') }
   }
@@ -165,6 +185,14 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
     if (current.status === 'confirmed' && current.assetId) await receive(current.assetId)
   })
 
+  // after a paid mint, wait out the week: unless this one's fee is already paid (found by the server, or sent from here)
+  const [, tick] = useState(0)
+  const resting = !!nextMintAt && new Date(nextMintAt).getTime() > Date.now() && (mint === null || (mint?.status === 'awaiting_fee' && !mint.feeFound && !remembered(id)))
+  useEffect(() => {
+    if (!resting || !nextMintAt) return
+    const timer = setTimeout(() => tick(n => n + 1), Math.min(new Date(nextMintAt).getTime() - Date.now() + 1000, 2 ** 31 - 1))
+    return () => clearTimeout(timer)
+  }, [resting, nextMintAt])
   const busy = step !== '' || paused
   const fee = (feeMicro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
   const labels = { start: 'Starting…', sign: 'Approve in your wallet…', send: 'Sending…', check: 'Minting…', optin: 'Approve receiving it in your wallet…', deliver: 'Sending it to your wallet…' }
@@ -172,7 +200,7 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
   const assetLink = mint?.assetId ? (mint.explorer ? <a className="link" href={mint.explorer} target="_blank" rel="noreferrer">{mint.assetId}</a> : mint.assetId) : null
 
   return (
-    <details className="panel sl-share sl-mint">
+    <details className="panel sl-share sl-mint" open={open || undefined}>
       <summary>Starprint NFT{net === 'testnet' ? ' (TestNet)' : ''}</summary>
       {/* (once the server has said which network it mints on: no flash of this before a MainNet answer) */}
       {mint !== undefined && net === 'testnet' && <p className="sl-fine"><strong>Live minting on Algorand MainNet is in the works and coming shortly.</strong> For now Starprints are minted on TestNet only.</p>}
@@ -205,17 +233,18 @@ export function StarprintMintPanel({ companion, wallet }: { companion: Adventure
           {!mint?.feeFound && (net === 'testnet'
             ? <p className="sl-fine">Mint fee: <strong>{fee} TestNet ALGO</strong> plus a {feeText(wallet)} network fee, the same {fee} as on MainNet. Set your wallet to TestNet first; TestNet ALGO is free from the <a className="link" href={TESTNET_FAUCET} target="_blank" rel="noreferrer">TestNet faucet</a>.</p>
             : <p className="sl-fine">Mint fee: <strong>{fee} ALGO</strong>, which buys COZMC and burns it, plus about {feeText(wallet, 3, 3)} ALGO in network fees.</p>)}
-          <p className="sl-fine">Public on the asset: a serial number and its Star Chart’s Sun sign, element and archetype. Never its birthplace, birthday, story or anything else about you.</p>
+          <p className="sl-fine">Public on the asset: a serial number, its Sun, Moon and Rising signs, element and archetype, and a picture of its birth chart. Never its birthplace or anything about you.</p>
           {mint === null && (
             <div className="sl-share__opts">
               <label><input type="checkbox" checked={includeName} onChange={event => setIncludeName(event.target.checked)} /> Include the name “{companion.name}”</label>
             </div>
           )}
-          <p><button type="button" className="btn btn--phos" disabled={busy} onClick={() => void startMint()}>
-            {step ? labels[step as keyof typeof labels] : mint?.feeFound ? 'Finish minting (already paid)' : mint?.status === 'awaiting_fee' ? `Pay ${fee} ${T}ALGO and mint` : `Mint for ${fee} ${T}ALGO`}
+          <p><button type="button" className="btn btn--phos" disabled={busy || resting} onClick={() => void startMint()}>
+            {step ? labels[step as keyof typeof labels] : resting ? `Next Starprint from ${when(nextMintAt!)}` : mint?.feeFound ? 'Finish minting (already paid)' : mint?.status === 'awaiting_fee' ? `Pay ${fee} ${T}ALGO and mint` : `Mint for ${fee} ${T}ALGO`}
           </button></p>
         </>
       )}
+      {resting && !note && <p className="sl-fine" role="status">{weekly(nextMintAt)}</p>}
       {paused && <p className="sl-fine" role="status">{REASONS.paused}</p>}
       {note && <p className="sl-fine" role="alert">{note}</p>}
     </details>

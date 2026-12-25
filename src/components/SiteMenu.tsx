@@ -19,6 +19,7 @@ type Destination = {
 
 const PAGES: Destination[] = [
   { path: 'home', label: 'Home', description: 'News from the community', icon: 'home', group: 'Start here', keywords: 'welcome news start' },
+  { path: 'starprints', label: 'Starprints', description: 'A birth chart of your own, minted on Algorand', icon: 'starprint', group: 'Start here', keywords: 'starprint star chart birth chart zodiac astrology horoscope sign rising moon nft mint weekly' },
   // left out while Cozmlings are hidden (COZMLINGS_HIDDEN)
   ...(COZMLINGS_HIDDEN ? [] : [{ path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' } satisfies Destination]),
   { path: 'arcade', label: 'Arcade', description: 'Free games & daily challenges', icon: 'arcade', group: 'Start here', keywords: 'games play daily challenge' },
@@ -31,9 +32,9 @@ const PAGES: Destination[] = [
   { path: 'arcade/playtest-lab', label: 'Playtest Lab', description: 'Help test indie games · Applications open', icon: 'lab', group: 'Explore more', keywords: 'six paths guardian feedback indie playtest volunteer test lab discord apply application starrunner skywatcher starsmith nebula warden beaconcaller glitchbreaker' },
   { path: 'arcade/boards', label: 'Leaderboards', description: 'See the scores to beat', icon: 'leaderboard', group: 'Explore more', keywords: 'scores high score rankings boards' },
   { path: 'arcade/prizes', label: 'Daily prizes', description: '9,000 COZMC up for grabs every day', icon: 'trophy', group: 'Explore more', keywords: 'giveaway win prizes rewards daily high score competition contest winners' },
-  { path: 'arcade/card', label: 'Your card', description: 'Your profile & achievements', icon: 'card', group: 'Explore more', keywords: 'profile badges achievements unlocks' },
   { path: 'community/token', label: 'COZMC token', description: 'Supply, official wallets & history', icon: 'lock', group: 'Explore more', keywords: 'token asa supply tokenomics wallets creator prize wallet burn clawback freeze allocation' },
   { path: 'community/gallery', label: 'Gallery', description: 'Featured artwork & collections', icon: 'gallery', group: 'Explore more', keywords: 'gallery art artwork artists nft nfts collections pictures' },
+  { path: 'arcade/card', label: 'My player card', description: 'Your profile & achievements', icon: 'card', group: 'Explore more', keywords: 'player card my card your card profile badges achievements unlocks' },   // next to the Gallery, as in the header
   { path: 'community/wisdom', label: 'Wisdom', description: 'The philosophy behind COZMC', icon: 'philosophy', group: 'Explore more', keywords: 'philosophy ideas principles' },
 ]
 
@@ -135,7 +136,7 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
               <div className="site-menu__group" key={group}><h3>{group}</h3>{results.filter(item => item.group === group).map(destination)}</div>
             ))}
           </nav>
-          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, {COZMLINGS_HIDDEN ? '“bonfire”' : '“Cozmling”'}, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
+          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, “Starprints”, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
           <div className="site-menu__foot"><span>Community. Philosophy. Play.</span><span><kbd>Esc</kbd> to close</span></div>
         </section>
       )}
