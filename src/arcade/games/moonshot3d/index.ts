@@ -5,6 +5,7 @@ import { bakeEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
 import { createPipeline } from '../../gfx/pipeline'
 import { quiet } from '../../gfx/quiet'
+import { cheapShadows } from '../../gfx/shadow'
 import type { Rules } from '../moonshotArt'
 import { createBackdrop } from './backdrop'
 import { createCannon } from './cannon'
@@ -130,7 +131,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
         parts.push(make(kit)); debug.owned[name] = scene.children.slice(n)
       })
       // compile with the scene's target bound: unbound, three prepares the wrong variants
-      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(blank); parts.forEach(p => p.showAll()) })
+      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(blank); parts.forEach(p => p.showAll()); cheapShadows(scene, o.tier === 'high' ? 0.95 : 1.15) })
       let compiled!: Promise<unknown>
       quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
       await compiled; await pause()

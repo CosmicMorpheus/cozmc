@@ -1,109 +1,174 @@
-import { BufferAttribute, Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from 'three'
+import {
+  BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector3,
+} from 'three'
 import { DUST } from '../moonshotArt'
 import { type CreatePart, type MoonFrame, subject, type Thing, Y } from './contract'
+import { chance, debrisModel, workshop } from './helpers'
 
 /* ============================================================
-   WHAT FLIES ABOUT: sparks and grit (the game's own `bits`, stretched
-   along their flight), and round them the fire, smoke, dust, flashes and
-   glints that a hit deserves. The clouds are not simulated: each is a
-   moment and a place, and every puff is worked out from its age.
-   Everything is one draw call of flat squares; the shader makes the shapes.
-   Clouds stay behind the astronaut. With reduced motion nothing is drawn.
+   FIRE, SMOKE, DUST, SPARKS AND LIGHT: everything without a surface.
+   Fire, blasts and dust are small volumes: one flat square each, and the
+   shader walks through a cloud of noise behind it, so they have depth,
+   shadow and a hot inside. Round them fly sparks, grit and torn metal.
+   Nothing is simulated: each hit is a moment and a place, and everything
+   follows from its age. All squares are one draw call, in the order they
+   are put. Clouds stay behind the astronaut. With reduced motion only the
+   bonfires burn, standing still.
    ============================================================ */
 
-const MOST = 320, MOMENTS = 10, BEHIND = -8, FRONT = 8
-/** What a square shows. */
-const GRIT = 0, SPARK = 1, CLOUD = 2, FLASH = 3, RING = 4, GLINT = 5, GAS = 6, MOTE = 7
-type Kind = '' | 'launch' | 'boom' | 'flare' | 'land' | 'crater' | 'chip' | 'puff' | 'coin' | 'boing'
+const MOST = 360, MOMENTS = 10, BEHIND = -8, FRONT = 8, SHARDS = 26
+/** What a square shows. From FIRE on they are volumes. */
+const GRIT = 0, SPARK = 1, HALO = 2, FLASH = 3, GLINT = 5, GAS = 6, MOTE = 7, SCORCH = 8, FIRE = 10, BLAST = 11, JET = 12, SKIRT = 13, PUFF = 14
+type Kind = '' | 'boom' | 'flare' | 'land' | 'crater' | 'chip' | 'puff' | 'coin' | 'boing'
 /** How long each lasts, in seconds. */
-const LASTS: Record<Kind, number> = { '': 0, launch: 1.5, boom: 1.7, flare: 0.7, land: 0.8, crater: 1.3, chip: 0.35, puff: 0.6, coin: 0.42, boing: 0.4 }
+const LASTS: Record<Kind, number> = { '': 0, boom: 6, flare: 0.9, land: 1, crater: 1.5, chip: 0.35, puff: 0.6, coin: 0.42, boing: 0.4 }
+const LAUNCH = 1.6
 
-const VERT = /* glsl */`attribute vec4 spot, axis, tint; attribute vec3 kind;      // spot: place and half width. axis: the long half axis, age 0-1, turn
-varying vec2 at; varying vec4 vTint; varying vec3 vKind; varying float vAge, vY; varying vec2 vWay;
+const VERT = /* glsl */`attribute vec4 spot, axis, tint; attribute vec3 kind;      // spot: place and half width. axis: the long half axis, age, lean
+varying vec2 at; varying vec2 vSize; varying vec4 vTint; varying vec3 vKind; varying float vAge, vY, vLean; varying vec2 vWay;
 void main() {
   float l = max(length(axis.xy), 0.0001); vec2 along = axis.xy / l, p = position.xy;
-  vec3 w = vec3(spot.xy + along * p.x * l + vec2(-along.y, along.x) * p.y * spot.w, spot.z);
-  at = p; vTint = tint; vKind = kind; vAge = axis.z; vWay = along; vY = w.y;
+  vec3 w = kind.x > 7.5 && kind.x < 8.5 ? vec3(spot.x + p.x * l, spot.y, spot.z + p.y * spot.w) : vec3(spot.xy + along * p.x * l + vec2(-along.y, along.x) * p.y * spot.w, spot.z);
+  at = p; vSize = vec2(l, spot.w); vTint = tint; vKind = kind; vAge = axis.z; vLean = axis.w; vWay = along; vY = w.y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.0);
 }`
 /* Colours leave multiplied by how solid they are, so smoke covers, fire adds, and one blend does for both. */
-const FRAG = /* glsl */`varying vec2 at; varying vec4 vTint; varying vec3 vKind; varying float vAge, vY; varying vec2 vWay;
-float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-float noise(vec3 p) {
-  vec3 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+const FRAG = /* glsl */`precision highp sampler3D;
+uniform sampler3D uGrain;
+varying vec2 at; varying vec2 vSize; varying vec4 vTint; varying vec3 vKind; varying float vAge, vY, vLean; varying vec2 vWay;
+float cloud(vec3 p) { return texture(uGrain, p).r; }
+/** The colour of something glowing, from 0 (dull red) to 1 (white hot). */
+vec3 heat(float t) { t = clamp(t, 0.0, 1.3); vec3 c = mix(vec3(0.0), vec3(0.36, 0.018, 0.0008), smoothstep(0.0, 0.22, t)); c = mix(c, vec3(0.90, 0.17, 0.004), smoothstep(0.18, 0.48, t)); c = mix(c, vec3(1.18, 0.56, 0.035), smoothstep(0.45, 0.78, t)); c = mix(c, vec3(1.60, 1.25, 0.42), smoothstep(0.76, 1.0, t)); return mix(c, vec3(2.8, 2.7, 2.3), smoothstep(1.0, 1.3, t)); }
+vec3 seed;
+/** How thick (x) and how hot (y) it is at p, in the game's units from the middle of the square; s seconds old. */
+vec2 field(vec3 p, float s) {
+  if (vKind.x < 10.5) {                                                  // a wood fire: tongues that lick up, tear and let go; y 0 is its foot
+    float y = p.y / 17.0, up = max(y, 0.0);
+    float big = cloud(vec3(p.x * 0.045, p.y * 0.020 - s * 0.50, p.z * 0.045) + seed); p.x += (big - 0.5) * 11.0 * up + sin(s * 2.1 + seed.x * 40.0) * 1.0 * up;
+    float mid = cloud(vec3(p.x * 0.125, p.y * 0.036 - s * 1.05, p.z * 0.105) + seed.yzx), fine = cloud(vec3(p.x * 0.29, p.y * 0.085 - s * 2.1, p.z * 0.24) + seed.zxy);
+    float wide = 5.0 * (1.0 - 0.72 * smoothstep(0.05, 1.05, y)) * smoothstep(-0.14, 0.10, y), r = length(vec2(p.x, p.z * 1.15)) / max(wide, 0.05);
+    float body = 0.86 - r + (mid - 0.5) * (2.3 + 1.6 * up) + (fine - 0.5) * (0.9 + 1.0 * up) + (big - 0.5) * 1.1 * up - 0.62 * up * up - 0.10;
+    return vec2(smoothstep(0.0, 0.22, body) * (0.40 - 0.10 * up) * smoothstep(1.2, 0.9, y), 0.10 + body * 1.02 + (fine - 0.5) * 0.35 - 0.22 * up);
+  }
+  if (vKind.x < 11.5) {                                                  // a blast: it opens at once, rolls, climbs, and goes to smoke from the outside
+    float k = vKind.z, open = 1.0 - exp(-s * 7.0), size = (3.0 + 12.5 * open + 3.0 * s) * k; p.y -= (1.5 + 7.5 * open + 5.0 * s) * k;
+    vec3 q = p / size; float under = smoothstep(0.1, -0.9, q.y);
+    q.x *= 1.0 + 0.45 * under; float r = length(q * vec3(0.92, 1.0, 1.0));
+    vec3 roll = q * (0.27 + 0.03 * s) + seed + vec3(0.0, -s * 0.10, s * 0.05);
+    float big = cloud(roll), mid = cloud(roll * 2.7 + 0.3 - vec3(0.0, s * 0.16, 0.0)), fine = cloud(roll * 6.7 + big * 0.12);
+    float body = 1.0 - r + (big - 0.52) * 1.45 + (mid - 0.5) * 0.85 + (fine - 0.5) * 0.42 - 0.12 - 0.52 * smoothstep(0.7, 2.5, s) - 0.25 * smoothstep(0.1, 0.5, s) * (1.0 - r) * 0.5;
+    float cool = smoothstep(0.02, 0.16, s), hot = 1.62 * exp(-s * 2.7) - 0.30 * s + body * 0.65 * exp(-s * 0.8) + ((mid - 0.5) * 1.75 + (fine - 0.5) * 1.1) * cool - 0.42 * cool * r;
+    return vec2(smoothstep(0.0, 0.32 + 0.3 * s, body) * mix(0.40, 0.24, smoothstep(0.3, 1.8, s)), hot);
+  }
+  if (vKind.x < 12.5) {                                                  // a shot's gas along x from the muzzle: a hard bright core that starts inside the barrel, then a pale cloud that thins at once, as gas does with no air round it
+    float x = p.x + vSize.x, long_ = 27.0 * (1.0 - exp(-s * 16.0)) + 9.0 * s, u = x / long_, wide = 3.6 + 1.6 * smoothstep(0.0, 6.0, x) + 4.6 * u + 9.0 * s * (0.4 + u), r = length(p.yz) / wide;
+    float big = cloud(vec3(x * 0.026 - s * 0.9, p.y * 0.045, p.z * 0.045) + seed), fine = cloud(vec3(x * 0.07 - s * 1.8, p.y * 0.12, p.z * 0.12) + seed.zxy);
+    float body = 1.0 - r + (big - 0.5) * 1.3 + (fine - 0.5) * 0.8 * (0.4 + u) - 0.9 * u * u - 0.12, thin = exp(-s * 3.6);
+    return vec2(smoothstep(0.0, 0.35, body) * smoothstep(-0.6, 0.4, x) * 0.46 * thin, 1.55 - s * 7.0 + body * 0.4 + (fine - 0.5) * 0.7 - u * 0.65);
+  }
+  if (vKind.x < 13.5) {                                                  // dust thrown off the ground: two low fans that run outward and fall back; y 0 is the ground
+    float k = vKind.z, side = abs(p.x - vLean * s * 14.0), out_ = 1.0 - exp(-(s + 0.03) * 4.6), front = (3.5 + 19.0 * out_) * k, tall = (1.6 + 7.0 * out_ * (1.0 - 0.75 * smoothstep(0.35, 1.4, s))) * k;
+    float u = side / front, big = cloud(vec3(p.x * 0.030 - sign(p.x) * out_ * 0.35, p.y * 0.05 - out_ * 0.15, p.z * 0.03) + seed), fine = cloud(vec3(p.x * 0.085 - sign(p.x) * out_ * 0.6, p.y * 0.12, p.z * 0.1) + seed.zxy);
+    float top = tall * (0.30 + 0.95 * smoothstep(0.1, 0.85, u)) * (1.0 - smoothstep(0.80, 1.18, u)), body = 1.0 - p.y / max(top, 0.05) + (big - 0.5) * 2.2 + (fine - 0.5) * 1.6 - pow(abs(p.z) / (6.0 * k), 2.0) * 0.6;
+    return vec2(smoothstep(-0.1, 1.3, body) * step(0.0, p.y) * 0.19 * exp(-s * 2.0) * (1.0 - smoothstep(0.9, 1.25, u)), 0.0);
+  }
+  float u = (vSize.x - p.x) / (2.0 * vSize.x), wide = 0.8 + 5.0 * u, r = length(p.yz) / wide, fine = cloud(vec3(p.x * 0.08 + s * 2.2, p.y * 0.11, p.z * 0.11) + seed);      // cold gas from the pack, along -x
+  return vec2(smoothstep(0.0, 0.8, 1.0 - r + (fine - 0.5) * 1.5 - u * 0.5) * 0.10 * exp(-s * 6.0) * smoothstep(0.0, 0.05, 1.0 - u), 0.0);
 }
-vec3 fire(float t) { return mix(mix(vec3(0.42, 0.040, 0.004), vec3(1.15, 0.33, 0.015), smoothstep(0.0, 0.45, t)), vec3(1.70, 0.92, 0.12), smoothstep(0.50, 1.05, t)); }
 void main() {
   float r = length(at), solid = 0.0; vec3 light = vec3(0.0);
-  if (vKind.x < 0.5) {                                                   // grit: a small lit pebble or chip
-    float a = atan(at.y, at.x) + vKind.y * 6.2831853, k = floor(a / 1.2566 + 0.5) * 1.2566, cut = r * cos(a - k) / (0.62 + 0.24 * sin(k * 3.0 + vKind.y * 40.0));      // five straight breaks
-    solid = (1.0 - smoothstep(0.88, 1.02, cut)) * vTint.a; light = vTint.rgb * (0.35 + 1.0 * smoothstep(-0.5, 0.5, dot(at, vec2(-0.55, 0.7)) + 0.25 * sin(k * 2.0))) * solid;
-  } else if (vKind.x < 1.5) {                                            // spark: hot head, tail that fades
-    float w = abs(at.y) / (0.25 + 0.75 * smoothstep(-1.0, 0.6, at.x)), tail = smoothstep(-1.0, 0.7, at.x) * (1.0 - smoothstep(0.82, 1.0, at.x));
-    float core = (1.0 - smoothstep(0.15, 0.55, w)) * tail, glow = exp(-w * w * 3.5) * tail * (1.0 - smoothstep(0.7, 1.0, abs(at.y)));
-    light = (mix(vTint.rgb, vec3(1.0, 0.42, 0.05), 0.65) * core * 2.0 + vTint.rgb * vec3(1.0, 0.8, 0.5) * glow * 0.8) * vTint.a; solid = core * vTint.a * 0.6;
-  } else if (vKind.x < 2.5) {                                            // cloud: a ball of rolling billows, lit by the sun, burning while it is hot
-    if (r > 1.0) discard;
-    float up = sqrt(1.0 - r * r); vec3 q = vec3(at * 1.55, up * 1.1) + vec3(vKind.y * 17.0, vKind.y * 5.0 - vAge * 1.1, vAge * 1.3);
-    float n = noise(q * 1.35) * 0.70 + noise(q * 3.0 + 7.0) * 0.24 + noise(q * 6.5 + 3.0) * 0.06;
-    float airy = step(vKind.z, -0.5), body = 1.0 - r + (n - 0.5) * mix(1.05, 0.8, airy) - 0.16 - 0.55 * smoothstep(0.45, 1.0, vAge) * (0.5 + n);
-    solid = smoothstep(0.0, mix(0.16, 0.50, vAge) + 0.32 * airy, body) * smoothstep(1.0, 0.86, r) * vTint.a * smoothstep(-0.6, 1.6, vY);
-    float lump = noise((q + vec3(-0.22, 0.26, 0.12)) * 1.35) * 0.70 + noise((q + vec3(-0.12, 0.14, 0.07)) * 3.0 + 7.0) * 0.24;      // higher towards the sun: that side is in shade
-    float sun = clamp(0.40 + dot(vec3(at, up), vec3(-0.50, 0.62, 0.20)) * 0.55 + (n - 0.03 - lump) * mix(1.9, 0.9, airy), 0.0, 1.0);
-    light = vTint.rgb * mix(vec3(0.20, 0.19, 0.29), vec3(1.12, 1.03, 0.92), sun);
-    float hot = max(vKind.z, 0.0), heat = hot * 1.32 - (1.0 - n) * 1.30 - r * 0.42 * hot + (sun - 0.5) * 0.25 * hot;
-    light = mix(light * (1.0 - 0.5 * smoothstep(0.0, 0.4, hot)), fire(clamp(heat * 1.25, 0.0, 1.0)), smoothstep(-0.12, 0.10, heat) * step(0.001, hot)) * solid;
-  } else if (vKind.x < 3.5) {                                            // flash: a ball of light with a few long, uneven rays
-    float a = atan(at.y, at.x), rays = pow(0.5 + 0.5 * cos(a * 5.0 + vKind.y * 6.0), 5.0) * (0.55 + 0.45 * sin(a * 3.0 + vKind.y * 9.0)), edge = smoothstep(1.0, 0.55, r);
-    light = vTint.rgb * (2.6 * exp(-r * r * 26.0) + 0.30 * exp(-r * 4.2) + rays * 0.9 * exp(-r * 4.6)) * edge * vTint.a;
-  } else if (vKind.x < 4.5) {                                            // ring: a thin wave running out
-    float w = abs(r - 0.86), torn = mix(1.0, smoothstep(0.30, 0.72, noise(vec3(at / max(r, 0.01) * 2.6, vKind.y * 9.0 + vAge * 2.0))), vKind.z);
-    light = vTint.rgb * torn * (exp(-w * w * 420.0) * 0.8 + 0.22 * exp(-w * w * 90.0) * step(r, 0.95)) * smoothstep(1.0, 0.95, r) * smoothstep(-0.5, 2.0, vY) * vTint.a;      // gone where it meets the ground
+  if (vKind.x > 9.5) {
+    seed = fract(vec3(0.618, 0.377, 0.853) * vKind.y); float s = vAge, deep = min(vSize.y, vKind.x < 10.5 ? 6.0 : vKind.x < 12.5 ? 17.0 * max(vKind.z, 0.6) : 7.0), pace = 2.0 * deep / float(STEPS), clear_ = 1.0;
+    vec3 p = vec3(at * vSize, deep - 0.25 * pace * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
+    vec2 toSun = vec2(-0.607, 0.794); toSun = vec2(dot(toSun, vWay), dot(toSun, vec2(-vWay.y, vWay.x)));
+    if (vKind.x < 10.5) p.y += vSize.y - 1.0; else if (vKind.x > 12.5 && vKind.x < 13.5) p.y += vSize.y; else if (vKind.x < 11.5) p.y += vSize.y - 6.0;
+    float edge = smoothstep(1.0, 0.86, abs(at.x)) * smoothstep(1.0, 0.86, abs(at.y));
+    if (vKind.x > 12.5 && vKind.x < 13.5 || vKind.x < 11.5) edge = smoothstep(1.0, 0.86, abs(at.x)) * smoothstep(1.0, 0.86, at.y);
+    for (int i = 0; i < STEPS; i++) {
+      vec2 f = field(p, s);
+      if (f.x > 0.004) {
+        float a = 1.0 - exp(-f.x * pace);
+        vec3 glow = vKind.x < 12.5 ? heat(f.y) * 1.1 : vec3(0.0);
+        if (vKind.x > 10.5) {                                            // lit by the sun, through what lies between
+          float shade = field(p + vec3(toSun * 3.0, 1.6), s).x; vec3 sun = mix(vec3(0.055, 0.060, 0.075), vec3(1.25, 1.17, 1.05), exp(-shade * 9.0));
+          glow = glow * step(0.02, f.y) + vTint.rgb * sun * (1.0 - 0.85 * smoothstep(0.0, 0.3, f.y));      // what burns is soot, not smoke
+        }
+        light += clear_ * a * glow; clear_ *= 1.0 - a * (vKind.x < 10.5 ? 0.75 : 1.0);
+        if (clear_ < 0.03) break;
+      }
+      p.z -= pace;
+    }
+    float k = edge * vTint.a * smoothstep(0.0, 1.0, vY); light *= k; solid = (1.0 - clear_) * k;
+    if (vKind.x < 10.5) solid *= 0.8;
+  } else if (vKind.x < 0.5) {                                            // grit: a small chip, lit from the sun's side
+    float a = atan(at.y, at.x) + vKind.y * 6.2831853, k = floor(a / 1.2566 + 0.5) * 1.2566, cut = r * cos(a - k) / (0.62 + 0.24 * sin(k * 3.0 + vKind.y * 40.0));
+    solid = (1.0 - smoothstep(0.88, 1.02, cut)) * vTint.a; light = vTint.rgb * (0.12 + 1.0 * smoothstep(-0.2, 0.6, dot(at, vec2(-0.55, 0.7)) + 0.25 * sin(k * 2.0))) * solid;
+  } else if (vKind.x < 1.5) {                                            // spark: a thin streak, white at its head, cooling to red down its tail
+    float w = abs(at.y), t = smoothstep(-1.0, 0.85, at.x), tail = t * (1.0 - smoothstep(0.90, 1.0, at.x)), core = exp(-w * w * 18.0 / (0.15 + t));
+    light = (heat(0.20 + 0.85 * t * vTint.a) * core * 1.25 + vTint.rgb * exp(-w * w * 5.0) * 0.12) * tail * smoothstep(1.0, 0.7, w) * vTint.a; solid = core * tail * vTint.a * 0.4;
+    if (vKind.z > 0.5) light = vTint.rgb * light.g * 1.4;
+  } else if (vKind.x < 2.5) {                                            // halo: light spilling round something bright
+    float k = max(0.0, 1.0 - r); light = vTint.rgb * k * k * (1.0 + 2.0 * exp(-r * 6.0)) * vTint.a;
+  } else if (vKind.x < 3.5) {                                            // flash: one white moment that bursts out in uneven rays, never a clean disc
+    float a = atan(at.y, at.x), q = r * (0.7 + 1.1 * smoothstep(0.25, 0.75, cloud(vec3(cos(a) * 0.9, sin(a) * 0.9, vKind.y + 0.3))));
+    light = (vec3(1.0, 0.86, 0.60) * 4.0 * exp(-q * q * 95.0) + vTint.rgb * 0.40 * exp(-r * 4.6)) * smoothstep(1.0, 0.55, r) * vTint.a;
+  } else if (vKind.x > 7.5) {                                            // scorch: burnt ground, streaked outward
+    float a = atan(at.y, at.x), n = cloud(vec3(cos(a) * 0.5, sin(a) * 0.5, r * 0.12 + vKind.y)), m = cloud(vec3(at * 0.6, vKind.y + 0.4));
+    solid = smoothstep(1.0, 0.30, r + (n - 0.5) * 0.95 + (m - 0.5) * 0.4) * vTint.a; light = vTint.rgb * solid;
   } else if (vKind.x > 5.5) {                                            // gas: a soft streak of light. mote: a speck going by, drawn out by speed
     float w = abs(at.y), l = vKind.x < 6.5 ? smoothstep(-1.0, 0.5, at.x) * smoothstep(1.0, 0.4, at.x) : smoothstep(1.0, 0.3, abs(at.x));
     light = vTint.rgb * exp(-w * w * 5.0) * smoothstep(1.0, 0.6, w) * l * vTint.a;
-  } else {                                                               // glint: a four-pointed star
-    vec2 a = abs(at); float star = exp(-a.y * 16.0 * (0.4 + a.x * 2.0)) * pow(max(0.0, 1.0 - a.x), 2.0) + exp(-a.x * 16.0 * (0.4 + a.y * 2.0)) * pow(max(0.0, 1.0 - a.y), 2.0);
-    light = (vTint.rgb * star * 1.7 + vec3(1.0, 0.95, 0.8) * 1.6 * exp(-r * r * 60.0)) * smoothstep(1.0, 0.8, r) * vTint.a;
+  } else {                                                               // glint: a thin star of light off metal
+    vec2 a = abs(at); float star = exp(-a.y * 30.0 * (0.4 + a.x * 2.0)) * pow(max(0.0, 1.0 - a.x), 2.5) + exp(-a.x * 30.0 * (0.4 + a.y * 2.0)) * pow(max(0.0, 1.0 - a.y), 2.5);
+    light = (vTint.rgb * star * 1.3 + vec3(1.0, 0.95, 0.8) * 2.0 * exp(-r * r * 160.0)) * smoothstep(1.0, 0.8, r) * vTint.a;
   }
   gl_FragColor = vec4(light, solid);
 }`
 
-export const createFx: CreatePart = ({ scene, rules }) => {
+export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
   /* ---- one drawer of squares ---- */
-  const g = new InstancedBufferGeometry(), make = (n: number) => new InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(DynamicDrawUsage)
-  const corners = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), spot = make(4), axis = make(4), tint = make(4), kind = make(3)
+  const shop = workshop(mats), g = new InstancedBufferGeometry(), make = (n: number) => new InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(DynamicDrawUsage)
+  const corners = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), spot = make(4), axis = make(4), tint = make(4), kind = make(3), all4 = [spot, axis, tint, kind] as const
   g.setAttribute('position', new BufferAttribute(corners, 3)); g.setIndex([0, 1, 2, 0, 2, 3])
   g.setAttribute('spot', spot); g.setAttribute('axis', axis); g.setAttribute('tint', tint); g.setAttribute('kind', kind)
-  const paint = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })
+  const paint = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uGrain: { value: shop.grain } }, defines: { STEPS: tier.layered ? 20 : tier.bloomLevels ? 15 : 11 }, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })
   const mesh = subject(new Mesh(g, paint), false); mesh.frustumCulled = false; mesh.renderOrder = 11; scene.add(mesh)
+  /* ---- and one of torn metal ---- */
+  const scrap = debrisModel(), shards = subject(new InstancedMesh(scrap, shop.many, SHARDS)); shards.frustumCulled = false; shards.instanceMatrix.setUsage(DynamicDrawUsage); shards.visible = false; scene.add(shards)
+  const m4 = new Matrix4(), turn = new Quaternion(), spinAt = new Euler(), place = new Vector3(), size = new Vector3()
 
   const colours = new Map<string, Color>(), colour = (c: string) => { let v = colours.get(c); if (!v) colours.set(c, v = new Color(c)); return v }
   for (const c of ['#f1efe6', '#a3a199', '#59e6ff', '#ffd13a', '#ff5a1f', '#ff2d2d', '#ff6a1a', '#6e655c', '#3d3833', '#8c8a82', '#c9ccd6', ...Object.values(DUST)]) colour(c)
-  const SMOKE = new Color('#6b6165'), PALE = new Color('#b9b4b4'), EARTHY = new Color('#8f8a88'), AIR = new Color('#7fe4fb'), GOLD = colour('#ffd13a'), WARM = new Color('#ff8a1f'), FAR = new Color('#8f9ad0'), CYAN = colour('#59e6ff')
+  const SOOT = new Color(0.135, 0.125, 0.12), PALE = new Color(0.26, 0.255, 0.25), EARTHY = new Color(0.30, 0.285, 0.27), AIR = new Color(0.62, 0.86, 1), GOLD = colour('#ffd13a'), WARM = new Color(1, 0.46, 0.13), EMBER = new Color('#ff5a14'), FAR = new Color('#8f9ad0'), CYAN = colour('#59e6ff'), BURN = new Color(0.006, 0.0055, 0.005)
 
-  let n = 0, base = 0
-  const put = (what: number, x: number, y: number, z: number, ax: number, ay: number, half: number, c: Color, alpha: number, age = 0, turn = 0, heat = 0) => {
+  let n = 0, base = 0, chips = 0
+  const put = (what: number, x: number, y: number, z: number, ax: number, ay: number, half: number, c: Color, alpha: number, age = 0, turn_ = 0, heat = 0, lean = 0) => {
     if (n >= MOST || alpha <= 0.004) return
     const i = n * 4, j = n * 3, s = spot.array, a = axis.array, t = tint.array, k = kind.array
-    s[i] = x - base; s[i + 1] = y; s[i + 2] = z; s[i + 3] = half; a[i] = ax; a[i + 1] = ay; a[i + 2] = age; a[i + 3] = 0
-    t[i] = c.r; t[i + 1] = c.g; t[i + 2] = c.b; t[i + 3] = alpha; k[j] = what; k[j + 1] = turn; k[j + 2] = heat; n++
+    s[i] = x - base; s[i + 1] = y; s[i + 2] = z; s[i + 3] = half; a[i] = ax; a[i + 1] = ay; a[i + 2] = age; a[i + 3] = lean
+    t[i] = c.r; t[i + 1] = c.g; t[i + 2] = c.b; t[i + 3] = alpha; k[j] = what; k[j + 1] = turn_; k[j + 2] = heat; n++
   }
-  const cloud = (x: number, y: number, size: number, c: Color, alpha: number, age: number, turn: number, heat = 0, z = BEHIND) => put(CLOUD, x, y, z, size, 0, size, c, alpha, age, turn, heat)
-  /** The same "chance" every time for puff i of a moment. */
+  const halo = (x: number, y: number, z: number, rx: number, ry: number, c: Color, k: number) => put(HALO, x, y, z, rx, 0, ry, c, k)
+  /** The same "chance" every time for piece i of a moment. */
   const pick = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v) }
   const out = (t: number) => 1 - (1 - t) ** 3, fade = (t: number, from: number) => t < from ? 1 : Math.max(0, 1 - (t - from) / (1 - from))
+  /** A spark on its own path under the Moon's weak pull, drawn along its way; it skips once off the ground and dies where it lands. */
+  const fly = (x: number, y: number, q: number, v: number, s: number, life: number, z = BEHIND, pull = 40) => {
+    if (s >= life) return
+    const drag = Math.exp(-s * 1.2), px = x + Math.cos(q) * v * (1 - drag) / 1.2; let vy = Math.sin(q) * v * drag - pull * s, py = y + Math.sin(q) * v * (1 - drag) / 1.2 - pull / 2 * s * s
+    if (py < 0) { py = -py * 0.25; vy = -vy * 0.25; if (py > 6) return }
+    const vx = Math.cos(q) * v * drag, l = Math.hypot(vx, vy) || 1, long_ = Math.min(4.2, 0.5 + l * 0.030)
+    put(SPARK, px, py, z, (vx / l) * long_, (vy / l) * long_, 0.30, EMBER, fade(s / life, 0.3))
+  }
 
   /* ---- moments ---- */
   const moments = Array.from({ length: MOMENTS }, () => ({ kind: '' as Kind, x: 0, y: 0, a: 0, at: 0, seed: 0 }))
-  let next = 0, seeds = 0
+  let next = 0, seeds = 0, firedAt = -1e9, firedAngle = 0
   const mark = (what: Kind, x: number, y: number, now: number, a = 0) => { const m = moments[next++ % MOMENTS]; m.kind = what; m.x = x; m.y = y; m.a = a; m.at = now; m.seed = ++seeds % 97 }
   const before: (MoonFrame['s']['bits'][number] | null)[] = Array.from({ length: MOST }, () => null), unused: (Thing | null)[] = Array.from({ length: 64 }, () => null)
   let had = 0, waiting = 0, sprung: Thing | null = null
 
-  /** What has just happened, read off the picture: new bits are at the end of the list, and their first colour says what threw them. */
+  /** What has just happened, read off the picture: new bits are at the end of the list, and their first colour says what threw them. The shot needs none of this: it follows the flight's own clock. */
   function notice(f: MoonFrame) {
     const { s, now } = f, bits = s.bits
     let i = bits.length - 1
@@ -111,9 +176,9 @@ export const createFx: CreatePart = ({ scene, rules }) => {
     const b = bits[i + 1]
     if (b) {
       const count = bits.length - i - 1, up = Y(b.y), a = (s.angle * Math.PI) / 180
-      if (b.color === '#ffd13a') s.phase === 'fly' && s.phaseT < 0.2 && count < 24 ? mark('launch', rules.PIVOT_X + Math.cos(a) * 15.5, Y(rules.PIVOT_Y - Math.sin(a) * 15.5), now, a) : mark('boom', b.x, 5, now)
-      else if (b.color === '#ff2d2d') mark('flare', b.x, 6, now)
-      else if (b.color === '#f1efe6') mark('puff', b.x, up, now)
+      if (b.color === '#ffd13a') { if (Math.hypot(b.x - rules.PIVOT_X - Math.cos(a) * 15, up - 9 - Math.sin(a) * 15) > 12 || s.phaseT > 0.3) mark('boom', near(s.objs, 'fuel', b.x), 5, now) }
+      else if (b.color === '#ff2d2d') mark('flare', near(s.objs, 'fire', b.x), 6, now)
+      else if (b.color === '#f1efe6') mark('puff', b.x, up, now, f.hero ? Math.atan2(-f.hero.vy, f.hero.vx) : 0)
       else if (b.color === '#6e655c' && up < 4) mark(count > 9 ? 'crater' : 'land', b.x, 0, now, f.hero ? f.hero.vx : 0)
       else mark('chip', b.x, up, now)
     }
@@ -121,6 +186,8 @@ export const createFx: CreatePart = ({ scene, rules }) => {
     for (let j = 0; j < had; j++) before[j] = bits[j]
     for (let j = 0; j < waiting; j++) { const o = unused[j]!; if (o.used) mark('coin', o.x, Y(o.y), now) }
   }
+  /** Where the thing that was hit stands: its sparks have already moved a little. */
+  function near(things: readonly Thing[], what: Thing['kind'], x: number) { let best = x, d = 12; for (const o of things) if (o.kind === what && Math.abs(o.x - x) < d) { d = Math.abs(o.x - x); best = o.x } return best }
   function remember(f: MoonFrame, things: readonly Thing[]) {
     waiting = 0
     let pad: Thing | null = null
@@ -131,60 +198,88 @@ export const createFx: CreatePart = ({ scene, rules }) => {
     sprung = pad
   }
 
+  /** A piece of the can: thrown up, turning over, one bounce, then it lies there. */
+  function throwShard(x: number, i: number, k: number, s: number) {
+    if (chips >= SHARDS) return
+    const q = 0.5 + pick(i, k) * 2.15, v = 26 + 34 * pick(i, k + 1), pull = 55, vx = Math.cos(q) * v, vy = Math.sin(q) * v, far = pick(i, k + 2), t1 = (2 * vy) / pull, t2 = t1 * 0.35, big = 0.45 + 0.85 * pick(i, k + 3) ** 2
+    let y = 0.25, t = s, px = x + vx * Math.min(s, t1)
+    if (s < t1) y += vy * s - (pull / 2) * s * s; else { t = Math.min(s, t1 + t2); const u = t - t1; y += (vy * 0.35) * u - (pull / 2) * u * u; px += vx * 0.35 * u }
+    const lie = s > t1 + t2 ? 1 : 0, w = 5 + 9 * pick(i, k + 4)
+    spinAt.set(lie ? -1.35 + 0.3 * far : 1 + w * t, lie ? far * 6 : far * 6 + 0.4 * w * t, 0.7 * w * t * (1 - lie))
+    shards.setMatrixAt(chips++, m4.compose(place.set(px, Math.max(y, 0.3), BEHIND + (far - 0.6) * 9), turn.setFromEuler(spinAt), size.setScalar(big)))
+  }
+
+  /** The gun fires: a white moment in the mouth, a short hard jet along the barrel, a pressure front, sparks, and dust shaken off the ground. `x`, `y`: the mouth. */
+  function shot(x: number, y: number, a: number, s: number) {
+    const dx = Math.cos(a), dy = Math.sin(a), k = 7
+    put(SKIRT, rules.PIVOT_X, 9, BEHIND - 8, 34, 0, 9, EARTHY, 0.95 * Math.min(1, s * 14), s, 3.3, 0.95)
+    put(JET, x + dx * 15.6, y + dy * 15.6, BEHIND - 4, dx * 20, dy * 20, 13, PALE, Math.max(0, 1 - s / 1.3), s, 5.1, 1)
+    put(FLASH, x + dx * 2.5, y + dy * 2.5, BEHIND, 26, 0, 26, WARM, Math.max(0, 1 - s * 11) ** 1.5)
+    put(HALO, x + dx, y + dy, BEHIND, 13, 0, 13, EMBER, 0.5 * Math.max(0, 1 - s * 2.6) ** 2)      // the mouth stays hot a moment
+    for (let i = 0; i < 22; i++) fly(x + dx, y + dy, a + (pick(i, k) - 0.5) * (0.35 + 0.8 * pick(i, k + 1)), 60 + 130 * pick(i, k + 2), s, 0.25 + 0.75 * pick(i, k + 3))
+  }
+
   function show(what: Kind, x: number, y: number, a: number, s: number, t: number, k: number) {      // s: seconds since. t: the same, 0 to 1
-    const dx = Math.cos(a), dy = Math.sin(a)
     if (what === 'boom') {
-      for (let i = 0; i < 11; i++) {                                     // the back row: smoke that climbs and drifts
-        const u = Math.min(1, t * (0.85 + 0.3 * pick(i, k))), side = (i / 10) * 2 - 1, far = out(Math.min(1, s * 2.2)), size = (4.5 + 3.5 * pick(i, k + 1)) * (0.45 + 0.75 * out(Math.min(1, s * 1.6)))
-        cloud(x + side * 15 * far * (0.6 + 0.5 * pick(i, k + 2)), y + (1 - side * side) * 13 * far * (0.5 + 0.6 * pick(i, k + 3)) + s * 5, size, SMOKE, 0.94 * fade(u, 0.35), u, pick(i, k + 4), Math.max(0, 0.86 - s * (3.4 + 2.2 * pick(i, k + 5))))
-      }
-      for (let i = 0; i < 6; i++) {                                      // the fireball in front of it
-        const q = i * 1.05 + k, far = out(Math.min(1, s * 3)), hot = Math.max(0, 1.02 + 0.12 * pick(i, k + 15) - s * (1.7 + 1.1 * pick(i, k + 6)))
-        cloud(x + Math.cos(q) * 6.5 * far, y + 3 + Math.abs(Math.sin(q)) * 7 * far + s * 9, (4 + 2.6 * pick(i, k + 7)) * (0.5 + 0.8 * far), SMOKE, 0.95 * fade(Math.min(1, s / 0.85), 0.35), Math.min(1, s / 0.85), pick(i, k + 8), hot)
-      }
-      for (let i = 0; i < 8; i++) {                                      // dust thrown along the ground
-        const side = i % 2 ? 1 : -1, u = Math.min(1, s / (0.8 + 0.4 * pick(i, k + 9)))
-        cloud(x + side * (6 + 22 * out(u) * (0.4 + 0.6 * pick(i, k + 10))), 1.6 + 2 * u, 2 + 3 * out(u), EARTHY, 0.7 * fade(u, 0.2), u, pick(i, k + 11), -1)
-      }
-      put(RING, x, y, BEHIND - 2, 8 + 34 * out(Math.min(1, s * 2.6)), 0, 8 + 34 * out(Math.min(1, s * 2.6)), WARM, 0.42 * Math.max(0, 1 - s * 4), s * 4, k * 0.37, 1)
-      put(FLASH, x, y + 3, BEHIND, 34, 0, 34, WARM, Math.max(0, 1 - s * 13), 0, k * 0.37)
-      for (let i = 0; i < 12; i++) {                                     // embers on their own paths, trailing light
-        const q = 0.25 + pick(i, k + 12) * 2.65, v = 34 + 40 * pick(i, k + 13), vx = Math.cos(q) * v, vy = Math.sin(q) * v - 60 * s, px = x + vx * s, py = y + Math.sin(q) * v * s - 30 * s * s, l = Math.hypot(vx, vy)
-        if (py > 0) put(SPARK, px, py, BEHIND, (vx / l) * 2.6, (vy / l) * 2.6, 0.62, WARM, fade(Math.min(1, s / (0.6 + 0.6 * pick(i, k + 14))), 0.3))
-      }
-    } else if (what === 'launch') {
-      for (let i = 0; i < 12; i++) {                                     // smoke blown out along the barrel, slowing as it swells
-        const u = Math.min(1, t * (0.8 + 0.4 * pick(i, k))), far = (4 + 26 * pick(i, k + 1)) * out(Math.min(1, s * 2.4)), wide = (pick(i, k + 2) - 0.5) * (5 + far * 0.5)
-        cloud(x + dx * far - dy * wide, y + dy * far + dx * wide + s * 2.5, (2.6 + 3 * pick(i, k + 3)) * (0.45 + 1.1 * out(u)), PALE, 0.72 * fade(u, 0.15), u, pick(i, k + 4), s * (5 + 3 * pick(i, k + 5)) < 1 ? 1 - s * (5 + 3 * pick(i, k + 5)) : -1)
-      }
-      for (let i = 0; i < 5; i++) { const far = (3 + i * 3.6) * out(Math.min(1, s * 9)); cloud(x + dx * far, y + dy * far, (4.2 - i * 0.5) * (0.7 + s * 3), SMOKE, Math.max(0, 1 - s * 4), s * 2, pick(i, k + 6), 1.12 - i * 0.05 - s * 3.2) }
-      put(FLASH, x + dx * 2, y + dy * 2, BEHIND, 24, 0, 24, WARM, Math.max(0, 1 - s * 13), 0, k * 0.37)
-      put(RING, x + dx * 14 * s, y + dy * 14 * s, BEHIND, 3 + 60 * s, 0, 3 + 60 * s, WARM, 0.5 * Math.max(0, 1 - s * 5), s * 5, k * 0.37, 1)
-      for (let i = 0; i < 10; i++) {
-        const q = a + (pick(i, k + 7) - 0.5) * 1.1, v = 60 + 90 * pick(i, k + 8), l = v * (1 - 0.8 * Math.min(1, s * 2)), px = x + Math.cos(q) * (v * s * 0.7), py = y + Math.sin(q) * (v * s * 0.7) - 24 * s * s
-        put(SPARK, px, py, BEHIND, Math.cos(q) * (1 + l * 0.03), Math.sin(q) * (1 + l * 0.03), 0.55, WARM, Math.max(0, 1 - s * (1.8 + 1.5 * pick(i, k + 9))))
-      }
+      if (s < 1.6) put(SKIRT, x, 11, BEHIND - 3, 40, 0, 11, EARTHY, Math.min(1, s * 12), s, k * 0.61, 1.35)
+      if (s < 2.6) put(BLAST, x, 25, BEHIND, 34, 0, 31, SOOT, fade(s / 2.6, 0.55), s, k * 0.37, 1)
+      put(FLASH, x, y + 3, BEHIND, 46, 0, 46, WARM, Math.max(0, 1 - s * 9) ** 1.5)
+      if (s < 0.9) halo(x, 9, BEHIND - 5, 46, 34, EMBER, 0.38 * (1 - s / 0.9) ** 2)
+      for (let i = 0; i < 26; i++) fly(x, y, 0.15 + pick(i, k + 12) * 2.85, 45 + 100 * pick(i, k + 13) ** 1.5, s, 0.4 + 1.3 * pick(i, k + 14))
+      for (let i = 0; i < 13; i++) throwShard(x, i, k, s)
     } else if (what === 'flare') {
-      for (let i = 0; i < 7; i++) { const u = Math.min(1, t * (0.8 + 0.4 * pick(i, k))); cloud(x + (pick(i, k + 1) - 0.5) * 12, y + (4 + 16 * pick(i, k + 2)) * out(u), (2.4 + 2.4 * pick(i, k + 3)) * (0.7 + 0.6 * u), SMOKE, 0.85 * fade(u, 0.3), u, pick(i, k + 4), 1.2 - u * 1.3) }
-      put(FLASH, x, y, BEHIND, 20, 0, 20, WARM, 0.8 * Math.max(0, 1 - s * 7), 0, k * 0.37)
+      put(BLAST, x, 17, BEHIND, 20, 0, 19, SOOT, fade(t, 0.5), 0.10 + s, k * 0.37, 0.58)
+      put(FLASH, x, y, BEHIND, 24, 0, 24, WARM, 0.7 * Math.max(0, 1 - s * 8))
+      for (let i = 0; i < 20; i++) fly(x, 4, 0.5 + pick(i, k) * 2.15, 25 + 60 * pick(i, k + 1), s, 0.4 + 0.5 * pick(i, k + 2), BEHIND, 10)
     } else if (what === 'land' || what === 'crater') {
-      const big = what === 'crater', many = big ? 14 : 8, blown = Math.max(-1, Math.min(1, a / 200))
-      for (let i = 0; i < many; i++) {                                   // two low skirts of dust, one each side, leaning the way of travel
-        const side = i % 2 ? 1 : -1, u = Math.min(1, t * (0.8 + 0.4 * pick(i, k))), far = (big ? 15 : 9) * out(u) * (0.35 + 0.65 * pick(i, k + 1))
-        cloud(x + side * (2 + far) + blown * 5 * out(u), (big ? 1.8 : 1.1) + (big ? 8 : 3) * out(u) * pick(i, k + 2), (big ? 3.2 : 2.2) + (big ? 4.4 : 2.8) * out(u) * (0.5 + 0.5 * pick(i, k + 3)), EARTHY, (big ? 0.95 : 0.8) * fade(u, 0.15), u, pick(i, k + 4), -1)
+      const big = what === 'crater'
+      put(SKIRT, x, big ? 9 : 6, BEHIND, big ? 32 : 22, 0, big ? 9 : 6, EARTHY, Math.min(1, s * 20) * fade(t, 0.4), s, k * 0.61, big ? 1.05 : 0.66, Math.max(-1, Math.min(1, a / 200)))
+      for (let i = 0; i < (big ? 26 : 14); i++) {                         // grains on clean arcs, as they fly where there is no air
+        const q = (i % 2 ? 0.55 : 2.6) + (pick(i, k) - 0.5) * 0.8, v = (big ? 34 : 22) * (0.4 + pick(i, k + 1)), px = x + Math.cos(q) * v * s + a * 0.05 * s, py = Math.sin(q) * v * s - 27 * s * s, l = 0.16 + 0.34 * pick(i, k + 2) ** 3
+        if (py > 0) put(GRIT, px, py, BEHIND + 1, l, 0, l * 0.85, EARTHY, 1, 0, pick(i, k + 3))
       }
     } else if (what === 'puff') {
-      for (let i = 0; i < 9; i++) { const u = Math.min(1, t * (0.8 + 0.4 * pick(i, k))), down = (i / 8) * 13 * out(u); cloud(x + 2 + (pick(i, k + 3) - 0.5) * (2 + down * 0.7) * (0.4 + u), y + 1 - down, 1.5 + (0.9 + i * 0.3) * out(u) * 1.5, AIR, 0.34 * fade(u, 0.1), u, pick(i, k + 2), -1) }
+      const l = 7 * (0.45 + 0.55 * out(Math.min(1, t * 2))), px = -Math.cos(a), py = -Math.sin(a)
+      put(PUFF, x + px * (l + 1), y + py * (l + 1), BEHIND, -px * l, -py * l, 6, AIR, 0.55 * fade(t, 0.4), s, k * 0.3)
     } else if (what === 'chip') {
-      put(FLASH, x, y, FRONT, 11, 0, 11, WARM, (1 - t) ** 2, 0, k * 0.37)
-      for (let i = 0; i < 3; i++) cloud(x + (pick(i, k) - 0.5) * 6 * t, y + (pick(i, k + 1) - 0.5) * 6 * t, 1.5 + 2 * out(t), EARTHY, 0.6 * (1 - t), t, pick(i, k + 2), -1)
+      put(FLASH, x, y, FRONT, 9, 0, 9, WARM, 0.55 * Math.max(0, 1 - s * 8) ** 2)
+      for (let i = 0; i < 8; i++) fly(x, y, pick(i, k) * 6.28, 20 + 50 * pick(i, k + 1), s, 0.12 + 0.23 * pick(i, k + 2), FRONT)
     } else if (what === 'coin') {
-      put(RING, x, y, FRONT, 2 + 7 * out(t), 0, 2 + 7 * out(t), GOLD, 0.8 * (1 - t) ** 1.5)
-      put(GLINT, x, y, FRONT, 8.5 * (0.5 + 0.5 * out(t)), 0, 8.5 * (0.5 + 0.5 * out(t)), GOLD, (1 - t) ** 1.2)
-      for (let i = 0; i < 6; i++) { const q = i * 1.047 + k, d = 3 + 8 * out(t), h = (1.4 + 1.3 * pick(i, k)) * (1 - t); put(GLINT, x + Math.cos(q) * d, y + Math.sin(q) * d + 1.5 * t, FRONT, h, 0, h, GOLD, 1) }
+      halo(x, y, FRONT, 4 + 5 * out(t), 4 + 5 * out(t), GOLD, 0.30 * (1 - t) ** 2)
+      put(GLINT, x, y, FRONT, 7, 0, 7, GOLD, (1 - t) ** 2.5)
+      for (let i = 0; i < 14; i++) {                                      // a spray of gold dust, slowing as it goes
+        const q = i * 0.449 + pick(i, k), v = 9 + 9 * pick(i, k + 1), d = 1.5 + v * out(t), l = 0.25 + 1.3 * (1 - t) ** 2
+        put(SPARK, x + Math.cos(q) * d, y + Math.sin(q) * d - 5 * t * t, FRONT, Math.cos(q) * l, Math.sin(q) * l, 0.26, GOLD, (1 - t) ** 0.8, 0, 0, 1)
+      }
     } else if (what === 'boing') {
-      put(RING, x, y + 2, BEHIND, 9 + 12 * out(t), 0, 2 + 5 * out(t), CYAN, 0.9 * (1 - t) ** 1.5)
-      for (let i = 0; i < 7; i++) { const u = (i / 6) * 2 - 1, h = 3 * (1 - t); put(SPARK, x + u * (8 + 3 * t), y + 2 + 16 * out(t) * (0.5 + 0.5 * pick(i, k)), BEHIND, u * 0.3 * h, h, 0.5, CYAN, 1 - t) }
+      halo(x, y - 1, BEHIND, 20, 7 + 6 * out(t), CYAN, 0.45 * (1 - t) ** 2)
+      for (let i = 0; i < 9; i++) { const u = (i / 8) * 2 - 1, h = 1 + 2 * (1 - t); put(SPARK, x + u * (8 + 3 * t), y + 1 + 15 * out(t) * (0.35 + 0.65 * pick(i, k)), BEHIND, u * 0.3 * h, h, 0.28, CYAN, 1 - t, 0, 0, 1) }
+    }
+  }
+
+  /** Bonfires, the light round the good things, and the marks of what has burnt. */
+  function lights(f: MoonFrame, w: Parameters<ReturnType<CreatePart>['update']>[1]) {
+    const calm = f.s.calm
+    for (const o of w.visible) {
+      const t = calm ? 0 : o.t, seed = chance(o.x)
+      if (o.kind === 'fuel') { if (o.used) put(SCORCH, o.x, 0.06, 1, 15, 0, 6, BURN, 0.93, 0, seed); else { halo(o.x - 4.1, 7.75, 5, 2.4, 2.4, GOLD, 0.32); halo(o.x, 5, -5, 12, 11, WARM, 0.045) } }
+      else if (o.kind === 'fire') {
+        put(SCORCH, o.x, 0.06, 0, 10, 0, 6, BURN, 0.9, 0, seed)
+        if (o.used) { halo(o.x, 1.5, -6, 8, 5, EMBER, 0.10); continue }
+        const beat = calm ? 1 : 0.92 + 0.05 * Math.sin(o.t * 11) + 0.04 * Math.sin(o.t * 23)
+        halo(o.x, 8, -6, 20 * beat, 18 * beat, EMBER, 0.12)
+        put(FIRE, o.x, 11.4, 2.5, 9.5, 0, 11.4, WARM, 1, t + 3 + seed * 9, seed * 50)
+        if (!calm) for (let i = 0; i < 9; i++) {                          // embers, carried up and going out
+          const u = (o.t * (0.34 + 0.22 * chance(i + 3)) + chance(i)) % 1, sway = Math.sin(i * 2.4 + u * 7), px = o.x + sway * (1.5 + u * 4) + (chance(i + 9) - 0.5) * 5, l = 0.32 + 0.4 * (1 - u)
+          put(SPARK, px, 5 + u * (14 + 9 * chance(i + 5)), 3, Math.cos(i + u * 7) * 0.4 * l, l, 0.2, EMBER, (1 - u) ** 0.7)
+        }
+        w.light(1, o.x, 9, 7, '#ff7a2a', 420 * beat)
+      } else if (o.kind === 'pad') { const down = Math.max(0, Math.min(1, o.squash ?? 0)); halo(o.x, 3.4 - 2 * down, -5, 17, 9, CYAN, 0.10 + 0.12 * down) }
+      else if (o.kind === 'coin' && !o.used) {
+        halo(o.x, Y(o.y), -3, 6, 6, GOLD, 0.09)
+        const turnNow = calm ? 1 : Math.abs(((o.t * 5 + o.x * 0.7) % 6.28) - 0.4)      // now and then its edge catches the sun
+        if (turnNow < 0.35) put(GLINT, o.x - 1.7, Y(o.y) + 2.1, 2, 3.4, 0, 3.4, GOLD, 0.8 * (1 - turnNow / 0.35))
+      }
     }
   }
 
@@ -195,43 +290,49 @@ export const createFx: CreatePart = ({ scene, rules }) => {
     const l = Math.min(11, v * 0.026), ax = (vx / v) * l, ay = (-vy / v) * l, k = Math.min(1, v / 260)
     for (let i = 0; i < 26; i++) {
       const pace = 0.5 + 0.9 * pick(i, 3), x = pick(i, 1) * 230 - f.camX * pace, y = pick(i, 2) * 180 - f.camY * pace, sx = x - Math.floor(x / 230) * 230 - 19, sy = y - Math.floor(y / 180) * 180 - 18
-      put(MOTE, f.camX + sx, Y(f.camY + sy), BEHIND - 4, ax * pace, ay * pace, 0.32 + 0.3 * pace, FAR, up * k * (0.16 + 0.22 * pick(i, 4)))
+      put(MOTE, f.camX + sx, Y(f.camY + sy), BEHIND - 4, ax * pace, ay * pace, 0.24 + 0.24 * pace, FAR, up * k * (0.12 + 0.18 * pick(i, 4)))
     }
   }
 
   const done = () => {
     mesh.visible = n > 0; g.instanceCount = n; mesh.position.x = base
-    if (n) for (const a of [spot, axis, tint, kind]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true }
+    if (n) for (const a of all4) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true }
+    shards.visible = chips > 0; shards.count = chips; if (chips) shards.instanceMatrix.needsUpdate = true
   }
   return {
     update(f, w) {
       const s = f.s
-      n = 0; base = Math.round(f.camX)
-      if (s.calm || s.phase === 'aim' || s.phase === 'power') { for (const m of moments) m.kind = ''; had = waiting = 0; sprung = null; if (s.calm || !s.bits.length) { done(); return } }
+      n = chips = 0; base = Math.round(f.camX)
+      lights(f, w)
+      if (s.calm || s.phase === 'aim' || s.phase === 'power') { for (const m of moments) m.kind = ''; had = waiting = 0; sprung = null; firedAt = -1e9; if (s.calm || !s.bits.length) { done(); return } }
       else { notice(f); remember(f, w.visible) }
-      let burning = false
+      // the shot: its age is the flight's own clock, its place the mouth of the gun
+      if (s.phase === 'fly') { firedAt = f.now - s.phaseT * 1000; firedAngle = (s.angle * Math.PI) / 180 }
+      const since = (f.now - firedAt) / 1000, fired = since >= 0 && since < LAUNCH && f.camX < 90, mx = rules.PIVOT_X + Math.cos(firedAngle) * 15.2, my = Y(rules.PIVOT_Y) + Math.sin(firedAngle) * 15.2
+      if (fired) { shot(mx, my, firedAngle, since); w.light(3, mx + Math.cos(firedAngle) * 5, my + Math.sin(firedAngle) * 5, 8, '#ffc27a', 900 * Math.max(0, 1 - since * 4.5) ** 2) }
+      let burning = fired && since < 1
       for (const m of moments) if (m.kind) {
         const age = (f.now - m.at) / 1000, last = LASTS[m.kind]
         if (age < 0 || age >= last) { m.kind = ''; continue }
         if (m.x > f.camX - 50 && m.x < f.camX + rules.W + 50) show(m.kind, m.x, m.y, m.a, age, age / last, m.seed)
         // the light it throws on the ground and on whatever stands near
-        if (m.kind === 'launch' || m.kind === 'boom') burning = true
-        if (m.kind === 'launch') w.light(3, m.x + Math.cos(m.a) * 4, m.y + Math.sin(m.a) * 4, 10, '#ffb84a', 260 * Math.max(0, 1 - age * 5))
-        else if (m.kind === 'boom') w.light(2.5, m.x, 10, 10, '#ff8a2a', 620 * Math.max(0, 1 - age * 1.8) ** 2)
+        if (m.kind === 'boom' && age < 1) { burning = true; w.light(2.5, m.x, 12, 8, '#ff9a4a', 1500 * Math.exp(-age * 5)) }
         else if (m.kind === 'flare') w.light(2, m.x, 9, 9, '#ff7a22', 700 * (1 - age / last) ** 2)
       }
       for (const b of s.bits) {
         const vx = b.vx ?? 0, vy = -(b.vy ?? 0), v = Math.hypot(vx, vy), cx = v > 1 ? vx / v : 1, cy = v > 1 ? vy / v : 0, left = Math.min(1, (b.life ?? 1) * 4), y = Y(b.y), c = colour(DUST[b.color] ?? b.color)
         if (y < 0) continue
-        if (b.color.startsWith('#ff')) put(SPARK, b.x, y, FRONT, cx * Math.min(6, 1.1 + v * 0.04), cy * Math.min(6, 1.1 + v * 0.04), 0.62, c, left)
-        else if (b.color === '#f1efe6' && burning) put(SPARK, b.x, y, BEHIND, cx * Math.min(5, 1 + v * 0.03), cy * Math.min(5, 1 + v * 0.03), 0.5, GOLD, left)
-        else if (b.color === '#59e6ff' || b.color === '#f1efe6' || (b.color === '#a3a199' && y > 12)) { const l = Math.min(5, 1.4 + v * 0.05); put(GAS, b.x, y, BEHIND, cx * l, cy * l, 0.6, CYAN, 0.38 * left) }
-        else { const l = (0.62 + Math.min(0.5, v * 0.006)) * (0.5 + 0.5 * left); put(GRIT, b.x, y, BEHIND, cx * l, cy * l, l * 0.85, c, 1, 0, (b.x * 0.13) % 1) }
+        if (b.color.startsWith('#ff') || (b.color === '#f1efe6' && burning)) { const l = Math.min(4, 0.7 + v * 0.032); put(SPARK, b.x, y, burning ? BEHIND : FRONT, cx * l, cy * l, 0.34, EMBER, left) }
+        else if (b.color === '#59e6ff' || b.color === '#f1efe6' || (b.color === '#a3a199' && y > 12)) { const l = Math.min(4, 1 + v * 0.05); put(GAS, b.x, y, BEHIND, cx * l, cy * l, 0.4, AIR, 0.25 * left) }
+        else { const l = (0.42 + Math.min(0.4, v * 0.005)) * (0.5 + 0.5 * left); put(GRIT, b.x, y, BEHIND, cx * l, cy * l, l * 0.85, c, 1, 0, (b.x * 0.13) % 1) }
       }
       if (f.hero && s.phase === 'fly') drift(f)
       done()
     },
-    showAll() { n = 0; base = 0; for (let k = 0; k < 8; k++) put(k, 60 + k * 8, 60, FRONT, 4, 0, 4, GOLD, 1, 0.2, 0.3, 0.5); done() },
-    dispose() { g.dispose(); paint.dispose() },
+    showAll() {
+      n = 0; base = 0; for (const k of [GRIT, SPARK, HALO, FLASH, GLINT, GAS, MOTE, SCORCH, FIRE, BLAST, JET, SKIRT, PUFF]) put(k, 60 + k * 5, 60, FRONT, 5, 0, 5, GOLD, 1, 0.2, 0.3, 0.5)
+      chips = 1; shards.setMatrixAt(0, m4.makeTranslation(150, 60, 0)); done()
+    },
+    dispose() { g.dispose(); paint.dispose(); scrap.dispose(); shards.dispose(); shop.dispose() },
   }
 }

@@ -1,6 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, CustomBlending, HalfFloatType, type IUniform, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
-  OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RedFormat, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, type Texture, Vector2, Vector3, Vector4,
+  BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, Color, CustomBlending, HalfFloatType, InstancedBufferGeometry, type IUniform, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoBlending,
+  OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RepeatWrapping, RGBAFormat, RGFormat, Scene, ShaderMaterial, type Texture, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type WebGLRenderer, ZeroFactor,
 } from 'three'
 import { LAYER } from '../../gfx/contract'
@@ -53,14 +53,19 @@ vec2 pits(vec2 p, ivec2 per, int seed, float chance) {
   return s;
 }`
 
+/** Heights are kept in two parts, a rough one and what is left of it: one half float is too coarse for a smooth slope in low light. */
+export const HEIGHTS = /* glsl */`
+vec4 pack(float h) { float rough = floor(h * 4.0) / 4.0; return vec4(rough, h - rough, 0.0, 1.0); }
+float high(sampler2D map, vec2 p) { vec2 h = textureLod(map, p, 0.0).rg; return h.x + h.y; }`
+
 /** One picture, drawn by a fragment shader. `kind`: 'height' is one signed number a pixel, 'picture' is ordinary colour. */
 export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'picture', body: string, uniforms: Record<string, IUniform> = {}, repeatY = false, small = true) {
   const height = kind === 'height'
   const target = new WebGLRenderTarget(w, h, {
-    depthBuffer: false, format: height ? RedFormat : RGBAFormat, ...(height && { type: HalfFloatType }), wrapS: RepeatWrapping, wrapT: repeatY ? RepeatWrapping : ClampToEdgeWrapping,
+    depthBuffer: false, format: height ? RGFormat : RGBAFormat, ...(height && { type: HalfFloatType }), wrapS: RepeatWrapping, wrapT: repeatY ? RepeatWrapping : ClampToEdgeWrapping,
     magFilter: LinearFilter, minFilter: height || !small ? LinearFilter : LinearMipmapLinearFilter, generateMipmaps: !height && small, anisotropy: height || !small ? 1 : 4,
   })
-  const brush = new ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: `precision highp int; varying vec2 vUv;${NOISE}\n${body}` })
+  const brush = new ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: `precision highp int; varying vec2 vUv;${NOISE}${HEIGHTS}\n${body}` })
   const sheet = new Mesh(new PlaneGeometry(2, 2), brush), scene = new Scene(), was = r.getRenderTarget()
   sheet.frustumCulled = false; scene.add(sheet)
   r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1)); r.setRenderTarget(was)
@@ -68,52 +73,106 @@ export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'p
   return target
 }
 
-/* ---------- the two mountain ranges ---------- */
+/* ---------- the mountains ---------- */
 
-interface Range { z: number; tile: number; deep: number; low: number; high: number; foot: number; seed: number; cells: number; body: string; mist: string; haze: number }
-const NEAR: Range = { z: -1089, tile: 1536, deep: 300, low: -88, high: -13, foot: -112, seed: 3, cells: 10, body: '0.053, 0.054, 0.068', mist: '0.0120, 0.0125, 0.0330', haze: 0.08 }
-const FAR: Range = { z: -3323, tile: 3072, deep: 700, low: -215, high: 0, foot: -330, seed: 11, cells: 10, body: '0.045, 0.040, 0.060', mist: '0.0130, 0.0150, 0.0480', haze: 0.66 }
-/** Where the light on the mountains comes from: the sun's side, lower than the real one, for long shadows. */
-const LOW_SUN = 'normalize(vec3(-0.80, 0.42, 0.42))'
-
-/* v runs from the crest (0) towards us (1). The crest is one row of points, so the skyline is always exact. */
-const heights = (q: Range) => { const foot = -q.foot, small = (q.high - q.foot) * 0.36; return /* glsl */`
-float skyline(float x, float rough) {                                   // 0 to 1: broad massifs, sharper heads standing out of them
-  float broad = 0.5 + 0.85 * noise(vec2(x, 0.37), ivec2(${q.cells}, 9), ${q.seed}), a = 1.0 - abs(noise(vec2(x * 2.0, 0.71), ivec2(${q.cells * 2}, 9), ${q.seed + 1})) * 1.5, b = 1.0 - abs(noise(vec2(x * 4.0, 0.33), ivec2(${q.cells * 4}, 9), ${q.seed + 2})) * 1.6;
-  return clamp(broad * 0.60 + 0.42 * a * smoothstep(0.1, 0.8, broad) + 0.13 * (b - 0.4) + rough * 0.09 * fbm(vec2(x * 8.0, 0.61), ivec2(${q.cells * 8}, 9), ${q.seed + 3}, 4), 0.0, 1.0);
+/** One stretch of country, `tile` across and `deep` away from us, `floor` below the play line. It hangs in the scene at `z` as a picture from `low` to `high`. */
+interface Country { z: number; tile: number; deep: number; floor: number; low: number; high: number; seed: number; cell: number; haze: number; peaks: readonly (readonly [x: number, far: number, wide: number, high: number])[] }
+const NEAR: Country = {
+  z: -1089, tile: 1200, deep: 2400, floor: -150, low: -140, high: 20, seed: 3, cell: 120, haze: 0,
+  peaks: [[170, 1450, 270, 116], [330, 1900, 190, 62], [560, 1200, 120, 20], [800, 1700, 300, 122], [930, 1350, 170, 56], [1010, 1000, 90, 12], [470, 1650, 130, 26], [1130, 1900, 150, 30]],
 }
+const FAR: Country = {
+  z: -3323, tile: 2560, deep: 3600, floor: -470, low: -300, high: 24, seed: 11, cell: 320, haze: 0.10,
+  peaks: [[380, 2100, 720, 410], [900, 2700, 560, 330], [60, 2800, 520, 300], [1330, 2300, 430, 210], [1800, 2200, 700, 370], [2180, 2600, 520, 390], [1560, 3000, 500, 260], [2480, 1900, 330, 150]],
+}
+const EYE = 52, away = (q: Country) => 586.41 - q.z
+/** Where the light on the mountains comes from: the sun's side, but lower than the real one, for the long shadows of a lunar morning. */
+const LOW_SUN = 'normalize(vec3(-0.84, 0.36, 0.40))'
+
+/* The country from above. u runs across, v away from us. */
+const heights = (q: Country) => { const c = q.cell, n = q.tile / c; return /* glsl */`
+uniform vec4 peaks[${q.peaks.length}];
 float soft(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
-float H(vec2 uv) {
-  float u = uv.x, v = uv.y, x = u * ${q.cells}.0, down = v * ${q.deep}.0, per = ${(q.tile / q.cells).toFixed(1)};
-  vec2 m = vec2(x, down / per);                                         // the ground, in massif widths
-  vec2 bend = vec2(noise(m * 2.0 + 0.3, ivec2(${q.cells * 2}, 64), ${q.seed + 40}), noise(m * 2.0 + 0.7, ivec2(${q.cells * 2}, 64), ${q.seed + 41}));
-  float away = smoothstep(0.0, 0.25, m.y);
-  float top = mix(${q.low}.0, ${q.high}.0, skyline(x + bend.x * 0.2 * away, 1.0 - away)) + ${foot}.0;
-  float spur = ridges(m * vec2(2.0, 3.4) + bend * 0.45 + vec2(0.0, 3.1), ivec2(${q.cells * 2}, 64), ${q.seed + 5}, 4);
-  float h = top - down * 0.74 + (spur - 0.60) * ${(small * 1.25).toFixed(1)} * smoothstep(0.0, 0.22, m.y);
-  float mound = noise(vec2(x * 1.5 + 0.4, 7.3), ivec2(${q.cells * 1.5}, 64), ${q.seed + 20}) * 0.5 + 0.5;
-  float hill = (0.25 + mound) * ${small.toFixed(1)} - abs(down - ${(q.deep * 0.6).toFixed(1)}) * 0.55 + (spur - 0.6) * ${(small * 0.8).toFixed(1)};
-  h = soft(soft(h, hill, ${(small * 0.3).toFixed(1)}), 0.0, ${(small * 0.5).toFixed(1)});
-  vec2 k = pits(m * 7.0, ivec2(${q.cells * 7}, 64), ${q.seed + 30}, 0.6), l = pits(m * 17.0, ivec2(${q.cells * 17}, 256), ${q.seed + 31}, 0.6);
-  h += (k.x * per / 7.0 * 0.75 + l.x * per / 17.0 * 0.6) * smoothstep(0.03, 0.12, m.y);
-  return h + fbm(m * 14.0, ivec2(${q.cells * 14}, 256), ${q.seed + 50}, 3) * per * 0.016 * smoothstep(0.0, 0.08, m.y) - ${foot}.0 * (1.0 + 0.12 * smoothstep(0.5, 1.0, v));
-}
-void main() { gl_FragColor = vec4(H(vUv), 0.0, 0.0, 1.0); }` }
-
-/** r: light from the low sun, shadows included. g: light from the Earth. b: closeness (dark in the gullies). a: patches of lighter and darker rock. */
-const lights = (q: Range) => /* glsl */`uniform sampler2D map; uniform vec2 texel;
-float h(vec2 uv) { return texture2D(map, uv).r; }
 void main() {
-  vec2 size = vec2(${q.tile}.0, ${q.deep}.0), e = texel;
-  float o = h(vUv); vec2 g = vec2(h(vUv + vec2(e.x, 0.0)) - h(vUv - vec2(e.x, 0.0)), h(vUv + vec2(0.0, e.y)) - h(vUv - vec2(0.0, e.y))) / (2.0 * e * size);
-  if (vUv.y < e.y * 1.5) g.y = -0.5;
+  vec2 at = vUv * vec2(${q.tile}.0, ${q.deep}.0), m = at / ${c}.0;          // m: in cells, which must fit the tile exactly
+  vec2 bend = vec2(fbm(m, ivec2(${n}, 64), ${q.seed + 40}, 4), fbm(m + 0.5, ivec2(${n}, 64), ${q.seed + 41}, 4));
+  vec2 bent = at + bend * ${(c * 0.62).toFixed(1)};
+  float h = 0.0, rock = 0.0;
+  for (int i = 0; i < ${q.peaks.length}; i++) {                             // old, worn massifs: long even slopes, rounded heads, a clear foot
+    vec4 k = peaks[i]; vec2 d = vec2(mod(bent.x - k.x + ${q.tile / 2}.0, ${q.tile}.0) - ${q.tile / 2}.0, (bent.y - k.y) * 0.80) / k.z;
+    float r = sqrt(dot(d, d) + 0.018), t = clamp(1.10 - r, 0.0, 1.0), up = k.w * mix(t, t * t * (3.0 - 2.0 * t), 0.55) * 1.04;
+    h = soft(h, up, ${(q.tile / 70).toFixed(1)}); rock = max(rock, smoothstep(0.03, 0.30, t));
+  }
+  // shoulders and hollows down the slopes, broad first
+  float spur = ridges(m * 1.0 + bend * 0.7 + 3.1, ivec2(${n}, 64), ${q.seed + 5}, 4) - 0.55;
+  h += rock * spur * ${(c * 0.13).toFixed(1)} + rock * fbm(m * 3.0 + bend, ivec2(${n * 3}, 192), ${q.seed + 50}, 4) * ${(c * 0.030).toFixed(1)};
+  h += (1.0 - rock) * fbm(m * 1.0, ivec2(${n}, 64), ${q.seed + 55}, 3) * ${(c * 0.07).toFixed(1)};       // the plain rolls a little
+  // hit by everything for four billion years: a few wide craters, many small ones, all worn
+  vec2 far = vec2(1.0, 0.55);                                                                           // they shrink with distance, but not to slivers
+  h += pits(m * far * 1.0 + 0.37, ivec2(${n}, 64), ${q.seed + 30}, 0.34).x * ${(c * 0.34).toFixed(1)} * mix(1.0, 0.55, rock);
+  h += pits(m * far * 3.0, ivec2(${n * 3}, 192), ${q.seed + 31}, 0.50).x * ${(c / 3 * 0.30).toFixed(1)} * mix(1.0, 0.60, rock);
+  h += pits(m * far * 8.0, ivec2(${n * 8}, 512), ${q.seed + 32}, 0.55).x * ${(c / 8 * 0.44).toFixed(1)};
+  h += pits(m * far * 19.0, ivec2(${n * 19}, 1216), ${q.seed + 33}, 0.5).x * ${(c / 19 * 0.40).toFixed(1)};
+  h += fbm(m * vec2(24.0, 12.0), ivec2(${n * 24}, 768), ${q.seed + 51}, 3) * ${(c * 0.0035).toFixed(2)};
+  gl_FragColor = pack(h);
+}` }
+
+/** r: sunlight with every shadow in it. g: how open to the sky, so hollows stay dark. b: patches of lighter and darker dust. */
+const lights = (q: Country) => /* glsl */`uniform sampler2D map; uniform vec2 texel;
+void main() {
+  vec2 size = vec2(${q.tile}.0, ${q.deep}.0), e = texel; float o = high(map, vUv);
+  vec2 g = vec2(high(map, vUv + vec2(e.x, 0.0)) - high(map, vUv - vec2(e.x, 0.0)), high(map, vUv - vec2(0.0, e.y)) - high(map, vUv + vec2(0.0, e.y))) / (2.0 * e * size);
   vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), sun = ${LOW_SUN};
-  float shade = 1.0, reach = ${(q.tile / 14).toFixed(1)};
-  for (int i = 1; i <= 40; i++) { float t = reach * pow(float(i) / 40.0, 1.6); vec3 p = sun / length(sun.xz) * t; vec2 at = vUv + p.xz / size; if (at.y < 0.0) break; shade = min(shade, 1.0 - smoothstep(0.0, t * 0.20 + ${(q.tile / 900).toFixed(1)}, h(at) - o - p.y)); }
-  float round = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236; vec2 d = vec2(cos(a), sin(a)) * ${(q.tile / 110).toFixed(1)}; round += clamp((h(vUv + d / size) - o) / ${(q.tile / 110).toFixed(1)}, -1.0, 1.0); }
-  float patches = fbm(vUv * vec2(${q.cells * 2}.0, 4.0), ivec2(${q.cells * 2}, 64), ${q.seed + 60}, 4);
-  gl_FragColor = vec4(max(0.0, dot(n, sun)) * shade, max(0.0, dot(n, normalize(vec3(0.75, 0.45, 0.35)))), clamp(0.75 - round / 12.0 * 1.1, 0.0, 1.0), 0.5 + 0.5 * patches);
+  float shade = 1.0;
+  for (int i = 1; i <= 56; i++) {                                          // towards the sun: is anything in the way?
+    float t = ${(q.tile / 1200).toFixed(2)} * (1.0 + 420.0 * pow(float(i) / 56.0, 2.2)); vec3 p = sun / length(sun.xz) * t;
+    shade = min(shade, 1.0 - smoothstep(-0.02 * t, 0.03 * t + ${(q.tile / 2400).toFixed(2)}, high(map, vUv + vec2(p.x, -p.z) / size) - o - p.y));
+  }
+  float round = 0.0;
+  for (int i = 0; i < 24; i++) { float a = float(i) * 2.4, r = ${(q.tile / 1200).toFixed(2)} * (3.0 + 2.2 * float(i)); round += clamp((high(map, vUv + vec2(cos(a), sin(a)) * r / size) - o) / r, 0.0, 1.0) / 24.0; }
+  vec2 m = vUv * size / ${q.cell}.0;
+  float dust = fbm(m * 1.5, ivec2(${q.tile / q.cell * 1.5}, 96), ${q.seed + 60}, 5);
+  dust += pits(m * vec2(3.0, 1.65), ivec2(${q.tile / q.cell * 3}, 192), ${q.seed + 31}, 0.50).y * 0.30 + pits(m * vec2(8.0, 4.4), ivec2(${q.tile / q.cell * 8}, 512), ${q.seed + 32}, 0.55).y * 0.25;
+  gl_FragColor = vec4(sqrt(max(0.0, dot(n, sun)) * shade), clamp(1.0 - round * 2.6, 0.0, 1.0), clamp(0.5 + 0.5 * dust, 0.0, 1.0), 1.0);
 }`
+
+/** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
+    Playing shows this picture; no slope is ever stretched over a few triangles. */
+function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean) {
+  const mw = fine ? 3072 : w, mh = fine ? 1024 : 768, texel = { value: new Vector2(1 / mw, 1 / mh) }
+  const map = bake(r, mw, mh, 'height', heights(q), { peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', lights(q), { map: { value: map.texture }, texel })
+  // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
+  const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
+  const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
+  const columns = fine ? 1024 : 768, rows = fine ? 560 : 420, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
+  for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
+  for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
+  strip.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); strip.setIndex(index); strip.instanceCount = rows
+  const brush = new ShaderMaterial({
+    side: 2, blending: NoBlending, uniforms: { map: { value: map.texture }, light: { value: light.texture } },
+    vertexShader: /* glsl */`uniform sampler2D map; varying vec2 vAt; ${HEIGHTS}
+      void main() {
+        vAt = vec2(position.x, pow((float(gl_InstanceID) + position.y) / ${rows}.0, 1.35));
+        float far = vAt.y * ${q.deep}.0, y = ${q.floor}.0 + high(map, vAt), k = ${away(q).toFixed(1)} / (${away(q).toFixed(1)} + far);
+        gl_Position = vec4(vAt.x * 2.0 - 1.0, (${EYE}.0 + (y - ${EYE}.0) * k - ${q.low}.0) / ${q.high - q.low}.0 * 2.0 - 1.0, vAt.y * 2.0 - 1.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`uniform sampler2D light; varying vec2 vAt;
+      void main() {
+        vec4 l = texture2D(light, vAt); float sun = l.r * l.r;
+        float c = (0.020 + 1.45 * pow(sun, 1.6)) * mix(0.35, 1.0, l.g) * mix(0.62, 1.38, l.b);
+        gl_FragColor = vec4(sqrt(clamp(c * 0.80, 0.0, 1.0)), 1.0, 0.0, 1.0);
+      }`,
+  })
+  const sheet: Mesh<BufferGeometry, ShaderMaterial> = new Mesh(strip, brush), scene = new Scene(), was = r.getRenderTarget(), auto = r.autoClear, colour = r.getClearColor(new Color()), alpha = r.getClearAlpha()
+  sheet.frustumCulled = false; scene.add(sheet)
+  r.setRenderTarget(canvas); r.setClearColor(0, 0); r.autoClear = true; r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
+  const copy = new ShaderMaterial({ uniforms: { map: { value: canvas.texture } }, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = texture2D(map, vUv); }' })
+  const page = new PlaneGeometry(2, 2); sheet.geometry = page; sheet.material = copy
+  r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
+  r.autoClear = auto; r.setClearColor(colour, alpha); r.setRenderTarget(was)
+  strip.dispose(); page.dispose(); brush.dispose(); copy.dispose(); map.dispose(); light.dispose(); canvas.dispose()
+  return target
+}
 
 /* ---------- the Earth ---------- */
 /** Coastlines, longitude and latitude, in rough. The shader frays their edges. */
@@ -141,30 +200,38 @@ void main() {
   vec2 fray = vec2(fbm(p * vec2(40.0, 20.0), ivec2(40, 64), 3, 4), fbm(p * vec2(40.0, 20.0), ivec2(40, 64), 13, 4)) * 0.012;
   float inland = 0.0; for (int i = 0; i < 16; i++) { float a = float(i) * 2.4, r = sqrt(float(i) / 16.0) * 0.018; inland += texture2D(land, p + fray + vec2(cos(a) * 0.5, sin(a)) * r).r / 16.0; }
   float isLand = smoothstep(0.42, 0.56, inland), n = fbm(p * vec2(24.0, 12.0), ivec2(24, 64), 31, 5);
-  vec3 sea = mix(vec3(0.008, 0.075, 0.330), vec3(0.016, 0.230, 0.400), smoothstep(0.08, 0.5, inland) + 0.12 * n);
-  float dry = smoothstep(13.0, 19.0, lines + n * 12.0) * smoothstep(38.0, 29.0, lines + n * 12.0);
-  vec3 soil = mix(vec3(0.045, 0.170, 0.030), vec3(0.400, 0.235, 0.090), dry); soil = mix(soil, vec3(0.090, 0.150, 0.050), smoothstep(36.0, 52.0, lines));
-  soil = mix(soil, vec3(0.200, 0.185, 0.130), smoothstep(54.0, 68.0, lines)) * (1.0 + 0.9 * n);
-  vec3 c = mix(sea, soil, isLand); float ice = smoothstep(66.0, 74.0, lines + n * 9.0 + (lat < 0.0 ? 4.0 : -3.0) + 4.0 * isLand); c = mix(c, vec3(0.75, 0.82, 0.90), ice);
+  vec3 sea = mix(vec3(0.0050, 0.0200, 0.0720), vec3(0.0140, 0.0680, 0.1150), smoothstep(0.16, 0.5, inland) * 0.8 + 0.10 * n);
+  float dry = smoothstep(12.0, 19.0, lines + n * 14.0) * smoothstep(37.0, 28.0, lines + n * 14.0);
+  vec3 soil = mix(vec3(0.040, 0.062, 0.022), vec3(0.235, 0.172, 0.108), dry); soil = mix(soil, vec3(0.078, 0.092, 0.046), smoothstep(36.0, 50.0, lines));
+  soil = mix(soil, vec3(0.160, 0.150, 0.115), smoothstep(54.0, 68.0, lines)) * (1.0 + 1.1 * n);
+  vec3 c = mix(sea, soil, isLand); float ice = smoothstep(66.0, 74.0, lines + n * 9.0 + (lat < 0.0 ? 4.0 : -3.0) + 4.0 * isLand); c = mix(c, vec3(0.70, 0.76, 0.82), ice);
   if (given > 0.5) c = pow(texture2D(art, p).rgb, vec3(2.2));
-  // clouds: swirls drawn out along the winds, thin over the deserts
-  vec2 w = p * vec2(9.0, 7.0), bend = vec2(fbm(w, ivec2(9, 64), 61, 3), fbm(w, ivec2(9, 64), 71, 3));
-  float swirl = fbm(p * vec2(12.0, 14.0) + bend * vec2(2.6, 1.8), ivec2(12, 64), 81, 6), belt = 0.10 * cos(radians(lat) * 6.0) + 0.10 * smoothstep(35.0, 60.0, lines);
-  float cloud = smoothstep(-0.06, 0.28, swirl + belt - 0.16 * dry * isLand);
+  // clouds: weather systems first, wound up by a dozen storms, then broken into cells and streaks
+  vec2 q = p;
+  for (int i = 0; i < 14; i++) {
+    vec2 k = rnd(ivec2(i, 3), 91); float north = i % 2 == 0 ? 1.0 : -1.0; vec2 eye = vec2((float(i) + k.x) / 14.0, 0.5 + north * (0.17 + 0.13 * k.y)), d = vec2(mod(q.x - eye.x + 0.5, 1.0) - 0.5, (q.y - eye.y) * 0.5) * vec2(cos((eye.y - 0.5) * 3.1415927), 1.0);
+    float a = north * (0.9 + 0.9 * k.x) * exp(-dot(d, d) / 0.0022), s = sin(a), t = cos(a); d = mat2(t, s, -s, t) * d; q = mix(q, eye + d / vec2(cos((eye.y - 0.5) * 3.1415927), 0.5), exp(-dot(d, d) / 0.0040));
+  }
+  vec2 bend = vec2(fbm(q * vec2(8.0, 6.0), ivec2(8, 64), 61, 4), fbm(q * vec2(8.0, 6.0), ivec2(8, 64), 71, 4)), w = q + bend * vec2(0.055, 0.022);
+  float system = fbm(w * vec2(6.0, 9.0), ivec2(6, 64), 81, 4), cell = fbm(w * vec2(26.0, 20.0), ivec2(26, 64), 86, 5), wisp = ridges(w * vec2(12.0, 16.0), ivec2(12, 64), 96, 5);
+  float belt = 0.16 * exp(-pow((lat - 6.0) / 7.0, 2.0)) + 0.20 * smoothstep(34.0, 58.0, lines) - 0.16 * exp(-pow((lines - 24.0) / 9.0, 2.0));
+  float mass = system * 1.3 + belt + 0.17, cloud = smoothstep(0.02, 0.66, mass + cell * 0.95 + (wisp - 0.5) * 0.50 + fbm(w * vec2(110.0, 70.0), ivec2(110, 128), 98, 3) * 0.65);
+  cloud = clamp(cloud * (0.72 + 0.9 * cell + 0.4 * wisp) + 0.10 * smoothstep(-0.25, 0.2, mass), 0.0, 1.0);
   gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), cloud);
 }`
 
 /** The nebula, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
 const SKY_MAP = /* glsl */`uniform sampler2D art; uniform float given;
 void main() {
-  vec2 p = vUv; vec2 q = p * vec2(5.0, 2.0);
-  vec2 bend = vec2(fbm(q, ivec2(5, 64), 5, 2), fbm(q + 0.5, ivec2(5, 64), 15, 2));
-  float mid = 0.60 + 0.17 * sin(p.x * 6.2831853 + 0.6) + 0.05 * sin(p.x * 12.566371 + 2.0) + bend.y * 0.30, off = (p.y - mid) / 0.27;
-  float band = exp(-off * off), cloud = fbm(q * 2.0 + bend * 1.1, ivec2(10, 64), 25, 6), hue = fbm(q + bend * 0.6 + 0.3, ivec2(5, 64), 35, 3);
-  float lane = smoothstep(0.02, 0.34, fbm(q * 2.0 + bend * 1.2 + 0.2, ivec2(10, 64), 45, 6) - 0.02) * exp(-off * off * 2.5);
-  float gas = band * smoothstep(-0.40, 0.55, cloud) + 0.22 * smoothstep(-0.15, 0.6, cloud);
-  vec3 c = vec3(0.0010, 0.0010, 0.0030) + gas * mix(vec3(0.0160, 0.0058, 0.0330), vec3(0.0020, 0.0175, 0.0230), smoothstep(-0.12, 0.26, hue)) * (1.0 - 0.72 * lane);
-  c += vec3(0.0140, 0.0066, 0.0190) * pow(band * smoothstep(0.05, 0.55, cloud), 2.0);
+  vec2 p = vUv, q = p * vec2(5.0, 2.0);
+  vec2 bend = vec2(fbm(q * 2.0, ivec2(10, 64), 5, 4), fbm(q * 2.0 + 0.5, ivec2(10, 64), 15, 4));
+  // our own galaxy, edge on: millions of stars too faint to see one by one, with dust in front of them
+  float mid = 0.60 + 0.17 * sin(p.x * 6.2831853 + 0.6) + 0.05 * sin(p.x * 12.566371 + 2.0) + bend.y * 0.06, off = (p.y - mid) / 0.17;
+  float band = exp(-off * off) * (0.45 + 0.55 * smoothstep(-0.4, 0.9, sin(p.x * 6.2831853 + 2.2))), cloud = fbm(q * 6.0 + bend * 1.4, ivec2(30, 64), 25, 6);
+  float lane = smoothstep(-0.02, 0.30, fbm(q * 4.0 + bend * 1.8 + 0.2, ivec2(20, 64), 45, 6) + 0.16 * exp(-off * off * 9.0)) * exp(-off * off * 1.6);
+  float glow = band * (0.55 + 1.3 * cloud) * (1.0 - 0.86 * lane);
+  vec3 c = vec3(0.00035, 0.00038, 0.00062) + max(glow, 0.0) * mix(vec3(0.0030, 0.0033, 0.0050), vec3(0.0052, 0.0043, 0.0038), smoothstep(0.35, 0.95, band));
+  c += vec3(0.00050, 0.00040, 0.00095) * smoothstep(-0.2, 0.5, fbm(q + 0.3, ivec2(5, 64), 35, 4));
   if (given > 0.5) c = pow(texture2D(art, p).rgb, vec3(2.2)) * 0.05;
   gl_FragColor = vec4(sqrt(clamp(c / 0.05, 0.0, 1.0)), 1.0);
 }`
@@ -175,41 +242,30 @@ const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += ca
 const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
 
 export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
-  const { W, H, hash } = rules, fine = tier.triangles > 20_000, small = tier.textures < 512
+  const { W, H, hash } = rules, fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
 
-  /* ---- mountains: a fixed window of points that slides along the height map a whole column at a time ---- */
-  const mountains = (q: Range) => {
-    const w = small ? 1024 : 2048, h = small ? 128 : 256, texel = { value: new Vector2(1 / w, 1 / h) }
-    const map = keep(bake(gl, w, h, 'height', heights(q))), light = keep(bake(gl, w, h, 'picture', lights(q), { map: { value: map.texture }, texel }))
-    const seen = W * (1 - q.z / 586.41), columns = fine ? 144 : 88, rows = fine ? [0, 0.08, 0.22, 0.42, 0.62] : [0, 0.12, 0.34, 0.62]
-    const step = q.tile / Math.round(q.tile / (seen / (columns - 3))), at: number[] = [], index: number[] = []
-    for (const v of [...rows, 1]) for (let i = 0; i <= columns; i++) at.push(i * step, v, 0)            // the last row hangs far down, for when the camera is high
-    for (let j = 0; j < rows.length; j++) for (let i = 0; i < columns; i++) { const a = j * (columns + 1) + i, b = a + columns + 1; index.push(a, b, a + 1, a + 1, b, b + 1) }
-    const g = keep(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setIndex(index)
+  /* ---- mountains: each country is one picture on one upright sheet that follows the camera; the picture slides past ---- */
+  const mountains = (q: Country, w: number, h: number, order: number) => {
+    const map = keep(panorama(gl, q, w, h, fine)), seen = W * (1 - q.z / 586.41) * 1.06
+    const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
-      uniforms: { map: { value: map.texture }, light: { value: light.texture }, from: { value: 0 }, dim: { value: 1 } },
-      vertexShader: /* glsl */`uniform sampler2D map; uniform float from; varying vec2 vAt; varying float vY;
+      uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+      vertexShader: `uniform float from; varying vec2 vAt; void main() { vAt = vec2(from + position.x / ${q.tile}.0, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`uniform sampler2D map; uniform float dim; varying vec2 vAt;
         void main() {
-          float v = position.y; vAt = vec2(from + position.x / ${q.tile}.0, v);
-          vec3 p = vec3(position.x, textureLod(map, vAt, 0.0).r, v * ${q.deep}.0); if (v > 0.99) p.y -= 300.0;
-          vY = p.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }`,
-      fragmentShader: /* glsl */`uniform sampler2D light; uniform float dim; varying vec2 vAt; varying float vY;
-        void main() {
-          vec4 far = texture2D(light, vAt, 3.2), l = mix(far, texture2D(light, vAt, 0.8), 0.30); vec3 rock = vec3(${q.body}) * mix(0.72, 1.28, l.a);
-          float sun = 0.72 * smoothstep(0.06, 0.66, l.r) + 0.42 * l.r * l.r, crest = smoothstep(0.10, 0.0, vAt.y);
-          vec3 c = rock * mix(0.45, 1.0, l.b) * (vec3(1.06, 0.95, 1.00) * sun * (1.0 + 0.55 * crest) + vec3(0.10, 0.20, 0.52) * l.g * 0.30 + vec3(0.030, 0.036, 0.090));
-          float low = smoothstep(${q.low * 0.45 + q.high * 0.55}, ${q.foot}.0, vY);                      // haze gathers in the valleys
-          c = mix(c, vec3(${q.mist}), clamp(${q.haze} + low * ${(0.92 - q.haze).toFixed(2)}, 0.0, 1.0));
-          c /= pow(1.0 + pow(max(c.r, max(c.g, c.b)) / 0.054, 4.0), 0.25);                              // never bright enough to compete with play
-          gl_FragColor = vec4(c * dim, 1.0);
+          vec2 t = texture2D(map, vAt, -0.4).rg; if (t.g < 0.03) discard;
+          float l = t.r / t.g; l *= l;
+          vec3 c = mix(vec3(0.0030, 0.0036, 0.0062), vec3(0.0700, 0.0688, 0.0672), l);                    // sunlit dust is a little warm, shade a little blue
+          c = mix(c, vec3(0.0070, 0.0078, 0.0115), ${q.haze.toFixed(2)}) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
+          c /= pow(1.0 + pow(c.r / 0.0465, 6.0), 0.16667);                                                   // never bright enough to compete with play
+          gl_FragColor = vec4(c * dim, 1.0) * t.g;
         }`,
     }))
-    const mesh = new Mesh(g, m); mesh.position.z = q.z; mesh.renderOrder = -20; mesh.frustumCulled = false; scene.add(mesh)      // layer 0: world
-    return { mesh, step, half: seen / 2, tile: q.tile, from: m.uniforms.from, dim: m.uniforms.dim }
+    const mesh = new Mesh(g, m); mesh.position.z = q.z; mesh.renderOrder = order; mesh.frustumCulled = false; scene.add(mesh)      // layer 0: world
+    return { mesh, tile: q.tile, from: m.uniforms.from, dim: m.uniforms.dim }
   }
-  const ranges = [mountains(NEAR), mountains(FAR)]                       // near first: it hides much of the far one
+  const ranges = [mountains(FAR, fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256, -31), mountains(NEAR, fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276, -30)]      // far first: near is laid over it
 
   /* ---- sky ---- */
   const view = { cam: { value: new Vector4() }, size: { value: new Vector2(W, H) } }, plain = { depthTest: false, depthWrite: false }
@@ -224,7 +280,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
         vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
         vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
         float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 32.0);                                // a breath of light behind the mountains
-        gl_FragColor = vec4(c * c * 0.108 + vec3(0.0150, 0.0085, 0.0330) * near, 1.0);
+        gl_FragColor = vec4(c * c * 0.120 + vec3(0.0016, 0.0018, 0.0030) * near, 1.0);
       }`,
   })))
 
@@ -235,12 +291,12 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
     for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { corner.push(a, c, size); star.push(x, y, pace, wide); look.push(r, g, b, tall) }
     index.push(v, v + 2, v + 1, v, v + 3, v + 2)
   }
-  const tints = [[1, 0.98, 0.94], [0.72, 0.84, 1.15], [1.1, 0.86, 0.66], [0.86, 0.80, 1.15], [0.95, 1, 1.05]]
+  const tints = [[1, 0.98, 0.94], [0.82, 0.91, 1.10], [1.08, 0.92, 0.78], [0.92, 0.93, 1.06], [0.96, 1, 1.04]]
   let seed = 7
   const chance = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-  for (let i = 0, n = fine ? 900 : 520; i < n; i++) {
+  for (let i = 0, n = fine ? 2600 : 1300; i < n; i++) {
     const x = chance() * SKY_WIDE, u = (x / SKY_WIDE) * Math.PI * 2, middle = (0.40 - 0.17 * Math.sin(u + 0.6) - 0.05 * Math.sin(u * 2 + 2)) * SKY_TALL - 52
-    const y = i % 5 < 3 ? middle + (chance() + chance() + chance() - 1.5) * 46 : chance() * SKY_TALL - 52, b = 0.035 + 0.26 * chance() ** 4, t = tints[Math.floor(chance() * 5)]
+    const y = i % 7 < 4 ? middle + (chance() + chance() + chance() - 1.5) * 40 : chance() * SKY_TALL - 52, b = 0.022 + 0.30 * chance() ** 7, t = tints[Math.floor(chance() * 5)]
     specks.push(x, y, 0); glints.push(b * t[0], b * t[1], b * t[2])
   }
   for (const [f, n, bright] of [[0.08, 30, 0.13], [0.2, 16, 0.5]]) for (let i = 0; i < n; i++) {
@@ -289,19 +345,20 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
     fragmentShader: /* glsl */`uniform sampler2D map; uniform float turn; varying vec2 at;
       void main() {
         const vec3 sun = vec3(-0.585, 0.290, 0.757);
-        float r = length(at), side = dot(at / max(r, 0.001), normalize(sun.xy));
-        vec3 air = vec3(0.030, 0.110, 0.400) * (0.16 + 0.84 * smoothstep(-0.55, 0.9, side)) * (0.55 * exp(-max(0.0, r - 1.0) * 16.0) + 0.10 * exp(-max(0.0, r - 1.0) * 5.0)) * smoothstep(1.7, 1.2, r);
+        float r = length(at), side = dot(at / max(r, 0.001), normalize(sun.xy)), over = max(0.0, r - 1.0);
+        vec3 air = vec3(0.020, 0.065, 0.175) * smoothstep(-0.35, 0.9, side) * (0.85 * exp(-over * 42.0) + 0.05 * exp(-over * 9.0)) * smoothstep(1.7, 1.2, r);
         vec3 n = vec3(at, sqrt(max(0.0, 1.0 - r * r)));
         const float a = 0.33; vec3 s = vec3(cos(a) * n.x + sin(a) * n.y, -sin(a) * n.x + cos(a) * n.y, n.z); s.yz = mat2(0.951, 0.309, -0.309, 0.951) * s.yz;    // leaning, seen from a little north
-        vec2 uv = vec2(atan(s.x, s.z) / 6.2831853 + turn, asin(clamp(s.y, -1.0, 1.0)) / 3.1415927 + 0.5);
-        vec4 t = textureGrad(map, uv, vec2(dFdx(at.x) * 0.16, 0.0), vec2(0.0, dFdx(at.x) * 0.32)); vec3 c = t.rgb * t.rgb; c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, step(c.b, c.r * 2.0) > 0.5 ? 0.68 : 1.0);
-        float day = dot(n, sun), lit = smoothstep(-0.10, 0.85, day), dusk = smoothstep(-0.12, 0.05, day) * smoothstep(0.32, 0.06, day), wet = step(c.r * 2.0, c.b);
-        float cloud = t.a * 0.92;
-        c = mix(c * vec3(0.36), vec3(0.100, 0.112, 0.130), cloud) * lit * vec3(1.0, 0.97, 0.92);
-        c += vec3(0.075, 0.070, 0.060) * pow(max(0.0, dot(n, normalize(sun + vec3(0.0, 0.0, 1.0)))), 34.0) * wet * (1.0 - cloud);              // sun on the sea
-        c += vec3(0.018, 0.008, 0.005) * dusk * (0.3 + cloud) + vec3(0.0014, 0.0028, 0.0080) * (0.35 + 0.65 * n.z);
-        c /= pow(1.0 + pow(dot(c, vec3(0.2126, 0.7152, 0.0722)) / 0.088, 4.0), 0.25);                                            // it sits behind the flight: never bright
-        float edge = pow(1.0 - n.z, 2.6); c = mix(c, vec3(0.018, 0.078, 0.300) * (0.10 + smoothstep(-0.25, 0.6, day)), clamp(edge * 0.95, 0.0, 1.0));
+        vec2 uv = vec2(atan(s.x, s.z) / 6.2831853 + turn, asin(clamp(s.y, -1.0, 1.0)) / 3.1415927 + 0.5), dx = vec2(dFdx(at.x) * 0.13, 0.0), dy = vec2(0.0, dFdx(at.x) * 0.26);
+        vec4 t = textureGrad(map, uv, dx, dy); vec3 c = t.rgb * t.rgb;
+        float day = dot(n, sun), lit = max(0.0, day), soft = smoothstep(-0.06, 0.16, day) * (0.12 + 0.88 * pow(lit, 0.85)), wet = step(c.r * 2.0, c.b);
+        float cloud = t.a, thick = cloud - textureGrad(map, uv + vec2(-0.006, 0.004), dx, dy).a;                                 // which side of a cloud the sun is on
+        vec3 cover = vec3(0.108, 0.110, 0.114) * (1.0 + 0.55 * clamp(thick, -0.6, 0.6));
+        c = mix(c * 0.40, cover, smoothstep(0.0, 0.95, cloud)) * soft * mix(vec3(1.25, 0.72, 0.45), vec3(1.0), smoothstep(0.0, 0.30, day));
+        c += vec3(0.050, 0.046, 0.038) * pow(max(0.0, dot(n, normalize(sun + vec3(0.0, 0.0, 1.0)))), 60.0) * wet * (1.0 - cloud);              // sun on the sea
+        float edge = 1.0 - n.z; c += vec3(0.0070, 0.0190, 0.0480) * soft * (0.18 + 1.5 * edge * edge);                            // the air in between: thickest at the edge
+        c += vec3(0.00030, 0.00045, 0.00090);
+        c /= pow(1.0 + pow(dot(c, vec3(0.2126, 0.7152, 0.0722)) / 0.086, 5.0), 0.2);                                             // it sits behind the flight: never bright
         float inside = smoothstep(1.0 + fwidth(r) * 0.5, 1.0 - fwidth(r), r);
         gl_FragColor = vec4(mix(air, c, inside), inside);
       }`,
@@ -313,8 +370,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
     update(f, w) {
       const up = Math.max(0, Math.min(1, (-f.camY - 60) / 160)), middle = f.camX + W / 2       // from high up the hills fade, or they'd look like somewhere to land
       for (const r of ranges) {
-        const column = Math.floor((middle - r.half) / r.step) - 1, x = column * r.step
-        r.mesh.position.x = x; r.from.value = (((x % r.tile) + r.tile) % r.tile) / r.tile; r.dim.value = 1 - 0.75 * up
+        r.mesh.position.x = middle; r.from.value = (((middle % r.tile) + r.tile) % r.tile) / r.tile; r.dim.value = 1 - 0.75 * up
       }
       view.cam.value.set(f.camX, f.camY, f.jx, f.jy)
       dot.value = Math.max(0.75, gl.getDrawingBufferSize(pixels).x / 1150) * (W / pixels.x)      // a star is about one and a half device pixels

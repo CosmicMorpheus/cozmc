@@ -15,9 +15,9 @@ export interface Tier {
   triangles: number; calls: number      // whole-frame ceilings, checked by tests
 }
 export const TIERS: Record<TierName, Tier> = {
-  high:   { maxW: 1280, maxH: 960, msaa: 4, layered: true,  shadowMap: 1024, shadows: true,  bloomLevels: 4, contacts: 12, blurTaps: 8, textures: 512, triangles: 35_000, calls: 80 },
-  medium: { maxW: 960,  maxH: 720, msaa: 4, layered: false, shadowMap: 512,  shadows: true,  bloomLevels: 2, contacts: 6,  blurTaps: 0, textures: 512, triangles: 15_000, calls: 55 },
-  low:    { maxW: 640,  maxH: 480, msaa: 4, layered: false, shadowMap: 512,  shadows: false, bloomLevels: 0, contacts: 6,  blurTaps: 0, textures: 256, triangles: 15_000, calls: 45 },
+  high:   { maxW: 1280, maxH: 960, msaa: 4, layered: true,  shadowMap: 1024, shadows: true,  bloomLevels: 4, contacts: 12, blurTaps: 8, textures: 512, triangles: 60_000, calls: 90 },
+  medium: { maxW: 960,  maxH: 720, msaa: 4, layered: false, shadowMap: 512,  shadows: true,  bloomLevels: 2, contacts: 6,  blurTaps: 0, textures: 512, triangles: 24_000, calls: 60 },
+  low:    { maxW: 640,  maxH: 480, msaa: 4, layered: false, shadowMap: 512,  shadows: false, bloomLevels: 0, contacts: 6,  blurTaps: 0, textures: 256, triangles: 14_000, calls: 45 },
 }
 /** Mid-run relief, in order. None of these compiles a shader or changes sample counts. */
 export type Step = 0 | 1 | 2 | 3

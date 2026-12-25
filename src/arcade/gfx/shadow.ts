@@ -1,0 +1,44 @@
+import { BufferAttribute, type BufferGeometry, Mesh, type Object3D } from 'three'
+
+/* ============================================================
+   CHEAP SHADOWS. A shadow map has a few texels for each unit, so the shape
+   that casts a shadow needs far fewer triangles than the one we look at.
+   Every shape that casts gets a second, coarse list of triangles behind
+   its own in the same index: corners closer together than `cell` become
+   one. The shadow pass draws that list, everything else the full one.
+   Same corners, so bones, morphs, instances and shader bends still work.
+   Shared by the 3D games: nothing in this file knows which one.
+   ============================================================ */
+
+const FEW = 300                                                           // triangles: below this it isn't worth it
+
+function coarse(g: BufferGeometry, cell: number): { full: number; low: number } | null {
+  const at = g.getAttribute('position'), n = at.count, was = g.index, full = was ? was.count : n
+  if (full / 3 < FEW || g.groups.length || Number.isFinite(g.drawRange.count)) return null
+  const first = new Map<string, number>(), near = new Uint32Array(n), k = (v: number) => Math.round(v / cell)
+  for (let i = 0; i < n; i++) { const key = `${k(at.getX(i))},${k(at.getY(i))},${k(at.getZ(i))}`, f = first.get(key); if (f === undefined) first.set(key, near[i] = i); else near[i] = f }
+  const all: number[] = [], low: number[] = [], done = new Set<string>()
+  for (let i = 0; i < full; i++) all.push(was ? was.getX(i) : i)
+  for (let i = 0; i < full; i += 3) {
+    const a = near[all[i]], b = near[all[i + 1]], c = near[all[i + 2]]; if (a === b || b === c || a === c) continue
+    const m = Math.min(a, b, c), key = m === a ? `${a},${b},${c}` : m === b ? `${b},${c},${a}` : `${c},${a},${b}`
+    if (!done.has(key)) { done.add(key); low.push(a, b, c) }
+  }
+  if (low.length > full * 0.8) return null
+  g.setIndex(new BufferAttribute(n > 65_535 ? new Uint32Array([...all, ...low]) : new Uint16Array([...all, ...low]), 1)); g.setDrawRange(0, full)
+  return { full, low: low.length }
+}
+
+/** Once, while building and before anything is drawn, when every shape is on some mesh. `cell`: in the shape's own units, a few texels of the shadow
+    map. A shape whose corners stand elsewhere than they are drawn (its shader bends it) sets userData.wholeShadow. */
+export function cheapShadows(root: Object3D, cell: number) {
+  const known = new Map<BufferGeometry, { full: number; low: number } | null>()
+  root.traverse(o => {
+    if (!(o instanceof Mesh) || !o.castShadow || Array.isArray(o.material)) return
+    const g = o.geometry as BufferGeometry
+    if (!known.has(g)) known.set(g, g.userData.wholeShadow ? null : coarse(g, cell))
+    // by the shape it wears at that moment: a pooled mesh may change it
+    o.onBeforeShadow = (_r, _o, _c, _s, now) => { const r = known.get(now); if (r) now.setDrawRange(r.full, r.low) }
+    o.onAfterShadow = (_r, _o, _c, _s, now) => { const r = known.get(now); if (r) now.setDrawRange(0, r.full) }
+  })
+}
