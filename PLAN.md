@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 25 Dec 2026, 05:00 UTC**, against `main` d1839514, Netlify and the live site.
+**Last checked 25 Dec 2026, 14:16 UTC**, against `main` fcc2e881, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -18,15 +18,16 @@ before trusting this page.
 
 | Part | State | Details |
 |---|---|---|
-| The site | cozmc.live runs `main` d1839514 (Netlify deploy `6b2da212`, published 24 Dec 22:53 UTC). `npm run check:live` passes. | CLAUDE.md |
+| The site | cozmc.live runs `main` fcc2e881 (Netlify deploy `6b2e7919`, published 25 Dec 14:10 UTC). `npm run check:live` passes, and the live files match a build of `main` byte for byte. | CLAUDE.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
 | Starprints | Anyone can choose a moment and see its sky. **Keeping one is switched off**: the server answers `starprints_off` because `COZMC_STARPRINTS_ENABLED` isn't `1` on c0zmc. A player who verifies a wallet is then told "Making new Starprints is paused for a moment." | STARPRINT-NFT-REVIEW.md |
 | Starprint NFTs | Off on cozmc.live. They are minted only on TestNet, at cozmc-preview.netlify.app. | STARPRINT-NFT-REVIEW.md |
 | Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. The issuer has 7.7 ALGO to spend, enough for about 75 cards at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
-| Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
-| Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 24 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
+| Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
+| Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
+| Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
 | Security headers | Sent on every page; the content policy is report-only for now. | README.md, "Security headers" |
 
 ## Waiting on Mark
@@ -34,21 +35,17 @@ before trusting this page.
 1. **Keeping Starprints.** Turn it on: set `COZMC_STARPRINTS_ENABLED=1` on c0zmc, redeploy, then keep one with Mark's
    own wallet ("Steps to go live", step 4, in STARPRINT-NFT-REVIEW.md). If it stays off for now, Claude can change
    the page to say so before it asks for a wallet.
-2. **Deploy `main`.** It has the fix from `fix/hidden-cozmling-branch`, which keeps the Cozmling tab's leftover message
-   out of live builds (c0zmc builds with `VITE_COZMLING_WALLET_ACCOUNT=1`). Players can't reach that message, but the
-   live site carries it until the next deploy of `main`.
-3. **Pull request 9**: gallery pictures offline, open since 21 Dec. Test it again on today's `main`, then merge.
-4. **Do Cozmlings come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint minting
+2. **Do Cozmlings come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint minting
    is ready". Minting itself doesn't need them: the Starprints tab has its own mint panel ("Steps to go live", step 0,
    in STARPRINT-NFT-REVIEW.md).
-5. **People and roles**, still open in WEBSITE-REVIEW.md and SIX-PATHS.md:
+3. **People and roles**, still open in WEBSITE-REVIEW.md and SIX-PATHS.md:
    - Is "The host confirms each seat" right, and who is the host?
    - Who answers support, handles account deletion and pays late prizes when Mark is away?
    - Who reviews Lab applications, and who gives and removes roles?
    - Which email address takes deletion requests?
    - The Lab's private channels and the role that opens them still need making.
    - Bex's review of the Lab is pending.
-6. **Slingshot's open risks.** No outside firm has audited the contract. No answer is recorded to the legal question
+4. **Slingshot's open risks.** No outside firm has audited the contract. No answer is recorded to the legal question
    of betting with a token that has a price (SLINGSHOT.md; docs/slingshot-go-live.md, decision 3).
 
 ## Next: Starprint NFTs on MainNet
@@ -105,7 +102,7 @@ These dates are in the code; nothing needs deploying.
 
 ## Work on branches, not in main
 
-On 25 Dec, 21 of the 57 other branches held commits that aren't in `main`. Pull request 9 is the only one open.
+On 25 Dec, 20 of the 59 other branches held commits that aren't in `main`. No pull request is open.
 
 | Branch | What | Last commit |
 |---|---|---|
@@ -113,7 +110,6 @@ On 25 Dec, 21 of the 57 other branches held commits that aren't in `main`. Pull 
 | `claude/jolly-einstein-0volmw` | Nightshift Salvage, a new arcade game: 14 commits, with its own plan in `docs/asteroid-game/PLAN.md` on that branch | 24 Dec |
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
-| `claude/eager-curie-jbtzw9` | pull request 9 | 21 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |
 | `claude/gallant-rubin-ww42tc` | the COZMC brand kit PDF | 3 Dec |
