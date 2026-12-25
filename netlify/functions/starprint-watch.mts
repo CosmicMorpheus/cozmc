@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions'
-import { mintServiceFor } from '../cozmling/mint-runtime.mjs'
+import { cardMintServiceFor, mintServiceFor } from '../cozmling/mint-runtime.mjs'
 import { previewPool, readConfig } from '../cozmling/runtime.mjs'
 
 /* Every hour, while minting is switched on: is the Starprint minting account running low? If its spendable ALGO is
@@ -10,11 +10,26 @@ export const config: Config = { schedule: '@hourly' }
 
 export default async function starprintWatch() {
   const accountConfig = readConfig(process.env.CONTEXT ?? 'production', process.env, process.env.SITE_ID)
-  if (!accountConfig?.switches.mint) return
+  // the same issuer mints player cards (card-mint.mjs), so the watch runs while either is switched on
+  if (!accountConfig?.switches.mint && !accountConfig?.switches.cardMint) return
   const db = await previewPool(accountConfig)
-  const info = await mintServiceFor(accountConfig, db).info()
-  if (info.lowBalance !== true) return
-  const text = `COZMC Starprints: the ${info.network} minting account ${info.issuer} has ${info.spendableAlgo?.toFixed(3)} ALGO spendable, `
+  const services = [accountConfig.switches.mint && mintServiceFor, accountConfig.switches.cardMint && cardMintServiceFor].filter(Boolean) as (typeof mintServiceFor)[]
+  const seen = new Set<string>()
+  for (const service of services) {
+    let info
+    try { info = await service(accountConfig, db).info() } catch (error) {
+      // one service's trouble (a MainNet setting missing, say) doesn't stop the other's check
+      console.error(`The minting watch couldn't check one minting account: ${(error as Error)?.message ?? error}`)
+      continue
+    }
+    if (info.lowBalance !== true || seen.has(info.issuer)) continue
+    seen.add(info.issuer)                                  // one alert per minting account
+    await alert(info)
+  }
+}
+
+async function alert(info: { network: string; issuer: string; spendableAlgo: number | null }) {
+  const text = `COZMC Starprints and player cards: the ${info.network} minting account ${info.issuer} has ${info.spendableAlgo?.toFixed(3)} ALGO spendable, `
     + `under the ${process.env.COZMC_STARPRINT_LOW_BALANCE_ALGO ?? 2} ALGO alert level. Top it up (see STARPRINT-NFT-REVIEW.md).`
   console.error(text)
   const hook = process.env.COZMC_ALERT_WEBHOOK_URL

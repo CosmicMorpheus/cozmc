@@ -15,10 +15,20 @@ import { useMe } from '../components/Wallet'
 import { ShareBtn } from '../components/Share'
 import { ASA_ID } from '../config'
 import { HaystackLink } from '../components/Community'
+import { CardMintPanel } from '../cards/CardMint'
+import type { CardSnapshotInput } from '../cozmling/account/accountClient'
 import type { TabId } from '../App'
 
 /** How loud the foil is, Stardust → Black Hole. */
 const FOIL = [0.14, 0.26, 0.4, 0.58, 0.8, 1]
+
+/** When the next card may be minted, short enough for the card's footer: "Dec 27", or the time if it's today. */
+function nextMintLabel(iso: string, now = new Date()) {
+  const at = new Date(iso)
+  return at.toDateString() === now.toDateString()
+    ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
 
 export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const { activeAddress } = useWallet()
@@ -28,6 +38,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const nfd = useNfd(activeAddress)
   const ref = useRef<HTMLDivElement>(null)
   const [flipped, setFlipped] = useState(false)
+  const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one card a week: told by the mint panel
   useHoloTilt(ref)
 
   const tier = tierOf(activeAddress ? balance ?? 0 : 0)
@@ -44,6 +55,15 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   const earned = ACHIEVEMENTS.filter(a => profile.achievements[a.id])
   const name = activeAddress ? nfd ?? short(activeAddress, 5) : 'Guest player'
 
+  // the card as it shows now, for minting it (src/cards/CardMint.tsx): only once everything on it has loaded from the
+  // chain (the holding counts LP and farms only once the holders list is in; rank, burns and on-chain bests need theirs)
+  const loaded = [holders, burns, scores].every(s => s.data != null)   // loaded at least once (a later refresh's hiccup keeps it)
+  const snapshot: CardSnapshotInput | null = activeAddress && balance != null && loaded ? {
+    name, tier: tier.id, holding: balance, rank, holders: ranked.length, burned, streak, bestStreak: profile.streak.best,
+    games: bests.map(b => ({ id: b.game.id, title: b.game.title, best: b.best, onChain: b.onChain })),
+    badges: { earned: earned.length, total: ACHIEVEMENTS.length },
+  } : null
+
   const stats: [string, string][] = [
     ['Holding', activeAddress && balance != null ? compact(balance) : '—'],
     ['Rank', rank ? `#${rank}` : '—'],
@@ -55,7 +75,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
   return (
     <>
       <header className="page-head">
-        <h1>Your card</h1>
+        <h1>My player card</h1>
         <p>Your tier, your runs, your fire, on one card. It levels up as you hold, play and burn. Badges live in this browser; tier, rank and burns come from the chain.</p>
       </header>
 
@@ -76,7 +96,10 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
                 <span className="pcard__stats">
                   {stats.map(([k, v]) => <span key={k}><b>{k}</b><span>{v}</span></span>)}
                 </span>
-                <span className="pcard__foot"><span>{earned.length}/{ACHIEVEMENTS.length} badges</span><span>ASA {ASA_ID}</span></span>
+                <span className="pcard__foot"><span>{earned.length}/{ACHIEVEMENTS.length} badges</span>
+                  {nextMintAt
+                    ? <span className="pcard__next" title={`Your next card can be minted from ${new Date(nextMintAt).toLocaleString()}`}>Next mint {nextMintLabel(nextMintAt)}</span>
+                    : <span>ASA {ASA_ID}</span>}</span>
                 <span className="holo__shine" /><span className="holo__glitter" /><span className="holo__glare" />
               </span>
               <span className="holo__face holo__back pcard__face pcard__back">
@@ -129,6 +152,8 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
               return playerShare({ name, tier, tierNo, stats, badges: earned.length, total: ACHIEVEMENTS.length, kinds: earned.map(a => a.kind), streak })
             }} />
           </div>
+
+          <CardMintPanel card={snapshot} onNextMint={setNextMintAt} />
         </div>
       </section>
 

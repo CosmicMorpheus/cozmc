@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* After a deploy: does the live site still have the wallet fixes that older copies of the code lack, and are Cozmlings
-   hidden or shown as COZMLINGS_ON_LIVE in src/config.ts says?
+/* After a deploy: does the live site still have the wallet fixes that older copies of the code lack, are Cozmlings
+   hidden or shown as COZMLINGS_ON_LIVE in src/config.ts says, and does the page's description offer Starprints?
    npm run check:live            (checks https://cozmc.live)
    npm run check:live -- <url>   (checks another deploy, e.g. a permalink)
    Exits 1 if anything is missing, which usually means the deploy came from an out-of-date copy. */
@@ -53,6 +53,9 @@ const offered = (await text('/manifest.webmanifest')).includes('/#/cozmling') ||
 if (switchedOn === 'true') check('Cozmlings are on the site (COZMLINGS_ON_LIVE is true)', offered, 'the app manifest has no Cozmling shortcut: the deploy came from a copy that still hides them')
 else check('Cozmlings are hidden (COZMLINGS_ON_LIVE is false)', !offered,
   'the app manifest or the page\'s description offers Cozmlings: the build didn\'t see the live site\'s SITE_ID (vite.config.ts), or the deploy came from an older copy')
+// the page's description speaks of Starprints (index.html, since 24 Dec 2026)
+check('the page\'s description offers Starprints', /starprint/i.test(html.match(/<meta name="description"[^>]*>/)?.[0] ?? ''),
+  'the page\'s description doesn\'t mention Starprints: the deploy came from a copy older than 24 Dec 2026')
 
 // the security headers netlify.toml sets on every page (an upload from an older copy would drop them without a sound)
 const home = await fetch(new URL('/', site))
