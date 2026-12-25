@@ -58,7 +58,7 @@ void main() {
     float a = atan(at.y, at.x), rays = pow(0.5 + 0.5 * cos(a * 5.0 + vKind.y * 6.0), 5.0) * (0.55 + 0.45 * sin(a * 3.0 + vKind.y * 9.0)), edge = smoothstep(1.0, 0.55, r);
     light = vTint.rgb * (2.6 * exp(-r * r * 26.0) + 0.55 * exp(-r * 4.2) + rays * 0.9 * exp(-r * 4.6)) * edge * vTint.a;
   } else if (vKind.x < 4.5) {                                            // ring: a thin wave running out
-    float w = abs(r - 0.86); light = vTint.rgb * (exp(-w * w * 420.0) * 0.8 + 0.22 * exp(-w * w * 90.0) * step(r, 0.95)) * smoothstep(1.0, 0.95, r) * vTint.a;
+    float w = abs(r - 0.86); light = vTint.rgb * (exp(-w * w * 420.0) * 0.8 + 0.22 * exp(-w * w * 90.0) * step(r, 0.95)) * smoothstep(1.0, 0.95, r) * smoothstep(-0.5, 2.0, vY) * vTint.a;      // gone where it meets the ground
   } else {                                                               // glint: a four-pointed star
     vec2 a = abs(at); float star = exp(-a.y * 16.0 * (0.4 + a.x * 2.0)) * pow(max(0.0, 1.0 - a.x), 2.0) + exp(-a.x * 16.0 * (0.4 + a.y * 2.0)) * pow(max(0.0, 1.0 - a.y), 2.0);
     light = (vTint.rgb * star * 1.7 + vec3(1.0, 0.95, 0.8) * 1.6 * exp(-r * r * 60.0)) * smoothstep(1.0, 0.8, r) * vTint.a;
