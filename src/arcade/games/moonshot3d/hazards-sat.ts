@@ -88,7 +88,7 @@ function plate(w: number, h: number, look: Look, rect: Rect, mirror = false): Bu
   return [tint(on(g, rect, 1, mirror), look), tint(on(block(w + 0.05, h + 0.05, 0.13, 0.04), BARE), STEEL)]
 }
 function model(hi: boolean, low: boolean): BufferGeometry {
-  const list: BufferGeometry[] = [], n = hi ? 12 : 8, metal = (g: BufferGeometry, look = STEEL, k = 0.35) => { list.push(tint(on(g, BARE, k), look)) }, white = (g: BufferGeometry, look = WHITE, k = 1) => { list.push(tint(on(g, PAINT, k), look)) }
+  const list: BufferGeometry[] = [], n = hi ? 12 : low ? 6 : 8, metal = (g: BufferGeometry, look = STEEL, k = 0.35) => { list.push(tint(on(g, BARE, k), look)) }, white = (g: BufferGeometry, look = WHITE, k = 1) => { list.push(tint(on(g, PAINT, k), look)) }
   list.push(tint(bus(3.7, 4.5, 3.5, hi ? 7 : low ? 3 : 5), GOLD))
   // corner posts, and the bare rings the foil is tied to
   for (const y of [-2.32, 2.32]) metal(block(3.72, 0.2, 3.52, 0.05).translate(0, y, 0), { ...STEEL, c: '#8d9299' })

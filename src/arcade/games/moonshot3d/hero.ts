@@ -146,6 +146,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   /* ---- meshes ---- */
   const body = new SkinnedMesh(keep(suitShape(fine ? 2 : tier.textures === 512 ? 1 : 0)), cloth), helmet = new Group(), all = new Group()
   body.bindMode = 'detached'; body.bind(pose.skeleton, new Matrix4()); body.frustumCulled = false
+  body.geometry.userData.shadowCoarser = 1.5                               // the suit is half as big again as it was: its shadow needs no more triangles than before
   const every = body.geometry.index!.count, noLegs = body.geometry.userData.legs as number; let inGun = false
   body.onBeforeRender = () => body.geometry.setDrawRange(0, inGun ? noLegs : every)
   helmet.add(new Mesh(keep(shellShape(fine ? 44 : 28, fine ? 14 : 9)), ball), new Mesh(keep(glassShape(fine ? 44 : 28, fine ? 6 : 4)), glass)); all.add(body, helmet)

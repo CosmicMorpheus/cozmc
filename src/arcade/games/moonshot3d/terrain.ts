@@ -240,7 +240,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
       if (vShine.a == 0.0) outgoingLight *= vec3(0.92, 0.98, 1.10) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.100, 5.0), 0.2);
       #include <opaque_fragment>`)
   } })
-  const kinds = [[fine ? 5 : small ? 1 : 2, 0.35, 12], [fine ? 2 : 1, 0.30, 44], [fine ? 1 : 0, 0.25, 90]].map(([detail, wear, most]) => {      // big, middling and small
+  const kinds = [[fine ? 5 : small ? 1 : 2, 0.35, 12], [fine ? 2 : small ? 0 : 1, 0.30, 44], [fine ? 1 : 0, 0.25, 90]].map(([detail, wear, most]) => {      // big, middling and small
     const o = keep(new InstancedMesh(boulder(detail, wear), real, most)); o.receiveShadow = true; o.renderOrder = -20; o.frustumCulled = false; o.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(o); return o
   })
   /** A short survey stake with a red lamp, one behind each end of a pit's opening. Red means danger everywhere in this game. */
