@@ -21,9 +21,9 @@ const LOOKS: Record<string, Look> = {
   classic: { kind: 0, cloth: '#e9e7e1', accent: '#1d4fa3', trim: '#5b5d62', metal: '#b9bcc2', shell: '#e9e6de', dust: 0.26, wear: 0.7, light: '#8dff6a', edge: '#aebfdc', edgeGlow: 0.10, coat: '#ffd592', coat2: '#d08434', film: 0, trail: '#8dff6a' },
   comet: { kind: 1, cloth: '#86a2b0', accent: '#2a9dbb', trim: '#3d5a69', metal: '#a9c3cf', shell: '#a9cfe0', dust: 0.04, wear: 0.3, light: '#59e6ff', edge: '#7fcfe6', edgeGlow: 0.14, coat: '#7fe6ff', coat2: '#1b6d94', film: 0, trail: '#59e6ff' },
   moon: { kind: 2, cloth: '#a5a199', accent: '#2e2e30', trim: '#3a3936', metal: '#807e78', shell: '#bdb9b0', dust: 0.55, wear: 1, light: '#8dff6a', edge: '#c3cad8', edgeGlow: 0.26, coat: '#b9b4a8', coat2: '#4a4740', film: 0, trail: '#8dff6a' },
-  planet: { kind: 3, cloth: '#3f6146', accent: '#7fc05c', trim: '#34493a', metal: '#8f9a90', shell: '#466f4e', dust: 0.22, wear: 0.8, light: '#8dff6a', edge: '#a8d8a0', edgeGlow: 0.22, coat: '#d8f0b0', coat2: '#3f7a4a', film: 0, trail: '#8dff6a' },
+  planet: { kind: 3, cloth: '#4a7452', accent: '#7fc05c', trim: '#34493a', metal: '#8f9a90', shell: '#50825b', dust: 0.22, wear: 0.8, light: '#8dff6a', edge: '#a8d8a0', edgeGlow: 0.22, coat: '#d8f0b0', coat2: '#3f7a4a', film: 0, trail: '#8dff6a' },
   star: { kind: 4, cloth: '#ffc05c', accent: '#c9421c', trim: '#4a3520', metal: '#f0c070', shell: '#f5b54c', dust: 0.05, wear: 0.4, light: '#ffb020', edge: '#ffc861', edgeGlow: 0.32, coat: '#ff9a52', coat2: '#b83a10', film: 0, trail: '#ffb020' },
-  blackhole: { kind: 5, cloth: '#2e2b3a', accent: '#6b35b8', trim: '#1b1922', metal: '#3a3742', shell: '#2f2b3c', dust: 0.05, wear: 0.35, light: '#b06bff', edge: '#9a68e0', edgeGlow: 0.80, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff' },
+  blackhole: { kind: 5, cloth: '#443f5e', accent: '#6b35b8', trim: '#1b1922', metal: '#4a4658', shell: '#453f62', dust: 0.05, wear: 0.35, light: '#b06bff', edge: '#9a72f0', edgeGlow: 1.25, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff' },
 }
 
 /** Change a material's shader, keeping whatever the factory had already done to it. */
@@ -68,7 +68,7 @@ vec3 world(vec3 d, float blur) {
   vec3 earth = normalize(vec3(0.66, 0.60, 0.45)); float disc = distance(d, earth); vec2 g = d.xy - earth.xy; c += mix(vec3(0.10, 0.28, 0.75), vec3(0.85, 0.92, 1.0), smoothstep(0.40, 0.7, f2(g * 26.0))) * 0.7 * smoothstep(0.062 + blur, 0.056 - blur, disc) * smoothstep(0.03, -0.03, dot(g, vec2(0.8, -0.5)));
   float ridge = smoothstep(-0.008 - blur, 0.008 + blur, hills - e); vec3 slope = vec3(0.36, 0.35, 0.335) * (0.35 + 0.9 * f2(vec2(a * 9.0, d.y * 22.0))) * (0.55 - 0.45 * sin(a)); c = mix(c, slope, ridge);
   float t = 1.0 / max(-e, 0.004); vec2 q = d.xz * t; float far = smoothstep(0.0, 0.5, -e);          // the plain, sunlit, with craters and stones
-  float keep_ = smoothstep(0.02, 0.16, -e), soil = mix(0.52, f2(q * 1.4 + uSeed), keep_), pit = smoothstep(0.62, 0.78, n2(q * 0.9 + 11.0)) * keep_; float near_ = smoothstep(0.05, 0.30, -e), grit = mix(0.5, n2(q * 9.0 + 3.0) * 0.55 + n2(q * 21.0) * 0.45, near_), rock = smoothstep(0.76, 0.80, n2(q * 3.4 + 7.0)) * near_, lee = smoothstep(0.73, 0.80, n2(q * 3.4 + vec2(6.78, 7.10))) * near_;
+  float keep_ = smoothstep(0.02, 0.16, -e), soil = mix(0.52, f2(q * 1.4 + uSeed), keep_), pit = smoothstep(0.62, 0.78, n2(q * 0.9 + 11.0)) * keep_; float near_ = smoothstep(0.05, 0.30, -e) * (1.0 - smoothstep(0.018, 0.060, length(fwidth(d))) * 0.85), grit = mix(0.5, n2(q * 9.0 + 3.0) * 0.55 + n2(q * 21.0) * 0.45, near_), rock = smoothstep(0.76, 0.80, n2(q * 3.4 + 7.0)) * near_, lee = smoothstep(0.73, 0.80, n2(q * 3.4 + vec2(6.78, 7.10))) * near_;
   vec3 ground = vec3(0.60, 0.59, 0.575) * (0.10 + 1.15 * soil * soil + 0.55 * grit * soil) * (1.0 - 0.60 * pit) * (1.0 - 0.80 * lee * (1.0 - rock)) * (1.0 + 0.7 * rock) * mix(1.15, 0.26, far);
   ground *= 1.0 - 0.75 * smoothstep(0.55, 0.15, length((q - vec2(0.55, -0.42) * 0.9) * mat2(0.6, 0.8, -0.8, 0.6) * vec2(2.4, 0.8)));                                                              // their own shadow
   return mix(c, ground, smoothstep(0.004 + blur, -0.012 - blur, e));

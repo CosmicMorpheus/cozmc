@@ -450,9 +450,9 @@ const BURNT: Dress = { c: '#1d1816', r: 0.6, m: 0.7, chip: 0.45, bump: 0.7, dust
 export const debrisModel = () => weld([dress(shard(1.7, 11, 3), BURNT)], 0.5, 0)
 /** What is left of a can: the blown-out bottom, still standing in its own tears, and torn sheet round it. */
 function wreckModel(hi: boolean) {
-  const n = hi ? 5 : 3, pos: number[] = [], idx: number[] = [], around = hi ? 40 : 22, up = 4
+  const n = hi ? 9 : 5, pos: number[] = [], idx: number[] = [], around = hi ? 96 : 48, up = hi ? 6 : 4, tear = around / 24
   for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) {        // the lower walls, peeled outward and torn to a ragged edge
-    const a = (i / around) * Math.PI * 2, q = i % around, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2), tall = 0.7 + 1.9 * (0.5 + 0.5 * Math.sin(a * 3 + 1) * Math.cos(a * 5 + 2)) + 1.3 * chance(q * 3 + 1) ** 2, v = j / up, out = 1 + 0.42 * v * v * (0.4 + chance((q >> 1) + 9))
+    const a = (i / around) * Math.PI * 2, q = i % around, c = Math.cos(a), s = Math.sin(a), k = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2), tall = 0.7 + 1.9 * (0.5 + 0.5 * Math.sin(a * 3 + 1) * Math.cos(a * 5 + 2)) + 1.1 * chance(Math.floor(q / tear) * 3 + 1) ** 2 * (0.45 + 0.55 * Math.abs(Math.sin((q / tear) * Math.PI))) + 0.45 * chance(q * 5 + 2) ** 2, v = j / up, out = 1 + 0.42 * v * v * (0.4 + chance(Math.floor(q / tear / 2) + 9))
     pos.push(c * k * 4.4 * out, 0.02 + v * tall, s * k * 2.6 * out + 0.2)
     if (j < up && i < around) { const p = j * (around + 1) + i; idx.push(p, p + around + 1, p + around + 2, p, p + around + 2, p + 1, p, p + around + 2, p + around + 1, p, p + 1, p + around + 2) }
   }
@@ -460,7 +460,7 @@ function wreckModel(hi: boolean) {
   const crisp = toCreasedNormals(wall, 1.5); wall.dispose()
   const list = [dress(crisp, { ...BURNT, c: '#2a1613' }, (_x, y) => 0.55 + 0.35 * y)]
   for (let i = 0; i < 5; i++) list.push(dress(shard(1.5 + 1.2 * chance(i), i * 5 + 2, n).rotateX(-1.1 + chance(i + 3)).rotateY(chance(i + 5) * 6).translate([-6.6, -5, 5.6, 7, 2.5][i], 0.55, (chance(i + 7) - 0.3) * 4), i % 2 ? BURNT : { ...BURNT, c: '#45160f' }))
-  list.push(dress(spin([[0, -0.3], [1.38, -0.3], [1.38, 0.25], [1.1, 0.45], [0, 0.45]], 12, 0.1).rotateX(1.2).translate(-3.6, 1, 4.2), { ...ZINC, c: '#4c4a49', r: 0.6 }))      // the cap
+  list.push(dress(spin([[0, -0.3], [1.38, -0.3], [1.38, 0.25], [1.1, 0.45], [0, 0.45]], hi ? 24 : 14, 0.1).rotateX(0.7).translate(-3.6, 1, 4.2), { ...ZINC, c: '#4c4a49', r: 0.6 }))      // the cap
   return weld(list, 0.5, 0.8, 0)
 }
 

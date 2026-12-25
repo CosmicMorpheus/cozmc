@@ -91,7 +91,7 @@ void main() {
   float r = length(at), turn = atan(at.y, at.x) / TAU + 0.5; vec2 dir = at / max(r, 1e-3); px = max(fwidth(at.x), fwidth(at.y));
   if (r > REACH + 1.2) discard;
   vec4 c = vec4(0.0);
-  over(c, vec3(0.0025, 0.0022, 0.0055), mix(0.55, 0.92, live) * smoothstep(mix(16.0, 27.0, live), 11.0, r) + live * 0.10 * smoothstep(REACH, 24.0, r));   // space darkens towards it
+  over(c, vec3(0.0025, 0.0022, 0.0055), mix(0.55, 0.92, live) * smoothstep(mix(16.0, 27.0, live), 11.0, r) + live * 0.06 * smoothstep(REACH, 22.0, r));   // space darkens towards it
 
   /* stars behind it, pulled round into arcs: each pixel shows the piece of sky its light came from */
   float ring = 10.4, from = r - ring * ring / max(r, 1.0) * (1.0 - 0.22 * r / REACH), far = smoothstep(26.0, 17.0, r) * smoothstep(CAUGHT, CAUGHT + 1.5, r) * mix(0.10, 1.0, live);
@@ -117,7 +117,7 @@ void main() {
 
     /* the edge of the pull: a hair line of bent light, brighter in places */
     float faint = 0.45 + 0.55 * smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(turn * TAU * 6.0 + t * 0.25)); 
-    c.rgb += vec3(0.40, 0.44, 0.78) * (line(r - REACH, 0.12) * 0.42 * faint + 0.020 * smoothstep(7.0, 0.0, REACH - r) * step(r, REACH));
+    c.rgb += vec3(0.40, 0.44, 0.78) * (line(r - REACH, 0.11) * 0.24 * faint + 0.012 * smoothstep(7.0, 0.0, REACH - r) * step(r, REACH));
 
     /* the good ring: three long arcs of green light with slim arrowheads, their points on the exact distance */
     float go = turn - t * 0.045, third = fract(go * 3.0), gone = abs(r - SLING), arc = smoothstep(0.0, 0.10, third) * smoothstep(0.90, 0.80, third);

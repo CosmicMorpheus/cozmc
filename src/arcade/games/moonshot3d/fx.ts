@@ -61,9 +61,9 @@ vec2 field(vec3 p, float s) {
     return vec2(smoothstep(0.0, 0.32 + 0.3 * s, body) * mix(0.40, 0.24, smoothstep(0.3, 1.8, s)), hot);
   }
   if (vKind.x < 12.5) {                                                  // a shot's gas along x from the muzzle: a hard bright core that starts inside the barrel, then a pale cloud that thins at once, as gas does with no air round it
-    float x = p.x + vSize.x, long_ = 27.0 * (1.0 - exp(-s * 16.0)) + 9.0 * s, u = x / long_, wide = 3.6 + 1.6 * smoothstep(0.0, 6.0, x) + 4.6 * u + 9.0 * s * (0.4 + u), r = length(p.yz) / wide;
+    float x = p.x + vSize.x, long_ = 27.0 * (1.0 - exp(-s * 16.0)) + 9.0 * s, u = x / long_, wide = 3.6 + 1.6 * smoothstep(0.0, 6.0, x) + 4.6 * u + 9.0 * s * (0.4 + u), torn = 0.25 + 0.75 * smoothstep(0.03, 0.15, s), r = length(p.yz) / (wide * (0.45 + 0.55 * torn));
     float big = cloud(vec3(x * 0.026 - s * 0.9, p.y * 0.045, p.z * 0.045) + seed), fine = cloud(vec3(x * 0.07 - s * 1.8, p.y * 0.12, p.z * 0.12) + seed.zxy);
-    float body = 1.0 - r + (big - 0.5) * 1.3 + (fine - 0.5) * 0.8 * (0.4 + u) - 0.9 * u * u - 0.12, thin = exp(-s * 3.6);
+    float body = 1.0 - r + ((big - 0.5) * 1.3 + (fine - 0.5) * 0.8 * (0.4 + u)) * torn - 0.9 * u * u - 0.12, thin = exp(-s * 3.6);
     return vec2(smoothstep(0.0, 0.35, body) * smoothstep(-0.6, 0.4, x) * 0.46 * thin, 1.95 - s * 6.5 + body * 0.45 + (fine - 0.5) * 0.6 - u * 0.75);
   }
   if (vKind.x < 13.5) {                                                  // dust thrown off the ground: two low fans that run outward and fall back; y 0 is the ground
@@ -324,7 +324,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
         const vx = b.vx ?? 0, vy = -(b.vy ?? 0), v = Math.hypot(vx, vy), cx = v > 1 ? vx / v : 1, cy = v > 1 ? vy / v : 0, left = Math.min(1, (b.life ?? 1) * 4), y = Y(b.y), c = colour(DUST[b.color] ?? b.color)
         if (y < 0) continue
         if (b.color.startsWith('#ff') || (b.color === '#f1efe6' && burning)) { const l = Math.min(4, 0.7 + v * 0.032); put(SPARK, b.x, y, burning ? BEHIND : FRONT, cx * l, cy * l, 0.34, EMBER, left) }
-        else if (b.color === '#59e6ff' || b.color === '#f1efe6' || (b.color === '#a3a199' && y > 12)) { const l = Math.min(4, 1 + v * 0.05); put(GAS, b.x, y, BEHIND, cx * l, cy * l, 0.4, AIR, 0.25 * left) }
+        else if (b.color === '#59e6ff' || b.color === '#f1efe6' || (b.color === '#a3a199' && y > 12)) { const l = Math.min(4, 2.4 + v * 0.02); put(GAS, b.x, y, BEHIND, cx * l, cy * l, 2.4, AIR, 0.045 * left) }
         else { const l = (0.42 + Math.min(0.4, v * 0.005)) * (0.5 + 0.5 * left); put(GRIT, b.x, y, BEHIND, cx * l, cy * l, l * 0.85, c, 1, 0, (b.x * 0.13) % 1) }
       }
       if (f.hero && s.phase === 'fly') drift(f)
