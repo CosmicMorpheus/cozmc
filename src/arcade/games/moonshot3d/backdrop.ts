@@ -1,61 +1,329 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry } from 'three'
+import {
+  BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, CustomBlending, HalfFloatType, type IUniform, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending,
+  OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RedFormat, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, type Texture, Vector2, Vector3, Vector4,
+  WebGLRenderTarget, type WebGLRenderer, ZeroFactor,
+} from 'three'
 import { LAYER } from '../../gfx/contract'
+import { FULLSCREEN_VERT } from '../../gfx/glsl'
 import type { CreatePart } from './contract'
 
-/* STUB (Part F replaces this file): two flat ranges of hills, the classic stars and a lit disc for the Earth. */
-const TILE = 768
-export const createBackdrop: CreatePart = ({ scene, rules }) => {
-  const { W, H, hash } = rules
-  const range = (z: number, low: number, high: number, color: string, seed: number) => {
-    const wave = (x: number) => { const a = (x / TILE) * Math.PI * 2; return low + (high - low) * (0.5 + 0.28 * Math.sin(a * 3 + seed) + 0.14 * Math.sin(a * 7 + seed * 2) + 0.08 * Math.sin(a * 13)) }
-    const s = new Shape(); s.moveTo(0, low - 400)
-    for (let x = 0; x <= TILE * 3; x += 8) s.lineTo(x, wave(x))
-    s.lineTo(TILE * 3, low - 400)
-    const mesh = new Mesh(new ShapeGeometry(s), new MeshBasicMaterial({ color }))
-    mesh.position.z = z; mesh.renderOrder = -20; mesh.frustumCulled = false; scene.add(mesh)       // layer 0: world
-    return { mesh, plain: new Color(color) }
-  }
-  const ranges = [range(-3323, -168, -15, '#1c1928', 2), range(-1089, -57, -17, '#2a2a35', 5)]
+/* ============================================================
+   THE SKY AND THE MOUNTAINS. Everything here is drawn once, on the
+   graphics card, while loading: a nebula, an Earth map, and a height
+   map with its light and shadow for each of two mountain ranges.
+   Playing only looks those pictures up.
+   ============================================================ */
 
-  // the sky draws in screen space: the classic stars, two layers that scroll slower than the ground
-  const seed: number[] = [], corner: number[] = [], index: number[] = []
-  for (const [f, n, bright] of [[0.08, 30, 0.07], [0.2, 16, 0.55]]) for (let i = 0; i < n; i++) {
-    const v = seed.length / 4
-    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { seed.push(hash(i * 7 + f * 100) * W, hash(i * 13 + f * 50) * (H - 20), f, bright); corner.push(a, b, 0) }
+/** The founder's own pictures go here. Load them BEFORE create() runs (index.ts, at the top of warm()); null draws ours.
+    sky:   any size, 5:2, left and right edges must meet. Dark: white in the picture becomes the brightest nebula.
+    earth: 2:1 world map, Greenwich in the middle, north up, no clouds and no shading. Ours adds clouds, night and air. */
+export const SKY_ART: { sky: Texture | null; earth: Texture | null } = { sky: null, earth: null }
+
+/* ---------- drawing a picture on the graphics card ---------- */
+
+/** Noise whose pattern repeats every `per` cells, from whole numbers only, so every graphics card draws the same. */
+export const NOISE = /* glsl */`
+uvec2 mix2(ivec2 c, int seed) {
+  uvec2 q = uvec2(c + ivec2(seed * 71 + 4096, seed * 113 + 4096)); q = q * 1664525u + 1013904223u;
+  q.x += q.y * 1664525u; q.y += q.x * 1664525u; q ^= q >> 16u; q.x += q.y * 1664525u; q.y += q.x * 1664525u; return q ^ (q >> 16u);
+}
+vec2 rnd(ivec2 c, int seed) { return vec2(mix2(c, seed) & 0xffffu) / 65535.0; }
+ivec2 wrap(ivec2 c, ivec2 per) { return ivec2(mod(vec2(c), vec2(per))); }
+float noise(vec2 p, ivec2 per, int seed) {
+  ivec2 i = ivec2(floor(p)); vec2 f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float v[4];
+  for (int k = 0; k < 4; k++) { ivec2 o = ivec2(k & 1, k >> 1); vec2 g = rnd(wrap(i + o, per), seed); float a = g.x * 6.2831853; v[k] = dot(vec2(cos(a), sin(a)), f - vec2(o)); }
+  return 1.5 * mix(mix(v[0], v[1], u.x), mix(v[2], v[3], u.x), u.y);
+}
+float fbm(vec2 p, ivec2 per, int seed, int n) { float s = 0.0, a = 0.5; for (int i = 0; i < n; i++) { s += a * noise(p, per, seed + i); p *= 2.0; per *= 2; a *= 0.5; } return s; }
+float ridges(vec2 p, ivec2 per, int seed, int n) {
+  float s = 0.0, a = 0.5, w = 1.0;
+  for (int i = 0; i < n; i++) { float r = 1.0 - abs(noise(p, per, seed + i)); r *= r; s += a * r * w; w = clamp(r * 1.4, 0.0, 1.0); p *= 2.0; per *= 2; a *= 0.5; }
+  return s;
+}
+/** Round holes with raised rims, at most one a cell, for ground measured in cells. x: height in cell sizes, y: how fresh it is. */
+vec2 pits(vec2 p, ivec2 per, int seed, float chance) {
+  ivec2 c = ivec2(floor(p)); vec2 s = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec2 q = c + ivec2(x, y), w = wrap(q, per); vec2 a = rnd(w, seed), b = rnd(w, seed + 7); if (b.x > chance) continue;
+    float r = mix(0.13, 0.42, b.y * b.y), d = length(p - vec2(q) - 0.25 - a * 0.5) / r;
+    float bowl = d < 1.0 ? (d * d - 1.0) * 0.5 + 0.14 : 0.14 * exp(-(d - 1.0) * 4.5), young = fract(a.x * 13.0);
+    s += vec2(bowl * r * mix(0.45, 1.0, young) * smoothstep(2.2, 1.6, d), young * exp(-max(0.0, d - 0.9) * 2.2) * step(0.45, young));
+  }
+  return s;
+}`
+
+/** One picture, drawn by a fragment shader. `kind`: 'height' is one signed number a pixel, 'picture' is ordinary colour. */
+export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'picture', body: string, uniforms: Record<string, IUniform> = {}, repeatY = false, small = true) {
+  const height = kind === 'height'
+  const target = new WebGLRenderTarget(w, h, {
+    depthBuffer: false, format: height ? RedFormat : RGBAFormat, ...(height && { type: HalfFloatType }), wrapS: RepeatWrapping, wrapT: repeatY ? RepeatWrapping : ClampToEdgeWrapping,
+    magFilter: LinearFilter, minFilter: height || !small ? LinearFilter : LinearMipmapLinearFilter, generateMipmaps: !height && small, anisotropy: height || !small ? 1 : 4,
+  })
+  const brush = new ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: `precision highp int; varying vec2 vUv;${NOISE}\n${body}` })
+  const sheet = new Mesh(new PlaneGeometry(2, 2), brush), scene = new Scene(), was = r.getRenderTarget()
+  sheet.frustumCulled = false; scene.add(sheet)
+  r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1)); r.setRenderTarget(was)
+  brush.dispose(); sheet.geometry.dispose()
+  return target
+}
+
+/* ---------- the two mountain ranges ---------- */
+
+interface Range { z: number; tile: number; deep: number; low: number; high: number; foot: number; seed: number; cells: number; body: string; mist: string; haze: number }
+const NEAR: Range = { z: -1089, tile: 1536, deep: 300, low: -88, high: -13, foot: -112, seed: 3, cells: 10, body: '0.053, 0.054, 0.068', mist: '0.0085, 0.0078, 0.0165', haze: 0.14 }
+const FAR: Range = { z: -3323, tile: 3072, deep: 700, low: -215, high: 0, foot: -330, seed: 11, cells: 10, body: '0.045, 0.040, 0.060', mist: '0.0150, 0.0125, 0.0330', haze: 0.62 }
+/** Where the light on the mountains comes from: the sun's side, lower than the real one, for long shadows. */
+const LOW_SUN = 'normalize(vec3(-0.80, 0.42, 0.42))'
+
+/* v runs from the crest (0) towards us (1). The crest is one row of points, so the skyline is always exact. */
+const heights = (q: Range) => { const foot = -q.foot, small = (q.high - q.foot) * 0.36; return /* glsl */`
+float skyline(float x, float rough) {                                   // 0 to 1: broad massifs, sharper heads standing out of them
+  float broad = 0.5 + 0.85 * noise(vec2(x, 0.37), ivec2(${q.cells}, 9), ${q.seed}), a = 1.0 - abs(noise(vec2(x * 2.0, 0.71), ivec2(${q.cells * 2}, 9), ${q.seed + 1})) * 1.5, b = 1.0 - abs(noise(vec2(x * 4.0, 0.33), ivec2(${q.cells * 4}, 9), ${q.seed + 2})) * 1.6;
+  return clamp(broad * 0.60 + 0.42 * a * smoothstep(0.1, 0.8, broad) + 0.13 * (b - 0.4) + rough * 0.09 * fbm(vec2(x * 8.0, 0.61), ivec2(${q.cells * 8}, 9), ${q.seed + 3}, 4), 0.0, 1.0);
+}
+float soft(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
+float H(vec2 uv) {
+  float u = uv.x, v = uv.y, x = u * ${q.cells}.0, down = v * ${q.deep}.0, per = ${(q.tile / q.cells).toFixed(1)};
+  vec2 m = vec2(x, down / per);                                         // the ground, in massif widths
+  vec2 bend = vec2(noise(m * 2.0 + 0.3, ivec2(${q.cells * 2}, 64), ${q.seed + 40}), noise(m * 2.0 + 0.7, ivec2(${q.cells * 2}, 64), ${q.seed + 41}));
+  float away = smoothstep(0.0, 0.25, m.y);
+  float top = mix(${q.low}.0, ${q.high}.0, skyline(x + bend.x * 0.2 * away, 1.0 - away)) + ${foot}.0;
+  float spur = ridges(m * vec2(3.0, 2.2) + bend * 0.30 + vec2(0.0, 3.1), ivec2(${q.cells * 3}, 64), ${q.seed + 5}, 4);
+  float h = top - down * 0.74 + (spur - 0.60) * ${(small * 1.25).toFixed(1)} * smoothstep(0.0, 0.22, m.y);
+  float mound = noise(vec2(x * 1.5 + 0.4, 7.3), ivec2(${q.cells * 1.5}, 64), ${q.seed + 20}) * 0.5 + 0.5;
+  float hill = (0.25 + mound) * ${small.toFixed(1)} - abs(down - ${(q.deep * 0.6).toFixed(1)}) * 0.55 + (spur - 0.6) * ${(small * 0.8).toFixed(1)};
+  h = soft(soft(h, hill, ${(small * 0.3).toFixed(1)}), 0.0, ${(small * 0.5).toFixed(1)});
+  vec2 k = pits(m * 7.0, ivec2(${q.cells * 7}, 64), ${q.seed + 30}, 0.6), l = pits(m * 17.0, ivec2(${q.cells * 17}, 256), ${q.seed + 31}, 0.6);
+  h += (k.x * per / 7.0 * 0.75 + l.x * per / 17.0 * 0.6) * smoothstep(0.03, 0.12, m.y);
+  return h + fbm(m * 14.0, ivec2(${q.cells * 14}, 256), ${q.seed + 50}, 3) * per * 0.016 * smoothstep(0.0, 0.08, m.y) - ${foot}.0 * (1.0 + 0.12 * smoothstep(0.5, 1.0, v));
+}
+void main() { gl_FragColor = vec4(H(vUv), 0.0, 0.0, 1.0); }` }
+
+/** r: light from the low sun, shadows included. g: light from the Earth. b: closeness (dark in the gullies). a: patches of lighter and darker rock. */
+const lights = (q: Range) => /* glsl */`uniform sampler2D map; uniform vec2 texel;
+float h(vec2 uv) { return texture2D(map, uv).r; }
+void main() {
+  vec2 size = vec2(${q.tile}.0, ${q.deep}.0), e = texel;
+  float o = h(vUv); vec2 g = vec2(h(vUv + vec2(e.x, 0.0)) - h(vUv - vec2(e.x, 0.0)), h(vUv + vec2(0.0, e.y)) - h(vUv - vec2(0.0, e.y))) / (2.0 * e * size);
+  if (vUv.y < e.y * 1.5) g.y = -0.5;
+  vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), sun = ${LOW_SUN};
+  float shade = 1.0, reach = ${(q.tile / 14).toFixed(1)};
+  for (int i = 1; i <= 40; i++) { float t = reach * pow(float(i) / 40.0, 1.6); vec3 p = sun / length(sun.xz) * t; vec2 at = vUv + p.xz / size; if (at.y < 0.0) break; shade = min(shade, 1.0 - smoothstep(0.0, t * 0.20 + ${(q.tile / 900).toFixed(1)}, h(at) - o - p.y)); }
+  float round = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236; vec2 d = vec2(cos(a), sin(a)) * ${(q.tile / 110).toFixed(1)}; round += clamp((h(vUv + d / size) - o) / ${(q.tile / 110).toFixed(1)}, -1.0, 1.0); }
+  float patches = fbm(vUv * vec2(${q.cells * 2}.0, 4.0), ivec2(${q.cells * 2}, 64), ${q.seed + 60}, 4);
+  gl_FragColor = vec4(max(0.0, dot(n, sun)) * shade, max(0.0, dot(n, normalize(vec3(0.75, 0.45, 0.35)))), clamp(0.75 - round / 12.0 * 1.1, 0.0, 1.0), 0.5 + 0.5 * patches);
+}`
+
+/* ---------- the Earth ---------- */
+/** Coastlines, longitude and latitude, in rough. The shader frays their edges. */
+const LAND = [
+  '-17,15 -16,21 -10,29 -6,35 3,37 10,37 11,33 20,31 25,32 32,31 34,27 37,21 43,12 51,12 48,5 41,-2 39,-7 40,-15 35,-20 35,-25 32,-29 26,-34 19,-35 17,-29 12,-17 13,-8 9,-1 9,4 4,6 -4,5 -8,4 -13,8',
+  '49,-12 50,-16 47,-25 44,-24 44,-17',
+  '-9,37 -9,43 -2,44 -1,47 -5,48 2,51 5,53 8,54 8,57 11,56 10,54 14,54 20,55 22,59 30,60 22,61 25,65 22,66 17,62 18,60 14,56 11,59 5,59 5,62 14,68 25,71 40,67 44,66 45,68 60,69 68,73 80,73 100,77 113,74 140,73 160,70 180,69 178,63 163,60 160,52 156,58 142,59 136,54 141,52 135,43 129,41 129,35 126,37 125,40 118,39 122,37 120,33 122,30 117,23 110,21 106,19 109,12 105,9 100,13 104,1 98,8 98,16 94,17 90,22 82,16 80,10 77,8 73,18 70,21 66,25 57,26 51,29 50,27 56,25 59,22 52,16 44,12 40,20 35,28 35,33 36,36 28,36 27,40 40,41 40,44 33,46 28,42 26,40 23,37 20,40 14,45 13,43 18,40 16,38 10,44 3,43 -1,37',
+  '-5,50 1,51 0,54 -3,58 -6,57 -3,54', '-10,52 -6,52 -6,55 -9,54', '131,32 140,36 142,40 145,44 140,42 136,36', '109,1 117,7 118,1 115,-4 110,-2', '95,5 104,-2 106,-6 100,0', '131,-1 141,-3 150,-10 143,-8 138,-7',
+  '114,-22 122,-18 130,-12 136,-12 140,-17 142,-11 146,-19 153,-26 150,-37 144,-38 138,-34 131,-31 124,-33 115,-34', '173,-35 178,-38 174,-41 167,-46 171,-42',
+  '-168,66 -156,71 -128,70 -110,68 -95,69 -85,69 -82,67 -94,60 -92,57 -82,55 -79,51 -78,58 -77,62 -70,61 -64,58 -56,52 -66,50 -60,46 -70,43 -75,38 -76,35 -81,31 -80,25 -83,29 -90,30 -97,27 -97,22 -94,18 -90,21 -87,21 -88,16 -83,15 -83,10 -78,9 -80,7 -86,11 -94,16 -105,20 -112,29 -115,31 -110,23 -117,33 -124,40 -124,48 -133,56 -150,60 -160,55 -165,61',
+  '-45,60 -52,66 -55,70 -68,76 -60,82 -30,83 -20,78 -22,70 -38,65',
+  '-78,8 -72,12 -60,10 -50,1 -35,-6 -39,-15 -41,-22 -48,-27 -53,-34 -58,-38 -65,-42 -66,-48 -69,-53 -74,-52 -73,-40 -71,-30 -70,-18 -77,-12 -81,-5 -78,1',
+  '-180,-72 -60,-74 -58,-64 -50,-76 0,-70 60,-67 120,-66 170,-72 180,-78 180,-90 -180,-90',
+]
+function coastlines() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512
+  const x = c.getContext('2d')!; x.fillRect(0, 0, 1024, 512); x.fillStyle = '#fff'; x.filter = 'none'
+  for (const land of LAND) { x.beginPath(); for (const p of land.split(' ')) { const [lon, lat] = p.split(',').map(Number); x.lineTo(((lon + 180) / 360) * 1024, ((90 - lat) / 180) * 512) } x.fill() }
+  const t = new CanvasTexture(c); t.wrapS = RepeatWrapping; return t
+}
+/** rgb: the surface without clouds, brightness as its square root. a: clouds. */
+const EARTH_MAP = /* glsl */`uniform sampler2D land, art; uniform float given;
+void main() {
+  vec2 p = vUv; float lat = (p.y - 0.5) * 180.0, lines = abs(lat);
+  vec2 fray = vec2(fbm(p * vec2(40.0, 20.0), ivec2(40, 64), 3, 4), fbm(p * vec2(40.0, 20.0), ivec2(40, 64), 13, 4)) * 0.012;
+  float inland = 0.0; for (int i = 0; i < 16; i++) { float a = float(i) * 2.4, r = sqrt(float(i) / 16.0) * 0.018; inland += texture2D(land, p + fray + vec2(cos(a) * 0.5, sin(a)) * r).r / 16.0; }
+  float isLand = smoothstep(0.42, 0.56, inland), n = fbm(p * vec2(24.0, 12.0), ivec2(24, 64), 31, 5);
+  vec3 sea = mix(vec3(0.008, 0.075, 0.330), vec3(0.016, 0.230, 0.400), smoothstep(0.08, 0.5, inland) + 0.12 * n);
+  float dry = smoothstep(13.0, 19.0, lines + n * 12.0) * smoothstep(38.0, 29.0, lines + n * 12.0);
+  vec3 soil = mix(vec3(0.045, 0.170, 0.030), vec3(0.400, 0.235, 0.090), dry); soil = mix(soil, vec3(0.090, 0.150, 0.050), smoothstep(36.0, 52.0, lines));
+  soil = mix(soil, vec3(0.200, 0.185, 0.130), smoothstep(54.0, 68.0, lines)) * (1.0 + 0.9 * n);
+  vec3 c = mix(sea, soil, isLand); float ice = smoothstep(66.0, 74.0, lines + n * 9.0 + (lat < 0.0 ? 4.0 : -3.0) + 4.0 * isLand); c = mix(c, vec3(0.75, 0.82, 0.90), ice);
+  if (given > 0.5) c = pow(texture2D(art, p).rgb, vec3(2.2));
+  // clouds: swirls drawn out along the winds, thin over the deserts
+  vec2 w = p * vec2(9.0, 7.0), bend = vec2(fbm(w, ivec2(9, 64), 61, 3), fbm(w, ivec2(9, 64), 71, 3));
+  float swirl = fbm(p * vec2(12.0, 14.0) + bend * vec2(2.6, 1.8), ivec2(12, 64), 81, 6), belt = 0.10 * cos(radians(lat) * 6.0) + 0.10 * smoothstep(35.0, 60.0, lines);
+  float cloud = smoothstep(-0.02, 0.34, swirl + belt - 0.16 * dry * isLand);
+  gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), cloud);
+}`
+
+/** The nebula, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
+const SKY_MAP = /* glsl */`uniform sampler2D art; uniform float given;
+void main() {
+  vec2 p = vUv; vec2 q = p * vec2(5.0, 2.0);
+  vec2 bend = vec2(fbm(q, ivec2(5, 64), 5, 2), fbm(q + 0.5, ivec2(5, 64), 15, 2));
+  float mid = 0.60 + 0.17 * sin(p.x * 6.2831853 + 0.6) + 0.05 * sin(p.x * 12.566371 + 2.0) + bend.y * 0.30, off = (p.y - mid) / 0.20;
+  float band = exp(-off * off), cloud = fbm(q * 2.0 + bend * 1.1, ivec2(10, 64), 25, 6), hue = fbm(q + bend * 0.6 + 0.3, ivec2(5, 64), 35, 3);
+  float lane = smoothstep(0.02, 0.34, fbm(q * 2.0 + bend * 1.2 + 0.2, ivec2(10, 64), 45, 6) - 0.02) * exp(-off * off * 2.5);
+  float gas = band * smoothstep(-0.40, 0.55, cloud) + 0.10 * smoothstep(-0.1, 0.6, cloud);
+  vec3 c = vec3(0.0010, 0.0010, 0.0030) + gas * mix(vec3(0.0160, 0.0058, 0.0330), vec3(0.0020, 0.0175, 0.0230), smoothstep(-0.12, 0.26, hue)) * (1.0 - 0.72 * lane);
+  c += vec3(0.0140, 0.0066, 0.0190) * pow(band * smoothstep(0.05, 0.55, cloud), 2.0);
+  if (given > 0.5) c = pow(texture2D(art, p).rgb, vec3(2.2)) * 0.05;
+  gl_FragColor = vec4(sqrt(clamp(c / 0.05, 0.0, 1.0)), 1.0);
+}`
+
+/* ---------- on screen ---------- */
+/** Classic pixels, y down, to the screen; `cam` is camX, camY and the shake. */
+const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += cam.zw; return vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }'
+const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
+
+export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
+  const { W, H, hash } = rules, fine = tier.triangles > 20_000, small = tier.textures < 512
+  const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
+
+  /* ---- mountains: a fixed window of points that slides along the height map a whole column at a time ---- */
+  const mountains = (q: Range) => {
+    const w = small ? 1024 : 2048, h = small ? 128 : 256, texel = { value: new Vector2(1 / w, 1 / h) }
+    const map = keep(bake(gl, w, h, 'height', heights(q))), light = keep(bake(gl, w, h, 'picture', lights(q), { map: { value: map.texture }, texel }))
+    const seen = W * (1 - q.z / 586.41), columns = fine ? 144 : 88, rows = fine ? [0, 0.08, 0.22, 0.42, 0.62] : [0, 0.12, 0.34, 0.62]
+    const step = q.tile / Math.round(q.tile / (seen / (columns - 3))), at: number[] = [], index: number[] = []
+    for (const v of [...rows, 1]) for (let i = 0; i <= columns; i++) at.push(i * step, v, 0)            // the last row hangs far down, for when the camera is high
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < columns; i++) { const a = j * (columns + 1) + i, b = a + columns + 1; index.push(a, b, a + 1, a + 1, b, b + 1) }
+    const g = keep(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setIndex(index)
+    const m = keep(new ShaderMaterial({
+      uniforms: { map: { value: map.texture }, light: { value: light.texture }, from: { value: 0 }, dim: { value: 1 } },
+      vertexShader: /* glsl */`uniform sampler2D map; uniform float from; varying vec2 vAt; varying float vY;
+        void main() {
+          float v = position.y; vAt = vec2(from + position.x / ${q.tile}.0, v);
+          vec3 p = vec3(position.x, textureLod(map, vAt, 0.0).r, v * ${q.deep}.0); if (v > 0.99) p.y -= 300.0;
+          vY = p.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: /* glsl */`uniform sampler2D light; uniform float dim; varying vec2 vAt; varying float vY;
+        void main() {
+          vec4 l = texture2D(light, vAt); vec3 rock = vec3(${q.body}) * mix(0.72, 1.28, l.a);
+          vec3 c = rock * l.b * (vec3(1.02, 0.97, 0.93) * l.r * 1.55 + vec3(0.18, 0.26, 0.52) * l.g * 0.20 + vec3(0.032, 0.033, 0.055));
+          float low = smoothstep(${q.low * 0.45 + q.high * 0.55}, ${q.foot}.0, vY);                      // haze gathers in the valleys
+          c = mix(c, vec3(${q.mist}), clamp(${q.haze} + low * ${(0.86 - q.haze).toFixed(2)}, 0.0, 1.0));
+          c /= pow(1.0 + pow(max(c.r, max(c.g, c.b)) / 0.043, 4.0), 0.25);                              // never bright enough to compete with play
+          gl_FragColor = vec4(c * dim, 1.0);
+        }`,
+    }))
+    const mesh = new Mesh(g, m); mesh.position.z = q.z; mesh.renderOrder = -20; mesh.frustumCulled = false; scene.add(mesh)      // layer 0: world
+    return { mesh, step, half: seen / 2, tile: q.tile, from: m.uniforms.from, dim: m.uniforms.dim }
+  }
+  const ranges = [mountains(NEAR), mountains(FAR)]                       // near first: it hides much of the far one
+
+  /* ---- sky ---- */
+  const view = { cam: { value: new Vector4() }, size: { value: new Vector2(W, H) } }, plain = { depthTest: false, depthWrite: false }
+  const none = keep(new CanvasTexture(document.createElement('canvas')))
+  const given = (t: Texture | null) => ({ art: { value: t ?? none }, given: { value: t ? 1 : 0 } })
+  const nebula = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', SKY_MAP, given(SKY_ART.sky), false, false))
+  const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
+    ...plain, uniforms: { ...view, map: { value: nebula.texture } }, blending: NoBlending,
+    vertexShader: `uniform vec4 cam; varying vec2 at; void main() { at = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5) * vec2(${W}.0, ${H}.0) - cam.zw; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; varying vec2 at;
+      void main() {
+        vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
+        vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
+        float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 26.0);                                // a breath of light behind the mountains
+        gl_FragColor = vec4(c * c * 0.05 + vec3(0.0060, 0.0046, 0.0135) * near, 1.0);
+      }`,
+  })))
+
+  // the classic stars at their classic places and speeds, over a far field of faint ones that gathers along the nebula
+  const star: number[] = [], look: number[] = [], specks: number[] = [], glints: number[] = [], corner: number[] = [], index: number[] = []
+  const add = (x: number, y: number, pace: number, wide: number, tall: number, size: number, r: number, g: number, b: number) => {
+    const v = corner.length / 3
+    for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { corner.push(a, c, size); star.push(x, y, pace, wide); look.push(r, g, b, tall) }
     index.push(v, v + 2, v + 1, v, v + 3, v + 2)
   }
-  const dots = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(corner), 3)).setAttribute('seed', new BufferAttribute(new Float32Array(seed), 4)).setIndex(index)
-  const view = { cam: { value: [0, 0, 0, 0] }, size: { value: [W, H] } }
-  const sky = { depthTest: false, depthWrite: false }
-  const stars = new Mesh(dots, new ShaderMaterial({
-    ...sky, uniforms: view, side: 2,
-    vertexShader: `attribute vec4 seed; uniform vec4 cam; uniform vec2 size; varying float vBright;
-      void main() { vBright = seed.w; vec2 p = mod(seed.xy - cam.xy * vec2(seed.z, seed.z * 0.6), size) + position.xy * 0.6 + cam.zw;
-        gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }`,
-    fragmentShader: 'varying float vBright; void main() { gl_FragColor = vec4(vec3(vBright), 1.0); }',
-  }))
-  const earth = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
-    ...sky, uniforms: view,
-    vertexShader: `uniform vec4 cam; uniform vec2 size; varying vec2 at;
-      void main() { at = position.xy; vec2 p = vec2(160.0, 22.0 - cam.y * 0.04) + vec2(position.x, -position.y) * 9.5 + cam.zw;
-        gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }`,
-    fragmentShader: `varying vec2 at; void main() { float r = dot(at, at); if (r > 1.0) discard;
-      vec3 n = vec3(at, sqrt(1.0 - r)); gl_FragColor = vec4(vec3(0.012, 0.045, 0.16) * (0.06 + max(0.0, dot(n, normalize(vec3(-0.7, 0.5, 0.5))))), 1.0); }`,
-  }))
-  for (const m of [stars, earth]) { m.frustumCulled = false; m.renderOrder = -100; m.layers.set(LAYER.sky); scene.add(m) }
-  earth.renderOrder = -99
+  const tints = [[1, 0.98, 0.94], [0.72, 0.84, 1.15], [1.1, 0.86, 0.66], [0.86, 0.80, 1.15], [0.95, 1, 1.05]]
+  let seed = 7
+  const chance = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+  for (let i = 0, n = fine ? 900 : 520; i < n; i++) {
+    const x = chance() * SKY_WIDE, u = (x / SKY_WIDE) * Math.PI * 2, middle = (0.40 - 0.17 * Math.sin(u + 0.6) - 0.05 * Math.sin(u * 2 + 2)) * SKY_TALL - 52
+    const y = i % 5 < 3 ? middle + (chance() + chance() + chance() - 1.5) * 46 : chance() * SKY_TALL - 52, b = 0.035 + 0.26 * chance() ** 4, t = tints[Math.floor(chance() * 5)]
+    specks.push(x, y, 0); glints.push(b * t[0], b * t[1], b * t[2])
+  }
+  for (const [f, n, bright] of [[0.08, 30, 0.13], [0.2, 16, 0.5]]) for (let i = 0; i < n; i++) {
+    const t = tints[i % 5], b = bright * (0.65 + 0.7 * hash(i * 3 + f * 10))
+    add(hash(i * 7 + f * 100) * W, hash(i * 13 + f * 50) * (H - 20), f, W + 8, H + 8, f > 0.1 ? (i % 4 === 0 ? 1.9 : 1.35) : 1.05, b * t[0], b * t[1], b * t[2])
+  }
+  const dots = keep(new BufferGeometry()), put = (name: string, list: number[], n: number) => dots.setAttribute(name, new BufferAttribute(new Float32Array(list), n))
+  put('position', corner, 3); put('star', star, 4); put('look', look, 4); dots.setIndex(index)
+  const dust = keep(new BufferGeometry()); dust.setAttribute('position', new BufferAttribute(new Float32Array(specks), 3)); dust.setAttribute('color', new BufferAttribute(new Float32Array(glints), 3))
+  const holes = [new Vector3(), new Vector3(), new Vector3()], holeCount = { value: 0 }, dot = { value: 0.2 }
+  const stars = new Mesh(dots, keep(new ShaderMaterial({
+    ...plain, uniforms: { ...view, holes: { value: holes }, holeCount, dot }, side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+    vertexShader: /* glsl */`attribute vec4 star, look; uniform vec3 holes[3]; uniform int holeCount; uniform float dot; varying vec2 vAt; varying vec3 vLight; ${PLACE}
+      void main() {
+        vec2 to = position.xy * position.z * dot * 3.0, p = star.xy - cam.xy * star.z * vec2(1.0, 0.6);
+        p = mod(p + 4.0, vec2(star.w, look.w)) - 4.0;
+        vAt = position.xy * 3.0; vLight = look.rgb;
+        for (int i = 0; i < 3; i++) {                                   // a black hole bends the light of the stars behind it
+          if (i >= holeCount) break;
+          vec2 d = p - holes[i].xy; float r = max(length(d), 0.6), on = holes[i].z * smoothstep(17.0, 9.0, r); vec2 out1 = d / r, along = vec2(-out1.y, out1.x);
+          p += out1 * (0.5 * (r + sqrt(r * r + 420.0)) - r) * on;
+          to += along * dot * 1.0 * position.x * 5.0 * on; vLight *= 1.0 + 1.5 * on;
+        }
+        vLight *= 1.0 - 0.8 * smoothstep(62.0, 96.0, p.y);                // thinner towards the ground
+        gl_Position = place(p + to);
+      }`,
+    fragmentShader: 'varying vec2 vAt; varying vec3 vLight; void main() { float d = dot(vAt, vAt); gl_FragColor = vec4(vLight * (exp(-d * 1.1) + 0.05 * exp(-d * 0.35) * step(d, 9.0)), 0.0); }',
+  })))
 
+  const grain = { value: 5 }
+  const far = new Points(dust, keep(new ShaderMaterial({
+    ...plain, uniforms: { ...view, grain }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+    vertexShader: `attribute vec3 color; uniform float grain; varying vec3 vLight; ${PLACE}
+      void main() {
+        vec2 p = vec2(mod(position.x - cam.x * ${SKY_PACE} + 2.0, ${SKY_WIDE}.0) - 2.0, position.y - max(cam.y * ${SKY_PACE}, -50.0));
+        vLight = color * (1.0 - 0.8 * smoothstep(62.0, 96.0, p.y)); gl_PointSize = grain; gl_Position = place(p);
+      }`,
+    fragmentShader: 'varying vec3 vLight; void main() { vec2 p = (gl_PointCoord - 0.5) * 5.0; gl_FragColor = vec4(vLight * exp(-dot(p, p) * 1.1), 0.0); }',
+  })))
+
+  const land = coastlines(), globe = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', EARTH_MAP, { land: { value: land }, ...given(SKY_ART.earth) })); land.dispose()
+  const turn = { value: 0 }
+  const earth = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
+    ...plain, uniforms: { ...view, map: { value: globe.texture }, turn }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    vertexShader: `varying vec2 at; ${PLACE} void main() { at = position.xy * 1.7; gl_Position = place(vec2(160.0, 22.0 - cam.y * 0.04) + vec2(at.x, -at.y) * 9.5); }`,
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform float turn; varying vec2 at;
+      void main() {
+        const vec3 sun = vec3(-0.780, 0.360, 0.512);
+        float r = length(at), side = dot(at / max(r, 0.001), normalize(sun.xy));
+        vec3 air = vec3(0.030, 0.110, 0.400) * smoothstep(-0.55, 0.9, side) * (0.55 * exp(-max(0.0, r - 1.0) * 16.0) + 0.10 * exp(-max(0.0, r - 1.0) * 5.0)) * smoothstep(1.7, 1.2, r);
+        vec3 n = vec3(at, sqrt(max(0.0, 1.0 - r * r)));
+        const float a = 0.33; vec3 s = vec3(cos(a) * n.x + sin(a) * n.y, -sin(a) * n.x + cos(a) * n.y, n.z); s.yz = mat2(0.951, 0.309, -0.309, 0.951) * s.yz;    // leaning, seen from a little north
+        vec2 uv = vec2(atan(s.x, s.z) / 6.2831853 + turn, asin(clamp(s.y, -1.0, 1.0)) / 3.1415927 + 0.5);
+        vec4 t = textureGrad(map, uv, vec2(dFdx(at.x) * 0.16, 0.0), vec2(0.0, dFdx(at.x) * 0.32)); vec3 c = t.rgb * t.rgb;
+        float day = dot(n, sun), lit = smoothstep(-0.10, 0.85, day), dusk = smoothstep(-0.12, 0.05, day) * smoothstep(0.32, 0.06, day), wet = step(c.r * 2.0, c.b);
+        float cloud = t.a * 0.92;
+        c = mix(c * vec3(0.36), vec3(0.100, 0.112, 0.130), cloud) * lit * vec3(1.0, 0.97, 0.92);
+        c += vec3(0.075, 0.070, 0.060) * pow(max(0.0, dot(n, normalize(sun + vec3(0.0, 0.0, 1.0)))), 34.0) * wet * (1.0 - cloud);              // sun on the sea
+        c += vec3(0.060, 0.022, 0.008) * dusk * (0.3 + cloud) + vec3(0.0014, 0.0028, 0.0080) * (0.35 + 0.65 * n.z);
+        c /= pow(1.0 + pow(dot(c, vec3(0.2126, 0.7152, 0.0722)) / 0.088, 4.0), 0.25);                                            // it sits behind the flight: never bright
+        float edge = pow(1.0 - n.z, 2.6); c = mix(c, vec3(0.018, 0.078, 0.300) * (0.03 + smoothstep(-0.25, 0.6, day)), clamp(edge * 0.95, 0.0, 1.0));
+        float inside = smoothstep(1.0 + fwidth(r) * 0.5, 1.0 - fwidth(r), r);
+        gl_FragColor = vec4(mix(air, c, inside), inside);
+      }`,
+  })))
+  ;[deep, far, stars, earth].forEach((m, i) => { m.frustumCulled = false; m.renderOrder = -103 + i; m.layers.set(LAYER.sky); scene.add(m) })
+
+  const pixels = new Vector2()
   return {
-    update(f) {
-      const up = Math.max(0, Math.min(1, (-f.camY - 60) / 160)), light = 1 - 0.75 * up                // from high up the hills fade, or they'd look like somewhere to land
-      for (const { mesh, plain } of ranges) {
-        const half = (W / 2) * (1 - mesh.position.z / 586.41)
-        mesh.position.x = Math.floor((f.camX + W / 2 - half - 8) / TILE) * TILE
-        mesh.material.color.copy(plain).multiplyScalar(light)
+    update(f, w) {
+      const up = Math.max(0, Math.min(1, (-f.camY - 60) / 160)), middle = f.camX + W / 2       // from high up the hills fade, or they'd look like somewhere to land
+      for (const r of ranges) {
+        const column = Math.floor((middle - r.half) / r.step) - 1, x = column * r.step
+        r.mesh.position.x = x; r.from.value = (((x % r.tile) + r.tile) % r.tile) / r.tile; r.dim.value = 1 - 0.75 * up
       }
-      const c = view.cam.value; c[0] = f.camX; c[1] = f.camY; c[2] = f.jx; c[3] = f.jy
+      view.cam.value.set(f.camX, f.camY, f.jx, f.jy)
+      dot.value = Math.max(0.75, gl.getDrawingBufferSize(pixels).x / 1150) * (W / pixels.x)      // a star is about one and a half device pixels
+      grain.value = Math.max(0.75, pixels.x / 1150) * 4.4
+      turn.value = 25 / 360 + 0.5 - (f.now % 900_000) / 900_000
+      let n = 0
+      for (const o of w.visible) if (n < 3 && o.kind === 'hole' && (!o.used || f.s.hold === o)) holes[n++].set(o.x - f.camX, o.y - f.camY, 1)
+      holeCount.value = n
     },
     showAll() {},
-    dispose() { for (const { mesh } of ranges) { mesh.geometry.dispose(); mesh.material.dispose() } for (const m of [stars, earth]) { m.geometry.dispose(); m.material.dispose() } },
+    dispose() { for (const o of junk) o.dispose() },
   }
 }
