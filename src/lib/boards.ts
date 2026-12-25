@@ -8,7 +8,7 @@ export interface ScoreRow { player: string; score: number; time: number; txid: s
 export function gameBoard(game: ArcadeGame, scores: ScoreTx[], day?: number): ScoreRow[] {
   const best = new Map<string, ScoreRow>()
   for (const s of scores) {
-    if (s.game !== game.id || !plausible(game, s.score, s.ms, s.time)) continue
+    if (s.game !== game.id || !plausible(game, s.score, s.ms, s.time, s.day)) continue
     if (day != null && s.day !== day) continue
     const cur = best.get(s.player)
     if (!cur) best.set(s.player, { player: s.player, score: s.score, time: s.time, txid: s.txid, runs: 1 })
@@ -18,6 +18,18 @@ export function gameBoard(game: ArcadeGame, scores: ScoreTx[], day?: number): Sc
     }
   }
   return [...best.values()].sort((a, b) => b.score - a.score || a.time - b.time || (a.txid < b.txid ? -1 : a.txid > b.txid ? 1 : 0))
+}
+
+/** An existing equal or better score keeps the wallet's actual position. Otherwise a new
+ * post would follow all earlier ties. Recompute from gameBoard after the post is indexed. */
+export interface RankProjection { rank: number; best?: ScoreRow }
+export function projectRank(board: readonly ScoreRow[], score: number, player?: string | null): RankProjection {
+  for (let i = 0; i < board.length; i++) {
+    const row = board[i]
+    if (row.score < score) return { rank: i + 1 }
+    if (row.player === player) return { rank: i + 1, best: row }
+  }
+  return { rank: board.length + 1 }
 }
 
 /**

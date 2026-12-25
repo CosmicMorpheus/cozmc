@@ -181,7 +181,7 @@ await check('another site can\'t show the pages in a frame', async () => {
 })
 
 // ---- the site under the policy
-const ROUTES = ['', 'cozmling', 'arcade', 'arcade/stardust-run', 'arcade/adrift', 'arcade/playtest-lab', 'arcade/boards', 'arcade/prizes',
+const ROUTES = ['', 'cozmling', 'arcade', 'arcade/stardust-run', 'arcade/nightshift-salvage', 'arcade/adrift', 'arcade/playtest-lab', 'arcade/boards', 'arcade/prizes',
   'arcade/giveaway', 'arcade/card', 'arcade/how-to-play', 'community/holders', 'community/bonfire', 'community/wisdom',
   'community/gallery', 'community/token', 'about']
 

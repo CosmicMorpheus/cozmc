@@ -69,7 +69,7 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
     ['Rank', rank ? `#${rank}` : '—'],
     ['Burned', burnTotalLabel(burned)],
     ['Streak', streak ? `${streak} day${streak === 1 ? '' : 's'}` : '0'],
-    ...bests.map(b => [b.game.title, b.best ? compact(b.best) : '—'] as [string, string]),
+    ...bests.map(b => [b.game.shortTitle ?? b.game.title, b.best ? compact(b.best) : '—'] as [string, string]),
   ]
 
   return (

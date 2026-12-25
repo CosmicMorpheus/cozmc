@@ -9,13 +9,23 @@
 
 export interface GameHud { score: number; lives: number; level: number }
 
-export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap'
+export interface GameResult {
+  score: number
+  ms: number
+  detail?: string
+  /** Some games end successfully with lives remaining. Keep the final frame's exact counters. */
+  finalHud?: GameHud
+  victory?: string
+  breakdown?: { label: string; points: number; max: number }[]
+}
+
+export type TouchButton = 'left' | 'right' | 'up' | 'jump' | 'rotate' | 'down' | 'drop' | 'hold' | 'tap' | 'thrust' | 'fire' | 'shield' | 'stick' | 'laser' | 'tow'
 
 export interface GameHooks {
   /** call whenever the score/lives change (cheap; the cabinet throttles rendering) */
   onHud(h: GameHud): void
   /** call once when the run ends; `detail` is an optional line for the results, e.g. 'Level 4 reached · 3 levels cleared' */
-  onOver(result: { score: number; ms: number; detail?: string }): void
+  onOver(result: GameResult): void
   /** gameplay moments the cabinet turns into achievements, e.g. ('chain', 10) or ('clear', 4) */
   onEvent?(type: string, value: number): void
   /** a sentence for screen readers about what just changed, e.g. a new level and what is harder */
@@ -25,9 +35,20 @@ export interface GameHooks {
 export interface StartOptions {
   /** when set, every random gameplay choice comes from this seed (the Daily Challenge) */
   seed?: number
+  /** the UTC day number of that Daily Challenge, for a game that records its runs */
+  day?: number
 }
 
+/** One page of a game's introduction. The game acts it out on its own screen meanwhile (GameHandle.showIntro). */
+export interface IntroPage { title: string; text: string }
+
 export interface GameHandle {
+  /** The pages that explain the game, for this mode and this device. The cabinet shows them the first time, and from "How to play". */
+  intro?(daily: boolean): IntroPage[]
+  /** Act out one of those pages, with `covered` (0 to 1) of the picture hidden under its words; null ends the introduction. */
+  showIntro?(page: number | null, daily: boolean, covered: number): void
+  /** Restore the start view and describe this mode's equipped controls. */
+  prepare?(daily: boolean): string[]
   start(opts?: StartOptions): void
   destroy(): void
   setMuted(muted: boolean): void
@@ -52,6 +73,8 @@ export interface ArcadeGame {
   title: string
   /** Optional second line of the title, e.g. a chapter name. */
   subtitle?: string
+  /** A shorter name for tight places (the player card's scores), when the title is long. */
+  shortTitle?: string
   tagline: string
   /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. */
   coverArt?: string
@@ -65,14 +88,23 @@ export interface ArcadeGame {
   /** scores above this, or faster than maxPerSecond, are left off the board */
   maxScore: number
   maxPerSecond: number
+  /** tighter limits for a Daily Challenge run, when it is a shorter game than Free Play */
+  dailyLimits?: { maxScore: number; maxPerSecond: number }
   /** earlier limits, for scores posted before `until` (unix seconds), oldest first: a change of rules
    * never changes a past board or prize day */
   limitsBefore?: { until: number; maxScore: number; maxPerSecond: number }[]
   /** what the HUD calls GameHud.level (default 'Lvl') */
   levelLabel?: string
+  /** Counters such as modules cleared start at zero. Levels normally start at one. */
+  initialLevel?: number
   /** hearts shown in the HUD (default 3, 0 hides them) */
   maxLives?: number
-  /** on-screen buttons for touch screens, in display order; they press the same keys as a keyboard */
+  /** still being playtested: its card on the arcade's shelf says so */
+  playtest?: boolean
+  /** show a Pause button in the cabinet's bar (the game must have setPaused and report 'pause' through onEvent) */
+  pauseButton?: boolean
+  /** on-screen buttons for touch screens, in display order; they press the same keys as a keyboard
+   * ('stick' is a round pad under one thumb that sends STICK_EVENT, from ./keys, with how far it has slid) */
   touch?: TouchButton[]
   /** cosmetic skins, first one is the default */
   skins?: Skin[]
@@ -82,9 +114,9 @@ export interface ArcadeGame {
 }
 
 /** Is an on-chain score believable for this game? (Client games can always be spoofed; this filters the obvious.)
- * Pass the score's post time (unix seconds) to judge it by the limits of its day. */
-export const plausible = (g: ArcadeGame, score: number, ms: number, time?: number) => {
-  const limits = (time != null && g.limitsBefore?.find(l => time < l.until)) || g
+ * Pass the score's post time (unix seconds) to judge it by the limits of its day, and the Daily's day if it is a Daily run. */
+export const plausible = (g: ArcadeGame, score: number, ms: number, time?: number, day?: number | null) => {
+  const limits = (time != null && g.limitsBefore?.find(l => time < l.until)) || (day != null && g.dailyLimits) || g
   return score <= limits.maxScore && score <= Math.max(500, (ms / 1000) * limits.maxPerSecond)
 }
 

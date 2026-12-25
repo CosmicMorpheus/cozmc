@@ -63,8 +63,11 @@ test('Reaper Relics joins at 00:00 UTC on Monday 21 Dec 2026, after every earlie
   assert.equal(before.rotationUpdates!.length, 1)
 })
 
-test('the five-game rotation holds every cabinet exactly once', () => {
-  assert.deepEqual([...RELICS_ROTATION].sort(), GAMES.map(g => g.id).sort())
+/** Released, but not a prize game until the founder picks a day (RELEASE-NIGHTSHIFT-SALVAGE.md). */
+const NOT_YET_PRIZED = ['nightshift-salvage']
+
+test('the five-game rotation holds every cabinet exactly once, but for the ones not yet in the prizes', () => {
+  assert.deepEqual([...RELICS_ROTATION, ...NOT_YET_PRIZED].sort(), GAMES.map(g => g.id).sort())
 })
 
 test('adding Reaper Relics changes no earlier prize day, then cycles from Reaper Relics', () => {
