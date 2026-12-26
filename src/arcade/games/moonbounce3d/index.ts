@@ -111,10 +111,13 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
   return {
     debug,
     async warm(pause, tell) {
-      const OF = PARTS.length + 5
+      const OF = PARTS.length + 7
       let done = 0
       /** Say what comes next, and let the page draw that before the work holds it up. */
-      const say = async (what: string) => { if (tell) { tell(done++, OF, what); await pause() } }
+      let toldAt = 0
+      const say = async (what: string) => { if (tell) { toldAt = performance.now(); tell(done++, OF, what); await pause() } }
+      /** Part of the way through what say() named. Told at most eight times a second: each telling lets the page draw. */
+      const part = (k: number, what: string) => { const now = performance.now(); if (tell && now - toldAt > 120) { toldAt = now; tell(done - 1 + k, OF, what) } }
       const run = async (fn: () => void) => { quiet(fn); await pause() }  // quiet() round each slice, never across an await
       /* Hand each part's shaders to the graphics card as soon as the part exists, without waiting for them. With the scene's target bound:
          unbound, three prepares the wrong variants. */
@@ -148,6 +151,21 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
         renderer.debug.checkShaderErrors = false; warm = true; cut = true
         sheetsOf(details).rest()                                          // every map has been drawn by now
       })
+      /* As in Moonshot: the graphics card carries its orders out in its own time, and a slow one may still be seconds behind with the maps and
+         pictures asked for above. Wait for that here, where the page stays alive and can say so, not in front of the first real picture. */
+      await say('finishing')
+      {
+        const gl = o.gl, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now()
+        gl.flush()
+        for (let n = 1; mark && performance.now() - from < 60_000; n++) {
+          await new Promise<void>(go => setTimeout(go, n < 4 ? 0 : 40)); await pause()
+          if (gl.isContextLost() || gl.clientWaitSync(mark, 0, 0) !== gl.TIMEOUT_EXPIRED) break
+          part(Math.min(0.95, (performance.now() - from) / 20_000), 'finishing')
+        }
+        if (mark && !gl.isContextLost()) gl.deleteSync(mark)
+      }
+      // what comes next is the first picture at its full size, which nothing can interrupt: say so first, and let the page draw that
+      await say('first')
     },
     render(f) {
       const now = performance.now(), gapMs = lastAt ? now - lastAt : 1000
