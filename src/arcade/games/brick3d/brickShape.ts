@@ -140,7 +140,7 @@ const PAINTED = /* glsl */`
   if (falling) { float seam = front * smoothstep(0.16 + px, 0.06, inner); base *= 1.0 - 0.8 * seam; bShut *= 1.0 - 0.6 * seam; }
   // moon dust: in the lower joint, on what looks up, a little everywhere on what has stood long
   float settled_ = (falling || lit || sample_) ? 0.35 : 1.0;
-  bDust = clamp((max(uStuffB.y, bDead) * settled_) * (0.9 * smoothstep(1.5, 0.0, d.z) * front * (0.5 + big) + 0.75 * way.z * bevel + 0.55 * way.x * (1.0 - front) + 0.5 * bGroove + 0.04 + 0.25 * bDead) * (0.6 + 0.8 * fine), 0.0, 0.9) * (1.0 - glass * 0.6);
+  bDust = clamp((max(uStuffB.y, bDead) * settled_) * (0.9 * smoothstep(1.5, 0.0, d.z) * front * (0.5 + big) + 0.75 * way.z * bevel + 0.55 * way.x * (1.0 - front) + 0.5 * bGroove + 0.04 + 0.25 * bDead) * (0.6 + 0.8 * fine), 0.0, 0.9) * (1.0 - glass * 0.6) * (1.0 - 0.85 * rubble);   // no pale dust on the rubble that fills the gaps: it must stay darker than the stone
   base = mix(base, vec3(0.235, 0.228, 0.215) * (0.85 + 0.3 * fine), bDust); bRough = mix(bRough, 1.0, bDust); bMetal *= 1.0 - bDust;
   // light of its own
   bGlow = vec3(0.0); bRim = 0.0; vec3 hot = mix(own, vec3(1.0), 0.55);
