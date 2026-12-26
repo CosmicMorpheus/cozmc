@@ -43,7 +43,7 @@ float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; 
 
 const FULL = 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 type Uniforms = Record<string, { value: unknown }>
-/** Draws pictures, all of them in done(): asked for first, their shaders compile side by side. `body` is shader text with `vec4 paint(vec3 d)` for a cube (d = the direction looked in) or `vec4 paint(vec2 uv)` for a flat one. */
+/** Draws pictures, all of them in steps(): asked for first, their shaders compile side by side. `body` is shader text with `vec4 paint(vec3 d)` for a cube (d = the direction looked in) or `vec4 paint(vec2 uv)` for a flat one. */
 export function painter(gl: WebGLRenderer) {
   const scene = new Scene(), camera: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new Mesh(new PlaneGeometry(2, 2)), used: Material[] = [], jobs: (() => void)[] = []
   quad.frustumCulled = false; scene.add(quad)
@@ -61,7 +61,7 @@ export function painter(gl: WebGLRenderer) {
         vec2 q = vAt * 2.0 - 1.0;
         vec3 d = face == 0 ? vec3(1.0, -q.y, -q.x) : face == 1 ? vec3(-1.0, -q.y, q.x) : face == 2 ? vec3(q.x, 1.0, q.y) : face == 3 ? vec3(q.x, -1.0, -q.y) : face == 4 ? vec3(q.x, -q.y, 1.0) : vec3(-q.x, -q.y, -1.0);
         gl_FragColor = paint(normalize(d)); }`, { ...uniforms, face })
-      jobs.push(() => { quad.material = m; for (let i = 0; i < 6; i++) { face.value = i; t.texture.generateMipmaps = i === 5; gl.setRenderTarget(t, i); gl.render(scene, camera) } })
+      for (let i = 0; i < 6; i++) jobs.push(() => { quad.material = m; face.value = i; t.texture.generateMipmaps = i === 5; gl.setRenderTarget(t, i); gl.render(scene, camera) })
       return t
     },
     flat(w: number, h: number, body: string, uniforms: Uniforms = {}, wrap = true): WebGLRenderTarget {
@@ -72,7 +72,11 @@ export function painter(gl: WebGLRenderer) {
       jobs.push(() => { quad.material = m; gl.setRenderTarget(t); gl.render(scene, camera) })
       return t
     },
-    done() { const was = gl.getRenderTarget(); jobs.forEach(f => f()); gl.setRenderTarget(was); used.forEach(m => m.dispose()); quad.geometry.dispose() },
+    /** The drawing itself, a picture (or one side of a cube) at a time, then the tidying up: for Part.build. */
+    steps(): (() => void)[] {
+      const each = jobs.map(f => () => { const was = gl.getRenderTarget(), log = gl.info.autoReset; f(); gl.setRenderTarget(was); gl.info.autoReset = log })
+      return [...each, () => { used.forEach(m => m.dispose()); quad.geometry.dispose() }]
+    },
   }
 }
 export type Painter = ReturnType<typeof painter>
