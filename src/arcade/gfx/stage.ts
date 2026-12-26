@@ -1,5 +1,5 @@
 import { type Chunk, type Progress, type Renderer3D, STEPS, type Step, TIERS, type TierName, type View, type ViewState } from './contract'
-import { mark } from './compile'
+import { mark } from './mark'                                           // not from compile.ts: that one imports three, and this file loads with the arcade
 import { quiet } from './quiet'
 
 /* ============================================================
