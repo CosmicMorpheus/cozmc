@@ -64,7 +64,7 @@ const STUFF: Record<string, Stuff> = {
   /** frosted, ice-crusted pale alloy */
   comet: { rough: 0.55, metal: 0.25, wear: 0.2, dust: 0.1, relief: 0.8, grain: 0.3, frost: 1, glass: 0, pits: 0, ember: 0, screws: '#c7dbe6', micro: 'metal' },
   /** bare sintered regolith */
-  moon: { spread: 0.9, rough: 1, metal: 0, wear: 0, dust: 0.3, relief: 0.55, grain: 0.5, frost: 0, glass: 0, pits: 0.6, ember: 0, screws: '#55534f', micro: 'rock' },
+  moon: { spread: 0.45, rough: 1, metal: 0, wear: 0, dust: 0.3, relief: 0.55, grain: 0.5, frost: 0, glass: 0, pits: 0.6, ember: 0, screws: '#55534f', micro: 'rock' },
   /** deep green anodised */
   planet: { rough: 0.34, metal: 0.55, wear: 0.5, dust: 0.35, relief: 1, grain: 0.25, frost: 0, glass: 0, pits: 0, ember: 0, screws: '#b08a4e', micro: 'metal' },
   /** gold foil over ceramic */
@@ -105,7 +105,7 @@ const PAINTED = /* glsl */`
   bPower = falling ? 1.0 : 0.0; vec4 edge = falling ? vOpen : vec4(1.0), lim = falling ? mix(vec4(${HALF.toFixed(1)}), vec4(${(HALF - JOINT - BEVEL + 0.25).toFixed(2)}), vOpen) : vec4(${(HALF - JOINT - BEVEL).toFixed(2)});
   vec2 p = vAt.xy; float px = max(length(dFdx(vAt.xy)), length(dFdy(vAt.xy))), front = step(0.97, vFlat.z), side = step(vFlat.z, 0.15), bevel = 1.0 - front - side;
   float glass = uStuffB.w * (1.0 - bDead), frost = uStuffB.z * (1.0 - bDead), pits = max(uStuffC.x, bDead), ember = uStuffC.y * (1.0 - bDead);
-  vec3 own = diffuseColor.rgb; if (bDead < 0.5 && !lit) own = pow(own, vec3(1.0 + uStuffC.z));   // a suit of greys only (Moon): its seven shades pulled apart, or dust makes them one
+  vec3 own = diffuseColor.rgb; if (bDead < 0.5 && !lit) own = min(vec3(1.0), pow(own, vec3(1.0 + uStuffC.z)) * (1.0 + 0.6 * uStuffC.z));   // a suit of greys only (Moon): its seven shades pulled apart, or dust makes them one
   float lum = dot(sqrt(own), vec3(0.299, 0.587, 0.114));
   // which side this is, and whether anything stands against it
   vec4 way = vec4(step(0.5, vFlat.y), step(0.5, vFlat.x), step(0.5, -vFlat.y), step(0.5, -vFlat.x)); float openHere = dot(way, vOpen), isEdge = dot(way, edge);

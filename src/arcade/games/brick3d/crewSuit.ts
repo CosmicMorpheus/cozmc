@@ -8,7 +8,8 @@ import { CAPSULES } from '../moonshot3d/heroPose'
 
 /* ============================================================
    THE BUILDER'S SUIT: the Moonshot astronaut's own shapes (heroBody.ts)
-   and painted maps (heroMaps.ts), unedited, with the six suits' colours
+   and painted maps (heroMaps.ts: painted when the game is built, and
+   unpacked here, see crewMaps.ts), unedited, with the six suits' colours
    and the three surfaces (cloth, helmet shell, visor glass) as Moonshot's
    hero.ts makes them. hero.ts keeps these to itself and ties them to a
    flying body, so they are set up again here, the same: if the suits
