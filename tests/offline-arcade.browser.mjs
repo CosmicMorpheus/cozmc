@@ -79,10 +79,13 @@ try {
     await cabinetWorks(game, 'from its own address')
   }
 
-  // Nightshift Salvage draws in 3D with code loaded when it opens: that too comes from the precache
+  // Nightshift Salvage draws in 3D with code loaded when it opens: that too comes from the precache. The scene is its own
+  // file, and the 3D library is another (three-…js), shared with the 3D pictures of Moonshot, Moon Bounce and Brick by Brick
   await fresh('arcade/nightshift-salvage')
-  await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /\/salvageScene-[\w-]+\.js$/.test(r.name) && r.decodedBodySize > 100_000), null, { timeout: 8000 })
-    .catch(() => assert.fail('offline, Nightshift Salvage gets its 3D scene'))
+  await page.waitForFunction(() => {
+    const got = (name, least) => performance.getEntriesByType('resource').some(r => name.test(r.name) && r.decodedBodySize > least)
+    return got(/\/salvageScene-[\w-]+\.js$/, 10_000) && got(/\/three-[\w-]+\.js$/, 100_000)
+  }, null, { timeout: 8000 }).catch(() => assert.fail('offline, Nightshift Salvage gets its 3D scene and the 3D library'))
 
   await fresh('home')
   if (hidden) {
