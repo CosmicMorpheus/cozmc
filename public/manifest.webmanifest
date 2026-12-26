@@ -1,7 +1,7 @@
 {
   "name": "COZMC",
   "short_name": "COZMC",
-  "description": "Make a Starprint, a birth chart cast from the real sky, play the free retro arcade, climb the on-chain leaderboards and gather at the Bonfire. A community on Algorand.",
+  "description": "Apply to the COZMC Playtest Lab to try indie games early or get feedback on your own game. Explore Starprints and the free arcade on Algorand.",
   "id": "/",
   "start_url": "/#/home",
   "scope": "/",
