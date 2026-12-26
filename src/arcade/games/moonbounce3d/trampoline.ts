@@ -99,8 +99,10 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
       const lx = x + 0.5, foot = z + out * 0.35
       // a leg, leaning out a little, on a dusty pad; a collar where it meets the rail
       parts.push(rod(lx, 0.3, foot, lx, RAIL_Y - 0.1, z, 0.50, round, 'titanium', { wrap: 'y', size: 2.4, dust: 0.5, wear: 0.5 }, 0.42))
-      parts.push(dress(new CylinderGeometry(0.85, 1.15, 0.34, fine ? 10 : 6).translate(lx, 0.17, foot), 'gunmetal', { dust: 0.9, size: 2 }))
-      parts.push(block(lx, RAIL_Y, z, 1.5, 1.42, 1.42, 'gunmetal', { size: 2.2, wear: 0.8, dust: 0.3 }))
+      if (front || !low) {                                                 // (on Low the back row goes without: it stands in the deck's shade, and the tier needs the triangles)
+        parts.push(dress(new CylinderGeometry(0.85, 1.15, 0.34, fine ? 10 : 6).translate(lx, 0.17, foot), 'gunmetal', { dust: 0.9, size: 2 }))
+        parts.push(block(lx, RAIL_Y, z, 1.5, 1.42, 1.42, 'gunmetal', { size: 2.2, wear: 0.8, dust: 0.3 }))
+      }
       if (front) parts.push(block(lx, RAIL_Y + 0.05, z + 0.74, 0.62, 0.42, 0.14, 'lamp', { color: '#59e6ff', glow: 1.5 }))      // a small cyan marker light on each post
       if (!low) {
         // knee braces up to the rail

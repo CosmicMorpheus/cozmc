@@ -82,7 +82,7 @@ export const createFx: CreatePart = ({ scene }) => {
         put(stomp.x, stomp.y, BEHIND, 3.6 * k, 11 * k, 0, RING, age, tint_, 0.9)
       }
       const gone = (f.now - hit.at) / 1000
-      if (!alive && gone >= 0 && gone < HIT) { put(hit.x, hit.y, BEHIND, 9, 9, 0, FLASH, gone / HIT, WHITE, 1.1); w.light(3, hit.x, hit.y, 7, '#fff0e0', 1500 * (1 - gone / HIT) ** 2) }
+      if (!alive && gone >= 0 && gone < HIT) { put(hit.x, hit.y, BEHIND, 9, 9, 0, FLASH, gone / HIT, WHITE, 0.85); w.light(3, hit.x, hit.y, 7, '#fff0e0', 620 * (1 - gone / HIT) ** 2) }
 
       for (const b of v.bits) {
         const life = b.life ?? 1, vx = b.vx ?? 0, vy = b.vy ?? 0

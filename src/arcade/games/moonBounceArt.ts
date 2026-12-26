@@ -474,8 +474,8 @@ export function createArt(stars: { x: number; y: number; z: number }[], ready: (
   loading.add(refresh); loadPngs()
   const space = (ctx: Ctx) => ctx.drawImage(back ??= backdrop(stars), 0, 0)
 
-  /** The chain so far, large at the top: fainter while something is in front of it. */
-  function counter(ctx: Ctx, v: View) {
+  /** The chain so far, large at the top: fainter while something is in front of it. In 3D it cannot go behind the astronaut and the aliens, so it is fainter still there. */
+  function counter(ctx: Ctx, v: View, faint = 0.55) {
     const { p } = v
     if (v.combo >= 2 && !v.dying) {
       const s = `x${v.combo}`, w = long(ctx, s, 16), left = Math.round((W - w) / 2)
@@ -483,7 +483,7 @@ export function createArt(stars: { x: number; y: number; z: number }[], ready: (
       const over = (x: number, y: number, rx: number, ry: number) => { if (x + rx > left && x - rx < left + w && y + ry > 7 && y - ry < 21) busy = true }
       over(p.x, p.y, R + 1, R + 3)
       for (const f of v.foes) over(f.x, f.y, f.w / 2, f.h / 2)
-      ctx.globalAlpha = busy ? 0.55 : 1
+      ctx.globalAlpha = busy ? faint : 1
       ctx.fillStyle = v.combo >= 10 ? '#ff8ad8' : v.combo >= 5 ? '#ffb020' : SAFE
       words(ctx, s, left, 20, 16)
       ctx.globalAlpha = 1
@@ -538,7 +538,7 @@ export function createArt(stars: { x: number; y: number; z: number }[], ready: (
   /** Everything the 2D canvas still draws over a 3D picture. The stage has set it to k device pixels for each of the game's, so the same drawing serves. */
   function overlay(ctx: Ctx, v: View, f: BounceFrame) {
     ctx.save(); ctx.translate(f.jx, f.jy)
-    counter(ctx, v); said(ctx, v)
+    counter(ctx, v, 0.3); said(ctx, v)
     if (f.dead >= 0) { if (f.killer) drawFatal(ctx, f.killer, f.killerFace, false) }
     else {
       for (let i = 0; i < v.foes.length; i++) {
