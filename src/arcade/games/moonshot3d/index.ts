@@ -161,8 +161,10 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       }
       await say('shaders')
       await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(blank); parts.forEach(p => p.showAll()); cheapShadows(scene, cell) })
-      await run(early)
-      await whenSettled(renderer, pause, 30_000, (left, of) => part((of - left) / of, 'shaders'))
+      let compiled!: Promise<unknown>
+      quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
+      await whenSettled(renderer, pause, 30_000, (left, of) => part((of - left) / of, 'shaders'))      // the same wait, with the page told how far it is
+      await compiled; await pause()
       // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
       const input = { calm: false, still: false, cut: true, gapMs: 16 }
       await say('picture')
