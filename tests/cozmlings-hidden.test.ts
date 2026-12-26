@@ -27,7 +27,7 @@ test('a hidden build’s descriptions and app manifest don’t offer Cozmlings',
   const descriptions = html.match(/<meta [^>]*description[^>]*>/g) ?? []
   assert.equal(descriptions.length, 3)
   for (const d of descriptions) assert.doesNotMatch(d, /cozmling/i)
-  assert.match(html, /Make a Starprint, a birth chart cast from the real sky, play the free arcade/)
+  assert.match(html, /See any moment’s sky as a Starprint, play six free arcade games with daily prizes/)
 
   let emitted: { fileName: string; source: string } | undefined
   plugin.generateBundle.call({ emitFile: (file: typeof emitted) => { emitted = file }, error: (message: string) => { throw new Error(message) } })
@@ -35,7 +35,7 @@ test('a hidden build’s descriptions and app manifest don’t offer Cozmlings',
   const manifest = JSON.parse(emitted!.source)
   assert.doesNotMatch(emitted!.source, /cozmling/i)
   assert.deepEqual(manifest.shortcuts.map((s: { url: string }) => s.url), ['/#/arcade', '/#/leaderboard', '/#/card'])
-  assert.match(manifest.description, /^Make a Starprint, a birth chart cast from the real sky, play the free retro arcade/)
+  assert.match(manifest.description, /^See any moment’s sky as a Starprint, play the free retro arcade with daily prizes/)
 })
 
 test('every build describes Starprints, not Cozmlings (the founder’s call, 24 Dec 2026)', () => {

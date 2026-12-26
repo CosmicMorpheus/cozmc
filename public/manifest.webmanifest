@@ -1,7 +1,7 @@
 {
   "name": "COZMC",
   "short_name": "COZMC",
-  "description": "Make a Starprint, a birth chart cast from the real sky, play the free retro arcade, climb the on-chain leaderboards and gather at the Bonfire. A community on Algorand.",
+  "description": "See any moment’s sky as a Starprint, play the free retro arcade with daily prizes, mint your player card and gather at the Bonfire. A community on Algorand.",
   "id": "/",
   "start_url": "/#/home",
   "scope": "/",
