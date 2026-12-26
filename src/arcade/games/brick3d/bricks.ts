@@ -9,7 +9,10 @@ import { blocks, BOTTOM, brickLook, KIND, LEFT, RIGHT, SKINS, TOP } from './bric
    them; a topped-out well turns to grey stone from the bottom up.
    Nothing here moves between cells: a piece is where the game says.
    ============================================================ */
-const LIT = '#d6ffcf', LIT_FOUR = '#ffe08a', STONE = '#6a6a66', RUBBLE = '#2f2f2c'
+// rubble (the gaps the stone fills) is far darker than the stone, so the shape the stack ended with can still be read
+const LIT = '#d6ffcf', LIT_FOUR = '#ffe08a', STONE = '#6a6a66', RUBBLE = '#161614'
+/** Moon's own bricks are grey stone already: its dead stone is darker, so that the rising wall is seen against them. */
+const STONE_MOON = '#3b3a37'
 
 export const createBricks: CreatePart = ({ scene, mats, rules, tier }) => {
   const { COLS, ROWS, HIDDEN, C, BX, BY } = rules
@@ -36,7 +39,7 @@ export const createBricks: CreatePart = ({ scene, mats, rules, tier }) => {
         const open = (at(r - 1, c) ? 0 : TOP) | (c + 1 < COLS && !at(r, c + 1) ? RIGHT : 0) | (r + 1 < ROWS && !at(r + 1, c) ? BOTTOM : 0) | (c > 0 && !at(r, c - 1) ? LEFT : 0)
         if (k === 2) all.put(w, px(c), py(r), C, s.clearing.length >= 4 ? LIT_FOUR : LIT, KIND.lit, open)
         else if (k === 1) all.put(w, px(c), py(r), C, f.pal[s.board[r][c]!], KIND.settled, open)
-        else all.put(w, px(c), py(r), C, k === 3 ? STONE : RUBBLE, k === 3 ? KIND.stone : KIND.rubble, open)
+        else all.put(w, px(c), py(r), C, k === 3 ? (f.skin === 'moon' ? STONE_MOON : STONE) : RUBBLE, k === 3 ? KIND.stone : KIND.rubble, open)
       }
       const cur = s.cur
       if (cur && !wiping && !f.samples) {

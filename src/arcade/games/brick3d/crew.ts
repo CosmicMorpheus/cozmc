@@ -8,12 +8,13 @@ import { createSuit } from './crewSuit'
    game knows nothing of it, and it never comes near the well. The head
    follows the falling piece; an arm goes up for a finished line, both
    for four; in danger they step back and look up; when the well tops
-   out they slump and then sit down; before a run they wave. With
+   out they slump, head down (they stay on their feet: sitting, the legs
+   were lost in the ground at this size); before a run they wave. With
    reduced motion: one calm standing pose.
    Driven by the frame and its clock alone; what is remembered from
    picture to picture is looks only.
    ============================================================ */
-const K = 0.8                                                             // 26 units tall on their feet: the suit is made 32.5 tall
+const K = 1.06                                                            // 34.5 units tall on their feet (the suit is made 32.5 tall): as big as the free corner allows
 const HOME = PANEL.crew.x + PANEL.crew.w / 2 - 2, DEPTH = -12, TURN = 0.82  // where they stand, and how far the chest is turned from the well towards us
 const HANG = [1.3, -8.8, 1.7, 0.9, -0.2, -1, 0.25, 0.05, 0.45], LEG = [0.6, 0, 0, 0.12, 0, 1, 0]
 const STANCES = {
@@ -29,8 +30,6 @@ const STANCES = {
   wary: stance({ high: 25.5, lean: -0.13, bow: 0.13, shift: -0.8, far: [3.2, -3.4, 4.6, 1, -0.7, -0.3, 0.4, -0.5, 0.1], near: [3.0, -4.2, 4.2, 1, -0.7, -0.3, 0.4, -0.5, 0.1], legFar: [1.2, 0, 1.6, 0.2, 0, 1, 0], legNear: [1.0, 0, -1.8, 0.1, 0, 1, 0] }),
   /** Topped out: shoulders down, head down. */
   slump: stance({ high: 24.3, lean: 0.36, bow: -0.30, far: [0.6, -8.7, 2.6, 0.8, -0.1, -1, 0.2, 0, 0.3], near: [0.6, -8.8, 2.2, 0.8, -0.1, -1, 0.2, 0, 0.3], legFar: [0.8, 0, 0.4, 0.3, 0, 1, 0], legNear: [0.8, 0, -0.4, 0.3, 0, 1, 0] }),
-  /** And then sat down on the regolith, hands on the knees. */
-  sit: stance({ high: 17.0, lean: 0.24, bow: -0.20, ahead: -1.5, far: [-0.4, -6.2, 6.6, 1, -0.4, -0.4, 0.3, 0.2, 0.3], near: [-0.2, -6.4, 6.4, 1, -0.4, -0.4, 0.3, 0.2, 0.3], legFar: [1.4, 0, 9.4, 0.3, 1, 0.4, 0], legNear: [1.2, 0, 7.4, 0.3, 1, 0.6, 0] }),
   /** Before a run: a wave. */
   wave: stance({ high: 26.1, tilt: -0.04, far: HANG, near: [5.6, 6.6, 1.6, 1, -0.9, -0.1, 1.2, 0, 0.05], legFar: LEG, legNear: LEG }),
 }
@@ -56,8 +55,8 @@ export const createCrew: CreatePart = ({ scene, mats, tier, rules }) => {
       if (lines) { cheer = lines >= 4 ? 2 : 1; cheerTill = f.now + (lines >= 4 ? 1300 : 700) }
       else if (f.now > cheerTill || f.now < cheerTill - 1400 || f.still) cheer = 0
       const out = f.grey < ROWS, sat = out && (s.overT > 0.75 || f.still)
-      const name: keyof typeof STANCES = f.calm ? 'calm' : sat ? 'sit' : out ? 'slump' : f.samples ? 'wave' : cheer === 2 ? 'cheer4' : cheer === 1 || lines ? 'cheer' : f.danger ? 'wary' : 'stand'
-      goal.set(STANCES[name]); goal[S.face] = TURN + (name === 'wary' ? -0.25 : name === 'sit' ? -0.42 : 0)
+      const name: keyof typeof STANCES = f.calm ? 'calm' : out ? 'slump' : f.samples ? 'wave' : cheer === 2 ? 'cheer4' : cheer === 1 || lines ? 'cheer' : f.danger ? 'wary' : 'stand'
+      goal.set(STANCES[name]); goal[S.face] = TURN + (name === 'wary' ? -0.25 : 0)
       const back = f.danger && !f.calm && !out ? -3.2 : 0; step = snap ? back : step + (back - step) * Math.min(1, dt * 5)
 
       // where the visor looks: at the falling piece; up the well in danger; down when it is over; at us to wave
@@ -70,7 +69,7 @@ export const createCrew: CreatePart = ({ scene, mats, tier, rules }) => {
 
       if (!f.calm && !f.still) {                                          // alive: weight from boot to boot, breath, hands never quite still
         const sway = Math.sin(t * 0.55), breath = Math.sin(t * 1.5)
-        goal[S.shift] += sway * (sat ? 0.15 : 0.55); goal[S.tilt] += sway * 0.022; goal[S.high] += breath * 0.06 - Math.abs(sway) * 0.05
+        goal[S.shift] += sway * (out ? 0.15 : 0.55); goal[S.tilt] += sway * 0.022; goal[S.high] += breath * 0.06 - Math.abs(sway) * 0.05
         goal[S.far + 2] += Math.sin(t * 0.9 + 1) * 0.35; goal[S.far] += breath * 0.12; goal[S.near + 1] += breath * 0.10
         if (name === 'cheer' || name === 'cheer4') { const pump = Math.sin(t * 13); goal[S.near + 1] += pump * 0.9; if (name === 'cheer4') { goal[S.far + 1] -= pump * 0.9; goal[S.high] += Math.abs(pump) * 0.25 } }
         if (name === 'wary') { goal[S.far + 1] += Math.sin(t * 5.2) * 0.3; goal[S.near + 1] += Math.sin(t * 5.2 + 1.3) * 0.3 }
@@ -79,7 +78,6 @@ export const createCrew: CreatePart = ({ scene, mats, tier, rules }) => {
       place(snap, snap ? 0 : dt)
       suit.blink.value = f.calm ? 1 : 0.75 + 0.25 * Math.sin(f.now * 0.006)
       for (const b of pose.boots) w.contact(all.position.x + b.x * K, 0, all.position.z + b.z * K, 3.0 * K)
-      if (sat) w.contact(all.position.x - 1, 0, all.position.z - 3, 5.2 * K)
     },
     showAll() { suit.dress('classic'); goal.set(STANCES.stand); goal[S.face] = TURN; goal[S.look] = 0.6; goal[S.look + 2] = 0.7; place(true, 0); seen = false },
     dispose() { pose.dispose(); suit.dispose() },

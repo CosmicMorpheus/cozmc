@@ -76,7 +76,7 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
     S(R(55.1, 0.5, 58.7, 38.5), 0.4, -6, 'gunmetal', { color: '#26282c', dust: 0.1, wear: 0.3 })             // the lamp box
     for (let r = 0; r < WALLS.arrowRows; r++) {                                                   // an arrow beside each of the top five rows, pointing at the well
       const y = WELL.y + r * 7, tri: Flat = [[m(55.45), y + 0.55], [m(58.45), y + 3.5], [m(55.45), y + 6.45]]
-      F(tri, 0.52, 0.4, 'paint', { color: '#2a130a', rough: 0.3, wear: 0, dust: 0.1 }, true); lit.push(dress(prism(tri, 0.6, 0.52, false, true), 'lamp', { color: ARROW, glow: 2.7 }))
+      F(tri, 0.52, 0.4, 'paint', { color: '#2a130a', rough: 0.3, wear: 0, dust: 0.1 }, true); lit.push(dress(prism(tri, 0.6, 0.52, false, true), 'lamp', { color: ARROW, glow: 1.25 }))
     }
     const joints = [41, 66, 91, 116]
     for (const y of joints) {
@@ -219,7 +219,7 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
     update(f, w) {
       const s = f.s, over = s.overT > 0
       // the classic's two reds, half a second apart; one steady red with reduced motion
-      stripM.emissive.copy(w.tone(f.danger ? (f.calm || Math.sin(f.now / 240) > 0 ? RED : DULL) : CALM)); stripM.emissiveIntensity = f.danger ? 2.3 : 1
+      stripM.emissive.copy(w.tone(f.danger ? (f.calm || Math.sin(f.now / 240) > 0 ? RED : DULL) : CALM)); stripM.emissiveIntensity = f.danger ? 0.95 : 1         // red, not red hot: brighter, its glow lies over the well's outer columns and a ghost there fades
       dead.value = over ? FLOOR - (WELL.y + (f.grey - 2) * 7) : -1
       const alive = !f.danger ? 0 : Math.max(0, Math.min(WALLS.arrowRows, f.grey - 2))
       arrows.visible = alive > 0; arrows.geometry.setDrawRange(0, alive * 2 * perRow)

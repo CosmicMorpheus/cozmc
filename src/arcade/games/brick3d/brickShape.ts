@@ -55,6 +55,8 @@ interface Stuff {
   /** ice in the joints */ frost: number; /** black glass: the colour lives in the edges */ glass: number
   /** pits of bare regolith */ pits: number; /** a warm glow out of the joints */ ember: number
   screws: string; micro: 'metal' | 'rock' | 'foil'
+  /** how far the pieces' own shades are pulled apart (0: as the game gives them) */
+  spread?: number
 }
 const STUFF: Record<string, Stuff> = {
   /** enamelled alloy, worn */
@@ -62,7 +64,7 @@ const STUFF: Record<string, Stuff> = {
   /** frosted, ice-crusted pale alloy */
   comet: { rough: 0.55, metal: 0.25, wear: 0.2, dust: 0.1, relief: 0.8, grain: 0.3, frost: 1, glass: 0, pits: 0, ember: 0, screws: '#c7dbe6', micro: 'metal' },
   /** bare sintered regolith */
-  moon: { rough: 1, metal: 0, wear: 0, dust: 0.45, relief: 0.55, grain: 0.5, frost: 0, glass: 0, pits: 0.6, ember: 0, screws: '#55534f', micro: 'rock' },
+  moon: { spread: 0.9, rough: 1, metal: 0, wear: 0, dust: 0.3, relief: 0.55, grain: 0.5, frost: 0, glass: 0, pits: 0.6, ember: 0, screws: '#55534f', micro: 'rock' },
   /** deep green anodised */
   planet: { rough: 0.34, metal: 0.55, wear: 0.5, dust: 0.35, relief: 1, grain: 0.25, frost: 0, glass: 0, pits: 0, ember: 0, screws: '#b08a4e', micro: 'metal' },
   /** gold foil over ceramic */
@@ -103,7 +105,8 @@ const PAINTED = /* glsl */`
   bPower = falling ? 1.0 : 0.0; vec4 edge = falling ? vOpen : vec4(1.0), lim = falling ? mix(vec4(${HALF.toFixed(1)}), vec4(${(HALF - JOINT - BEVEL + 0.25).toFixed(2)}), vOpen) : vec4(${(HALF - JOINT - BEVEL).toFixed(2)});
   vec2 p = vAt.xy; float px = max(length(dFdx(vAt.xy)), length(dFdy(vAt.xy))), front = step(0.97, vFlat.z), side = step(vFlat.z, 0.15), bevel = 1.0 - front - side;
   float glass = uStuffB.w * (1.0 - bDead), frost = uStuffB.z * (1.0 - bDead), pits = max(uStuffC.x, bDead), ember = uStuffC.y * (1.0 - bDead);
-  vec3 own = diffuseColor.rgb; float lum = dot(sqrt(own), vec3(0.299, 0.587, 0.114));
+  vec3 own = diffuseColor.rgb; if (bDead < 0.5 && !lit) own = pow(own, vec3(1.0 + uStuffC.z));   // a suit of greys only (Moon): its seven shades pulled apart, or dust makes them one
+  float lum = dot(sqrt(own), vec3(0.299, 0.587, 0.114));
   // which side this is, and whether anything stands against it
   vec4 way = vec4(step(0.5, vFlat.y), step(0.5, vFlat.x), step(0.5, -vFlat.y), step(0.5, -vFlat.x)); float openHere = dot(way, vOpen), isEdge = dot(way, edge);
   vec4 d = vec4(lim.x - p.y, lim.y - p.x, lim.z + p.y, lim.w + p.x); float near = min(min(d.x, d.y), min(d.z, d.w));
@@ -128,7 +131,7 @@ const PAINTED = /* glsl */`
   if (frost > 0.0) { float ice = frost * smoothstep(0.45, 0.80, bn(p * 1.2 + seed * 17.0) * 0.45 + (1.0 - front) * 0.5 + smoothstep(1.1, 0.0, near) * 0.55); base = mix(base, vec3(0.80, 0.90, 0.96), 0.6 * ice); bRough = mix(bRough, 0.85, ice); bMetal *= 1.0 - ice; }
   if (glass > 0.0) { base = mix(base, own * 0.07 + 0.006, glass); bRough = mix(bRough, 0.07 + 0.1 * fine * side, glass); bMetal = 0.0; }
   // dead stone: no paint, no sheen
-  if (bDead > 0.5) { base = own * (0.85 + 0.3 * big) * (0.9 + 0.2 * stone.z); bRough = 1.0; bMetal = 0.0; if (rubble > 0.5) base *= 0.9 * smoothstep(-0.2, 1.4, near + big); }
+  if (bDead > 0.5) { base = own * (0.85 + 0.3 * big) * (0.9 + 0.2 * stone.z); bRough = 1.0; bMetal = 0.0; if (rubble > 0.5) base *= 0.75 * smoothstep(-0.2, 1.6, near + big); }
   // shade: the joint between two bricks is dark; an open side takes the sun
   bShut = 1.0; float joint = (1.0 - openHere);
   bShut *= 1.0 - side * mix(0.55, 0.97, joint) * smoothstep(0.0, 1.6, -vAt.z + 0.6 * joint);
@@ -152,6 +155,8 @@ const PAINTED = /* glsl */`
   if (ember > 0.0 && !lit) bGlow += vec3(1.0, 0.42, 0.10) * ember * (bGroove * 0.45 + bevel * 0.10 * (1.0 - bPower)) * (falling || sample_ ? 1.0 : 0.55);
   if (lit) { base = mix(base, vec3(1.0), 0.8); bGlow = mix(own, vec3(1.0), 0.25) * (side > 0.5 ? 0.6 : 1.05) * (1.0 - 0.35 * bGroove); bRough = 0.6; bMetal = 0.0; bShut = 1.0; }
   float dim = pow(vState.z, 1.4); base *= dim; bGlow *= dim;                                       // 45 % on the screen is about a third of the light
+  // a held piece that has been used must still be told from its dark board, whatever the suit: a faint light of its own, most along its edges
+  if (vState.z < 0.99) bGlow += (own * 0.5 + 0.05) * (0.030 * front + 0.10 * bevel);
   diffuseColor.rgb = base;
 }`
 const BUMPED = /* glsl */`normal = normalize(normal + vec3(bLean, 0.0));`
@@ -178,7 +183,7 @@ export function brickLook(mats: Materials): Look {
   const dress = (skin: string) => {
     const id = STUFF[skin] ? skin : 'classic'; if (id === worn) return
     worn = id; const k = STUFF[id]
-    u.uStuffA.value.set(k.rough, k.metal, k.wear, k.relief); u.uStuffB.value.set(k.grain, k.dust, k.frost, k.glass); u.uStuffC.value.set(k.pits, k.ember, 0, 0); u.uScrew.value.set(k.screws); u.uMicro.value = maps[k.micro]
+    u.uStuffA.value.set(k.rough, k.metal, k.wear, k.relief); u.uStuffB.value.set(k.grain, k.dust, k.frost, k.glass); u.uStuffC.value.set(k.pits, k.ember, k.spread ?? 0, 0); u.uScrew.value.set(k.screws); u.uMicro.value = maps[k.micro]
   }
   dress('classic')
   return { material, dress, dispose() { material.dispose() } }
