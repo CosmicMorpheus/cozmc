@@ -1,4 +1,4 @@
-import type { WebGLRenderer } from 'three'
+import { BufferAttribute, BufferGeometry, type Material, Mesh, OrthographicCamera, PlaneGeometry, WebGLRenderTarget, type WebGLRenderer } from 'three'
 
 /* ============================================================
    WAITING FOR SHADERS WITHOUT STANDING STILL.
@@ -35,5 +35,35 @@ export async function whenSettled(r: WebGLRenderer, pause: () => Promise<void>, 
     await new Promise<void>(go => setTimeout(go, 8))
     await pause()
     if (r.getContext().isContextLost()) return
+  }
+}
+
+/** Hand shaders that draw a whole sheet (maps, screen passes) to the graphics card now, without waiting for them and without drawing. The maker
+    keeps each material until the one that really draws has been used: the same text and settings are the same shader to three, so the second
+    costs nothing. A target is bound because three prepares a different shader for the screen. `bare`: those that will draw a shape with corners
+    only, no normals: to three that is another shader again. Inside quiet(). */
+export function handOver(r: WebGLRenderer, materials: readonly Material[], bare: readonly Material[] = []) {
+  if (r.getContext().isContextLost()) return
+  const to = new WebGLRenderTarget(1, 1, { depthBuffer: false }), page = new Mesh<BufferGeometry>(new PlaneGeometry(2, 2)), eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1), was = r.getRenderTarget()
+  page.frustumCulled = false; r.setRenderTarget(to)
+  for (const m of materials) { page.material = m; r.compile(page, eye) }
+  const plain = new BufferGeometry(); plain.setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
+  page.geometry.dispose(); page.geometry = plain
+  for (const m of bare) { page.material = m; r.compile(page, eye) }
+  r.setRenderTarget(was); to.dispose(); plain.dispose()
+}
+
+/** A mark behind everything the graphics card has been asked for so far. The answer says, without waiting, whether it has got that far (true
+    for good after `most` ms: a card that never says so must not hold building up). A browser only learns it between two tasks. */
+export function mark(gl: WebGL2RenderingContext, most = 2000): () => boolean {
+  let sync = gl.isContextLost() ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  const from = performance.now()
+  if (sync) gl.flush()
+  return () => {
+    if (!sync) return true
+    if (!gl.isContextLost() && performance.now() - from < most && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) return false
+    if (!gl.isContextLost()) gl.deleteSync(sync)
+    sync = null
+    return true
   }
 }

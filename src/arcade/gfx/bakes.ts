@@ -4,6 +4,7 @@ import {
 } from 'three'
 import type { BakeDetails, Baked, Detail } from './contract'
 import { FULLSCREEN_VERT } from './glsl'
+import type { Premade } from './premade'
 
 /* ============================================================
    WHAT THINGS ARE MADE OF, drawn on the graphics card once at load.
@@ -265,14 +266,21 @@ const SHEETS = new WeakMap<object, Sheets>()
 /** The texture arrays that belong to what bakeDetails() returned. */
 export const sheetsOf = (details: object): Sheets => { const s = SHEETS.get(details); if (!s) throw new Error('these details did not come from bakeDetails()'); return s }
 
+const brush = (fragmentShader: string, uniforms: ShaderMaterial['uniforms'] = {}) => new ShaderMaterial({ uniforms, vertexShader: FULLSCREEN_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
+/** The two shaders that draw every map, for handing to the graphics card before bakeDetails() needs them (compile.ts: handOver). Keep them until
+    the last map has been drawn (Sheets.rest), then throw them away. */
+export const detailShaders = (): ShaderMaterial[] => [brush(FIELD), brush(FINISH)]
+/** True where the arrays come from pictures (premade.ts): then nothing needs detailShaders() unless a single old detail's picture is missing. */
+export const detailsPremade = (maps: Premade, size: number) => { const n = Math.min(size, LAYER_SIZE); return maps.has('surface/relief', n, n) && maps.has('surface/tint', n, n) }
+
 /** Draws every surface at once into the arrays. The separate textures of the old details are drawn when something first asks for one (while building, never
     in a run), so what no one uses takes no memory. */
-export const bakeDetails: BakeDetails = (r, size) => {
+export const bakeDetails = (r: WebGLRenderer, size: 256 | 512, maps?: Premade): ReturnType<BakeDetails> => {
   const uniforms = {
     id: { value: 0 }, page: { value: 0 }, given: { value: null as Texture | null }, use: { value: new Vector2() }, second: { value: null as Texture | null }, less: { value: 0 },
     field: { value: null as Texture | null }, want: { value: 0 }, relief: { value: 1 }, cavity: { value: 1 }, texel: { value: 1 / size }, hasColor: { value: 0 }, shade: { value: new Vector3() }, light: { value: new Vector3() },
   }, u = uniforms
-  const pass = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: FULLSCREEN_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
+  const pass = (fragmentShader: string) => brush(fragmentShader, uniforms)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const look = (half: boolean) => ({ type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: half ? 1 : Math.min(4, r.capabilities.getMaxAnisotropy()) } as const)
 
@@ -303,9 +311,16 @@ export const bakeDetails: BakeDetails = (r, size) => {
   /* ---- the arrays ---- */
   const n = Math.min(size, LAYER_SIZE), relief = new WebGLArrayRenderTarget(n, n, NAMES.length, look(false)), tint = new WebGLArrayRenderTarget(n, n, NAMES.length, look(false))
   relief.texture.mipmapsAutoUpdate = tint.texture.mipmapsAutoUpdate = false   // once, with the last layer, not after every one
-  session(n, (draw, out) => NAMES.forEach((name, i) => {
-    if (i === NAMES.length - 1) relief.texture.mipmapsAutoUpdate = tint.texture.mipmapsAutoUpdate = true
+  const last = () => { relief.texture.mipmapsAutoUpdate = tint.texture.mipmapsAutoUpdate = true }
+  // made beforehand (premade.ts): copied in, and the two shaders are never made
+  if (maps?.has('surface/relief', n, n) && maps.has('surface/tint', n, n)) NAMES.forEach((name, i) => {
+    if (i === NAMES.length - 1) last()
+    maps.put(r, 'surface/relief', relief, RECIPES[name].id); maps.put(r, 'surface/tint', tint, RECIPES[name].id)
+  })
+  else session(n, (draw, out) => NAMES.forEach((name, i) => {
+    if (i === NAMES.length - 1) last()
     draw(name); out(3, relief, RECIPES[name].id); out(2, tint, RECIPES[name].id)
+    maps?.drew(r, 'surface/relief', relief, RECIPES[name].id); maps?.drew(r, 'surface/tint', tint, RECIPES[name].id)
   }))
 
   /* ---- the old details, one by one, on demand ---- */
@@ -318,11 +333,16 @@ export const bakeDetails: BakeDetails = (r, size) => {
   const all = {} as Record<Detail, Baked>
   const make = (name: Detail): Painted => {
     let made!: Painted
-    session(size, (draw, out) => {
-      draw(name)
-      const [normal, orm, tinted] = [size, size / 2, size / 2].map((m, want) => { const t = new WebGLRenderTarget(m, m, look(false)); out(want, t); return keep(t) })
+    const sizes = [size, size / 2, size / 2], called = ['normal', 'orm', 'tint'].map(w => `detail/${name}/${w}`)
+    const finish = (sheets: WebGLRenderTarget[]) => {
+      const [normal, orm, tinted] = sheets.map(keep)
       normal.addEventListener('dispose', () => tinted.dispose())           // the contract's owner knows two maps; the third goes with the first
       made = { normal, orm, tint: tinted, mean: meanOf(name) }
+    }
+    if (maps && sizes.every((m, i) => maps.has(called[i], m, m))) finish(sizes.map((m, i) => { const t = new WebGLRenderTarget(m, m, look(false)); maps.put(r, called[i], t); return t }))
+    else session(size, (draw, out) => {
+      draw(name)
+      finish(sizes.map((m, want) => { const t = new WebGLRenderTarget(m, m, look(false)); out(want, t); maps?.drew(r, called[want], t); return t }))
     })
     return made
   }

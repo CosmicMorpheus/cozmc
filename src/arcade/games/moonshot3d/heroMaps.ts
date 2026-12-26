@@ -1,6 +1,7 @@
 import {
   type Camera, Color, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, ShaderMaterial, UnsignedByteType, WebGLRenderTarget, type WebGLRenderer,
 } from 'three'
+import type { Premade } from '../../gfx/premade'
 import { ISLAND, type Rect, ROUND, SPAN, VISOR } from './heroBody'
 
 /* ============================================================
@@ -211,25 +212,52 @@ void main() {
   float x = shell(normalize(d + u * e)).h - s.h, y = shell(normalize(d + v * e)).h - s.h;   gl_FragColor = vec4(vec2(x, y) / (6.0 * e), clamp(s.rough, 0.1, 1.0), clamp(s.metal, 0.0, 1.0));
 }`
 
-export function createMaps(gl: WebGLRenderer, size: number) {
+const brushOf = (fragmentShader: string) => new ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
+/** The two shaders the suit's maps are drawn with: the largest of all, so they are handed to the graphics card first of all. Keep them until createMaps() has run. */
+export const mapShaders = () => [brushOf(SUIT), brushOf(SHELL)]
+
+/** The four maps of suit `id`, as premade.ts knows them: cloth colour, cloth relief, helmet colour, helmet relief. */
+export const suitMaps = (id: string) => ['suit0', 'suit1', 'shell0', 'shell1'].map(n => `hero/${id}/${n}`)
+const sizes = (size: number) => [[size, size], [size, size], [size, size / 2], [size, size / 2]]
+/** True where all four maps of suit `id` are waiting as pictures: then mapShaders() is not needed for it. */
+export const suitPremade = (maps: Premade, size: number, id: string) => suitMaps(id).every((n, i) => maps.has(n, sizes(size)[i][0], sizes(size)[i][1]))
+
+/** `first`: the suit painted first. Where its maps are not waiting as pictures (premade.ts), the two shaders are handed to the graphics card at once. */
+export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, first = 'classic') {
   const target = (w: number, h: number, half: boolean) => new WebGLRenderTarget(w, h, { type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: half ? RepeatWrapping : undefined, anisotropy: 4 })
   const suit = [target(size, size, false), target(size, size, false)], shell = [target(size, size / 2, false), target(size, size / 2, true)]
   shell[0].texture.wrapS = RepeatWrapping
   const uniforms = { kind: { value: 0 }, pass: { value: 0 }, dust: { value: 0 }, wear: { value: 0 }, cloth: { value: new Color() }, accent: { value: new Color() }, trim: { value: new Color() }, metalic: { value: new Color() }, shellc: { value: new Color() } }
   const brush = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
-  const a = brush(SUIT), b = brush(SHELL), page = new Mesh(new PlaneGeometry(2, 2), a), eye: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const page = new Mesh(new PlaneGeometry(2, 2)), eye: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), all = [...suit, ...shell]
   page.frustumCulled = false
-  const was = gl.getRenderTarget(); gl.setRenderTarget(suit[0]); for (const m of [a, b]) { page.material = m; gl.compile(page, eye) } gl.setRenderTarget(was)      // started now, needed only for the first suit: other parts are made meanwhile
+  /* The two shaders, made when a map must be drawn after all: with every suit's maps waiting as pictures they never are. */
+  let made: ShaderMaterial[] | null = null
+  const brushes = () => {
+    if (made) return made
+    made = [brush(SUIT), brush(SHELL)]
+    const was = gl.getRenderTarget(); gl.setRenderTarget(suit[0]); for (const m of made) { page.material = m; gl.compile(page, eye) } gl.setRenderTarget(was)
+    return made
+  }
+  const ready = (id: string) => !!maps && suitPremade(maps, size, id)
+  if (!ready(first)) brushes()                                            // started now, needed only for the first suit: other parts are made meanwhile
   return {
-    suit, shell,
-    /** `only`: one of the four pictures alone (0 to 3), for building in slices. */
-    paint(p: Paint, only = -1) {
+    suit, shell, ready,
+    /** Its pictures are on their way or could be fetched (premade.ts): ask load() and wait rather than draw. */
+    listed: (id: string) => !!maps && suitMaps(id).every((n, i) => maps.listed(n, all[i].width, all[i].height)),
+    /** `id`: which suit this is, for its pictures. `only`: one of the four maps alone (0 to 3), for building in slices. */
+    paint(id: string, p: Paint, only = -1) {
+      const names = suitMaps(id)
       uniforms.kind.value = p.kind; uniforms.dust.value = p.dust; uniforms.wear.value = p.wear; uniforms.cloth.value.set(p.cloth); uniforms.accent.value.set(p.accent); uniforms.trim.value.set(p.trim); uniforms.metalic.value.set(p.metal); uniforms.shellc.value.set(p.shell)
       const was = gl.getRenderTarget(), log = gl.info.autoReset
-      let n = 0
-      for (const [m, to] of [[a, suit], [b, shell]] as const) for (const i of [0, 1]) { if (only >= 0 && only !== n++) continue; page.material = m; uniforms.pass.value = i; gl.setRenderTarget(to[i]); gl.render(page, eye) }
+      for (let n = 0; n < 4; n++) {
+        if (only >= 0 && only !== n) continue
+        if (maps?.put(gl, names[n], all[n])) continue
+        page.material = brushes()[n >> 1]; uniforms.pass.value = n & 1; gl.setRenderTarget(all[n]); gl.render(page, eye)
+        maps?.drew(gl, names[n], all[n])
+      }
       gl.setRenderTarget(was); gl.info.autoReset = log
     },
-    dispose() { for (const t of [...suit, ...shell]) t.dispose(); a.dispose(); b.dispose(); page.geometry.dispose() },
+    dispose() { for (const t of all) t.dispose(); for (const m of made ?? []) m.dispose(); page.geometry.dispose() },
   }
 }

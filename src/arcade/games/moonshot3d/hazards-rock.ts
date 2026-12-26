@@ -86,7 +86,7 @@ export function createRocks({ mats, tier, gl: _ }: Kit, p: Painter) {
   const hi = tier.triangles > 30_000, low = tier.textures < 512, g = ball(hi ? 11 : low ? 6 : 7), looks: MeshStandardMaterial[] = [], shades: MeshDepthMaterial[] = [], pictures: { dispose(): void }[] = []
   const base = mats.surface({ color: '#ffffff', rough: 1 })
   for (let i = 0; i < 4; i++) {
-    const seed = { seed: { value: [1.3, 2.9, 4.1, 7.7][i] } }, form = p.cube(hi ? 192 : low ? 96 : 128, SURFACE, seed), stain = p.cube(hi ? 128 : low ? 48 : 64, STAIN, seed)
+    const seed = { seed: { value: [1.3, 2.9, 4.1, 7.7][i] } }, form = p.cube(`hazard/rock${i}/form`, hi ? 192 : low ? 96 : 128, SURFACE, seed), stain = p.cube(`hazard/rock${i}/stain`, hi ? 128 : low ? 48 : 64, STAIN, seed)
     const u = { uForm: map(form), uStain: map(stain) }, common = '@\nuniform highp samplerCube uForm; varying vec3 vDir;'
     looks.push(patched(base, 'rock', u, { common, begin_vertex: `@\nvDir = position; ${RAISE}` }, {
       common: '@\nuniform highp samplerCube uForm, uStain; uniform mat3 normalMatrix; varying vec3 vDir;',

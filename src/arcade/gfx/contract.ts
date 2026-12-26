@@ -31,16 +31,39 @@ export const LAYER = { world: 0, subject: 1, sky: 2 } as const
 
 /* ---------- stage.ts ---------- */
 export type ViewState = 'loading' | '3d' | 'classic' | 'unavailable'
-export interface BuildOptions { gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean }
+export interface BuildOptions {
+  gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean
+  /** true: warm() may leave for rest() what the first picture does not show. Otherwise warm() builds everything, and rest() finds nothing to do. */
+  lazy?: boolean
+  /** what the game says its first picture wears (Moonshot: the suit), so that only that one's maps are fetched before it */
+  look?: string
+  /** The picture would look different now though nothing in the game has changed (a map that was being fetched has come): where no run is on, the
+      stage draws the waiting picture again. */
+  again?: () => void
+  /** true (a tier prepared beside the picture that is on, GfxHook.keep): the builder waits for the graphics card after every slice, and a run may begin
+      between any two. So no slice may be long, on the page or on the card: what can be split is (the test pictures draw one thing at a time). */
+  fine?: boolean
+  /** with `fine`: await this before a slice whose orders may keep the graphics card for long (the first use of a shader), and give the slice at
+      once when it resolves. The builder then knows that the card is busy until it has caught up, and can keep a run from beginning just then. */
+  between?: () => Promise<void>
+  /** for the tools, with `fine`: told how many ms of the page's own time each slice's work took */
+  spent?: (ms: number) => void
+  /** for the tools: maps made beforehand left out, spoilt or captured (premade.ts) */
+  maps?: import('./premade').MapTest
+}
 /** What a game's lazy chunk returns. Every method is called inside quiet(). */
 export interface Renderer3D<F> {
   /** Build and compile in slices; `pause` resolves when it is safe to go on (never during a run).
       `tell` is called as each slice begins: how many are done, how many there are, and what this one is. It must not touch three. */
   warm(pause: () => Promise<void>, tell?: Tell): Promise<void>
-  /** What warm() left for later because the first picture does not need it (things met only in flight). The stage calls it once, after the first
-      picture, and it builds on in slices while nothing else happens; render() must cope with a run that begins before it is over (by building what
-      is missing in time, or at that moment). Tools that want everything built before 'ready' get it that way (GfxHook.lazy). */
+  /** What warm() left for later (BuildOptions.lazy) because the first picture does not need it: things met only in flight. The stage calls it once,
+      after the first picture, and it builds on in slices while nothing else happens; render() must cope with a run that begins before it is over
+      (by building what is missing in time, or at that moment). Tools that want everything built before 'ready' get it that way (GfxHook.lazy). */
   rest?(pause: () => Promise<void>, tell?: Tell): Promise<void>
+  /** How many slices rest() still has to build (0 or left out: everything is built). While any are left, a run's pictures take longer. */
+  readonly left?: number
+  /** The last picture drawn showed a player who is only aiming: a late picture or two would cost the run nothing. Left out: never. */
+  readonly aiming?: boolean
   render(frame: F): void
   resize(w: number, h: number): void                // drawing-buffer pixels, before STEPS scale
   setStep(step: Step): void

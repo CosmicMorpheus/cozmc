@@ -99,10 +99,11 @@ void main() {
 
 const soft = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
-export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
+export const createHero: CreatePart = ({ scene, mats, tier, rules, gl, maps: premade, look, again }) => {
   const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
-  const maps = keep(createMaps(gl, fine ? 1024 : 512)), pose = keep(createPose())
-  let painted = ''
+  const first = look && LOOKS[look] ? look : 'classic'                      // the suit the game says the first picture wears
+  const maps = keep(createMaps(gl, fine ? 1024 : 512, premade, first)), pose = keep(createPose())
+  let painted = '', awaited = ''
 
   /* ---- materials: one set, dressed anew for each suit ---- */
   const edge = { value: new Color() }, pulled = { value: new Vector4(1, 0, 0, 0) }, kind = { value: 0 }, light = { value: new Color() }, cut = { value: new Vector4(0, 0, -1e5, 0) }, back = { value: 0 }, weave = mats.surface({ color: '#ffffff', rough: 1, detail: 'fabric' }).normalMap
@@ -155,7 +156,14 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
 
   function dress(skin: string, drawn = false) {                            // drawn: its maps are painted already
     const id = LOOKS[skin] ? skin : 'classic'; if (id === painted) return
-    painted = id; const k = LOOKS[id]; if (!drawn) maps.paint(k)
+    /* Another suit: its maps are pictures that must be fetched and decoded first (a moment; the player is choosing a suit, not flying). The old suit
+       is worn until they are here. Where one does not come, it is no longer listed, and the map is drawn as it always was. */
+    if (!drawn && painted && !maps.ready(id) && maps.listed(id)) {
+      if (awaited !== id) { awaited = id; void premade.load(n => n.startsWith(`hero/${id}/`)).then(() => again?.()) }
+      return
+    }
+    awaited = ''
+    painted = id; const k = LOOKS[id]; if (!drawn) maps.paint(id, k)
     edge.value.set(k.edge).multiplyScalar(k.edgeGlow); kind.value = k.kind; light.value.set(k.light); paint.uniforms.uColor.value.set(k.trail)
     glass.uniforms.uCoat.value.set(k.coat); glass.uniforms.uCoat2.value.set(k.coat2); glass.uniforms.uFilm.value = k.film; glass.uniforms.uTint.value.set(k.coat2).multiplyScalar(0.6)
   }
@@ -221,7 +229,11 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
 
   return {
     // the first suit's four maps, one to a slice: their two shaders are the slowest thing here to make
-    build: [...[0, 1, 2, 3].map(i => () => maps.paint(LOOKS.classic, i)), () => dress('classic', true)],
+    build: [
+      // prebake.mjs wants every suit there is; the first one last, so that it is the one worn
+      ...(premade.capturing ? Object.keys(LOOKS).filter(id => id !== first).map(id => () => maps.paint(id, LOOKS[id])) : []),
+      ...[0, 1, 2, 3].map(i => () => maps.paint(first, LOOKS[first], i)), () => dress(first, true),
+    ],
     update(f, w) {
       const h = f.hero, s = f.s, t = s.phaseT, fly = s.phase === 'fly', loaded = !h && (s.phase === 'aim' || s.phase === 'power') && !(s.phase === 'aim' && t === 0)
       all.visible = !!h || loaded; jets.visible = false; inGun = loaded; body.castShadow = !loaded
@@ -287,7 +299,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
       tail.at.needsUpdate = tail.run.needsUpdate = true; tail.g.setDrawRange(0, (m - 1) * 6)
     },
     showAll() {
-      dress('classic'); moment.snap = true; moment.phase = 'fly'; moment.high = 60; moment.vx = 100; moment.vy = 0; pose.update(moment); seen = false
+      moment.snap = true; moment.phase = 'fly'; moment.high = 60; moment.vx = 100; moment.vy = 0; pose.update(moment); seen = false
       all.visible = true; all.position.set(80, 60, 0); all.scale.setScalar(1)
       for (let i = 0; i < POINTS; i++) { tail.at.setXYZ(i * 2, 30 + i, 40, 0); tail.at.setXYZ(i * 2 + 1, 30 + i, 44, 0) }
       for (let i = 0; i < 8; i++) jetAt.setXYZ(i, 60 + (i % 2) * 6, 40 + (i >> 1) * 6, 0)

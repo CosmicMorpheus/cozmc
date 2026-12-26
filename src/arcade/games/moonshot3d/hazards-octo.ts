@@ -216,7 +216,7 @@ const BIG = 1.3
 export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
   const hi = tier.triangles > 30_000, low = tier.textures < 512
   const g = hi ? shape(12, 30, 10) : low ? shape(6, 12, 5) : shape(7, 15, 5)
-  const form = p.cube(hi ? 256 : low ? 96 : 160, SKIN), tone = p.cube(hi ? 192 : low ? 64 : 96, TONE), arm = p.flat(hi ? 1024 : 512, hi ? 256 : 128, STRIP)
+  const form = p.cube('hazard/octo/form', hi ? 256 : low ? 96 : 160, SKIN), tone = p.cube('hazard/octo/tone', hi ? 192 : low ? 64 : 96, TONE), arm = p.flat('hazard/octo/arm', hi ? 1024 : 512, hi ? 256 : 128, STRIP)
   const data = new Float32Array(ROW * MOST * 4), pose = new DataTexture(data, ROW, MOST, RGBAFormat, FloatType), row = new InstancedBufferAttribute(new Float32Array(MOST).map((_, i) => i), 1), u = { uForm: map(form), uTone: map(tone), uArm: map(arm), uPose: { value: pose } }
   pose.minFilter = pose.magFilter = NearestFilter; pose.needsUpdate = true; g.setAttribute('row', row); g.userData.wholeShadow = true
   const look = patched(mats.surface({ color: '#ffffff', rough: 0.4 }), 'octopus', u, PLACE, LOOK), shade = shadowOf('octopus', u, PLACE)

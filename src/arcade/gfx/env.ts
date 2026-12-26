@@ -1,4 +1,5 @@
-import { BackSide, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry } from 'three'
+import { BackSide, HalfFloatType, LinearMipmapLinearFilter, LinearSRGBColorSpace, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, type Texture, WebGLCubeRenderTarget, type WebGLRenderer } from 'three'
+import type { Premade } from './premade'
 import type { BakeEnvironment } from './contract'
 
 /* The light that comes from everywhere, and what metal and visors mirror: an open plain on the Moon, painted in a shader and blurred once for every
@@ -39,14 +40,41 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`
 
-export const bakeEnvironment: BakeEnvironment = r => {
+/** In two halves, so that the page need not stand still for the shaders: the first hands all four (the painting and three's three blurs) to the
+    graphics card, the answer draws with them. Wait in between (compile.ts). */
+const SIZE = 256, LEVELS = 6                                              // three's own: a cube of 256, and five smaller copies down to 8, each blurred for a rougher surface
+const levelName = (level: number) => `env/${level}`
+/** True where the blurred light all round comes from pictures (premade.ts). */
+export const environmentPremade = (maps: Premade) => Array.from({ length: LEVELS }, (_, i) => i).every(i => maps.has(levelName(i), SIZE >> i, SIZE >> i))
+/** The same texture three's PMREMGenerator makes, filled from pictures: no painting, no blurring, none of their four shaders. */
+const fromPictures = (r: WebGLRenderer, maps: Premade): Texture => {
+  const target = new WebGLCubeRenderTarget(SIZE, { minFilter: LinearMipmapLinearFilter, generateMipmaps: false, type: HalfFloatType, colorSpace: LinearSRGBColorSpace, depthBuffer: false })
+  for (let i = 0; i < LEVELS; i++) target.texture.mipmaps.push({ width: SIZE >> i, height: SIZE >> i } as never)
+  target.texture.name = 'PMREM'; (target.texture as unknown as { isPMREMTexture: boolean }).isPMREMTexture = true
+  for (let i = 0; i < LEVELS; i++) for (let side = 0; side < 6; side++) maps.put(r, levelName(i), target, side, i)
+  target.texture.addEventListener('dispose', () => target.dispose())
+  return target.texture
+}
+
+export const prepareEnvironment = (r: WebGLRenderer, maps?: Premade): (() => Texture) => {
+  if (maps && environmentPremade(maps)) return () => fromPictures(r, maps)
   const scene = new Scene(), dome = new Mesh(new SphereGeometry(50, 48, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fragmentShader: PAINT,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   }))
   scene.add(dome)
-  const maker = new PMREMGenerator(r), target = maker.fromScene(scene, 0.004, 0.1, 100, { size: 256 })
-  maker.dispose(); dome.geometry.dispose(); dome.material.dispose()
-  target.texture.addEventListener('dispose', () => target.dispose())      // the caller only sees the texture; the memory belongs to its target
-  return target.texture
+  const maker = new PMREMGenerator(r), make = () => maker.fromScene(scene, 0.004, 0.1, 100, { size: SIZE })
+  /* three makes its blur shaders the moment it first draws with them. So go through the very same steps once with drawing replaced by preparing:
+     every shader is then handed over, with the right target bound, and nothing has been drawn. */
+  const draw = r.render, was = r.getRenderTarget()
+  r.render = (s, c) => { r.compile(s, c) }
+  try { make().dispose() } finally { r.render = draw; r.setRenderTarget(was) }
+  return () => {
+    const target = make()
+    if (maps && target.texture.mipmaps.length === LEVELS) for (let i = 0; i < LEVELS; i++) for (let side = 0; side < 6; side++) maps.drew(r, levelName(i), target, side, i)
+    maker.dispose(); dome.geometry.dispose(); dome.material.dispose()
+    target.texture.addEventListener('dispose', () => target.dispose())    // the caller only sees the texture; the memory belongs to its target
+    return target.texture
+  }
 }
+export const bakeEnvironment: BakeEnvironment = r => prepareEnvironment(r)()
