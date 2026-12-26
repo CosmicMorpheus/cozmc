@@ -168,6 +168,7 @@ export default defineConfig(({ mode, command }) => ({
         manualChunks(id) {
           if (!id.includes('node_modules')) return
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
+          if (/[\\/]node_modules[\\/]three[\\/]/.test(id)) return 'three'   // only the 3D games' lazy chunks ask for it; not precached
           if (/algosdk|@noble|hi-base32|tweetnacl|js-sha/.test(id)) return 'algosdk'
           if (/@txnlab[\\/]use-wallet(-react)?[\\/]/.test(id)) return 'wallets'   // the core only: each wallet's SDK stays lazy until you pick it
         },
