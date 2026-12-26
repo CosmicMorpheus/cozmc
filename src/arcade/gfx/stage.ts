@@ -27,6 +27,8 @@ export interface GfxHook {
   lazy?: boolean
   /** everything is built: with `lazy` some time after the state becomes '3d', otherwise together with it */
   complete?: boolean
+  /** maps made beforehand: leave some out, spoil some, or capture what is drawn (premade.ts: MapTest). The stage hands it to the game's 3D. */
+  maps?: import('./premade').MapTest
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
   renderer?: Renderer3D<unknown> | null; gl?: WebGL2RenderingContext | null; canvas?: HTMLCanvasElement | null; rules?: unknown
   /** resolves with the state once loading has ended, whichever way */
@@ -98,7 +100,8 @@ class Stopped extends Error {}
 class Unfit extends Error {}                                              // this browser or computer can't: 'unavailable', not 'classic'
 
 /** Call from a game's create(), after its canvas has its logical size. `still` repaints the idle picture and does nothing during a run. */
-export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () => void, load: () => Promise<Chunk<F, R>>): View<F> {
+/** `wears`: asked when 3D is built, for BuildOptions.look. */
+export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () => void, load: () => Promise<Chunk<F, R>>, wears?: () => string): View<F> {
   const canvas = ctx.canvas, LW = canvas.width, LH = canvas.height
   const test = hook(), gov = governor()
   let state: ViewState = 'classic', gone = false
@@ -244,7 +247,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
          or get everything built first, as they always did. */
       const lazy = test ? test.lazy === true : true
       if (test) test.complete = false
-      const made = quiet(() => chunk.create(rules, { gl: context, canvas: c, tier: t, halfFloatOnly: !full, lazy }))
+      const made = quiet(() => chunk.create(rules, { gl: context, canvas: c, tier: t, halfFloatOnly: !full, lazy, look: wears?.(), maps: test?.maps, again: () => { if (ready && me === job && !gone && !running && !drawing) still() } }))
       r = made; built = t
       await quiet(() => made.warm(pause, tell))
       await pause()

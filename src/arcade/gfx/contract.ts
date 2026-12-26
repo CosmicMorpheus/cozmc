@@ -35,6 +35,13 @@ export interface BuildOptions {
   gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean
   /** true: warm() may leave for rest() what the first picture does not show. Otherwise warm() builds everything, and rest() finds nothing to do. */
   lazy?: boolean
+  /** what the game says its first picture wears (Moonshot: the suit), so that only that one's maps are fetched before it */
+  look?: string
+  /** The picture would look different now though nothing in the game has changed (a map that was being fetched has come): where no run is on, the
+      stage draws the waiting picture again. */
+  again?: () => void
+  /** for the tools: maps made beforehand left out, spoilt or captured (premade.ts) */
+  maps?: import('./premade').MapTest
 }
 /** What a game's lazy chunk returns. Every method is called inside quiet(). */
 export interface Renderer3D<F> {

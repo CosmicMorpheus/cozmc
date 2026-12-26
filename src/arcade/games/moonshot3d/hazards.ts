@@ -14,7 +14,7 @@ import { createSatellites } from './hazards-sat'
    the distances that count.
    ============================================================ */
 export const createHazards: CreatePart = kit => {
-  const { scene } = kit, draw = painter(kit.gl)
+  const { scene } = kit, draw = painter(kit.gl, kit.maps)
   let rock!: ReturnType<typeof createRocks>, sat!: ReturnType<typeof createSatellites>, octo!: ReturnType<typeof createOctopuses>, hole!: ReturnType<typeof createHole>
   let rocks!: ReturnType<typeof pool<Mesh>>, sats!: ReturnType<typeof pool<Mesh>>
   return {

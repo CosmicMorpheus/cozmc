@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import type { Rules, Scene } from '../moonshotArt'
 import { LAYER, type Materials, type Tier } from '../../gfx/contract'
+import type { Premade } from '../../gfx/premade'
 
 /** One picture. Built by moonshotArt.ts; read-only for everyone else. */
 export interface MoonFrame {
@@ -33,7 +34,15 @@ export interface World {
   /** Ask for the one shared point light, in world units (Y up); the highest priority wins. strength is three's intensity (candela). */
   light(priority: number, x: number, y: number, z: number, color: string, strength: number): void
 }
-export interface Kit { scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer }
+export interface Kit {
+  scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer
+  /** maps made beforehand (gfx/premade.ts): ask it before drawing one, and tell it when one was drawn */
+  maps: Premade
+  /** the suit the first picture wears, where the game said */
+  look?: string
+  /** call when something that was being fetched has come and the picture would now look different */
+  again?: () => void
+}
 export interface Part {
   update(f: MoonFrame, w: World): void                // allocate nothing, create nothing
   /** Show one of everything this part can draw (all skins, used and unused) for the hidden warm-up picture. */

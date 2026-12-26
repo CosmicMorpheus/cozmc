@@ -168,7 +168,7 @@ void main() {
 }`
 
 export function createHole({ scene, rules, tier }: Kit, p: Painter) {
-  const n = tier.textures < 512 ? 128 : 256, table = bent(), threads = p.flat(n, n, GAS), round = new CircleGeometry(rules.HOLE_REACH + 1.4, 40), now = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3), m = new Matrix4()
+  const n = tier.textures < 512 ? 128 : 256, table = bent(), threads = p.flat('hazard/hole/gas', n, n, GAS), round = new CircleGeometry(rules.HOLE_REACH + 1.4, 40), now = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3), m = new Matrix4()
   round.setAttribute('now', now)
   const look = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,   // colours are already times alpha

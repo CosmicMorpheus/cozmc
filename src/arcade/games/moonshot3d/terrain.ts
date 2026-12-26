@@ -2,7 +2,9 @@ import {
   BufferAttribute, BufferGeometry, CustomBlending, CylinderGeometry, DynamicDrawUsage, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, type MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor,
   PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4,
 } from 'three'
+import type { Tier } from '../../gfx/contract'
 import { assemble, dress } from '../../gfx/materials'
+import type { Premade } from '../../gfx/premade'
 import { bake, brushOf, HEIGHTS } from './backdrop'
 import { type CreatePart, DIST, subject } from './contract'
 
@@ -94,9 +96,11 @@ void main() {
 
 const COUNT = 104                                                         // boulders
 /** The two shaders the soil's map is drawn with, for handing to the graphics card before createTerrain() needs them. Keep them until it has run. */
-export const terrainShaders = () => [HEIGHT.replaceAll('STONES', String(COUNT)), SHADE].map(brushOf)
+const shapeSize = (tier: Tier) => { const w = tier.layered ? 2048 : tier.textures < 512 ? 1280 : 1600; return [w, w / 4] as const }
+/** None where the soil's picture is waiting (premade.ts). */
+export const terrainShaders = (maps: Premade, tier: Tier) => (maps.has('terrain/shape', ...shapeSize(tier)) ? [] : [HEIGHT.replaceAll('STONES', String(COUNT)), SHADE].map(brushOf))
 
-export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
+export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   const fine = tier.layered, small = tier.textures < 512, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   let seed = 41
   const chance = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -107,10 +111,10 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
     const r = back ? 0.45 + chance() * 0.45 : big ? 2.0 + chance() * 1.5 : some ? 0.9 + chance() * 0.7 : 0.32 + 0.4 * chance() ** 2
     return new Vector4((i + chance() * 0.95) * (LONG / COUNT), z, r, chance())
   })
-  const w = fine ? 2048 : small ? 1280 : 1600, h = w / 4
-  const heightMap = bake(gl, w, h, 'height', HEIGHT.replaceAll('STONES', String(COUNT)), { stones: { value: stones } })
-  const shape = keep(bake(gl, w, h, 'picture', SHADE, { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / w, 1 / h) } }))
-  heightMap.dispose()
+  const [w, h] = shapeSize(tier), there = maps.has('terrain/shape', w, h)   // made beforehand: no heights are worked out at all
+  const heightMap = there ? null : bake(gl, w, h, 'height', HEIGHT.replaceAll('STONES', String(COUNT)), { stones: { value: stones } })
+  const shape = keep(bake(gl, w, h, 'picture', SHADE, heightMap ? { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / w, 1 / h) } } : {}, false, true, maps, 'terrain/shape'))
+  heightMap?.dispose()
 
   /* ---- soil ---- */
   const uniforms = { shape: { value: shape.texture }, from: { value: 0 }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 }, holes: { value: Array.from({ length: HOLES }, () => new Vector3(1e6, 0, 0)) }, holeCount: { value: 0 } }

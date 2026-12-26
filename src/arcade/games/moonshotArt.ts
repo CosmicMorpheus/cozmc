@@ -671,7 +671,7 @@ export function moonshotArt(g: Rules) {
   }
 
   /** The game's 3D picture, under the 2D canvas. Its code (with three.js) loads only when a cabinet opens and wants it. */
-  const view = (ctx: Ctx, still: () => void) => stage<MoonFrame, Rules>(ctx, g, still, () => import('./moonshot3d'))
+  const view = (ctx: Ctx, still: () => void, look?: () => string) => stage<MoonFrame, Rules>(ctx, g, still, () => import('./moonshot3d'), look)
 
   return { scene, cover, hero: waiting, view }
 }

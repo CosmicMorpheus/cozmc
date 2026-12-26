@@ -489,7 +489,7 @@ export const moonshot: ArcadeGame = {
     }
     const idle = () => { reset(); generate(W * 2); still() }
     const fx = effects(still), unload = loadArt(still)
-    const view = art.view(ctx, still)                     // the same picture in 3D, where it can
+    const view = art.view(ctx, still, () => skin)                     // the same picture in 3D, where it can
 
     addEventListener('keydown', onKey)
     canvas.addEventListener('pointerdown', onPointer)
