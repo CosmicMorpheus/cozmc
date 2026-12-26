@@ -17,6 +17,7 @@ import { CAPSULES, createPose, type Moment } from './heroPose'
 
 /** What the game tests for each thing: its radius, and its middle's height if it stands on the ground. */
 const SIZES: Partial<Record<Thing['kind'], number>> = { rock: 5, sat: 7, hole: 6, octo: 5, fire: 7, fuel: 5, coin: 3 }, HEIGHTS: Partial<Record<Thing['kind'], number>> = { octo: 6, fuel: 5, fire: 6 }
+const RING = 16                                                           // the black hole's slingshot ring, as the game counts it
 const MOUTH = 13.9                                                        // along the gun from its pivot: just inside the lip. Whatever of the body is below it is in the barrel, and not drawn
 const JET = new Vector2()
 const TRAIL = 41, FINE = 3                                                // the game keeps 40 trail points, and the astronaut is the last
@@ -152,9 +153,9 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   helmet.add(new Mesh(keep(shellShape(fine ? 44 : 28, fine ? 14 : 9)), ball), new Mesh(keep(glassShape(fine ? 44 : 28, fine ? 6 : 4)), glass)); all.add(body, helmet)
   subject(all); helmet.children[1].castShadow = false; all.visible = false; scene.add(all)
 
-  function dress(skin: string) {
+  function dress(skin: string, drawn = false) {                            // drawn: its maps are painted already
     const id = LOOKS[skin] ? skin : 'classic'; if (id === painted) return
-    painted = id; const k = LOOKS[id]; maps.paint(k)
+    painted = id; const k = LOOKS[id]; if (!drawn) maps.paint(k)
     edge.value.set(k.edge).multiplyScalar(k.edgeGlow); kind.value = k.kind; light.value.set(k.light); paint.uniforms.uColor.value.set(k.trail)
     glass.uniforms.uCoat.value.set(k.coat); glass.uniforms.uCoat2.value.set(k.coat2); glass.uniforms.uFilm.value = k.film; glass.uniforms.uTint.value.set(k.coat2).multiplyScalar(0.6)
   }
@@ -203,8 +204,12 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   function passing(things: readonly Thing[], h: { x: number; y: number; vx: number; vy: number }) {
     for (const b of blocks) { b.w = 0; b.gap = 1e9 }
     for (const o of things) {
-      const r = SIZES[o.kind], dx = o.x - h.x; if (!r || o.used || Math.abs(dx) > 66) continue
-      const oy = HEIGHTS[o.kind], dy = oy ? h.y - Y(oy) : h.y - o.y, gap = Math.hypot(dx, dy) - r - R; if (gap > 46) continue
+      let r = SIZES[o.kind]; const dx = o.x - h.x; if (!r || o.used || Math.abs(dx) > 66) continue
+      const oy = HEIGHTS[o.kind], dy = oy ? h.y - Y(oy) : h.y - o.y
+      /* A black hole counts the helmet's middle: inside 16 is the slingshot, inside 7 the end. While the middle is outside the green ring, the
+         whole ring is what they are missing, so the body keeps out of all of it; once inside, only the shadow is left to keep out of. */
+      if (o.kind === 'hole') r += (RING + 1 - r) * soft(RING - 2.5, RING + 0.5, Math.hypot(dx, dy))
+      const gap = Math.hypot(dx, dy) - r - R; if (gap > 46) continue
       let hit = false                                                     // will the helmet itself touch it? Then nobody need get out of its way
       if (o.kind !== 'hole') for (let i = 1; i < 15 && !hit; i++) { const s = i * 0.028; hit = Math.hypot(dx - h.vx * s, dy + h.vy * s + 35 * s * s) < r + R }
       if (hit) continue
@@ -215,6 +220,8 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl }) => {
   const knot = (i: number, n: number, s: Path, h: { x: number; y: number } | null) => s[Math.max(0, Math.min(n - 1, i))] ?? h!
 
   return {
+    // the first suit's four maps, one to a slice: their two shaders are the slowest thing here to make
+    build: [...[0, 1, 2, 3].map(i => () => maps.paint(LOOKS.classic, i)), () => dress('classic', true)],
     update(f, w) {
       const h = f.hero, s = f.s, t = s.phaseT, fly = s.phase === 'fly', loaded = !h && (s.phase === 'aim' || s.phase === 'power') && !(s.phase === 'aim' && t === 0)
       all.visible = !!h || loaded; jets.visible = false; inGun = loaded; body.castShadow = !loaded

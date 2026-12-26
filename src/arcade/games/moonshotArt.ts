@@ -350,8 +350,8 @@ export function moonshotArt(g: Rules) {
 
   /** What an object wears above it: a helper its chevron, the octo a red warning. In 3D these are drawn over the picture. */
   const markAt = (o: Thing) => o.kind === 'fuel' ? GROUND - 16 : o.kind === 'pad' ? Math.round(GROUND - 6 + (o.squash ?? 0) * 3) - 8 : GROUND - 18
-  function mark(ctx: Ctx, o: Thing, s: Scene) {
-    if (o.kind === 'octo') { if (s.hold !== o) put(ctx, get('alert'), o.x, markAt(o)) }
+  function mark(ctx: Ctx, o: Thing, s: Scene, up = 0) {                   // up: 3D only, where the octopus is drawn taller
+    if (o.kind === 'octo') { if (s.hold !== o) put(ctx, get('alert'), o.x, markAt(o) - up) }
     else if (!o.used || o.kind === 'pad') chevron(ctx, o.x, markAt(o), o.t, s.calm)
   }
 
@@ -535,10 +535,13 @@ export function moonshotArt(g: Rules) {
     }
   }
   type Body = NonNullable<MoonFrame['hero']>
-  const tail = { x: 0, y: 0 }                                            // from the feet to the helmet, 20 units along the way they fly
-  /** How far a box is from the line down the middle of the astronaut, helmet to boots. They reach 7 to either side of it. */
+  /* The 3D astronaut is a whole figure in a pressure suit: 26 from the helmet's middle to the boots, and the shoulders are 8 out from the line
+     down the middle, 10 with the arms' own thickness (moonshot3d/heroBody.ts). */
+  const LONG = 26, WIDE = 10, OCTO_UP = 4                                // OCTO_UP: the octopus is drawn 1.3 times the game's circle, so its warning stands higher
+  const tail = { x: 0, y: 0 }                                            // from the feet to the helmet, LONG units along the way they fly
+  /** How far a box is from the line down the middle of the astronaut, helmet to boots. They reach WIDE to either side of it. */
   function apart(h: Body, x0: number, x1: number, y0: number, y1: number) {
-    const v = Math.hypot(h.vx, h.vy), slow = v < 30; tail.x = slow ? 20 * h.look : (h.vx / v) * 20; tail.y = slow ? 0 : (h.vy / v) * 20
+    const v = Math.hypot(h.vx, h.vy), slow = v < 30; tail.x = slow ? LONG * h.look : (h.vx / v) * LONG; tail.y = slow ? 0 : (h.vy / v) * LONG
     let d = 1e9
     for (let i = 0; i <= 5; i++) { const x = h.x - (tail.x * i) / 5, y = Math.min(118, h.y - (tail.y * i) / 5); d = Math.min(d, Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y0 - y, y - y1))) }
     return d
@@ -547,12 +550,12 @@ export function moonshotArt(g: Rules) {
   function overlay(ctx: Ctx, s: Scene, f: MoonFrame, k: number) {
     const snap = (v: number) => Math.round(v * k) / k, cx = snap(f.camX), cy = snap(f.camY), h = f.hero
     /** Never over the astronaut, all of them: 0.15 where a box would touch, 1 once it is four units clear. */
-    const near = (x: number, y: number, half = 5, up = 5) => h ? 0.15 + 0.85 * Math.max(0, Math.min(1, (apart(h, x - half, x + half, y - up, y + up) - 7) / 4)) : 1
+    const near = (x: number, y: number, half = 5, up = 5) => h ? 0.15 + 0.85 * Math.max(0, Math.min(1, (apart(h, x - half, x + half, y - up, y + up) - WIDE) / 4)) : 1
     /** The same for a box on the glass, where words go out altogether. */
-    const clear = (x0: number, x1: number, y0: number, y1: number) => h ? Math.max(0, Math.min(1, (apart(h, x0 + f.camX, x1 + f.camX, y0 + f.camY, y1 + f.camY) - 7) / 5)) : 1
+    const clear = (x0: number, x1: number, y0: number, y1: number) => h ? Math.max(0, Math.min(1, (apart(h, x0 + f.camX, x1 + f.camX, y0 + f.camY, y1 + f.camY) - WIDE) / 5)) : 1
     ctx.save(); ctx.translate(f.jx - cx, f.jy - cy)
     flags(ctx, s, f.camX, (x, big, m, y) => { ctx.globalAlpha = near(x, y - 4, width(ctx, `${m}`) / 2, 4); number(ctx, x, big, m, y) })
-    for (const o of s.objs) if (MARKED.has(o.kind) && o.x > f.camX - 40 && o.x < f.camX + W + 40 && !(o.squash! > 0)) { ctx.globalAlpha = near(o.x, markAt(o)); mark(ctx, o, s) }
+    for (const o of s.objs) if (MARKED.has(o.kind) && o.x > f.camX - 40 && o.x < f.camX + W + 40 && !(o.squash! > 0)) { const up = o.kind === 'octo' ? OCTO_UP : 0; ctx.globalAlpha = near(o.x, markAt(o) - up); mark(ctx, o, s, up) }
     for (const q of s.pops) {                                            // words move, so they step by device pixels, not by the game's
       const at = h ? beside(ctx, q, wordAt(ctx, q, s, f.camX, f.camY), h, f.camX, f.camY) : wordAt(ctx, q, s, f.camX, f.camY)
       ctx.save(); ctx.translate(snap(at.x), snap(at.y)); ctx.globalAlpha = fade(q); text(ctx, q.text, 0, 0, q.color); ctx.restore()
@@ -574,8 +577,8 @@ export function moonshotArt(g: Rules) {
     if (!side && at.y > h.y - 13 && at.y - 7 < h.y + 8 && Math.abs(at.x - h.x) < half + 9) sides.set(q, side = h.x - camX - 10 - half * 2 >= 1 ? -1 : 1)
     const x = side && Math.abs(at.y - 3 - h.y) < 20 ? (side < 0 ? Math.min(at.x, h.x - 10 - half) : Math.max(at.x, h.x + 10 + half)) : at.x
     let y = at.y
-    if (apart(h, x - half, x + half, y - 7, y) < 7) {                    // the body streams out behind the helmet: over it, or under it, whichever is nearer
-      const over = Math.min(h.y, h.y - tail.y) - 9, below = Math.max(h.y, h.y - tail.y) + 16
+    if (apart(h, x - half, x + half, y - 7, y) < WIDE) {                 // the body streams out behind the helmet: over it, or under it, whichever is nearer
+      const over = Math.min(h.y, h.y - tail.y) - WIDE - 2, below = Math.max(h.y, h.y - tail.y) + WIDE + 9
       y = (y < h.y - tail.y / 2 || below > GROUND - 4) && over - camY > 28 ? Math.min(y, over) : Math.max(y, below)
     }
     return { x, y }

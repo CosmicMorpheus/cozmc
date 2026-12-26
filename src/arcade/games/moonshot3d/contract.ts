@@ -39,6 +39,9 @@ export interface Part {
   /** Show one of everything this part can draw (all skins, used and unused) for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** What is left of building it, in pieces that each take a while where shaders are slow to make (its own maps, drawn on the graphics card).
+      index.ts runs them one to a slice straight after create, in order, so the page can show progress between them. Nothing is drawn before the last. */
+  readonly build?: readonly (() => void)[]
 }
 export type CreatePart = (kit: Kit) => Part
 

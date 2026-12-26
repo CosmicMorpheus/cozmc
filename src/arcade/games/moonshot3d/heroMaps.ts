@@ -222,10 +222,12 @@ export function createMaps(gl: WebGLRenderer, size: number) {
   const was = gl.getRenderTarget(); gl.setRenderTarget(suit[0]); for (const m of [a, b]) { page.material = m; gl.compile(page, eye) } gl.setRenderTarget(was)      // started now, needed only for the first suit: other parts are made meanwhile
   return {
     suit, shell,
-    paint(p: Paint) {
+    /** `only`: one of the four pictures alone (0 to 3), for building in slices. */
+    paint(p: Paint, only = -1) {
       uniforms.kind.value = p.kind; uniforms.dust.value = p.dust; uniforms.wear.value = p.wear; uniforms.cloth.value.set(p.cloth); uniforms.accent.value.set(p.accent); uniforms.trim.value.set(p.trim); uniforms.metalic.value.set(p.metal); uniforms.shellc.value.set(p.shell)
       const was = gl.getRenderTarget(), log = gl.info.autoReset
-      for (const [m, to] of [[a, suit], [b, shell]] as const) for (const i of [0, 1]) { page.material = m; uniforms.pass.value = i; gl.setRenderTarget(to[i]); gl.render(page, eye) }
+      let n = 0
+      for (const [m, to] of [[a, suit], [b, shell]] as const) for (const i of [0, 1]) { if (only >= 0 && only !== n++) continue; page.material = m; uniforms.pass.value = i; gl.setRenderTarget(to[i]); gl.render(page, eye) }
       gl.setRenderTarget(was); gl.info.autoReset = log
     },
     dispose() { for (const t of [...suit, ...shell]) t.dispose(); a.dispose(); b.dispose(); page.geometry.dispose() },
