@@ -179,15 +179,15 @@ const copier = () => new ShaderMaterial({ depthTest: false, depthWrite: false, b
 
 /** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
     Playing shows this picture; no slope is ever stretched over a few triangles. */
-function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean, maps: Premade, name: string) {
+function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean, maps: Premade, name: string, coarse = 1) {
   const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
   if (maps.put(r, name, target)) return target                             // made beforehand: no heights, no lights, no drawing in perspective, and none of their shaders
-  const mw = fine ? 2560 : 2048, mh = fine ? 2560 : small ? 1024 : 1536,      // as fine up a slope as across it, or a steep face is smeared downwards
+  const mw = (fine ? 2560 : 2048) / coarse, mh = (fine ? 2560 : small ? 1024 : 1536) / coarse,      // as fine up a slope as across it, or a steep face is smeared downwards
      texel = { value: new Vector2(1 / mw, 1 / mh) }
   const map = bake(r, mw, mh, 'height', COUNTRY, { ...numbers(q), peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', LIGHTS, { ...numbers(q), map: { value: map.texture }, texel })
   // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
-  const columns = fine ? 1024 : 768, rows = fine ? 560 : 420, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
+  const columns = (fine ? 1024 : 768) / coarse, rows = (fine ? 560 : 420) / coarse, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
   for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
   for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
   strip.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); strip.setIndex(index); strip.instanceCount = rows
@@ -288,13 +288,16 @@ const sheetSizes = (tier: Tier) => {
   return [[fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256], [fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276], small ? 512 : 1024, small ? 256 : 512] as const
 }
 
-export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => {
+/** `coarse` (a whole number, Moonshot leaves it out): the hills worked out that many times coarser each way, for a game that shows them small and far off
+    (Brick by Brick: 23 rows of them, behind its rig). Their making is most of the sky's cost on a computer without a graphics card. The pictures made
+    beforehand are that game's own (premade.ts), drawn with the same number. */
+export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<CreatePart>[0], coarse = 1): ReturnType<CreatePart> => {
   const { W, H, hash } = rules, fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
 
   /* ---- mountains: each country is one picture on one upright sheet that follows the camera; the picture slides past ---- */
   const mountains = (q: Country, w: number, h: number, order: number) => {
-    const map = keep(panorama(gl, q, w, h, fine, small, maps, q === FAR ? 'backdrop/far' : 'backdrop/near')), seen = W * (1 - q.z / 586.41) * 1.06
+    const map = keep(panorama(gl, q, w, h, fine, small, maps, q === FAR ? 'backdrop/far' : 'backdrop/near', coarse)), seen = W * (1 - q.z / 586.41) * 1.06
     const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
       uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 }, tile: { value: q.tile }, haze: { value: q.haze } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
