@@ -35,8 +35,8 @@ const STANCES = {
   wave: stance({ high: 26.1, tilt: -0.04, far: HANG, near: [5.6, 6.6, 1.6, 1, -0.9, -0.1, 1.2, 0, 0.05], legFar: LEG, legNear: LEG }),
 }
 
-export const createCrew: CreatePart = ({ scene, mats, tier, rules, gl }) => {
-  const pose = createStance(), suit = createSuit(mats, tier, gl, pose.skeleton, pose.capsA, pose.capsB), all = suit.all, goal = new Float32Array(COUNT)
+export const createCrew: CreatePart = ({ scene, mats, tier, rules }) => {
+  const pose = createStance(), suit = createSuit(mats, tier, pose.skeleton, pose.capsA, pose.capsB), all = suit.all, goal = new Float32Array(COUNT)
   subject(all); suit.glass.castShadow = false; scene.add(all)
   /* what is remembered from picture to picture: looks only */
   let last = -1, cheer = 0, cheerTill = 0, step = 0, seen = false
@@ -46,6 +46,7 @@ export const createCrew: CreatePart = ({ scene, mats, tier, rules, gl }) => {
     all.position.set(HOME + step + v[S.shift] * K, high * K, DEPTH + v[S.ahead] * K); all.scale.setScalar(K); suit.helmet.quaternion.copy(pose.head)
   }
   return {
+    ready: suit.ready,
     update(f, w) {
       const s = f.s, t = f.now / 1000, dt = (f.now - last) / 1000, snap = !seen || f.still || f.calm || dt < 0 || dt > 0.25
       last = f.now; seen = true

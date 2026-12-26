@@ -96,6 +96,8 @@ export interface World {
 }
 export interface Kit { scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer }
 export interface Part {
+  /** Resolves when what this part unpacks (ready-made maps) is there. index.ts waits for it before the first picture; never touch three after it. */
+  readonly ready?: Promise<void>
   update(f: BrickFrame, w: World): void               // allocate nothing, create nothing, never Math.random
   /** Show one of everything this part can draw (all skins, lit and unlit) for the hidden warm-up picture. */
   showAll(): void

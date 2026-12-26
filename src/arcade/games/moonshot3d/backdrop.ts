@@ -141,14 +141,14 @@ void main() {
 
 /** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
     Playing shows this picture; no slope is ever stretched over a few triangles. */
-function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean) {
-  const mw = fine ? 2560 : 2048, mh = fine ? 2560 : small ? 1024 : 1536,      // as fine up a slope as across it, or a steep face is smeared downwards
+function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean, coarse = 1) {
+  const mw = (fine ? 2560 : 2048) / coarse, mh = (fine ? 2560 : small ? 1024 : 1536) / coarse,      // as fine up a slope as across it, or a steep face is smeared downwards
      texel = { value: new Vector2(1 / mw, 1 / mh) }
   const map = bake(r, mw, mh, 'height', heights(q), { peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', lights(q), { map: { value: map.texture }, texel })
   // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
   const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
-  const columns = fine ? 1024 : 768, rows = fine ? 560 : 420, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
+  const columns = (fine ? 1024 : 768) / coarse, rows = (fine ? 560 : 420) / coarse, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
   for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
   for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
   strip.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); strip.setIndex(index); strip.instanceCount = rows
@@ -245,13 +245,15 @@ void main() {
 const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += cam.zw; return vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }'
 const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
 
-export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
+/** `coarse` (a whole number, Moonshot leaves it out): the hills worked out that many times coarser each way, for a game that shows them small and far off
+    (Brick by Brick: 23 rows of them, behind its rig). Their making is most of the sky's cost on a computer without a graphics card. */
+export const createBackdrop = ({ scene, rules, tier, gl }: Parameters<CreatePart>[0], coarse = 1): ReturnType<CreatePart> => {
   const { W, H, hash } = rules, fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
 
   /* ---- mountains: each country is one picture on one upright sheet that follows the camera; the picture slides past ---- */
   const mountains = (q: Country, w: number, h: number, order: number) => {
-    const map = keep(panorama(gl, q, w, h, fine, small)), seen = W * (1 - q.z / 586.41) * 1.06
+    const map = keep(panorama(gl, q, w, h, fine, small, coarse)), seen = W * (1 - q.z / 586.41) * 1.06
     const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
       uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,

@@ -1,8 +1,9 @@
 import { Color, Group, type Material, Matrix4, Mesh, ObjectSpaceNormalMap, Plane, ShaderChunk, ShaderMaterial, type Skeleton, SkinnedMesh, Vector3, Vector4 } from 'three'
 import type { Materials, Tier } from '../../gfx/contract'
-import type { WebGLRenderer } from 'three'
 import { glassShape, shellShape, suitShape } from '../moonshot3d/heroBody'
-import { createMaps, type Paint } from '../moonshot3d/heroMaps'
+import type { Paint } from '../moonshot3d/heroMaps'
+import { createSuitMaps } from './crewMaps'
+import { SHELL_SLOPE } from './crewMapsData'
 import { CAPSULES } from '../moonshot3d/heroPose'
 
 /* ============================================================
@@ -16,7 +17,7 @@ import { CAPSULES } from '../moonshot3d/heroPose'
    ============================================================ */
 
 interface Look extends Paint { light: string; edge: string; edgeGlow: number; coat: string; coat2: string; film: number; trail: string }
-const LOOKS: Record<string, Look> = {
+export const LOOKS: Record<string, Look> = {
   classic: { kind: 0, cloth: '#e9e7e1', accent: '#1d4fa3', trim: '#5b5d62', metal: '#b9bcc2', shell: '#e9e6de', dust: 0.26, wear: 0.7, light: '#8dff6a', edge: '#aebfdc', edgeGlow: 0.10, coat: '#ffd592', coat2: '#d08434', film: 0, trail: '#8dff6a' },
   comet: { kind: 1, cloth: '#86a2b0', accent: '#2a9dbb', trim: '#3d5a69', metal: '#a9c3cf', shell: '#a9cfe0', dust: 0.04, wear: 0.3, light: '#59e6ff', edge: '#7fcfe6', edgeGlow: 0.14, coat: '#7fe6ff', coat2: '#1b6d94', film: 0, trail: '#59e6ff' },
   moon: { kind: 2, cloth: '#a5a199', accent: '#2e2e30', trim: '#3a3936', metal: '#807e78', shell: '#bdb9b0', dust: 0.55, wear: 1, light: '#8dff6a', edge: '#c3cad8', edgeGlow: 0.26, coat: '#b9b4a8', coat2: '#4a4740', film: 0, trail: '#8dff6a' },
@@ -89,16 +90,17 @@ void main() {
 }`
 
 /** The astronaut on `skeleton`, inside one group whose origin is the helmet's centre. `capsA`, `capsB`: the body as capsules, for the light it keeps from itself. */
-export function createSuit(mats: Materials, tier: Tier, gl: WebGLRenderer, skeleton: Skeleton, capsA: Vector4[], capsB: Vector3[]) {
+export function createSuit(mats: Materials, tier: Tier, skeleton: Skeleton, capsA: Vector4[], capsB: Vector3[]) {
   const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
-  const maps = keep(createMaps(gl, fine ? 1024 : 512))
+  /* Ready made (crewMaps.ts): Moonshot paints these on the graphics card at start-up, which for this small figure was most of the wait on a computer. */
+  const maps = keep(createSuitMaps())
   let painted = ''
 
   /* ---- materials: one set, dressed anew for each suit ---- */
   const edge = { value: new Color() }, pulled = { value: new Vector4(1, 0, 0, 0) }, kind = { value: 0 }, light = { value: new Color() }, cut = { value: new Vector4(0, 0, -1e5, 0) }, back = { value: 0 }, weave = mats.surface({ color: '#ffffff', rough: 1, detail: 'fabric' }).normalMap
   const blink = { value: 1 }
   const plain = mats.surface({ color: '#ffffff', rough: 1, metal: 1 }), cloth = keep(plain.clone())
-  cloth.map = maps.suit[0].texture; cloth.normalMap = maps.suit[1].texture; cloth.envMapIntensity = 0.42
+  cloth.map = maps.suit[0]; cloth.normalMap = maps.suit[1]; cloth.envMapIntensity = 0.42
   const lights = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= suitSun;\n#endif')
   patch(cloth, plain, 'moonshot suit', { uA: { value: capsA }, uB: { value: capsB }, uBack: back, uEdge: edge, uPull: pulled, uKind: kind, uLight: light, uCut: cut, uWeave: { value: weave }, uBlink: blink }, {
     vert: [['#include <common>', '#include <common>\nattribute vec3 more; varying vec3 vMore, vHere; uniform float uKind;'],
@@ -117,11 +119,11 @@ export function createSuit(mats: Materials, tier: Tier, gl: WebGLRenderer, skele
   })
 
   const ballPlain = mats.surface({ color: '#ffffff', rough: 1, metal: 1 }), ball = keep(ballPlain.clone())
-  ball.map = maps.shell[0].texture; ball.normalMap = maps.shell[1].texture; ball.envMapIntensity = 0.6; ball.normalMapType = ObjectSpaceNormalMap   // only for its matrix: what is stored is how far the ball's own normal leans
+  ball.map = maps.shell[0]; ball.normalMap = maps.shell[1]; ball.envMapIntensity = 0.6; ball.normalMapType = ObjectSpaceNormalMap   // only for its matrix: what is stored is how far the ball's own normal leans
   patch(ball, ballPlain, 'moonshot helmet', { uEdge: edge, uPull: pulled }, {
     vert: [['#include <common>', '#include <common>\nvarying vec3 vBall;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvBall = position;']],
     frag: [['#include <common>', '#include <common>\nuniform vec3 uEdge; uniform vec4 uPull; varying vec3 vBall;'],
-      ['#include <map_fragment>', 'vec4 paint = texture2D(map, vMapUv); diffuseColor.rgb = paint.rgb * paint.rgb; float closed = paint.a; vec4 slope = texture2D(normalMap, vNormalMapUv);'],
+      ['#include <map_fragment>', `vec4 paint = texture2D(map, vMapUv); diffuseColor.rgb = paint.rgb * paint.rgb; float closed = paint.a; vec4 slope = texture2D(normalMap, vNormalMapUv); slope.xy = (slope.xy * 2.0 - 1.0) * ${SHELL_SLOPE.toFixed(2)};`],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = max(0.12, slope.z);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = slope.w;'],
       ['#include <normal_fragment_maps>', '{ vec3 d_ = normalize(vBall), u_ = normalize(vec3(d_.z, 0.0, -d_.x)), v_ = cross(d_, u_); normal = normalize(normalMatrix * (d_ - u_ * slope.x - v_ * slope.y)); }'],
       ['#include <emissivemap_fragment>', EDGE.replaceAll('EDGE_N', 'nonPerturbedNormal').replaceAll('OPEN', 'closed')], ['#include <opaque_fragment>', FALL],
@@ -142,10 +144,12 @@ export function createSuit(mats: Materials, tier: Tier, gl: WebGLRenderer, skele
 
   return {
     all, body, helmet, glass: helmet.children[1] as Mesh, blink,
+    /** The six suits' maps are unpacked: before this the figure is black. */
+    ready: maps.ready,
     /** Which of the six suits. Paints the maps anew when it changes (between runs). */
     dress(skin: string) {
       const id = LOOKS[skin] ? skin : 'classic'; if (id === painted) return
-      painted = id; const k = LOOKS[id]; maps.paint(k)
+      painted = id; const k = LOOKS[id]; maps.paint(id)
       edge.value.set(k.edge).multiplyScalar(k.edgeGlow); kind.value = k.kind; light.value.set(k.light)
       glass.uniforms.uCoat.value.set(k.coat); glass.uniforms.uCoat2.value.set(k.coat2); glass.uniforms.uFilm.value = k.film; glass.uniforms.uTint.value.set(k.coat2).multiplyScalar(0.6)
     },

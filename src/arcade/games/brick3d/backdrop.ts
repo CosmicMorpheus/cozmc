@@ -26,8 +26,9 @@ const PRESS = (80 - 57) / (124 - 85), SKYLINE = 57
 export const createBackdrop: CreatePart = ({ scene, tier, gl, rules }) => {
   const group = new Group()
   const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }      // Moonshot's own, so its stars stand where they stand there
-  const kit = { scene: group as unknown as Scene, tier, gl, rules: { W: rules.W, H: rules.H, hash } } as unknown as MoonKit
-  const sky = moonSky(kit)
+  // the nebula and the Earth's own picture at Moonshot's small size unless the tier is High: the Earth is drawn at half Moonshot's size here, and little of the sky shows
+  const kit = { scene: group as unknown as Scene, tier: tier.layered ? tier : { ...tier, textures: 256 }, gl, rules: { W: rules.W, H: rules.H, hash } } as unknown as MoonKit
+  const sky = moonSky(kit, 2)                                              // the hills at half the fineness each way: here they are 23 rows tall and mostly behind the rig
   scene.add(group)
 
   /* A Moonshot picture that never changes: no scrolling, no shake, no black holes. Only `now` moves (the Earth turns). */

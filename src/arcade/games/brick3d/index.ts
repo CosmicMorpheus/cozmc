@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
 import { bakeDetails, sheetsOf } from '../../gfx/bakes'
+import { whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { bakeEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
@@ -106,15 +107,18 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
   return {
     debug,
     async warm(pause, tell) {
-      const OF = PARTS.length + 5
-      let done = 0
+      const OF = PARTS.length + 9, WAIT = 4                               // WAIT: how many of those the wait for the graphics card counts as
+      let done = 0, toldAt = 0
       /** Say what comes next, and let the page draw that before the work holds it up. */
-      const say = async (what: string) => { if (tell) { tell(done++, OF, what); await pause() } }
+      const say = async (what: string) => { if (tell) { toldAt = performance.now(); tell(done++, OF, what); await pause() } }
+      /** Part of the way through what say() named. Told at most eight times a second. */
+      const part = (k: number, what: string) => { const now = performance.now(); if (tell && now - toldAt > 120) { toldAt = now; tell(done - 1 + k, OF, what) } }
       const run = async (fn: () => void) => { quiet(fn); await pause() }  // quiet() round each slice, never across an await
-      /* Hand each part's shaders to the graphics card as soon as the part exists, without waiting for them. With the scene's target bound:
-         unbound, three prepares the wrong variants. */
+      /* Hand each part's shaders to the graphics card as soon as the part exists, without waiting for them: a card that compiles in the background
+         works on them while the next parts are made. With the scene's target bound: unbound, three prepares the wrong variants. */
       const early = () => { renderer.setRenderTarget(pipeline.targets[0]); renderer.compile(scene, camera); renderer.setRenderTarget(null) }
       const kit = { scene, tier, rules, gl: renderer } as { -readonly [K in keyof Kit]: Kit[K] }
+      const unpacking: Promise<void>[] = []
       let env!: ReturnType<typeof bakeEnvironment>, details!: ReturnType<typeof bakeDetails>
       await say('light')
       await run(() => { env = bakeEnvironment(renderer); junk.push(() => env.dispose()) })
@@ -122,14 +126,18 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       await run(() => { details = bakeDetails(renderer, tier.textures); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
       await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
       for (const [name, make] of PARTS) { await say(name); await run(() => {
-        const n = scene.children.length
-        parts.push(make(kit)); debug.owned[name] = scene.children.slice(n)
+        const n = scene.children.length, made = make(kit)
+        parts.push(made); debug.owned[name] = scene.children.slice(n)
+        if (made.ready) unpacking.push(made.ready)
         early()
       }) }
       await say('shaders')
+      await Promise.all(unpacking); await pause()                         // ready-made maps (the builder's suits): a few hundredths of a second
       await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(); parts.forEach(p => p.showAll()); cheapShadows(scene, o.tier === 'high' ? 0.95 : 1.15) })
       let compiled!: Promise<unknown>
       quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
+      // a computer's browser makes the shaders in the background: wait here, where the page stays alive and can say how far it is, not inside the first drawing
+      await whenSettled(renderer, pause, 30_000, (left, of) => part((of - left) / of, 'shaders'))
       await compiled; await pause()
       // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
       const input = { calm: false, still: false, cut: true, gapMs: 16 }
@@ -143,6 +151,23 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
         renderer.debug.checkShaderErrors = false; warm = true; cut = true
         sheetsOf(details).rest()                                          // every map has been drawn by now
       })
+      /* The graphics card takes its orders and carries them out in its own time: a slow one (or a processor standing in for one) may still be many
+         seconds behind with the maps and pictures asked for above. The first real picture would wait for all of that with the page standing still, so
+         wait for it here instead, where the page stays alive and can say so. Asked without holding anything up; a minute at most. (As Moonshot does.) */
+      await say('finishing')
+      {
+        const gl = o.gl, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now()
+        gl.flush()
+        for (let n = 1; mark && performance.now() - from < 60_000; n++) {
+          await new Promise<void>(go => setTimeout(go, n < 4 ? 0 : 40)); await pause()
+          if (gl.isContextLost() || gl.clientWaitSync(mark, 0, 0) !== gl.TIMEOUT_EXPIRED) break
+          part((WAIT - 0.02) * (1 - Math.exp(-(performance.now() - from) / 9000)), 'finishing')    // nobody knows how long: it always creeps on, never arrives
+        }
+        if (mark && !gl.isContextLost()) gl.deleteSync(mark)
+        done += WAIT - 1
+      }
+      // what comes next is the first picture at its full size, which nothing can interrupt: say so first, and let the page draw that
+      await say('first')
     },
     render(f) {
       const now = performance.now(), gapMs = lastAt ? now - lastAt : 1000
