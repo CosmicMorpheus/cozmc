@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 25 Dec 2026, 22:44 UTC**, against `main` b99bc7b5, Netlify and the live site.
+**Last checked 26 Dec 2026, 08:14 UTC**, against `main` c1313497, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -18,7 +18,8 @@ before trusting this page.
 
 | Part | State | Details |
 |---|---|---|
-| The site | cozmc.live runs `main` b99bc7b5 (Netlify deploy `6b2ef148`, published 25 Dec 22:43 UTC). `npm run check:live` passes. | CLAUDE.md |
+| The site | cozmc.live runs `main` c1313497 (Netlify deploy `6b2f772a`, published 26 Dec 08:13 UTC). `npm run check:live` passes. | CLAUDE.md |
+| Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
 | Starprints | Anyone can choose a moment and see its sky. **Keeping one is switched off**: the server answers `starprints_off` because `COZMC_STARPRINTS_ENABLED` isn't `1` on c0zmc. A player who verifies a wallet is then told "Making new Starprints is paused for a moment." | STARPRINT-NFT-REVIEW.md |
 | Starprint NFTs | Off on cozmc.live. They are minted only on TestNet, at cozmc-preview.netlify.app. | STARPRINT-NFT-REVIEW.md |
