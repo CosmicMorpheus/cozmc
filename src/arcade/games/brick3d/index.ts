@@ -1,12 +1,13 @@
 import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
-import { bakeDetails, sheetsOf } from '../../gfx/bakes'
-import { whenSettled } from '../../gfx/compile'
+import { bakeDetails, detailShaders, sheetsOf } from '../../gfx/bakes'
+import { handOver, mark, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
-import { bakeEnvironment } from '../../gfx/env'
+import { prepareEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
 import { createPipeline } from '../../gfx/pipeline'
 import { quiet } from '../../gfx/quiet'
 import { cheapShadows } from '../../gfx/shadow'
+import { backdropShaders } from '../moonshot3d/backdrop'
 import { createBackdrop } from './backdrop'
 import { createBricks } from './bricks'
 import { type BrickFrame, type CreatePart, DIST, EYE_ROW, FLOOR, FOV, type Kit, type Part, type Piece, type Rules, type World } from './contract'
@@ -119,11 +120,28 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       const early = () => { renderer.setRenderTarget(pipeline.targets[0]); renderer.compile(scene, camera); renderer.setRenderTarget(null) }
       const kit = { scene, tier, rules, gl: renderer } as { -readonly [K in keyof Kit]: Kit[K] }
       const unpacking: Promise<void>[] = []
-      let env!: ReturnType<typeof bakeEnvironment>, details!: ReturnType<typeof bakeDetails>
+      /* Let the graphics card finish the maps it was asked for before the next is asked of it: whatever comes next would otherwise wait for them with
+         the page standing still. Asked without waiting; the page stays alive and its bar keeps moving. (As Moonshot does.) */
+      const caughtUp = async (k: number, what: string) => {
+        for (let n = 0, there = mark(o.gl, 30_000); ; n++) { await new Promise<void>(go => setTimeout(go, n ? 8 : 0)); await pause(); if (there()) break; part(k, what) }
+      }
+      let env!: ReturnType<ReturnType<typeof prepareEnvironment>>, details!: ReturnType<typeof bakeDetails>, paintEnv!: ReturnType<typeof prepareEnvironment>
+      /* The shaders that draw the maps are known before anything exists: the light all round and its blurs, the surfaces, the hills, the sky and the
+         Earth. They go to the graphics card in one batch, and nothing is drawn until they are finished: used sooner, each would hold the page until
+         it is. These copies are kept until the last map is drawn. (The builder's suit needs none: crewMaps.ts.) */
+      const spare: { dispose(): void }[] = [], unspare = () => { for (const m of spare.splice(0)) m.dispose() }
+      junk.push(unspare)
       await say('light')
-      await run(() => { env = bakeEnvironment(renderer); junk.push(() => env.dispose()) })
+      await run(() => {
+        const { sheets, bare } = backdropShaders(), all = [...detailShaders(), ...sheets]
+        spare.push(...all, ...bare); handOver(renderer, all, bare); paintEnv = prepareEnvironment(renderer)
+      })
+      await whenSettled(renderer, pause, 20_000, (left, of) => part((0.9 * (of - left)) / of, 'light'))
+      await run(() => { env = paintEnv(); junk.push(() => env.dispose()) })
+      await caughtUp(0.95, 'light')
       await say('surfaces')
       await run(() => { details = bakeDetails(renderer, tier.textures); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
+      await caughtUp(0.5, 'surfaces')
       await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
       for (const [name, make] of PARTS) { await say(name); await run(() => {
         const n = scene.children.length, made = make(kit)
@@ -149,7 +167,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
         const error = o.gl.getError()
         if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
         renderer.debug.checkShaderErrors = false; warm = true; cut = true
-        sheetsOf(details).rest()                                          // every map has been drawn by now
+        sheetsOf(details).rest(); unspare()                               // every map has been drawn by now
       })
       /* The graphics card takes its orders and carries them out in its own time: a slow one (or a processor standing in for one) may still be many
          seconds behind with the maps and pictures asked for above. The first real picture would wait for all of that with the page standing still, so

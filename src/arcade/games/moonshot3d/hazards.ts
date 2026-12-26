@@ -14,10 +14,16 @@ import { createSatellites } from './hazards-sat'
    the distances that count.
    ============================================================ */
 export const createHazards: CreatePart = kit => {
-  const { scene } = kit, draw = painter(kit.gl), rock = createRocks(kit, draw), sat = createSatellites(kit, draw), octo = createOctopuses(kit, draw), hole = createHole(kit, draw)
-  const rocks = pool<Mesh>(16, i => subject(rock.make(i)), scene), sats = pool<Mesh>(16, () => subject(sat.make(), false), scene)
+  const { scene } = kit, draw = painter(kit.gl)
+  let rock!: ReturnType<typeof createRocks>, sat!: ReturnType<typeof createSatellites>, octo!: ReturnType<typeof createOctopuses>, hole!: ReturnType<typeof createHole>
+  let rocks!: ReturnType<typeof pool<Mesh>>, sats!: ReturnType<typeof pool<Mesh>>
   return {
-    build: draw.steps(),
+    // one kind to a slice: together they would hold the page for a moment, and they are made while the player may already be aiming
+    make: [
+      () => { rock = createRocks(kit, draw) }, () => { sat = createSatellites(kit, draw) }, () => { octo = createOctopuses(kit, draw) }, () => { hole = createHole(kit, draw) },
+      () => { rocks = pool<Mesh>(16, i => subject(rock.make(i)), scene); sats = pool<Mesh>(16, () => subject(sat.make(), false), scene) },
+    ],
+    get build() { return draw.steps() },
     update(f, w) {
       const s = f.s
       rocks.start(); sats.start(); octo.start(); hole.start()
@@ -44,6 +50,6 @@ export const createHazards: CreatePart = kit => {
       octo.start(); octo.add({ camX: 0, camY: 0, jx: 0, jy: 0, hero: null } as unknown as MoonFrame, 60, 0, false, -1); octo.finish()
       hole.start(); hole.add(140, 64, 0, false, -1); hole.guard(140, 64, 0, 5); hole.finish()
     },
-    dispose() { rock.dispose(); sat.dispose(); octo.dispose(); hole.dispose() },
+    dispose() { rock?.dispose(); sat?.dispose(); octo?.dispose(); hole?.dispose() },
   }
 }
