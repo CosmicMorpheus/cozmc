@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, Mesh, type MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three'
 import { assemble, dress, type Dress, type StuffName } from '../../gfx/materials'
-import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, subject } from './contract'
+import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } from './contract'
 
 /* ============================================================
    THE TRAMPOLINE: a long lunar bounce deck. A taut woven membrane
@@ -10,8 +10,8 @@ import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, subject } from './c
    The membrane's top is the game's net: netY() in the contract, for
    every Z, bent on the graphics card. It also dips where the
    astronaut's second copy stands (WRAP further along), so both land
-   on it. On it: the landing light (the game's white bar: the
-   brightest thing on the net), the soft shade of whatever is close
+   on it. On it: the landing light (where the game has its white bar:
+   a soft cyan glow in the fibres, brightest under the astronaut), the soft shade of whatever is close
    above, the sun's real shadows, and a ripple running out from a
    bounce. Subject layer: the net moves, and it must hide what falls
    behind it.
@@ -61,12 +61,12 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
         float along = max(thread(abs(p.y + 5.2), 0.30, px.y), max(thread(abs(p.y + 10.2), 0.30, px.y), thread(abs(p.y + 0.2), 0.30, px.y)));
         float hem = thread(abs(edge - 0.55), 0.50, px.y), fibre = max(max(across, along * 0.8), hem);
         // the landing light: a lit strip under the astronaut, with dark ends
-        float d = near(p.x, land.x), lit = smoothstep(land.y + 0.35, land.y - 0.35, d) * land.z, ends = smoothstep(land.y + 2.6, land.y + 0.3, d) * (1.0 - lit) * land.z;
+        float d = near(p.x, land.x), across_ = 1.0 - 0.75 * smoothstep(1.5, 9.5, abs(p.y + 5.0)), lit = exp(-pow(d / (land.y * 0.85 + 0.6), 2.0)) * land.z * across_, ends = 0.0;
         // a ripple running out from the bounce
         float run = near(p.x, dip.x), ring = exp(-pow((run - pulse.x) / 1.5, 2.0)) * pulse.y;
         diffuseColor.rgb *= (1.0 - 0.5 * smoothstep(0.9, 0.1, edge)) * (1.0 - 0.55 * ends) * (1.0 + 0.7 * fibre);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.32, 0.31), 0.30 * smoothstep(3.0, 0.0, edge) * (0.6 + 0.4 * sin(p.x * 0.9 + 3.0 * sin(p.x * 0.23))));      // dust drifts in from the edges
-        netGlow = vec3(0.10, 0.62, 0.80) * (0.30 * fibre * (1.0 - 0.8 * ends) + 0.035) + vec3(0.16, 0.85, 1.0) * ring * (0.5 + fibre) + vec3(0.80, 1.0, 1.0) * lit * (1.55 + 0.9 * fibre);
+        netGlow = vec3(0.10, 0.62, 0.80) * (0.30 * fibre * (1.0 - 0.8 * ends) + 0.035) + vec3(0.16, 0.85, 1.0) * ring * (0.5 + fibre) + vec3(0.20, 0.82, 1.0) * lit * (0.85 + 1.4 * fibre) + vec3(0.75, 0.97, 1.0) * lit * lit * lit * 0.9;
         netShade = 1.0;
         for (int i = 0; i < 12; i++) {                                     // soft dark where something is close above the net
           if (i >= spotCount) break;
@@ -133,7 +133,7 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
   return {
     update(f, w) {
       const v = f.v, p = f.hero
-      uniforms.dip.value.set(v.dipX, v.dip, 0, 0)
+      uniforms.dip.value.set(v.dipX, shown(v.dip), 0, 0)
       // the landing light: narrow from high up, widening as they come down; out once they are hit
       uniforms.land.value.set(p.x, 2 + 4 * Math.max(0, Math.min(1, 1 - (122 - p.y) / 120)), f.dead < 0 ? 1 : 0, 0)
       if (v.dip > was + 0.5) since = f.now

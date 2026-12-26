@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { glassShape, shellShape } from '../moonshot3d/heroBody'
 import { createMaps, type Paint } from '../moonshot3d/heroMaps'
-import { type BounceFrame, type CreatePart, DIST, EYE, GROUND, HERO_SCALE, NET, R, WRAP, Y, netY, pin, subject } from './contract'
+import { type BounceFrame, type CreatePart, DIST, EYE, GROUND, HERO_SCALE, NET, R, WRAP, Y, netY, pin, shown, subject } from './contract'
 import { CAPSULES, createPose, type Moment } from './heroPose'
 import { suitShape } from './heroShape'
 
@@ -23,9 +23,9 @@ import { suitShape } from './heroShape'
 const S = HERO_SCALE
 interface Look extends Paint { light: string; edge: string; edgeGlow: number; coat: string; coat2: string; film: number; trail: string; faint: number }
 const LOOKS: Record<string, Look> = {
-  classic: { kind: 0, cloth: '#e9e7e1', accent: '#1d4fa3', trim: '#5b5d62', metal: '#b9bcc2', shell: '#e9e6de', dust: 0.26, wear: 0.7, light: '#8dff6a', edge: '#aebfdc', edgeGlow: 0.10, coat: '#ffd592', coat2: '#d08434', film: 0, trail: '#ffffff', faint: 0.33 },
+  classic: { kind: 0, cloth: '#e9e7e1', accent: '#1d4fa3', trim: '#5b5d62', metal: '#b9bcc2', shell: '#e9e6de', dust: 0.26, wear: 0.7, light: '#8dff6a', edge: '#aebfdc', edgeGlow: 0.10, coat: '#ffd592', coat2: '#d08434', film: 0, trail: '#ffffff', faint: 0 },
   comet: { kind: 1, cloth: '#86a2b0', accent: '#2a9dbb', trim: '#3d5a69', metal: '#a9c3cf', shell: '#a9cfe0', dust: 0.04, wear: 0.3, light: '#59e6ff', edge: '#7fcfe6', edgeGlow: 0.14, coat: '#7fe6ff', coat2: '#1b6d94', film: 0, trail: '#59e6ff', faint: 1 },
-  moon: { kind: 2, cloth: '#a5a199', accent: '#2e2e30', trim: '#3a3936', metal: '#807e78', shell: '#bdb9b0', dust: 0.55, wear: 1, light: '#8dff6a', edge: '#c3cad8', edgeGlow: 0.26, coat: '#b9b4a8', coat2: '#4a4740', film: 0, trail: '#ffffff', faint: 0.33 },
+  moon: { kind: 2, cloth: '#a5a199', accent: '#2e2e30', trim: '#3a3936', metal: '#807e78', shell: '#bdb9b0', dust: 0.55, wear: 1, light: '#8dff6a', edge: '#c3cad8', edgeGlow: 0.26, coat: '#b9b4a8', coat2: '#4a4740', film: 0, trail: '#ffffff', faint: 0 },
   planet: { kind: 3, cloth: '#55694a', accent: '#5f9440', trim: '#74664a', metal: '#a9aaa4', shell: '#8fa386', dust: 0.40, wear: 1.2, light: '#8dff6a', edge: '#b4c8a8', edgeGlow: 0.14, coat: '#e0cf9c', coat2: '#6d5a30', film: 0, trail: '#8dff6a', faint: 1 },
   star: { kind: 4, cloth: '#ffc05c', accent: '#c9421c', trim: '#4a3520', metal: '#f0c070', shell: '#f5b54c', dust: 0.05, wear: 0.4, light: '#ffb020', edge: '#ffc861', edgeGlow: 0.32, coat: '#ff9a52', coat2: '#b83a10', film: 0, trail: '#ffb020', faint: 1 },
   blackhole: { kind: 5, cloth: '#35333c', accent: '#5b2f9c', trim: '#17161b', metal: '#6a6872', shell: '#3a3843', dust: 0.10, wear: 0.6, light: '#b06bff', edge: '#8f62f0', edgeGlow: 0.85, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff', faint: 1 },
@@ -206,7 +206,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
     update(f, w) {
       const p = f.hero, v = f.v, x = p.x, cy = Y(p.y), dead = f.dead >= 0, dt = Math.max(0, Math.min(0.05, v.dt))
       dress(v.skin)
-      const net = netY(x, v.dipX, v.dip), bottom = cy - R, high = bottom - net, up = -p.vy
+      const net = netY(x, v.dipX, shown(v.dip)), bottom = cy - R, high = bottom - net, up = -p.vy
       const idle = !dead && high < 0.6 && Math.abs(p.vy) < 1
       const jumped = Math.abs(cy - lastY) > 40 || (Math.abs(x - lastX) > 40 && Math.abs(Math.abs(x - lastX) - WRAP) > 40)
       const snap = !seen || jumped || v.skin !== lastSkin || (f.still && !wasDead && dead)
@@ -232,6 +232,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
       drop = snap ? sunk : drop + (sunk - drop) * Math.min(1, dt * 45)
       const onSoles = Math.max(net, bottom - drop) - sole, about = cy - (6 * S + sole) / 2
       let hy = about + (onSoles - about) * pinned
+      if (!idle) hy = Math.min(hy, cy + R - 6 * S + 5 * o.fold)               // in the air the helmet's top is never above the ball's: only on the net or on an alien does the figure stand up
       hy = Math.max(hy, net - pose.out.low * S)                              // nothing below the net as drawn
       let hx = x, hz = 0
       if (dead) {
@@ -256,7 +257,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
 
       // the trail: a curve through the game's last places and on to the boots, thinner and fainter towards its end, behind everything
       const pts = v.trail, n = dead ? 0 : pts.length + 1; here.x = x; here.y = GROUND - (hy + sole * 0.5)
-      trail.visible = n > 2
+      trail.visible = n > 2 && LOOKS[painted].faint > 0                    // Classic and Moon leave none, as in the classic picture
       if (trail.visible) {
         const ex = EYE.x - f.jx, ey = EYE.y + f.jy, Z = -14, deep = 1 - Z / DIST, m = (n - 1) * FINE + 1
         let px = 0, py = 0, nx = 0, ny = 1
@@ -268,7 +269,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
           const dx = i ? tx - px : c.x - b.x, dy = i ? ty - py : b.y - c.y, l = Math.hypot(dx, dy)
           if (l > 1e-4) { nx = -dy / l; ny = dx / l }
           px = tx; py = ty
-          const age = i / (m - 1), fresh = Math.abs(c.x - b.x) > 60 ? 0 : age * age * (0.25 + 0.75 * age), wide = 0.25 + 1.0 * age, sx = ex + (tx - ex) * deep, sy = ey + (ty - ey) * deep
+          const age = i / (m - 1), fresh = Math.abs(c.x - b.x) > 60 ? 0 : age * age * age * (0.25 + 0.75 * age), wide = 0.9 + 1.9 * age, sx = ex + (tx - ex) * deep, sy = ey + (ty - ey) * deep
           tail.at.setXYZ(i * 2, sx + nx * wide, sy + ny * wide, Z); tail.at.setXYZ(i * 2 + 1, sx - nx * wide, sy - ny * wide, Z)
           tail.run.setXY(i * 2, 1, fresh); tail.run.setXY(i * 2 + 1, -1, fresh)
         }

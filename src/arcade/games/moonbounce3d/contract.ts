@@ -58,6 +58,9 @@ export const TO_SUN = [-0.590, 0.735, 0.334] as const
 export const NET_FRONT = 6, NET_BACK = -16, NET_X0 = -40, NET_X1 = W + 40
 /** How far the net is pressed down at x, in units, exactly as the game has it but not rounded: both the membrane and the boots use this. */
 export const sag = (x: number, dipX: number, dip: number) => { const d = Math.max(0, 1 - Math.abs(x - dipX) / 26); return dip * d * d }
+/** How deep the net is DRAWN where the game has pressed it `dip` down: about half, 3 at most. The game's own dip would take the boots out of sight
+    behind the front rail at every landing; the game itself is not asked and does not change. */
+export const shown = (dip: number) => Math.min(3, dip * 0.5)
 /** World Y of the membrane's top at x. */
 export const netY = (x: number, dipX: number, dip: number) => NET - sag(x, dipX, dip)
 

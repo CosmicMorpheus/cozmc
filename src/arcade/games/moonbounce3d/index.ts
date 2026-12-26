@@ -1,5 +1,6 @@
-import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
+import { Color, DirectionalLight, NoToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
 import { bakeDetails, sheetsOf } from '../../gfx/bakes'
+import { settled, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { bakeEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
@@ -26,6 +27,8 @@ import { createTrampoline } from './trampoline'
 const PARTS: readonly (readonly [string, CreatePart])[] = [
   ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['trampoline', createTrampoline], ['terrain', createTerrain],
 ]
+/** What the picture before a run does not show: built after it (rest()), so that the player sees 3D sooner. */
+const LATER: ReadonlySet<string> = new Set(['foes', 'fx'])
 const SUN = new Vector3(...TO_SUN).normalize(), SHADOW_BOX = 250
 
 /** What the gallery (kit3d) uses to look at one part up close. The game never touches it. */
@@ -59,7 +62,13 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
   earthshine.target.position.copy(sun.target.position); earthshine.position.set(EYE.x + 200, 160, -220)
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
-  const parts: Part[] = [], junk: (() => void)[] = []
+  const parts: Part[] = [], junk: (() => void)[] = [], slots: (Part | undefined)[] = []
+  /** A part takes its place in the order of PARTS, whenever it is built. */
+  const join = (i: number, p: Part) => { slots[i] = p; parts.length = 0; for (const q of slots) if (q) parts.push(q) }
+  /** What is left to build after the first picture, a slice each. A slice that answers false is not ready yet (it waits for the graphics card). */
+  const todo: ((hurry: boolean) => boolean | void)[] = []
+  const more = (hurry: boolean) => { const next = todo.shift(); if (next && next(hurry) === false) todo.unshift(next); return todo.length === 0 }
+  let telling: ((done: number, of: number, what: string) => void) | undefined
   const debug: Debug = { camera, scene, renderer, owned: {}, before: null }
 
   /* ---- what is worked out once per picture for every part ---- */
@@ -111,7 +120,8 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
   return {
     debug,
     async warm(pause, tell) {
-      const OF = PARTS.length + 7
+      const first = PARTS.map((p, i) => [i, ...p] as const).filter(p => !LATER.has(p[1])), late = PARTS.map((p, i) => [i, ...p] as const).filter(p => LATER.has(p[1]))
+      const OF = first.length + 10, WAIT = 4, cell = o.tier === 'high' ? 0.95 : 1.15     // WAIT: how many of those the wait for the graphics card counts as
       let done = 0
       /** Say what comes next, and let the page draw that before the work holds it up. */
       let toldAt = 0
@@ -129,15 +139,16 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
       await say('surfaces')
       await run(() => { details = bakeDetails(renderer, tier.textures); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
       await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
-      for (const [name, make] of PARTS) { await say(name); await run(() => {
+      for (const [i, name, make] of first) { await say(name); await run(() => {
         const n = scene.children.length
-        parts.push(make(kit)); debug.owned[name] = scene.children.slice(n)
+        join(i, make(kit)); debug.owned[name] = scene.children.slice(n)
         early()
       }) }
       await say('shaders')
-      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(); parts.forEach(p => p.showAll()); cheapShadows(scene, o.tier === 'high' ? 0.95 : 1.15) })
+      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(); parts.forEach(p => p.showAll()); cheapShadows(scene, cell) })
       let compiled!: Promise<unknown>
       quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
+      await whenSettled(renderer, pause, 30_000, (left, of) => part((of - left) / of, 'shaders'))      // the same wait, with the page told how far it is
       await compiled; await pause()
       // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
       const input = { calm: false, still: false, cut: true, gapMs: 16 }
@@ -149,6 +160,45 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
         const error = o.gl.getError()
         if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
         renderer.debug.checkShaderErrors = false; warm = true; cut = true
+      })
+
+      /* ---- what the picture before a run does not show (the aliens, the sparks): queued here, built by rest() and render(), as in Moonshot ---- */
+      const kids: Object3D[] = [], was: boolean[] = [], shown: boolean[] = [], made: (readonly [number, Part])[] = []
+      const check = () => {
+        const error = o.gl.getError()
+        if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
+      }
+      late.forEach(([i, name, make], k) => todo.push(() => {
+        telling?.(k, late.length + 1, name)
+        const n = scene.children.length, p = make(kit), mine = scene.children.slice(n)
+        made.push([i, p]); debug.owned[name] = mine
+        // in the scene, where their shaders are prepared with its lights, but not in the picture before those are finished
+        for (const m of mine) { kids.push(m); was.push(m.visible); m.visible = false }
+        renderer.debug.checkShaderErrors = true
+        early()
+      }))
+      todo.push(() => {
+        telling?.(late.length, late.length + 1, 'shaders')
+        kids.forEach(m => { m.visible = true })
+        for (const [, p] of made) p.showAll()
+        cheapShadows({ traverse: fn => kids.forEach(m => m.traverse(fn)) }, cell)
+        early()
+        kids.forEach((m, i) => { shown[i] = m.visible; m.visible = false })
+      }, hurry => hurry || settled(renderer), () => {
+        /* One small hidden picture with all of it showing, as warm() draws for the rest: this reaches the shadow shaders and puts every shape on the
+           graphics card, so that nothing is left for the middle of a run. Into a corner of the scene's own target, so nothing is made. */
+        const to = pipeline.targets[0], view = to.viewport.clone()
+        kids.forEach((m, i) => { m.visible = shown[i] })
+        camera.position.set(EYE.x, EYE.y, DIST); camera.updateMatrixWorld(); camera.layers.enableAll()
+        shade(); sun.shadow.needsUpdate = true
+        to.viewport.set(0, 0, Math.min(64, to.width), Math.min(48, to.height))
+        renderer.setRenderTarget(to); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null)
+        to.viewport.copy(view)
+        check()
+        renderer.debug.checkShaderErrors = false
+        kids.forEach((m, i) => { m.visible = was[i] })
+        for (const [i, p] of made) join(i, p)                             // from the next picture on they are updated, which puts away what was shown
+        cut = true
         sheetsOf(details).rest()                                          // every map has been drawn by now
       })
       /* As in Moonshot: the graphics card carries its orders out in its own time, and a slow one may still be seconds behind with the maps and
@@ -160,15 +210,27 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
         for (let n = 1; mark && performance.now() - from < 60_000; n++) {
           await new Promise<void>(go => setTimeout(go, n < 4 ? 0 : 40)); await pause()
           if (gl.isContextLost() || gl.clientWaitSync(mark, 0, 0) !== gl.TIMEOUT_EXPIRED) break
-          part(Math.min(0.95, (performance.now() - from) / 20_000), 'finishing')
+          part((WAIT - 0.02) * (1 - Math.exp(-(performance.now() - from) / 9000)), 'finishing')    // nobody knows how long: it always creeps on, never arrives
         }
         if (mark && !gl.isContextLost()) gl.deleteSync(mark)
+        done += WAIT - 1
       }
       // what comes next is the first picture at its full size, which nothing can interrupt: say so first, and let the page draw that
       await say('first')
     },
+    async rest(pause, tell) {
+      telling = tell
+      while (todo.length) {
+        const n = todo.length
+        quiet(() => more(false))
+        if (todo.length === n) await new Promise<void>(go => setTimeout(go, 8))     // waiting for the graphics card
+        await pause()
+      }
+    },
     render(f) {
       const now = performance.now(), gapMs = lastAt ? now - lastAt : 1000
+      // a run has begun before the aliens were built: build them now, whatever it takes, so that nothing in the astronaut's way is unseen
+      if (todo.length && !f.still) while (!more(true)) { /* all of it */ }
       if (gapMs > 250 || (wasStill && !f.still)) cut = true               // a run has begun, or the tab has come back
       lastAt = now; wasStill = f.still
       renderer.info.reset()

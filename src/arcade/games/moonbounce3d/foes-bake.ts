@@ -1,4 +1,4 @@
-import { BufferAttribute, type BufferGeometry, CatmullRomCurve3, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LatheGeometry, type Matrix4, type MeshStandardMaterial, type Scene, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
+import { BufferAttribute, type BufferGeometry, CatmullRomCurve3, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LatheGeometry, type Matrix4, type MeshStandardMaterial, type Scene, SphereGeometry, SplineCurve, TubeGeometry, Vector2, Vector3 } from 'three'
 import type { Materials } from '../../gfx/contract'
 import { assemble, dress, type Dress, type StuffName } from '../../gfx/materials'
 import { subject } from './contract'
@@ -45,6 +45,9 @@ export function warp<G extends BufferGeometry>(g: G, by: (p: Vector3) => void): 
   for (let i = 0; i < at.count; i++) { by(p.fromBufferAttribute(at, i)); at.setXYZ(i, p.x, p.y, p.z) }
   g.computeVertexNormals(); return g
 }
+/** A profile drawn through a few points, as a smooth curve of `n` steps: a turned shape with no corners in its outline. The ends are kept. */
+export const curved = (profile: readonly (readonly [number, number])[], n: number): [number, number][] =>
+  new SplineCurve(profile.map(([r, y]) => new Vector2(r, y))).getPoints(n).map((p, i) => [i === 0 || i === n ? profile[i ? profile.length - 1 : 0][0] : Math.max(0, p.x), p.y])
 /** Turned on a lathe: [radius, y] from the bottom up. `from`, `part`: a part of the way round. */
 export const turned = (profile: readonly (readonly [number, number])[], sides: number, from = 0, part = Math.PI * 2) => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides, from, part)
 export const ball = (r: number, x: number, y: number, z: number, across: number, down: number, sx = 1, sy = 1, sz = 1) => new SphereGeometry(r, across, down).scale(sx, sy, sz).translate(x, y, z)

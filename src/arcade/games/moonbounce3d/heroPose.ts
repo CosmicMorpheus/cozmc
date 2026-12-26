@@ -37,14 +37,15 @@ const drawn = (d: Drawn) => {
 const POSES = {
   /** On the net before a run: weight on both feet, hands loose. */
   stand: drawn({ bow: 0.04, flat: 1, far: [1.9, -8.6, 1.6, 0.9, -0.2, -1, 0.25, 0, 0.45], near: [2.3, -8.3, 2.2, 0.9, -0.2, -1, 0.25, 0, 0.45], legFar: [0.9, -10.75, 0.3, 0.2, 0, 1, 0], legNear: [1.2, -10.75, -0.3, 0.25, 0, 1, 0] }),
-  /** Thrown up hard: long and straight, arms swept up, toes trailing. */
-  rise: drawn({ bow: -0.12, far: [1.4, 8.7, 0.6, 1, 0.1, -0.5, 0.2, 0, 0.1], near: [2.6, 8.2, 1.8, 1, 0.1, -0.5, 0.2, 0, 0.1], legFar: [0.2, -10.9, -0.6, 0.1, 0, 1, -0.6], legNear: [0.5, -10.7, -1.8, 0.1, 0, 1, -0.75] }),
+  /* In the air the whole figure stays inside the game's ball (12 across at HERO_SCALE): knees drawn up, hands no higher than the helmet. */
+  /** Thrown up hard: knees snatched up, arms flung up and out. */
+  rise: drawn({ bow: 0.16, far: [4.6, 4.6, 1.0, 1, 0.1, -0.5, 0.2, 0, 0.1], near: [5.4, 3.8, 2.0, 1, 0.1, -0.5, 0.2, 0, 0.1], legFar: [0.6, -5.4, 3.0, 0.3, 0.3, 1, -0.2], legNear: [1.0, -6.0, 2.0, 0.4, 0.3, 1, -0.3] }),
   /** Near the top: loose, arms out for balance, one knee drawn up. */
-  float: drawn({ bow: 0.10, side: 0.05, far: [7.2, -1.2, 1.8, 0.3, -0.9, -0.5, 0.2, 0, 0.3], near: [7.8, 0.8, 2.6, 0.3, -0.9, -0.4, 0.2, 0, 0.3], legFar: [1.4, -9.6, -1.6, 0.4, 0, 1, -0.4], legNear: [1.9, -7.6, 3.0, 0.5, 0.4, 1, -0.15] }),
+  float: drawn({ bow: 0.22, side: 0.05, far: [6.2, -1.2, 1.8, 0.3, -0.9, -0.5, 0.2, 0, 0.3], near: [6.8, 0.6, 2.6, 0.3, -0.9, -0.4, 0.2, 0, 0.3], legFar: [1.4, -5.8, 2.4, 0.4, 0.3, 1, -0.1], legNear: [1.9, -5.0, 3.8, 0.5, 0.4, 1, 0] }),
   /** Falling: tucked, knees up, arms forward, looking down. */
-  tuck: drawn({ bow: 0.46, flat: 0.5, far: [2.4, -3.6, 5.8, 1, -0.6, -0.3, 0.3, 0.1, 0.6], near: [3.4, -4.8, 5.4, 1, -0.5, -0.3, 0.3, 0.1, 0.6], legFar: [0.6, -6.8, 3.6, 0.3, 0.5, 1, 0.2], legNear: [1.1, -8.0, 2.4, 0.4, 0.4, 1, 0.1] }),
-  /** About to touch something: legs down and nearly straight, soles level, arms wide. */
-  reach: drawn({ bow: 0.14, flat: 1, far: [6.6, 1.2, 1.2, 0.4, -0.8, -0.5, 0.2, 0, 0.2], near: [7.2, 2.6, 2.2, 0.4, -0.8, -0.4, 0.2, 0, 0.2], legFar: [0.9, -10.3, 1.0, 0.3, 0, 1, 0], legNear: [1.3, -10.5, 0.2, 0.3, 0, 1, 0] }),
+  tuck: drawn({ bow: 0.46, flat: 0.5, far: [2.4, -3.6, 5.8, 1, -0.6, -0.3, 0.3, 0.1, 0.6], near: [3.4, -4.8, 5.4, 1, -0.5, -0.3, 0.3, 0.1, 0.6], legFar: [0.6, -5.0, 4.0, 0.3, 0.5, 1, 0.2], legNear: [1.1, -5.6, 3.4, 0.4, 0.4, 1, 0.1] }),
+  /** About to touch something: soles level and under the body, knees still bent to take it, arms wide. */
+  reach: drawn({ bow: 0.20, flat: 1, far: [5.8, 0.6, 1.2, 0.4, -0.8, -0.5, 0.2, 0, 0.2], near: [6.4, 1.8, 2.2, 0.4, -0.8, -0.4, 0.2, 0, 0.2], legFar: [0.9, -6.2, 2.6, 0.3, 0.2, 1, 0], legNear: [1.3, -6.4, 2.0, 0.3, 0.2, 1, 0] }),
   /** On the sagging net: a deep crouch, arms thrown down and back. */
   crouch: drawn({ bow: 0.92, flat: 1, far: [4.4, -6.8, -3.2, 1, 0, -1, 0.2, 0.2, 0.5], near: [5.0, -6.2, -3.8, 1, 0, -1, 0.2, 0.2, 0.5], legFar: [2.6, -4.6, 1.4, 1, 0.2, 1, 0], legNear: [3.0, -5.0, 2.2, 1, 0.2, 1, 0] }),
   /** A stomp: the near leg driven down, the other knee up. */

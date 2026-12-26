@@ -32,8 +32,8 @@ void main() {
   float lane = smoothstep(-0.02, 0.30, fbm(m * 1.8 + bend * 1.8 + 0.2, ivec2(64, 64), 45, 6) + 0.16 * exp(-off * off * 9.0)) * exp(-off * off * 1.6);
   float light = glow * (0.50 + 1.4 * cloud) * (1.0 - 0.84 * lane);
   light *= mix(0.10, 1.0, smoothstep(0.0, 16.0, max(max(56.0 - q.x, q.x - 136.0), q.y - 28.0)));          // the chain counter's corner stays plain
-  vec3 c = vec3(0.00030, 0.00026, 0.00058) + max(light, 0.0) * mix(vec3(0.0030, 0.0019, 0.0058), vec3(0.0058, 0.0034, 0.0064), smoothstep(0.35, 0.95, glow * (0.6 + cloud)));
-  c += vec3(0.00042, 0.00028, 0.00090) * smoothstep(-0.2, 0.5, fbm(m * 0.5 + 0.3, ivec2(64, 64), 35, 4));
+  vec3 c = vec3(0.00030, 0.00028, 0.00050) + 0.45 * max(light, 0.0) * mix(vec3(0.0030, 0.0019, 0.0058), vec3(0.0058, 0.0034, 0.0064), smoothstep(0.35, 0.95, glow * (0.6 + cloud)));
+  c += vec3(0.00024, 0.00018, 0.00046) * smoothstep(-0.2, 0.5, fbm(m * 0.5 + 0.3, ivec2(64, 64), 35, 4));
   gl_FragColor = vec4(sqrt(clamp(c / 0.05, 0.0, 1.0)), 1.0);
 }`
 
@@ -54,11 +54,11 @@ void main() {
   // the globe
   vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r))); float lat = dot(n, pole), lon = atan(dot(n, vec3(1.0, 0.0, 0.0)), dot(n, vec3(0.0, -sI, cI)));
   vec2 flow = vec2(lon * 2.2, lat * 9.0); float swirl = fbm(flow + 3.0, ivec2(64, 64), 7, 4), fine = fbm(flow * vec2(3.0, 2.2) + swirl * 1.5, ivec2(64, 64), 17, 4);
-  float l = lat + 0.035 * swirl + 0.012 * fine, zones = 0.5 + 0.5 * sin(l * 21.0 + 1.3 * sin(l * 7.0 + 0.4)), belts = 0.5 + 0.5 * sin(l * 47.0 + 2.0);
+  float l = lat + 0.075 * (swirl - 0.5) + 0.030 * (fine - 0.5), zones = 0.5 + 0.5 * sin(l * 21.0 + 1.3 * sin(l * 7.0 + 0.4)), belts = 0.5 + 0.5 * sin(l * 47.0 + 2.0);
   vec3 tone = mix(vec3(0.150, 0.085, 0.420), vec3(0.300, 0.215, 0.560), smoothstep(0.25, 0.85, zones + 0.35 * fine));
   tone = mix(tone, vec3(0.090, 0.050, 0.300), 0.55 * smoothstep(0.55, 0.95, belts) * (0.6 + 0.8 * swirl)); tone = mix(tone, vec3(0.42, 0.33, 0.60), 0.35 * smoothstep(0.80, 0.97, abs(lat)));
   vec2 storm = vec2((lon - 0.5) * 0.9, (lat + 0.30) * 5.0); tone = mix(tone, vec3(0.46, 0.30, 0.52), 0.8 * smoothstep(1.0, 0.55, length(storm)) * (0.7 + 0.6 * fine));
-  float day = dot(n, sun), lit = smoothstep(-0.10, 0.30, day) * (0.10 + 0.90 * pow(max(day, 0.0), 0.8)) * (0.55 + 0.45 * n.z);
+  float day = dot(n, sun), lit = smoothstep(-0.10, 0.30, day) * (0.10 + 0.90 * pow(max(day, 0.0), 0.8)) * (0.22 + 0.78 * pow(max(n.z, 0.0), 0.7));
   // the ring's shadow lies across it
   float t = -dot(n, pole) / dot(sun, pole); vec3 q = n + sun * t; if (t > 0.0) lit *= 1.0 - 0.75 * rings(length(q));
   vec3 globe = tone * (lit * 0.36 + 0.004) + vec3(0.016, 0.012, 0.045) * pow(1.0 - n.z, 3.0) * smoothstep(-0.2, 0.5, day);
@@ -69,7 +69,7 @@ void main() {
   vec3 ring = mix(vec3(0.36, 0.27, 0.17), vec3(0.50, 0.42, 0.30), 0.5 + 0.5 * sin(d * 37.0)) * (0.42 * (0.12 + 0.88 * shade) * (0.8 + 0.5 * abs(sun.y)) + 0.002);
   float front = step(p.y, 0.0), ringA = dust * 0.88 * (1.0 - inside * (1.0 - front));
   vec3 c = mix(globe, ring, front * dust * 0.88 * inside); float a = max(inside, ringA);
-  if (inside < 1.0) c = mix(ring, c, inside);
+  if (inside < 1.0) c = mix(ring, c, inside / max(a, 0.0001));               // at the globe's edge: only as much ring as there is ring (no outline round the night side)
   gl_FragColor = vec4(sqrt(clamp(c / 0.1, 0.0, 1.0)), a);
 }`
 
@@ -97,7 +97,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
   hills.position.set(EYE.x, 0, HILLS.z); hills.renderOrder = -30; hills.frustumCulled = false; scene.add(hills)                // layer 0: world
 
   /* ---- deep space ---- */
-  const nebula = keep(bake(gl, small ? 512 : 1024, small ? 384 : 768, 'picture', SKY_MAP, {}, false, false))
+  const nebula = keep(bake(gl, fine ? 768 : 512, fine ? 576 : 384, 'picture', SKY_MAP, {}, false, false))
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { shake, map: { value: nebula.texture } }, blending: NoBlending,
     vertexShader: `varying vec2 at, vAt; ${PLACE} void main() { vAt = position.xy * 0.5 + 0.5; at = vec2(vAt.x * ${W + 2 * EDGE}.0 - ${EDGE}.0, (1.0 - vAt.y) * ${H + 2 * EDGE}.0 - ${EDGE}.0); gl_Position = place(at); }`,
@@ -145,7 +145,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
   })))
 
   /* ---- the ringed planet ---- */
-  const size = small ? 256 : 512, globe = keep(bake(gl, size, size, 'picture', planetMap(size)))
+  const size = fine ? 512 : small ? 256 : 384, globe = keep(bake(gl, size, size, 'picture', planetMap(size)))
   const planet = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { shake, map: { value: globe.texture } }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `varying vec2 vAt; ${PLACE} void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = place(vec2(${PLANET.x}.0, ${PLANET.y}.0) + vec2(position.x, -position.y) * ${(PLANET.r * PLANET.half).toFixed(2)}); }`,
