@@ -93,6 +93,7 @@ export const createPipeline: CreatePipeline = (r, tier, { halfFloatOnly }) => {
      while for each (compile.ts). Each with the kind of target it will draw into: three prepares a different shader for the screen. */
   for (const m of materials) {
     if (r.getContext().isContextLost()) break
+    if (!levels.length && (m === down || m === up)) continue             // a tier without bloom never draws with these: it must not make them
     quad.material = m; r.setRenderTarget(m === finish ? null : picture.target); r.compile(screen, flat)
   }
   r.setRenderTarget(null); quad.material = finish
