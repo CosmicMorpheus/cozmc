@@ -77,7 +77,7 @@ const shade = (hex: string, f: number) => {
 }
 
 /** The drawing in use, unless the effects switch is off: then the original drawing below. */
-const art = brickArt<P>(cellsOf, palette)
+const art = brickArt<P>(cellsOf, palette, ORDER)
 
 /** One brick: bevelled, with a little mortar notch so it reads as a brick, not a tile. */
 function brick(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, s = C) {
@@ -128,6 +128,7 @@ export const brickByBrick: ArcadeGame = {
   maxLives: 0,
   touch: ['hold', 'rotate', 'drop', 'left', 'down', 'right'],
   skins: TIER_SKINS,
+  graphics3d: true,
 
   drawCover(ctx) {
     const rows = ['..........', '..........', '....T.....', '...TTT....', '..........', 'I.......OO', 'I.LL....OO', 'I.L..SS.JJ', 'ILL.SSZZJ.', 'ZZJJJ.ZZJT', 'SZZJTTTLLL', 'SSIIIITLZZ']
@@ -324,7 +325,7 @@ export const brickByBrick: ArcadeGame = {
     }
 
     function draw() {
-      if (art.on()) { art.draw(ctx, { board, clearing, clearT, overT, cur, ghostY: ghostY(), hold, held, queue, lines, combo, pops }, skin, performance.now()); return }
+      if (art.on()) { art.draw(ctx, { board, clearing, clearT, overT, cur, ghostY: ghostY(), hold, held, queue, lines, combo, pops, idle: !running }, skin, performance.now()); return }
       const pal = palette(skin, performance.now() / 1000)
       const highest = board.findIndex(row => row.some(Boolean))
       frame(ctx, highest >= 0 && highest < HIDDEN + 5 ? 0.5 + 0.5 * Math.sin(performance.now() / 120) : 0)
@@ -369,11 +370,15 @@ export const brickByBrick: ArcadeGame = {
     // idle: an empty well with one sample of every brick, so the skin picker previews
     const idle = () => { if (art.on()) { art.idle(ctx, ORDER, skin); return } frame(ctx, 0); const pal = palette(skin, 0); ORDER.forEach((q, i) => mini(ctx, q, BX + 8 + (i % 4) * 18, 40 + Math.floor(i / 4) * 22, 5, pal)) }
     const closeArt = art.open(() => { if (!running) idle() })
+    /** The picture while no run is on, for the 3D view to repaint: the one a run ended with, or the one before a run. */
+    const still = () => { if (running) return; if (overT) draw(); else idle() }
+    const view = art.view(ctx, still)                     // the same picture in 3D, where it can
     board = newBoard(); idle()
     raf = requestAnimationFrame(step)
 
     return {
       start(o?: StartOptions) {
+        view.begin()
         rand = o?.seed != null ? rng(o.seed) : Math.random
         board = newBoard(); bag = []; queue = []; hold = null; held = false
         score = 0; lines = 0; level = 1; combo = -1; clearing = []; clearT = 0; overT = 0; pops = []
@@ -384,14 +389,14 @@ export const brickByBrick: ArcadeGame = {
         sfx.start(); hud()
       },
       destroy() {
-        cancelAnimationFrame(raf); running = false; closeArt()
+        view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
         removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove)
         canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)
       },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
-      command(name) { if (art.command(name) && !running) idle() },
+      command(name) { view.command(name); if (art.command(name) && !running) idle() },   // the view first: it gives the canvas back
     }
   },
 }

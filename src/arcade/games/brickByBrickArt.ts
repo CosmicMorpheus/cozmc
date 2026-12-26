@@ -7,7 +7,11 @@
    The bricks and cabinet are the PNGs in art/brick-by-brick, with the code drawings here as the fallback. Either
    way the code adds the falling outline, holds settled bricks darker and lifts dark ghosts. The files stay as made.
    Switch: localStorage 'cozmc-arcade-fx' = 'off', or the commands fx-off / fx-on. Off is the original drawing.
+   In 3D (brick3d/, loaded when wanted) the bricks and the cabinet are drawn there and this file draws only the
+   words over them. Whenever 3D can't or isn't wanted, everything below draws as before.
    ============================================================ */
+import { stage, viewOf } from '../gfx/stage'
+import type { BrickFrame, Piece, Rules } from './brick3d/contract'
 
 type Cell = [number, number]
 type Ctx = CanvasRenderingContext2D
@@ -16,6 +20,8 @@ export interface BrickScene<P extends string> {
   cur: { p: P; r: number; x: number; y: number } | null; ghostY: number
   hold: P | null; held: boolean; queue: P[]; lines: number; combo: number
   pops: { text: string; t: number; color: string }[]
+  /** no run is on: the picture a run ended with. Only 3D asks. */
+  idle?: boolean
 }
 
 const W = 192, H = 144, COLS = 10, ROWS = 22, HIDDEN = 2, C = 7, BX = 61, BY = 2
@@ -392,15 +398,49 @@ function callouts(ctx: Ctx, pops: Pop[]) {
 }
 
 /** The game hands over its own piece shapes and palettes, so there is one copy of each. */
-export function brickArt<P extends string>(cellsOf: (p: P, r: number) => Cell[], palette: (skin: string, t: number) => Record<P, string>) {
+export function brickArt<P extends string>(cellsOf: (p: P, r: number) => Cell[], palette: (skin: string, t: number) => Record<P, string>, order: readonly P[] = []) {
   /** Black Hole's drifting rainbow in 60 steps, so its bricks can be baked; reduced motion holds it still. */
   const colours = (skin: string, now: number) => palette(skin, calm?.matches ? 0 : (Math.floor(now / 150) % 60) * 0.15)
   const base = (ctx: Ctx) => {
     ctx.drawImage((backdrop ??= bakeBackdrop()), 0, 0)
     label(ctx, 'HOLD', 7, 10); label(ctx, 'NEXT', 140, 10)
   }
+
+  /* ---- in 3D ---- */
+  /** The game's pieces are the seven the 3D code names; this file keeps them as P so there is one copy of each shape. */
+  const rules = { W, H, COLS, ROWS, HIDDEN, C, BX, BY, CLEAR_S, ORDER: order, cellsOf } as unknown as Rules
+  const none: BrickScene<P> = { board: Array.from({ length: ROWS }, () => Array<P | null>(COLS).fill(null)), clearing: [], clearT: 0, overT: 0, cur: null, ghostY: 0, hold: null, held: false, queue: [], lines: 0, combo: -1, pops: [] }
+  function frameOf(s: BrickScene<P>, skin: string, now: number, samples: boolean): BrickFrame {
+    const still = !!calm?.matches, highest = s.board.findIndex(row => row.some(Boolean))
+    return {
+      s: s as unknown as BrickFrame['s'], skin, pal: colours(skin, now) as unknown as Record<Piece, string>, now: still ? 0 : now, calm: still, still: samples || !!s.idle, samples,
+      danger: highest >= 0 && highest < HIDDEN + 5,
+      grey: !s.overT ? ROWS : still ? HIDDEN : Math.max(HIDDEN, ROWS - Math.floor(s.overT * 18)),
+      wipe: still || !s.clearing.length ? 0 : Math.max(0, Math.min(1, 1 - s.clearT / CLEAR_S)),
+    }
+  }
+  /** Everything the 2D canvas still draws over a 3D picture: the words and numbers, where they have always been. */
+  function overlay(ctx: Ctx, s: BrickScene<P>, f: BrickFrame) {
+    label(ctx, 'HOLD', 7, 10); label(ctx, 'NEXT', 140, 10)
+    if (s.hold && s.held) label(ctx, 'USED', 16, 41, '#ffb020')
+    label(ctx, 'LINES', 7, 62); bigNumber(ctx, s.lines, 7, 80)
+    if (s.combo > 8) { label(ctx, 'COMBO', 7, 91, '#ff8ad8'); said(ctx, String(s.combo + 1), 7, 98, '#ff8ad8') }
+    else if (s.combo > 0) words(ctx, ['COMBO', String(s.combo + 1)], 7, 98, '#ff8ad8')
+    if (f.samples) meter(ctx, 1); else callouts(ctx, s.pops)
+  }
+  /** The same picture in 3D, where it can. False: draw it as before (the canvas is the game's own again). */
+  function in3d(ctx: Ctx, s: BrickScene<P>, skin: string, now: number, samples: boolean) {
+    const v = viewOf<BrickFrame>(ctx)
+    if (!v?.frame(samples || !!s.idle)) return false
+    const f = frameOf(s, skin, now, samples)
+    if (!v.render(f)) return false
+    overlay(ctx, s, f); if (f.still) v.flatten()
+    return true
+  }
   return {
     on: () => fx,
+    /** The game's 3D picture, under the 2D canvas. Its code (with three.js) loads only when a cabinet opens and wants it. */
+    view: (ctx: Ctx, still: () => void) => stage<BrickFrame, Rules>(ctx, rules, still, () => import('./brick3d')),
     /** Read the switch and fetch any replacement PNGs; `repaint` runs when one arrives. Returns a clean-up. */
     open(repaint: () => void) {
       readFx(); loadPngs(); waiting.add(repaint)
@@ -413,6 +453,7 @@ export function brickArt<P extends string>(cellsOf: (p: P, r: number) => Cell[],
       return true
     },
     draw(ctx: Ctx, s: BrickScene<P>, skin: string, now: number) {
+      if (in3d(ctx, s, skin, now, false)) return
       const pal = colours(skin, now), highest = s.board.findIndex(row => row.some(Boolean))
       base(ctx)
       if (highest >= 0 && highest < HIDDEN + 5) danger(ctx, now)
@@ -446,6 +487,7 @@ export function brickArt<P extends string>(cellsOf: (p: P, r: number) => Cell[],
     },
     /** Before a run: the empty well with one sample of every brick, for the skin picker. */
     idle(ctx: Ctx, order: P[], skin: string) {
+      if (in3d(ctx, none, skin, 0, true)) return
       const pal = palette(skin, 0)
       base(ctx); meter(ctx, 1)
       order.forEach((q, i) => mini(ctx, cellsOf(q, 0), BX + 8 + (i % 4) * 18, 40 + Math.floor(i / 4) * 22, 5, pal[q]))

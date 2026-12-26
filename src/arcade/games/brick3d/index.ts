@@ -1,0 +1,164 @@
+import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
+import { bakeDetails, sheetsOf } from '../../gfx/bakes'
+import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
+import { bakeEnvironment } from '../../gfx/env'
+import { createMaterials } from '../../gfx/materials'
+import { createPipeline } from '../../gfx/pipeline'
+import { quiet } from '../../gfx/quiet'
+import { cheapShadows } from '../../gfx/shadow'
+import { createBackdrop } from './backdrop'
+import { createBricks } from './bricks'
+import { type BrickFrame, type CreatePart, DIST, EYE_ROW, FLOOR, FOV, type Kit, type Part, type Piece, type Rules, type World } from './contract'
+import { createCrew } from './crew'
+import { createFx } from './fx'
+import { createGhost } from './ghost'
+import { createGround } from './ground'
+import { createMinis } from './minis'
+import { createRig } from './rig'
+
+/* ============================================================
+   BRICK BY BRICK IN 3D: the scene, the camera and the lights, and one
+   picture of them per frame. It reads the game's state (BrickFrame) and
+   changes nothing in it. The camera never moves: 1 unit = 1 classic
+   pixel on the play plane Z = 0, Y up from the well's floor (contract.ts).
+   Same sun, same lens and same passes as Moonshot.
+   ============================================================ */
+
+/** In the order they are updated. The ground is last: it reads the contact shadows the others asked for. */
+const PARTS: readonly (readonly [string, CreatePart])[] = [
+  ['backdrop', createBackdrop], ['rig', createRig], ['bricks', createBricks], ['ghost', createGhost], ['minis', createMinis],
+  ['crew', createCrew], ['fx', createFx], ['ground', createGround],
+]
+const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
+
+/** What the gallery (kit3d) uses to look at one part up close. The game never touches it. */
+export interface Debug { camera: PerspectiveCamera; scene: Scene; renderer: WebGLRenderer; owned: Record<string, readonly { visible: boolean }[]>; before: (() => void) | null }
+
+export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & { debug: Debug } {
+  const tier = TIERS[o.tier]
+  const renderer = new WebGLRenderer({ canvas: o.canvas, context: o.gl, alpha: false, depth: false, stencil: false, antialias: false })
+  renderer.autoClear = false; renderer.toneMapping = NoToneMapping; renderer.localClippingEnabled = true; renderer.info.autoReset = false
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap
+  renderer.setPixelRatio(1)
+  let broken = ''
+  renderer.debug.onShaderError = (gl, program, vs, fs) => {
+    broken ||= [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join('\n') || 'a shader did not compile'
+  }
+
+  const scene = new Scene(), camera = new PerspectiveCamera(FOV, rules.W / rules.H, 300, 6000)
+  camera.layers.enableAll()
+  camera.position.set(rules.W / 2, FLOOR - EYE_ROW, DIST); camera.updateMatrixWorld()
+
+  /* ---- lights: all of them always there, so nothing ever recompiles ---- */
+  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 90, 2)
+  sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
+  sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
+  sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()
+  Object.assign(sun.shadow.camera, { left: -SHADOW_BOX / 2, right: SHADOW_BOX / 2, top: SHADOW_BOX / 2, bottom: -SHADOW_BOX / 2, near: 1, far: 600 })
+  sun.shadow.camera.updateProjectionMatrix(); sun.shadow.camera.layers.enable(1)
+  for (const l of [sun, earthshine, lamp]) { l.layers.enableAll(); scene.add(l) }
+  scene.add(sun.target, earthshine.target)
+  const middle = new Vector3(rules.W / 2, FLOOR / 2, 0)                   // the picture never moves, so neither does the shadow's box
+  sun.target.position.copy(middle); sun.position.copy(middle).addScaledVector(TO_SUN, 300)
+  earthshine.target.position.copy(middle); earthshine.position.set(middle.x + 200, middle.y + 160, -220)
+
+  const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
+  const parts: Part[] = [], junk: (() => void)[] = []
+  const debug: Debug = { camera, scene, renderer, owned: {}, before: null }
+
+  /* ---- what is worked out once per picture for every part ---- */
+  const data = new Float32Array(tier.contacts * 4), contacts = { count: 0, data }
+  let best = -Infinity
+  const tones = new Map<string, Color>()                                  // bounded: BrickFrame.pal has at most 157 colours, the parts a few dozen
+  const world: World = {
+    contacts,
+    contact(x, y, z, r) {
+      const i = contacts.count
+      if (i >= tier.contacts) return
+      contacts.count++; data[i * 4] = x; data[i * 4 + 1] = y; data[i * 4 + 2] = z; data[i * 4 + 3] = r
+    },
+    light(priority, x, y, z, color, strength) {
+      if (priority <= best || strength <= 0 || o.tier === 'low') return
+      best = priority; lamp.position.set(x, y, z); lamp.color.copy(world.tone(color)); lamp.intensity = strength
+    },
+    tone(c) { let v = tones.get(c); if (!v) tones.set(c, v = new Color(c)); return v },
+  }
+
+  let step: Step = 0, cut = true, lastAt = 0, warm = false
+
+  function look(f: BrickFrame) {
+    contacts.count = 0; best = -Infinity; lamp.intensity = 0
+    for (const p of parts) p.update(f, world)
+  }
+  function shade() {
+    const on = tier.shadows && STEPS[step].shadows
+    sun.shadow.intensity = on ? 1 : 0                                     // faded as well as frozen: an old shadow must not lie about
+    sun.shadow.needsUpdate = !warm || on
+  }
+
+  const empty = Array.from({ length: rules.ROWS }, () => Array<Piece | null>(rules.COLS).fill(null))
+  const pal = Object.fromEntries(rules.ORDER.map(p => [p, '#808080'])) as Record<Piece, string>
+  const blank: BrickFrame = {
+    s: { board: empty, clearing: [], clearT: 0, overT: 0, cur: null, ghostY: 0, hold: null, held: false, queue: [], lines: 0, combo: -1, pops: [] },
+    skin: 'classic', pal, now: 0, calm: false, still: false, samples: true, danger: false, grey: rules.ROWS, wipe: 0,
+  }
+
+  return {
+    debug,
+    async warm(pause, tell) {
+      const OF = PARTS.length + 5
+      let done = 0
+      /** Say what comes next, and let the page draw that before the work holds it up. */
+      const say = async (what: string) => { if (tell) { tell(done++, OF, what); await pause() } }
+      const run = async (fn: () => void) => { quiet(fn); await pause() }  // quiet() round each slice, never across an await
+      /* Hand each part's shaders to the graphics card as soon as the part exists, without waiting for them. With the scene's target bound:
+         unbound, three prepares the wrong variants. */
+      const early = () => { renderer.setRenderTarget(pipeline.targets[0]); renderer.compile(scene, camera); renderer.setRenderTarget(null) }
+      const kit = { scene, tier, rules, gl: renderer } as { -readonly [K in keyof Kit]: Kit[K] }
+      let env!: ReturnType<typeof bakeEnvironment>, details!: ReturnType<typeof bakeDetails>
+      await say('light')
+      await run(() => { env = bakeEnvironment(renderer); junk.push(() => env.dispose()) })
+      await say('surfaces')
+      await run(() => { details = bakeDetails(renderer, tier.textures); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
+      await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
+      for (const [name, make] of PARTS) { await say(name); await run(() => {
+        const n = scene.children.length
+        parts.push(make(kit)); debug.owned[name] = scene.children.slice(n)
+        early()
+      }) }
+      await say('shaders')
+      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(); parts.forEach(p => p.showAll()); cheapShadows(scene, o.tier === 'high' ? 0.95 : 1.15) })
+      let compiled!: Promise<unknown>
+      quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
+      await compiled; await pause()
+      // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
+      const input = { calm: false, still: false, cut: true, gapMs: 16 }
+      await say('picture')
+      await run(() => pipeline.render(scene, camera, sun, input))
+      await say('shadows')
+      await run(() => { sun.shadow.needsUpdate = true; pipeline.render(scene, camera, sun, { ...input, cut: false }) })
+      quiet(() => {
+        const error = o.gl.getError()
+        if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
+        renderer.debug.checkShaderErrors = false; warm = true; cut = true
+        sheetsOf(details).rest()                                          // every map has been drawn by now
+      })
+    },
+    render(f) {
+      const now = performance.now(), gapMs = lastAt ? now - lastAt : 1000
+      if (gapMs > 250) cut = true                                         // the camera never moves: only a long gap makes the last picture stale
+      lastAt = now
+      renderer.info.reset()
+      look(f); shade(); debug.before?.()
+      pipeline.render(scene, camera, sun, { calm: f.calm, still: f.still, cut, gapMs })
+      cut = false
+    },
+    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true },
+    setStep(s) { step = s; pipeline.setStep(s); cut = true },
+    get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
+    dispose() {
+      parts.forEach(p => p.dispose()); junk.forEach(f => f()); pipeline.dispose(); sun.dispose(); earthshine.dispose(); lamp.dispose()
+      renderer.dispose(); renderer.forceContextLoss()
+    },
+  }
+}
