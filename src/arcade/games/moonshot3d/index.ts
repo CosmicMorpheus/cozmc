@@ -120,7 +120,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
   return {
     debug,
     async warm(pause, tell) {
-      const OF = PARTS.length + 7
+      const OF = PARTS.length + 10, WAIT = 4                              // WAIT: how many of those the wait for the graphics card counts as
       let done = 0
       /** Say what comes next, and let the page draw that before the work holds it up. */
       let toldAt = 0
@@ -172,9 +172,10 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
         for (let n = 1; mark && performance.now() - from < 60_000; n++) {
           await new Promise<void>(go => setTimeout(go, n < 4 ? 0 : 40)); await pause()
           if (gl.isContextLost() || gl.clientWaitSync(mark, 0, 0) !== gl.TIMEOUT_EXPIRED) break
-          part(Math.min(0.95, (performance.now() - from) / 20_000), 'finishing')
+          part((WAIT - 0.02) * (1 - Math.exp(-(performance.now() - from) / 9000)), 'finishing')    // nobody knows how long: it always creeps on, never arrives
         }
         if (mark && !gl.isContextLost()) gl.deleteSync(mark)
+        done += WAIT - 1
       }
       // what comes next is the first picture at its full size, which nothing can interrupt: say so first, and let the page draw that
       await say('first')
