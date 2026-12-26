@@ -124,7 +124,7 @@ vec3 octopus() {
     vec3 d = normalize(position), p = C + d * (NEAR + SPAN * textureLod(uForm, d + vec3(0.011, 0.017, 0.023), 1.5).a); vN = d; vT = vec3(eyes.zw, 0.0);
     float up = smoothstep(1.3, 5.2, p.y), high = smoothstep(2.6, 6.2, p.y); vec3 q = p;
     vec3 m = q - vec3(0.0, 7.4, -1.3); q += m * more.x * smoothstep(5.0, 8.0, p.y) * vec3(1.0, 0.7, 1.0);
-    q.xz *= 1.0 + more.y * (1.0 - up); vTurn = how.yzw * high; q = vec3(0.0, 4.2, 0.0) + bend(q - vec3(0.0, 4.2, 0.0), vTurn); q.y += how.x - more.y * 6.5 * (1.0 - up) * (1.0 - up); vPart.y = how.x; vPart.z = q.y;
+    q.xz *= 1.0 + more.y * (1.0 - up); vTurn = how.yzw * high; q = vec3(0.0, 4.2, 0.0) + bend(q - vec3(0.0, 4.2, 0.0), vTurn); q.y += how.x - more.y * 6.5 * (1.0 - up) * (1.0 - up); q *= vec3(1.0 - 0.75 * more.w, 1.0 - more.w, 1.0 - 0.75 * more.w); vPart.y = how.x; vPart.z = q.y;
     return where.xyz + q * where.w;
   }
   float u = position.x, t = min(u * ${(POINTS - 3).toFixed(1)}, ${(POINTS - 3).toFixed(1)} - 0.001), f = fract(t); int i = (int(part + 0.5) * ${POINTS} + int(t)) * 2;
@@ -206,9 +206,12 @@ const STAND = [
 ] as const
 /** How each arm holds. The first four coil round the astronaut, `far` units from the helmet's middle towards the feet, `wide` from the body's axis; mirrored when the body lies to the right. */
 const HOLD = [
-  { far: 6.0, wide: 4.0, way: 1, from: 200, slope: 1.6 }, { far: 9.8, wide: 4.9, way: -1, from: 170, slope: 2.6 },
-  { far: 14.2, wide: 4.4, way: 1, from: 175, slope: 2.4 }, { far: 18.8, wide: 3.4, way: -1, from: 190, slope: 2.0 },
+  { far: 9.2, wide: 5.6, way: 1, from: 200, slope: 1.6 }, { far: 12.8, wide: 7.0, way: -1, from: 170, slope: 2.6 },
+  { far: 17.0, wide: 6.0, way: 1, from: 175, slope: 2.4 }, { far: 21.4, wide: 5.0, way: -1, from: 190, slope: 2.0 },
 ] as const
+/** How much bigger than the game's circle it is drawn (the astronaut is a whole figure now, and it has to look able to hold one). When the helmet
+    comes close its body sinks back to the circle's own size, so a near miss still shows a gap; the arms always reached further than the circle. */
+const BIG = 1.3
 
 export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
   const hi = tier.triangles > 30_000, low = tier.textures < 512
@@ -229,11 +232,12 @@ export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
     if (used >= MOST) return
     const o = used * ROW * 4, hero = held >= 0 ? f.hero : null, grip = hero ? 1 - (1 - clamp(held / 0.26)) ** 3 : 0, wild = 1 + grip * 0.9, s = (w: number, a = 0) => (calm ? 0.3 * Math.sin(a) : Math.sin(t * w + a))
     pin(dummy, x, 124, -10, f)
-    const k = dummy.scale.x * (1 + 0.16 * grip), bx = dummy.position.x, by = dummy.position.y, bz = dummy.position.z, rise = grip * 11.4 + 0.22 * s(2.1), flare = grip * -0.42
+    const near = f.hero && held < 0 && f.s.phase === 'fly' ? step(31, 16, Math.hypot(f.hero.x - x, f.hero.y - 118)) : 0, duck = (1 - 1 / BIG) * near * (1 - grip)
+    const k = dummy.scale.x * BIG * (1 + 0.10 * grip), bx = dummy.position.x, by = dummy.position.y, bz = dummy.position.z, rise = grip * 11.4 + 0.22 * s(2.1), flare = grip * -0.42
     const tx = hero ? clamp((hero.x - x) / 12, -1, 1) : f.hero ? clamp((f.hero.x - x) / 60, -1, 1) : -0.5, ty = hero ? -1 : f.hero ? clamp((Y(f.hero.y) - 8) / 70, -0.3, 1) : 0.1
     const b = o + (ROW - 4) * 4
     put(b, bx, by, bz, k); put(b + 4, rise, grip * 0.42 - 0.05 + 0.03 * s(1.7), tx * 0.22, 0.04 * s(1.3, 1) + grip * 0.05 * s(9))
-    put(b + 8, tx * 0.17, ty * 0.16, 0.30 + 0.45 * grip + 0.08 * s(1.9, 2), 2.3 + 0.6 * grip + 0.25 * s(3.1)); put(b + 12, 0.022 * s(2.6), flare, grip, 0)
+    put(b + 8, tx * 0.17, ty * 0.16, 0.30 + 0.45 * grip + 0.08 * s(1.9, 2), 2.3 + 0.6 * grip + 0.25 * s(3.1)); put(b + 12, 0.022 * s(2.6), flare, grip, duck)
 
     for (let a = 0; a < ARMS; a++) {
       const w = STAND[a], root = o + a * POINTS * 8, brace = a === 4 || a === 5 ? grip : 0, over = a > 5 ? grip : 0, tall = w.up || over * 98, hook = w.hook * (1 - over) + over * 225, az0 = (w.at + brace * (a === 4 ? -38 : a === 5 ? 38 : 0)) * RAD, up = 2.0 + rise, long = (w.long + 1.1) * (1 + 0.42 * brace) / (POINTS - 3), beat = a * 1.7, spread = 1 + flare * 0.8
@@ -254,7 +258,7 @@ export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
       }
     }
     if (hero) {
-      const side = -hero.look, hy = Y(hero.y), n = Math.hypot(1, 0.22, 0.1), ax = side / n, ay = -0.22 / n, az = 0.1 / n   // the line from helmet to feet
+      const side = -hero.look, hy = Y(hero.y), behind = -(4 + 8 * step(0.45, 0.1, held)), n = Math.hypot(1, 0.22, 0.1), ax = side / n, ay = -0.22 / n, az = 0.1 / n   // the line from helmet to feet
       // two directions across it: towards us, and up
       let ex = -ax * az, ey = -ay * az, ez = 1 - az * az; const el = Math.hypot(ex, ey, ez); ex /= el; ey /= el; ez /= el
       const fx = ay * ez - az * ey, fy = az * ex - ax * ez, fz = ax * ey - ay * ex
@@ -263,7 +267,7 @@ export function createOctopuses({ scene, mats, tier }: Kit, p: Painter) {
         for (let i = 3; i < POINTS; i++) {
           const q = (i - 3) / (POINTS - 4), th = (w.from + w.way * (i - 3) * 60) * RAD, wide = (w.wide + squeeze + (i === POINTS - 1 ? 1.1 : 0)) / 0.84, far = w.far + (q - 0.5) * w.slope, c = Math.cos(th), v = Math.sin(th), j = root + i * 8
           const rx = ex * c + fx * v, ry = ey * c + fy * v, rz = ez * c + fz * v
-          mix(j, hero.x + ax * far + rx * wide, Math.max(0.9, hy + ay * far + ry * wide), az * far + rz * wide, go); mix(j + 4, rx, ry, rz, go); data[j + 3] = 1 + go * (0.35 + 0.75 * q)
+          mix(j, hero.x + ax * far + rx * wide, Math.max(0.9, hy + ay * far + ry * wide), behind + az * far + rz * wide, go); mix(j + 4, rx, ry, rz, go); data[j + 3] = 1 + go * (0.35 + 0.75 * q)
         }
         for (let i = 2; i < 3; i++) { const j = root + i * 8, e = root + 3 * 8, d = root + 8; mix(j, (data[d] + data[e]) / 2, (data[d + 1] + data[e + 1]) / 2 + 1.5, (data[d + 2] + data[e + 2]) / 2 - 1, go); mix(j + 4, (data[d + 4] + data[e + 4]) / 2, (data[d + 5] + data[e + 5]) / 2, (data[d + 6] + data[e + 6]) / 2, go) }
       }

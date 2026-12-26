@@ -22,6 +22,11 @@ export interface GfxHook {
   software?: boolean; tier?: TierName; governor?: boolean
   /** ms of idle time to wait for 3D before giving up, in place of TIME_TO_READY; it counts on software WebGL too (the founder's preview page sets it) */
   patience?: number
+  /** true: as on the site, the first picture comes as soon as what it shows is built, and the rest is built after it. Left out, everything is built
+      before 'ready', so that a tool can go straight to any moment of a run and count what it finds. */
+  lazy?: boolean
+  /** lazy only: everything is built */
+  complete?: boolean
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
   renderer?: Renderer3D<unknown> | null; gl?: WebGL2RenderingContext | null; canvas?: HTMLCanvasElement | null; rules?: unknown
   /** resolves with the state once loading has ended, whichever way */
@@ -33,7 +38,9 @@ const hook = (): GfxHook | undefined =>
   (import.meta.env.DEV || import.meta.env.VITE_GFX_TEST === '1' ? (window as unknown as { __gfx?: GfxHook }).__gfx : undefined)
 
 /* ---------------- the governor ---------------- */
-export type Verdict = 'ok' | 'down' | 'down2' | 'classic'
+/** 'lower': every relief is in use and it is still not smooth, though the game itself keeps its speed: stay in 3D to the end of this run, then one tier down.
+    'classic': so slow that the game itself would run slow (it caps its time step at 33 ms): classic at once. */
+export type Verdict = 'ok' | 'down' | 'down2' | 'lower' | 'classic'
 /** Watches the time between pictures during a run and says when to do less. It never says to do more. */
 export function governor() {
   const gaps = new Float64Array(60)
@@ -60,7 +67,8 @@ export function governor() {
       const awful = m > 1.8 * (known ? T : 34)
       slow = awful || m > 1.11 * t || late > gaps.length * 0.1 ? slow + 1 : 0
       if (!awful && slow < 2) return 'ok'
-      return step === 3 ? 'classic' : awful && step < 2 ? 'down2' : 'down'
+      if (step < 3) return awful && step < 2 ? 'down2' : 'down'
+      return m > 34 ? 'classic' : 'lower'
     },
     /** a whole run with time to spare */
     get easy() { return medians.length > 0 && median(medians) <= 1.03 * T },
@@ -97,9 +105,9 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   let want = saved(ON_KEY) !== 'off', fx = saved(FX_KEY) !== 'off'
   let tier: TierName = (() => {
     const t = test?.tier ?? saved(TIER_KEY)
-    return ORDER.find(x => x === t) ?? (coarse() ? 'medium' : 'high')
+    return ORDER.find(x => x === t) ?? 'medium'                         // never High unasked: a weak computer would start a run with it and have to give it up half way
   })()
-  /* A better tier is only ever tried at the start of a visit, on a computer, and kept once a whole run went well with it. 'high' waits to be
+  /* A better tier is only ever tried at the start of a visit, on a computer, after two whole runs kept the display's own rate, and kept once a whole run went well with it. 'high' waits to be
      tried; 'high?' is being tried, so finding it here means that the last try never came to an end; 'no' ends the matter. */
   let trying = false
   if (!test?.tier) {
@@ -110,7 +118,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   let r: Renderer3D<F> | null = null, glCanvas: HTMLCanvasElement | null = null, gl: WebGL2RenderingContext | null = null, lose: ((e: Event) => void) | null = null
   let built: TierName | null = null, ready = false, lost = false, losses = 0, job = 0
   let running = false, starting = false, asked = false                                   // starting: begin() was called and the run's first picture is still to come. asked: the player has just called for 3D
-  let step: Step = 0, worst: Step = 0, cleanRuns = 0, noUp = false
+  let step: Step = 0, worst: Step = 0, cleanRuns = 0, noUp = false, tooSlow = false                // tooSlow: this run was not smooth even with every relief: a tier down when it is over
   let k = 3, w = 0, h = 0, css = 0, dressed = false, was: string[] = []
   let drawing = false                                                     // inside frame() or render(): the game is drawing this very picture
   const repaint = (worn: boolean) => { if (worn && !running && !drawing) still() }
@@ -236,10 +244,23 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       r = made; built = t
       await quiet(() => made.warm(pause, tell))
       await pause()
+      /* What the first picture does not show is built after it, so that the player sees 3D and can aim sooner. */
+      const lazy = !!made.rest && (test ? test.lazy === true : true)
+      if (made.rest && !lazy) { await quiet(() => made.rest!(pause, tell)); await pause() }
       tell(1, 1, 'ready')
       if (context.isContextLost()) throw new Error('context lost while building')
       step = worst = 0; ready = true
       still()                                                             // the idle picture asks frame(), which puts 3D on
+      if (lazy) {
+        const more = (done: number, of: number, what: string) => {
+          if (gone || me !== job) return
+          timeline.push([`+${what}`, Math.round(performance.now() - began)])
+          canvas.dispatchEvent(new CustomEvent<Progress>('cozmc:graphics-rest', { detail: { done, of, what } }))
+        }
+        await quiet(() => made.rest!(pause, more))
+        mine(); more(1, 1, 'complete')
+        if (test) test.complete = true
+      }
     } catch (e) {
       if (!(e instanceof Stopped) && me === job && !gone && !lost) fail(e)
     } finally { clearInterval(clock) }
@@ -284,6 +305,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (!lastAt || test?.governor === false) return
     const v = gov.gap(gap, step)
     if (v === 'ok') return
+    if (v === 'lower') { tooSlow = true; noUp = true; return }
     if (v !== 'classic') { setStep(Math.min(STEPS.length - 1, step + (v === 'down2' ? 2 : 1)) as Step); return }
     if (built === 'low') { save(TIER_KEY, 'classic'); fail(new Error('too slow'), 'unavailable'); return }
     const lower = ORDER[ORDER.indexOf(built!) - 1]                        // classic for the rest of this run, then one tier down
@@ -295,6 +317,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (!r || !built || test?.governor === false) return
     const at = ORDER.indexOf(built)
     let to = built
+    if (tooSlow && built === 'low') { save(TIER_KEY, 'classic'); fail(new Error('too slow'), 'unavailable'); return }      // between runs, never in the middle of one
     if (trying) { trying = false; if (worst === 0 && gov.easy) { save(TIER_KEY, built); save(TRY_KEY, '') } else save(TRY_KEY, 'no') }
     if (worst >= 2) { cleanRuns = 0; noUp = true; to = ORDER[Math.max(0, at - 1)] }
     // steady pictures only show that the display's own rate was met, not that a phone has time to spare: there a better tier is the player's to choose
@@ -350,7 +373,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   const view: View<F> = {
     get state() { return state },
     get k() { return k },
-    begin() { running = starting = true; gov.newRun(); lastAt = 0; probe++; looking = false; worst = step },
+    begin() { running = starting = true; gov.newRun(); lastAt = 0; probe++; looking = false; worst = step; tooSlow = false },
     frame(idle) {
       if (gone) return false
       drawing = true

@@ -15,9 +15,9 @@ import { createSatellites } from './hazards-sat'
    ============================================================ */
 export const createHazards: CreatePart = kit => {
   const { scene } = kit, draw = painter(kit.gl), rock = createRocks(kit, draw), sat = createSatellites(kit, draw), octo = createOctopuses(kit, draw), hole = createHole(kit, draw)
-  draw.done()
   const rocks = pool<Mesh>(16, i => subject(rock.make(i)), scene), sats = pool<Mesh>(16, () => subject(sat.make(), false), scene)
   return {
+    build: draw.steps(),
     update(f, w) {
       const s = f.s
       rocks.start(); sats.start(); octo.start(); hole.start()
@@ -31,7 +31,7 @@ export const createHazards: CreatePart = kit => {
           const g = sats.take(); if (!g) continue
           g.position.set(o.x, Y(o.y), 0); g.rotation.set(0.16, -0.50 + Math.sin(t * 0.5) * 0.16, 0.10 + Math.sin(t * 0.37 + 1) * 0.04); sat.lamp(g, s.calm || Math.floor(t * 3) % 2 === 1)
         } else if (o.kind === 'octo') {
-          octo.add(f, o.x, t, s.calm, s.hold === o && s.phase === 'grabbed' ? (s.calm ? 9 : s.phaseT) : -1); w.contact(o.x, 4, -10, 6)
+          octo.add(f, o.x, t, s.calm, s.hold === o && s.phase === 'grabbed' ? (s.calm ? 9 : s.phaseT) : -1); w.contact(o.x, 4, -10, 7.5)
         } else if (o.kind === 'hole') {
           const eating = s.hold === o; hole.add(o.x, o.y, t, o.used && !eating, eating && !s.calm ? s.phaseT : -1); if (f.hero && !o.used && s.phase === 'fly') hole.guard(o.x, o.y, t, Math.hypot(o.x - f.hero.x, o.y - f.hero.y))
         }

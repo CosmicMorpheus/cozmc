@@ -37,6 +37,10 @@ export interface Renderer3D<F> {
   /** Build and compile in slices; `pause` resolves when it is safe to go on (never during a run).
       `tell` is called as each slice begins: how many are done, how many there are, and what this one is. It must not touch three. */
   warm(pause: () => Promise<void>, tell?: Tell): Promise<void>
+  /** What warm() left for later because the first picture does not need it (things met only in flight). The stage calls it once, after the first
+      picture, and it builds on in slices while nothing else happens; render() must cope with a run that begins before it is over (by building what
+      is missing in time, or at that moment). Tools that want everything built before 'ready' get it that way (GfxHook.lazy). */
+  rest?(pause: () => Promise<void>, tell?: Tell): Promise<void>
   render(frame: F): void
   resize(w: number, h: number): void                // drawing-buffer pixels, before STEPS scale
   setStep(step: Step): void
@@ -44,7 +48,8 @@ export interface Renderer3D<F> {
   dispose(): void
 }
 export type Tell = (done: number, of: number, what: string) => void
-/** `detail` of the 'cozmc:graphics-progress' event on the game's canvas while the state is 'loading'. */
+/** `detail` of the 'cozmc:graphics-progress' event on the game's canvas while the state is 'loading', and of 'cozmc:graphics-rest' after the first
+    picture while what is met only in flight is still being built (`what` is 'complete' when that is over). */
 export interface Progress { done: number; of: number; what: string }
 export interface Chunk<F, R> { create(rules: R, o: BuildOptions): Renderer3D<F> }
 export interface View<F> {

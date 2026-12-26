@@ -268,7 +268,11 @@ export function createPose() {
         goal[P.side] += 0.75 * p; goal[P.legLow] += 2.6 * p; goal[P.legHigh] -= 2.0 * p; goal[P.legLow + 2] -= 2.5 * p; goal[P.legHigh + 2] -= 2.5 * p      // the feet lag behind: they are wound up along the spiral, never swung like a clock's hand
       } else if (o.aim >= 0) {                                              // waiting in the gun
         mix('loaded', 1); goal[P.low + 1] += o.charge; goal[P.high + 1] += o.charge; lie = o.aim;      // they duck, and the hands stay on the rim
-        face = 1.05; deep = 0; back = 3; lx = Math.cos(o.aim) * 0.6; ly = Math.sin(o.aim) * 0.35 - 0.05; lz = 0.8; upright = 0.45
+        /* A gun pointing up is a hatch: chest to us, an arm over each side of the rim. Lying flat that same pose leaves the lower arm hanging in the air
+           under the muzzle, so the lower the gun, the more they roll chest-down, shoulders across the bore and both hands on the lip ahead of them. */
+        const flat = smooth(1.2, 0.62, o.aim)
+        face = 1.05 - 0.75 * flat; deep = 0; back = 3 + 2 * flat; lx = Math.cos(o.aim) * 0.6; ly = Math.sin(o.aim) * 0.35 - 0.05; lz = 0.8; upright = 0.45
+        for (const h of [P.low, P.high]) { goal[h] += 1.5 * flat; goal[h + 1] += (0.4 - 0.7 * o.charge) * flat; goal[h + 2] -= 1.7 * flat; goal[h + 4] -= 0.5 * flat }
       } else {                                                              // lying beside the gun before a run, feet to the right
         mix('rest', 1); lie = Math.PI - REST_LIE; face = Math.PI - 0.56; deep = 0.04; back = 4; lx = 0.18; ly = 0.06; lz = 0.98; upright = 0.62
       }
