@@ -58,6 +58,10 @@ export const HEIGHTS = /* glsl */`
 vec4 pack(float h) { float rough = floor(h * 4.0) / 4.0; return vec4(rough, h - rough, 0.0, 1.0); }
 float high(sampler2D map, vec2 p) { vec2 h = textureLod(map, p, 0.0).rg; return h.x + h.y; }`
 
+/** The shader bake() draws `body` with. Made beforehand with the same text, it can be handed to the graphics card early (gfx/compile.ts: handOver);
+    as long as that one is kept, bake() costs no shader of its own. */
+export const brushOf = (body: string) => new ShaderMaterial({ depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: `precision highp int; varying vec2 vUv;${NOISE}${HEIGHTS}\n${body}` })
+
 /** One picture, drawn by a fragment shader. `kind`: 'height' is one signed number a pixel, 'picture' is ordinary colour. */
 export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'picture', body: string, uniforms: Record<string, IUniform> = {}, repeatY = false, small = true) {
   const height = kind === 'height'
@@ -65,7 +69,7 @@ export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'p
     depthBuffer: false, format: height ? RGFormat : RGBAFormat, ...(height && { type: HalfFloatType }), wrapS: RepeatWrapping, wrapT: repeatY ? RepeatWrapping : ClampToEdgeWrapping,
     magFilter: LinearFilter, minFilter: height || !small ? LinearFilter : LinearMipmapLinearFilter, generateMipmaps: !height && small, anisotropy: height || !small ? 1 : 4,
   })
-  const brush = new ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: `precision highp int; varying vec2 vUv;${NOISE}${HEIGHTS}\n${body}` })
+  const brush = brushOf(body); brush.uniforms = uniforms
   const sheet = new Mesh(new PlaneGeometry(2, 2), brush), scene = new Scene(), was = r.getRenderTarget()
   sheet.frustumCulled = false; scene.add(sheet)
   r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1)); r.setRenderTarget(was)
@@ -89,62 +93,92 @@ const EYE = 52, away = (q: Country) => 586.41 - q.z
 /** Where the light on the mountains comes from: the sun's side, but lower than the real one, for the long shadows of a lunar morning. */
 const LOW_SUN = 'normalize(vec3(-0.84, 0.36, 0.40))'
 
+/* What differs between the two countries reaches their shaders as numbers, not as text: one shader each for both, so the graphics card has half
+   as many to make. `k` holds the sizes that were worked out from the cell and the tile, rounded as they always were. */
+const numbers = (q: Country) => {
+  const c = q.cell, f = (v: number, digits = 1) => Number(v.toFixed(digits))
+  return {
+    land: { value: new Vector3(q.tile, q.deep, c) }, cells: { value: q.tile / c }, seed: { value: q.seed },
+    k: { value: [f(c * 0.34), f(c / 3 * 0.30), f(c / 8 * 0.44), f(c / 19 * 0.52), f(q.tile / 70), f(c * 0.24), f(c * 0.045), f(c * 0.07), f(c * 0.0050, 2), f(q.tile / 1200, 2), f(q.tile / 2400, 2)] },
+  }
+}
+const NUMBERS = 'uniform vec3 land; uniform int cells, seed; uniform float k[11];'
+const PEAKS = 8
+
 /* The country from above. u runs across, v away from us. */
-const heights = (q: Country) => { const c = q.cell, n = q.tile / c; return /* glsl */`
-uniform vec4 peaks[${q.peaks.length}];
+const COUNTRY = /* glsl */`${NUMBERS}
+uniform vec4 peaks[${PEAKS}];
 float worn(vec2 p, float much) {
-  return pits(p + 0.37, ivec2(${n}, 64), ${q.seed + 30}, 0.34).x * ${(c * 0.34).toFixed(1)} * much * 0.9 + pits(p * 3.0, ivec2(${n * 3}, 192), ${q.seed + 31}, 0.50).x * ${(c / 3 * 0.30).toFixed(1)} * much
-    + pits(p * 8.0, ivec2(${n * 8}, 512), ${q.seed + 32}, 0.55).x * ${(c / 8 * 0.44).toFixed(1)} * much + pits(p * 19.0, ivec2(${n * 19}, 1216), ${q.seed + 33}, 0.5).x * ${(c / 19 * 0.52).toFixed(1)} * much;
+  return pits(p + 0.37, ivec2(cells, 64), seed + 30, 0.34).x * k[0] * much * 0.9 + pits(p * 3.0, ivec2(cells * 3, 192), seed + 31, 0.50).x * k[1] * much
+    + pits(p * 8.0, ivec2(cells * 8, 512), seed + 32, 0.55).x * k[2] * much + pits(p * 19.0, ivec2(cells * 19, 1216), seed + 33, 0.5).x * k[3] * much;
 }
 float soft(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
 void main() {
-  vec2 at = vUv * vec2(${q.tile}.0, ${q.deep}.0), m = at / ${c}.0;          // m: in cells, which must fit the tile exactly
-  vec2 bend = vec2(fbm(m, ivec2(${n}, 64), ${q.seed + 40}, 4), fbm(m + 0.5, ivec2(${n}, 64), ${q.seed + 41}, 4));
-  vec2 bent = at + bend * ${(c * 0.34).toFixed(1)};
+  vec2 at = vUv * land.xy, m = at / land.z;                                // m: in cells, which must fit the tile exactly
+  vec2 bend = vec2(fbm(m, ivec2(cells, 64), seed + 40, 4), fbm(m + 0.5, ivec2(cells, 64), seed + 41, 4));
+  vec2 bent = at + bend * k[0];
   float h = 0.0, rock = 0.0;
-  for (int i = 0; i < ${q.peaks.length}; i++) {                             // old, worn massifs: long even slopes, rounded heads, a clear foot
-    vec4 k = peaks[i]; vec2 d = vec2(mod(bent.x - k.x + ${q.tile / 2}.0, ${q.tile}.0) - ${q.tile / 2}.0, (bent.y - k.y) * 0.80) / k.z;
-    float r = sqrt(dot(d, d) + 0.018), t = clamp(1.10 - r, 0.0, 1.0), up = k.w * mix(t, t * t * (3.0 - 2.0 * t), 0.55) * 1.04;
-    h = soft(h, up, ${(q.tile / 70).toFixed(1)}); rock = max(rock, smoothstep(0.03, 0.30, t));
+  for (int i = 0; i < ${PEAKS}; i++) {                                           // old, worn massifs: long even slopes, rounded heads, a clear foot
+    vec4 p = peaks[i]; vec2 d = vec2(mod(bent.x - p.x + land.x * 0.5, land.x) - land.x * 0.5, (bent.y - p.y) * 0.80) / p.z;
+    float r = sqrt(dot(d, d) + 0.018), t = clamp(1.10 - r, 0.0, 1.0), up = p.w * mix(t, t * t * (3.0 - 2.0 * t), 0.55) * 1.04;
+    h = soft(h, up, k[4]); rock = max(rock, smoothstep(0.03, 0.30, t));
   }
   // shoulders and hollows down the slopes, broad first
-  h += rock * fbm(m * 1.0 + 3.1, ivec2(${n}, 64), ${q.seed + 5}, 2) * ${(c * 0.24).toFixed(1)} + rock * fbm(m * 3.0, ivec2(${n * 3}, 192), ${q.seed + 50}, 3) * ${(c * 0.045).toFixed(1)};
-  h += (1.0 - rock) * fbm(m * 1.0, ivec2(${n}, 64), ${q.seed + 55}, 3) * ${(c * 0.07).toFixed(1)};       // the plain rolls a little
+  h += rock * fbm(m * 1.0 + 3.1, ivec2(cells, 64), seed + 5, 2) * k[5] + rock * fbm(m * 3.0, ivec2(cells * 3, 192), seed + 50, 3) * k[6];
+  h += (1.0 - rock) * fbm(m * 1.0, ivec2(cells, 64), seed + 55, 3) * k[7];       // the plain rolls a little
   // hit by everything for four billion years: a few wide craters, many small ones, all worn
   // on the plain they are drawn longer than they are, or distance would press them to slivers; on a slope that faces us they are round
   float flat_ = 0.0, steep = 0.0;
   if (rock < 0.98) flat_ = worn(m * vec2(1.0, 0.55), 1.0);
   if (rock > 0.02) steep = worn(m, 0.62);
   h += mix(flat_, steep, rock);
-  h += fbm(m * vec2(24.0, 20.0), ivec2(${n * 24}, 1280), ${q.seed + 51}, 3) * ${(c * 0.0050).toFixed(2)};
+  h += fbm(m * vec2(24.0, 20.0), ivec2(cells * 24, 1280), seed + 51, 3) * k[8];
   gl_FragColor = pack(h);
-}` }
+}`
 
 /** r: sunlight with every shadow in it. g: how open to the sky, so hollows stay dark. b: patches of lighter and darker dust. */
-const lights = (q: Country) => /* glsl */`uniform sampler2D map; uniform vec2 texel;
+const LIGHTS = /* glsl */`${NUMBERS} uniform sampler2D map; uniform vec2 texel;
 void main() {
-  vec2 size = vec2(${q.tile}.0, ${q.deep}.0), e = texel; float o = high(map, vUv);
+  vec2 size = land.xy, e = texel; float o = high(map, vUv);
   vec2 g = vec2(high(map, vUv + vec2(e.x, 0.0)) - high(map, vUv - vec2(e.x, 0.0)), high(map, vUv - vec2(0.0, e.y)) - high(map, vUv + vec2(0.0, e.y))) / (2.0 * e * size);
   vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), sun = ${LOW_SUN};
   float shade = 1.0;
   for (int i = 1; i <= 56; i++) {                                          // towards the sun: is anything in the way?
-    float t = ${(q.tile / 1200).toFixed(2)} * (1.0 + 420.0 * pow(float(i) / 56.0, 2.2)); vec3 p = sun / length(sun.xz) * t;
-    shade = min(shade, 1.0 - smoothstep(-0.02 * t, 0.03 * t + ${(q.tile / 2400).toFixed(2)}, high(map, vUv + vec2(p.x, -p.z) / size) - o - p.y));
+    float t = k[9] * (1.0 + 420.0 * pow(float(i) / 56.0, 2.2)); vec3 p = sun / length(sun.xz) * t;
+    shade = min(shade, 1.0 - smoothstep(-0.02 * t, 0.03 * t + k[10], high(map, vUv + vec2(p.x, -p.z) / size) - o - p.y));
   }
   float round = 0.0;
-  for (int i = 0; i < 24; i++) { float a = float(i) * 2.4, r = ${(q.tile / 1200).toFixed(2)} * (3.0 + 2.2 * float(i)); round += clamp((high(map, vUv + vec2(cos(a), sin(a)) * r / size) - o) / r, 0.0, 1.0) / 24.0; }
-  vec2 m = vUv * size / ${q.cell}.0;
-  float dust = fbm(m * 1.5, ivec2(${q.tile / q.cell * 1.5}, 96), ${q.seed + 60}, 5);
-  dust += pits(m * vec2(3.0, 1.65), ivec2(${q.tile / q.cell * 3}, 192), ${q.seed + 31}, 0.50).y * 0.30 + pits(m * vec2(8.0, 4.4), ivec2(${q.tile / q.cell * 8}, 512), ${q.seed + 32}, 0.55).y * 0.25;
+  for (int i = 0; i < 24; i++) { float a = float(i) * 2.4, r = k[9] * (3.0 + 2.2 * float(i)); round += clamp((high(map, vUv + vec2(cos(a), sin(a)) * r / size) - o) / r, 0.0, 1.0) / 24.0; }
+  vec2 m = vUv * size / land.z;
+  float dust = fbm(m * 1.5, ivec2(cells * 3 / 2, 96), seed + 60, 5);
+  dust += pits(m * vec2(3.0, 1.65), ivec2(cells * 3, 192), seed + 31, 0.50).y * 0.30 + pits(m * vec2(8.0, 4.4), ivec2(cells * 8, 512), seed + 32, 0.55).y * 0.25;
   gl_FragColor = vec4(sqrt(max(0.0, dot(n, sun)) * shade), clamp(1.0 - round * 2.6, 0.0, 1.0), clamp(0.5 + 0.5 * dust, 0.0, 1.0), 1.0);
 }`
+
+/** Draws a country's heights in real perspective. lie: how deep the country is, its floor, how far away, and how many rows the sheet has. span: the picture's lowest line and its height. */
+const perspective = () => new ShaderMaterial({
+  side: 2, blending: NoBlending,
+  vertexShader: /* glsl */`uniform sampler2D map; uniform vec4 lie; uniform vec2 span; varying vec2 vAt; ${HEIGHTS}
+    void main() {
+      vAt = vec2(position.x, pow((float(gl_InstanceID) + position.y) / lie.w, 1.35));
+      float far = vAt.y * lie.x, y = lie.y + high(map, vAt), k = lie.z / (lie.z + far);
+      gl_Position = vec4(vAt.x * 2.0 - 1.0, (${EYE}.0 + (y - ${EYE}.0) * k - span.x) / span.y * 2.0 - 1.0, vAt.y * 2.0 - 1.0, 1.0);
+    }`,
+  fragmentShader: /* glsl */`uniform sampler2D light; varying vec2 vAt;
+    void main() {
+      vec4 l = texture2D(light, vAt); float sun = l.r * l.r;
+      float c = (0.006 + 1.10 * pow(sun, 1.5)) * mix(0.30, 1.0, l.g) * mix(0.80, 1.20, l.b);
+      gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0, 0.0, 1.0);
+    }`,
+})
+const copier = () => new ShaderMaterial({ depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = texture2D(map, vUv); }' })
 
 /** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
     Playing shows this picture; no slope is ever stretched over a few triangles. */
 function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean) {
   const mw = fine ? 2560 : 2048, mh = fine ? 2560 : small ? 1024 : 1536,      // as fine up a slope as across it, or a steep face is smeared downwards
      texel = { value: new Vector2(1 / mw, 1 / mh) }
-  const map = bake(r, mw, mh, 'height', heights(q), { peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', lights(q), { map: { value: map.texture }, texel })
+  const map = bake(r, mw, mh, 'height', COUNTRY, { ...numbers(q), peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', LIGHTS, { ...numbers(q), map: { value: map.texture }, texel })
   // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
   const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
@@ -152,25 +186,12 @@ function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: bool
   for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
   for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
   strip.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); strip.setIndex(index); strip.instanceCount = rows
-  const brush = new ShaderMaterial({
-    side: 2, blending: NoBlending, uniforms: { map: { value: map.texture }, light: { value: light.texture } },
-    vertexShader: /* glsl */`uniform sampler2D map; varying vec2 vAt; ${HEIGHTS}
-      void main() {
-        vAt = vec2(position.x, pow((float(gl_InstanceID) + position.y) / ${rows}.0, 1.35));
-        float far = vAt.y * ${q.deep}.0, y = ${q.floor}.0 + high(map, vAt), k = ${away(q).toFixed(1)} / (${away(q).toFixed(1)} + far);
-        gl_Position = vec4(vAt.x * 2.0 - 1.0, (${EYE}.0 + (y - ${EYE}.0) * k - ${q.low}.0) / ${q.high - q.low}.0 * 2.0 - 1.0, vAt.y * 2.0 - 1.0, 1.0);
-      }`,
-    fragmentShader: /* glsl */`uniform sampler2D light; varying vec2 vAt;
-      void main() {
-        vec4 l = texture2D(light, vAt); float sun = l.r * l.r;
-        float c = (0.006 + 1.10 * pow(sun, 1.5)) * mix(0.30, 1.0, l.g) * mix(0.80, 1.20, l.b);
-        gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0, 0.0, 1.0);
-      }`,
-  })
+  const brush = perspective()
+  brush.uniforms = { map: { value: map.texture }, light: { value: light.texture }, lie: { value: new Vector4(q.deep, q.floor, away(q), rows) }, span: { value: new Vector2(q.low, q.high - q.low) } }
   const sheet: Mesh<BufferGeometry, ShaderMaterial> = new Mesh(strip, brush), scene = new Scene(), was = r.getRenderTarget(), auto = r.autoClear, colour = r.getClearColor(new Color()), alpha = r.getClearAlpha()
   sheet.frustumCulled = false; scene.add(sheet)
   r.setRenderTarget(canvas); r.setClearColor(0, 0); r.autoClear = true; r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
-  const copy = new ShaderMaterial({ uniforms: { map: { value: canvas.texture } }, depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = texture2D(map, vUv); }' })
+  const copy = copier(); copy.uniforms = { map: { value: canvas.texture } }
   const page = new PlaneGeometry(2, 2); sheet.geometry = page; sheet.material = copy
   r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
   r.autoClear = auto; r.setClearColor(colour, alpha); r.setRenderTarget(was)
@@ -245,6 +266,10 @@ void main() {
 const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += cam.zw; return vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }'
 const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
 
+/** Every shader this file draws its maps with, for handing to the graphics card before createBackdrop() needs them (`bare`: see handOver). Keep
+    them until it has run. */
+export const backdropShaders = () => ({ sheets: [...[COUNTRY, LIGHTS, SKY_MAP, EARTH_MAP].map(brushOf), copier()], bare: [perspective()] })
+
 export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
   const { W, H, hash } = rules, fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
@@ -254,14 +279,14 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
     const map = keep(panorama(gl, q, w, h, fine, small)), seen = W * (1 - q.z / 586.41) * 1.06
     const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
-      uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-      vertexShader: `uniform float from; varying vec2 vAt; void main() { vAt = vec2(from + position.x / ${q.tile}.0, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`uniform sampler2D map; uniform float dim; varying vec2 vAt;
+      uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 }, tile: { value: q.tile }, haze: { value: q.haze } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+      vertexShader: `uniform float from, tile; varying vec2 vAt; void main() { vAt = vec2(from + position.x / tile, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`uniform sampler2D map; uniform float dim, haze; varying vec2 vAt;
         void main() {
           vec2 t = texture2D(map, vAt, -0.4).rg; if (t.g < 0.03) discard;
           float l = t.r / t.g; l *= l;
           vec3 c = mix(vec3(0.0016, 0.0020, 0.0036), vec3(0.1060, 0.1036, 0.1002), l);                    // sunlit dust is a little warm, shade a little blue
-          c = mix(c, vec3(0.0050, 0.0056, 0.0085), ${q.haze.toFixed(2)}) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
+          c = mix(c, vec3(0.0050, 0.0056, 0.0085), haze) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
           c /= pow(1.0 + pow(c.r / 0.0535, 3.0), 0.33333);                                                   // never bright enough to compete with play
           gl_FragColor = vec4(c * dim, 1.0) * t.g;
         }`,

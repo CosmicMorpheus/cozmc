@@ -1,4 +1,4 @@
-import { BackSide, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry } from 'three'
+import { BackSide, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, type Texture, type WebGLRenderer } from 'three'
 import type { BakeEnvironment } from './contract'
 
 /* The light that comes from everywhere, and what metal and visors mirror: an open plain on the Moon, painted in a shader and blurred once for every
@@ -39,14 +39,25 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`
 
-export const bakeEnvironment: BakeEnvironment = r => {
+/** In two halves, so that the page need not stand still for the shaders: the first hands all four (the painting and three's three blurs) to the
+    graphics card, the answer draws with them. Wait in between (compile.ts). */
+export const prepareEnvironment = (r: WebGLRenderer): (() => Texture) => {
   const scene = new Scene(), dome = new Mesh(new SphereGeometry(50, 48, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fragmentShader: PAINT,
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   }))
   scene.add(dome)
-  const maker = new PMREMGenerator(r), target = maker.fromScene(scene, 0.004, 0.1, 100, { size: 256 })
-  maker.dispose(); dome.geometry.dispose(); dome.material.dispose()
-  target.texture.addEventListener('dispose', () => target.dispose())      // the caller only sees the texture; the memory belongs to its target
-  return target.texture
+  const maker = new PMREMGenerator(r), make = () => maker.fromScene(scene, 0.004, 0.1, 100, { size: 256 })
+  /* three makes its blur shaders the moment it first draws with them. So go through the very same steps once with drawing replaced by preparing:
+     every shader is then handed over, with the right target bound, and nothing has been drawn. */
+  const draw = r.render, was = r.getRenderTarget()
+  r.render = (s, c) => { r.compile(s, c) }
+  try { make().dispose() } finally { r.render = draw; r.setRenderTarget(was) }
+  return () => {
+    const target = make()
+    maker.dispose(); dome.geometry.dispose(); dome.material.dispose()
+    target.texture.addEventListener('dispose', () => target.dispose())    // the caller only sees the texture; the memory belongs to its target
+    return target.texture
+  }
 }
+export const bakeEnvironment: BakeEnvironment = r => prepareEnvironment(r)()

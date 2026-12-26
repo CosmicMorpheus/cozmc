@@ -25,7 +25,7 @@ export interface GfxHook {
   /** true: as on the site, the first picture comes as soon as what it shows is built, and the rest is built after it. Left out, everything is built
       before 'ready', so that a tool can go straight to any moment of a run and count what it finds. */
   lazy?: boolean
-  /** lazy only: everything is built */
+  /** everything is built: with `lazy` some time after the state becomes '3d', otherwise together with it */
   complete?: boolean
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
   renderer?: Renderer3D<unknown> | null; gl?: WebGL2RenderingContext | null; canvas?: HTMLCanvasElement | null; rules?: unknown
@@ -240,24 +240,27 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       c.addEventListener('webglcontextlost', lose)
       const chunk = await load()
       await pause()
-      const made = quiet(() => chunk.create(rules, { gl: context, canvas: c, tier: t, halfFloatOnly: !full }))
+      /* What the first picture does not show is built after it, so that the player sees 3D and can aim sooner. Tools ask for that (GfxHook.lazy)
+         or get everything built first, as they always did. */
+      const lazy = test ? test.lazy === true : true
+      if (test) test.complete = false
+      const made = quiet(() => chunk.create(rules, { gl: context, canvas: c, tier: t, halfFloatOnly: !full, lazy }))
       r = made; built = t
       await quiet(() => made.warm(pause, tell))
       await pause()
-      /* What the first picture does not show is built after it, so that the player sees 3D and can aim sooner. */
-      const lazy = !!made.rest && (test ? test.lazy === true : true)
-      if (made.rest && !lazy) { await quiet(() => made.rest!(pause, tell)); await pause() }
       tell(1, 1, 'ready')
       if (context.isContextLost()) throw new Error('context lost while building')
       step = worst = 0; ready = true
       still()                                                             // the idle picture asks frame(), which puts 3D on
-      if (lazy) {
+      if (!lazy || !made.rest) { if (test) test.complete = true }
+      else {
         const more = (done: number, of: number, what: string) => {
           if (gone || me !== job) return
           timeline.push([`+${what}`, Math.round(performance.now() - began)])
           canvas.dispatchEvent(new CustomEvent<Progress>('cozmc:graphics-rest', { detail: { done, of, what } }))
         }
-        await quiet(() => made.rest!(pause, more))
+        const rest = made.rest.bind(made)
+        await quiet(() => rest(pause, more))
         mine(); more(1, 1, 'complete')
         if (test) test.complete = true
       }
@@ -303,6 +306,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   function watch(now: number) {
     const gap = now - lastAt
     if (!lastAt || test?.governor === false) return
+    if (r?.left) { gov.settle(); return }                                 // pictures are slower while the rest is being built: that says nothing about this computer
     const v = gov.gap(gap, step)
     if (v === 'ok') return
     if (v === 'lower') { tooSlow = true; noUp = true; return }

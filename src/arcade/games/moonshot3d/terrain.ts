@@ -3,7 +3,7 @@ import {
   PlaneGeometry, Quaternion, ShaderMaterial, Vector2, Vector3, Vector4,
 } from 'three'
 import { assemble, dress } from '../../gfx/materials'
-import { bake, HEIGHTS } from './backdrop'
+import { bake, brushOf, HEIGHTS } from './backdrop'
 import { type CreatePart, DIST, subject } from './contract'
 
 /* ============================================================
@@ -92,13 +92,17 @@ void main() {
   gl_FragColor = vec4(clamp(g * 0.25 + 0.5, 0.0, 1.0), clamp(day * shade * 0.4 * clamp(1.0 - 0.7 * round, 0.3, 1.1), 0.0, 1.0), clamp(dust * 0.6, 0.0, 1.0));
 }`
 
+const COUNT = 104                                                         // boulders
+/** The two shaders the soil's map is drawn with, for handing to the graphics card before createTerrain() needs them. Keep them until it has run. */
+export const terrainShaders = () => [HEIGHT.replaceAll('STONES', String(COUNT)), SHADE].map(brushOf)
+
 export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
   const fine = tier.layered, small = tier.textures < 512, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   let seed = 41
   const chance = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
   /* ---- boulders: where they lie decides the shadows drawn into the soil. Many pebbles, few big ones, as things break. ---- */
-  const COUNT = 104, stones = Array.from({ length: COUNT }, (_, i) => {
+  const stones = Array.from({ length: COUNT }, (_, i) => {
     const back = i % 9 === 4, big = i % 13 === 2, some = i % 4 === 1, z = back ? -11 - chance() * 7 : big ? 27 + chance() * 20 : 12 + chance() * 38
     const r = back ? 0.45 + chance() * 0.45 : big ? 2.0 + chance() * 1.5 : some ? 0.9 + chance() * 0.7 : 0.32 + 0.4 * chance() ** 2
     return new Vector4((i + chance() * 0.95) * (LONG / COUNT), z, r, chance())

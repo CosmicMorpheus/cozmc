@@ -31,16 +31,22 @@ export const LAYER = { world: 0, subject: 1, sky: 2 } as const
 
 /* ---------- stage.ts ---------- */
 export type ViewState = 'loading' | '3d' | 'classic' | 'unavailable'
-export interface BuildOptions { gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean }
+export interface BuildOptions {
+  gl: WebGL2RenderingContext; canvas: HTMLCanvasElement; tier: TierName; halfFloatOnly: boolean
+  /** true: warm() may leave for rest() what the first picture does not show. Otherwise warm() builds everything, and rest() finds nothing to do. */
+  lazy?: boolean
+}
 /** What a game's lazy chunk returns. Every method is called inside quiet(). */
 export interface Renderer3D<F> {
   /** Build and compile in slices; `pause` resolves when it is safe to go on (never during a run).
       `tell` is called as each slice begins: how many are done, how many there are, and what this one is. It must not touch three. */
   warm(pause: () => Promise<void>, tell?: Tell): Promise<void>
-  /** What warm() left for later because the first picture does not need it (things met only in flight). The stage calls it once, after the first
-      picture, and it builds on in slices while nothing else happens; render() must cope with a run that begins before it is over (by building what
-      is missing in time, or at that moment). Tools that want everything built before 'ready' get it that way (GfxHook.lazy). */
+  /** What warm() left for later (BuildOptions.lazy) because the first picture does not need it: things met only in flight. The stage calls it once,
+      after the first picture, and it builds on in slices while nothing else happens; render() must cope with a run that begins before it is over
+      (by building what is missing in time, or at that moment). Tools that want everything built before 'ready' get it that way (GfxHook.lazy). */
   rest?(pause: () => Promise<void>, tell?: Tell): Promise<void>
+  /** How many slices rest() still has to build (0 or left out: everything is built). While any are left, a run's pictures take longer. */
+  readonly left?: number
   render(frame: F): void
   resize(w: number, h: number): void                // drawing-buffer pixels, before STEPS scale
   setStep(step: Step): void

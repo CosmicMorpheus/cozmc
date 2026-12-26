@@ -211,6 +211,10 @@ void main() {
   float x = shell(normalize(d + u * e)).h - s.h, y = shell(normalize(d + v * e)).h - s.h;   gl_FragColor = vec4(vec2(x, y) / (6.0 * e), clamp(s.rough, 0.1, 1.0), clamp(s.metal, 0.0, 1.0));
 }`
 
+const brushOf = (fragmentShader: string) => new ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
+/** The two shaders the suit's maps are drawn with: the largest of all, so they are handed to the graphics card first of all. Keep them until createMaps() has run. */
+export const mapShaders = () => [brushOf(SUIT), brushOf(SHELL)]
+
 export function createMaps(gl: WebGLRenderer, size: number) {
   const target = (w: number, h: number, half: boolean) => new WebGLRenderTarget(w, h, { type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: half ? RepeatWrapping : undefined, anisotropy: 4 })
   const suit = [target(size, size, false), target(size, size, false)], shell = [target(size, size / 2, false), target(size, size / 2, true)]

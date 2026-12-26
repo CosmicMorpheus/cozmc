@@ -265,6 +265,11 @@ const SHEETS = new WeakMap<object, Sheets>()
 /** The texture arrays that belong to what bakeDetails() returned. */
 export const sheetsOf = (details: object): Sheets => { const s = SHEETS.get(details); if (!s) throw new Error('these details did not come from bakeDetails()'); return s }
 
+const brush = (fragmentShader: string, uniforms: ShaderMaterial['uniforms'] = {}) => new ShaderMaterial({ uniforms, vertexShader: FULLSCREEN_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
+/** The two shaders that draw every map, for handing to the graphics card before bakeDetails() needs them (compile.ts: handOver). Keep them until
+    the last map has been drawn (Sheets.rest), then throw them away. */
+export const detailShaders = (): ShaderMaterial[] => [brush(FIELD), brush(FINISH)]
+
 /** Draws every surface at once into the arrays. The separate textures of the old details are drawn when something first asks for one (while building, never
     in a run), so what no one uses takes no memory. */
 export const bakeDetails: BakeDetails = (r, size) => {
@@ -272,7 +277,7 @@ export const bakeDetails: BakeDetails = (r, size) => {
     id: { value: 0 }, page: { value: 0 }, given: { value: null as Texture | null }, use: { value: new Vector2() }, second: { value: null as Texture | null }, less: { value: 0 },
     field: { value: null as Texture | null }, want: { value: 0 }, relief: { value: 1 }, cavity: { value: 1 }, texel: { value: 1 / size }, hasColor: { value: 0 }, shade: { value: new Vector3() }, light: { value: new Vector3() },
   }, u = uniforms
-  const pass = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: FULLSCREEN_VERT, fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
+  const pass = (fragmentShader: string) => brush(fragmentShader, uniforms)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const look = (half: boolean) => ({ type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: half ? 1 : Math.min(4, r.capabilities.getMaxAnisotropy()) } as const)
 
