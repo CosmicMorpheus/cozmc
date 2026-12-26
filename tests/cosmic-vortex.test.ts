@@ -79,11 +79,48 @@ test('no new library was added for it', () => {
   // The server functions (netlify/) use these; the star readings call Claude through @anthropic-ai/sdk,
   // falcon-1024 checks quantum-account sign-ins, @netlify/blobs holds progress moving to a new address, and
   // @resvg/resvg-wasm with the DejaVu fonts draws each Starprint NFT's picture. The site itself gained none.
+  // (three, added later, draws the 3D scene of the arcade's Nightshift Salvage and the 3D pictures of
+  // Moonshot, Moon Bounce and Brick by Brick: it loads only when one of those cabinets opens. README,
+  // "Nightshift Salvage"; docs/arcade-3d.md. The next test keeps it out of what loads with the page.)
   const serverOnly = ['@anthropic-ai/sdk', '@netlify/blobs', '@netlify/database', '@noble/curves', '@resvg/resvg-wasm', 'dejavu-fonts-ttf', 'falcon-1024', 'pg']
-  assert.deepEqual(Object.keys(pkg.dependencies).filter(name => !serverOnly.includes(name)).sort(), ['@galaxypay/use-wallet-lute', '@perawallet/use-wallet-pera', '@phosphor-icons/react', '@txnlab/use-wallet-defly', '@txnlab/use-wallet-exodus', '@txnlab/use-wallet-react', 'algosdk', 'astronomy-engine', 'react', 'react-dom'])
+  assert.deepEqual(Object.keys(pkg.dependencies).filter(name => !serverOnly.includes(name)).sort(), ['@galaxypay/use-wallet-lute', '@perawallet/use-wallet-pera', '@phosphor-icons/react', '@txnlab/use-wallet-defly', '@txnlab/use-wallet-exodus', '@txnlab/use-wallet-react', 'algosdk', 'astronomy-engine', 'react', 'react-dom', 'three'])
   const imports = (dir: URL): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
     ? imports(new URL(`${entry.name}/`, dir)) : /\.(ts|tsx)$/.test(entry.name) ? [readFileSync(new URL(entry.name, dir), 'utf8')] : [])
   for (const source of imports(new URL('../src/', import.meta.url))) {
     for (const name of serverOnly) assert.ok(!source.includes(`from '${name}`), `${name} is for the server functions only`)
   }
+})
+
+test('three loads only when a 3D cabinet opens: nothing that loads with the page, a tab or the arcade floor imports it', () => {
+  const src = new URL('../src/', import.meta.url)
+  const read = (file: URL) => { try { return readFileSync(file, 'utf8') } catch { return null } }
+  /** The file a relative import names, as Vite finds it (code only: styles and pictures import nothing). */
+  const find = (from: URL, name: string) => ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map(end => new URL(name + end, from))
+    .find(file => /\.(ts|tsx)$/.test(file.pathname) && read(file) !== null)
+  /** What a file imports for good when it loads: `import type` and names all marked `type` are gone from the built code,
+      and `import('…')` is fetched only when that line runs. */
+  const loads = (source: string) => [...source.matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:([^'"]*?)\s+from\s+)?['"]([^'"]+)['"]/gm)]
+    .filter(([, names]) => !names || !/^\{[^}]*\}$/.test(names.trim()) || names.replace(/[{}]/g, '').split(',').some(n => n.trim() && !/^type\s/.test(n.trim())))
+    .map(([, , name]) => name)
+  const seen = new Map<string, string>()                       // file -> the file that imports it
+  const visit = (file: URL, from: string) => {
+    if (seen.has(file.href)) return
+    seen.set(file.href, from)
+    const trail = () => { const path: string[] = []; for (let f = file.href; f; f = seen.get(f)!) path.unshift(f.slice(src.href.length)); return path.join(' > ') }
+    for (const name of loads(read(file)!)) {
+      assert.ok(name !== 'three' && !name.startsWith('three/'), `three would load with the page: ${trail()} imports it. Reach it through import() from a 3D game's own files.`)
+      if (!name.startsWith('.')) continue
+      const next = find(file, name)
+      if (next) visit(next, file.href)
+    }
+  }
+  // the page (main.tsx starts boot.tsx, which index.html preloads) and every tab, the arcade's among them
+  const tabs = readdirSync(new URL('tabs/', src)).filter(f => /\.tsx$/.test(f)).map(f => `tabs/${f}`)
+  for (const root of ['main.tsx', 'boot.tsx', ...tabs]) visit(new URL(root, src), '')
+  const reached = [...seen.keys()].map(f => f.slice(src.href.length))
+  for (const must of ['arcade/games/index.ts', 'arcade/games/moonshot.ts', 'arcade/games/moonBounce.ts', 'arcade/games/brickByBrick.ts', 'arcade/games/salvage.ts', 'arcade/gfx/stage.ts']) {
+    assert.ok(reached.includes(must), `${must} is checked (if it has moved, name its new place here)`)
+  }
+  // and the other way round: the 3D files do import it, so the check above is looking at the right word
+  assert.match(read(new URL('arcade/gfx/pipeline.ts', src))!, /from 'three'/)
 })

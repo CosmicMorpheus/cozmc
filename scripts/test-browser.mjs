@@ -55,6 +55,7 @@ const TESTS = {
   'headers.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
   'offline-arcade.browser.mjs': ['preview', 'hidden'],
+  'offline-gallery.browser.mjs': ['preview', 'hidden'],
   'cozmlings-hidden.browser.mjs': ['hidden'],
   'gallery.browser.mjs': ['preview', 'demo'],
   'journey.mjs': ['dev'],

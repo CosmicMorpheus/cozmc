@@ -4,6 +4,7 @@ import { sfx } from '../sfx'
 import { rng } from '../../lib/daily'
 import { HELMETS, SPRITES, astronaut, sprite, type Kind } from './space'
 import { notForTheGame } from '../keys'
+import { createArt, drawCoverArt, fxCommand, fxSaved } from './moonBounceArt'
 
 /* ============================================================
    MOON BOUNCE — a COZMC take on PapiTrampoline (Sunflat).
@@ -54,6 +55,7 @@ export const moonBounce: ArcadeGame = {
   id: 'moon-bounce',
   title: 'Moon Bounce',
   tagline: 'Stomp the aliens. Never touch their sides.',
+  coverArt: '/assets/moon-bounce/cover.png',
   controls: ['← → or A / D to move', 'Space / ↑ to jump, hold to go higher', 'Stomp from above, chain for combos', 'Side hit = game over'],
   width: W, height: H,
   maxScore: 5_000_000,
@@ -61,8 +63,10 @@ export const moonBounce: ArcadeGame = {
   maxLives: 1,
   touch: ['left', 'jump', 'right'],
   skins: TIER_SKINS,
+  graphics3d: true,
 
   drawCover(ctx) {
+    if (fxSaved()) { drawCoverArt(ctx, makeStars()); return }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
     sky(ctx, makeStars())
     ground(ctx, 72, 3)
@@ -86,6 +90,9 @@ export const moonBounce: ArcadeGame = {
     let prevY = p.y, dipX = W / 2, dip = 0, jumpBuf = -1, shake = 0
     let foes: Foe[] = [], pops: Pop[] = [], bits: Bit[] = []
     const bg = makeStars()
+    // the picture: moonBounceArt.ts with the effects on, the original drawing in draw() and idle() with them off
+    let fx = fxSaved(), frameDt = 1 / 60
+    const art = createArt(bg, () => { if (!running && !t0) idle() })
     const keys = new Set<string>()
     const held = (...k: string[]) => k.some(x => keys.has(x))
     let skin = opts?.skin ?? 'classic'
@@ -158,6 +165,7 @@ export const moonBounce: ArcadeGame = {
       const dt = Math.min(0.033, (now - last) / 1000 || 0)
       last = now
       if (!running) return
+      frameDt = dt || frameDt
       if (freeze > 0) { freeze -= dt; draw(); return }
       const elapsed = (now - t0) / 1000
 
@@ -239,9 +247,12 @@ export const moonBounce: ArcadeGame = {
     }
 
     function draw() {
+      // drawn from Math.random whatever the look: Free Play's spawns share it
+      const ox = shake ? Math.round((Math.random() - 0.5) * 5 * shake) : 0, oy = shake ? Math.round((Math.random() - 0.5) * 5 * shake) : 0
+      if (fx) { art.frame(ctx, { p, foes, pops, bits, trail, combo, dying: !!dying, dipX, dip, skin, dt: frameDt, jump: jumpHeld(), now: performance.now(), ox, oy, ax: (held('arrowleft', 'a') ? -1 : 0) + (held('arrowright', 'd') ? 1 : 0), tap: jumpBuf + 140 - performance.now(), over: !running }); return }
       ctx.save()
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
-      if (shake) ctx.translate(Math.round((Math.random() - 0.5) * 5 * shake), Math.round((Math.random() - 0.5) * 5 * shake))
+      if (shake) ctx.translate(ox, oy)
       sky(ctx, bg)
       ground(ctx, dipX, dip)
       const blink = Math.floor(performance.now() / 160) % 2
@@ -278,12 +289,17 @@ export const moonBounce: ArcadeGame = {
 
     addEventListener('keydown', onKey); addEventListener('keyup', onKey)
     if (import.meta.env.DEV) (window as any).__bounce = { p, foes: () => foes, combo: () => combo, best: () => best, score: () => score, dying: () => dying }
-    const idle = () => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); sky(ctx, bg); ground(ctx, W / 2, 0); astronaut(ctx, W / 2, FLOOR - R, 1, 1, 1, skin, 0) }
+    let resting = true                                    // the picture before a run is showing, not the last one of a run
+    const idle = () => { resting = true; if (fx) { art.idle(ctx, skin); return } ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); sky(ctx, bg); ground(ctx, W / 2, 0); astronaut(ctx, W / 2, FLOOR - R, 1, 1, 1, skin, 0) }
+    /** The picture while no run is on, drawn again: the 3D view asks for it when it comes on, goes off or changes size. */
+    const still = () => { if (running) return; if (resting) idle(); else draw() }
+    const view = art.view(ctx, still, () => skin)                     // the same picture in 3D, where it can
     idle()
     raf = requestAnimationFrame(step)
 
     return {
       start(o?: StartOptions) {
+        view.begin(); resting = false
         if (o?.seed != null) { rand = rng(o.seed); hopRand = rng(o.seed ^ 0x9e3779b9) } else { rand = Math.random; hopRand = Math.random }
         trail.length = 0
         foes = []; pops = []; bits = []; score = 0; combo = 0; best = 0; level = 1; spawnT = 1.2; dying = 0; freeze = 0; shake = 0
@@ -291,9 +307,10 @@ export const moonBounce: ArcadeGame = {
         t0 = last = performance.now(); running = true
         sfx.start(); hud()
       },
-      destroy() { cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
+      destroy() { view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
+      command(name) { view.command(name); const on = fxCommand(name); if (on !== null) { fx = on; if (!running) idle() } },
     }
   },
 }

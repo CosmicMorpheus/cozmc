@@ -161,6 +161,10 @@ export const DAILY_PRIZES = {
     // 20 Dec) comes round last and no game comes back sooner than it did before.
     // The Prizes page announces this entry until it starts. Retain it after launch.
     { start: '2026-12-21', rotation: ['reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run'] },
+    // Nightshift Salvage joins at 00:00 UTC on Thursday 31 Dec 2026 (the founder's call, 25 Dec), on what
+    // would have been Reaper Relics' day: the other five keep their order and none comes back sooner.
+    // The Prizes page announces this entry until it starts. Retain it after launch.
+    { start: '2026-12-31', rotation: ['nightshift-salvage', 'reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run'] },
   ],
   payer: 'KVKJDMESHWEVEVG2YWIL3DGP7KRKFR2FML4RFRSHYDJ5CE62PV4KOEFZYY',   // the prize wallet; pays the prizes and can't win
   /** Wallets that can't win: team wallets, and anyone disqualified for cheating. */

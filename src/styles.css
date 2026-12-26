@@ -323,11 +323,48 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cabinet__play { width: 100%; max-width: max(320px, calc((100svh - 96px) * var(--ar, 1.3333))); margin-inline: auto; scroll-margin-top: 8px }
 .screen canvas { outline: none }
 .screen__overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; background: rgba(0,0,0,.72) }
-.screen__overlay--over { background: rgba(0,0,0,.8) }
+.screen__overlay--over { background: rgba(0,0,0,.8); overflow-y: auto; align-content: safe center }   /* a long result scrolls: Play again is never cut off */
+@media (max-width: 700px) { .screen__overlay--over { gap: 7px; padding: 8px 10px } }
+.screen__overlay--long { overflow-y: auto; align-content: safe center }
+.screen__overlay--long .screen__controls { display: grid; gap: 4px; color: var(--text); font-size: clamp(14px, 1.4vw, 17px); line-height: 1.3; letter-spacing: .02em }
+.crt--clear::after { display: none }   /* small words sit on this game's picture: no scanlines through them */
+/* a game's introduction (src/arcade/Intro.tsx): the game plays above, the words sit below on solid black */
+.intro { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; justify-content: flex-end }
+.intro__skip { position: absolute; top: 8px; right: 8px; min-height: 40px; padding: 0 14px; background: var(--bg-1); border: 1px solid var(--line-3); color: var(--text); font: 700 14px var(--label); text-transform: uppercase; letter-spacing: .06em }
+.intro__card { display: grid; gap: 12px; padding: 16px clamp(14px, 4%, 32px) 18px; background: var(--bg); border-top: 2px solid var(--phos) }
+.intro__card h3 { margin: 0 0 4px; font: 800 clamp(1.35rem, 3vw, 2rem)/1.05 var(--sans); font-stretch: 75%; text-transform: uppercase; color: var(--phos) }
+.intro__card p { margin: 0; max-width: 46rem; font: 500 clamp(1rem, 2vw, 1.25rem)/1.4 var(--sans); color: var(--text) }
+.intro__nav { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.intro__card:focus { outline: none }
+.intro__nav .btn[aria-disabled="true"] { opacity: .4; cursor: default }
+.intro__nav .btn { height: 44px; font-size: 14px }
+.intro__at { display: flex; gap: 8px }
+.intro__at i { width: 8px; height: 8px; background: var(--line-3) }
+.intro__at i.on { background: var(--phos) }
+@media (max-width: 700px) and (orientation: portrait) {   /* an upright phone has room for the words under the whole picture */
+  .screen:has(> .intro) { aspect-ratio: auto; height: auto }
+  .intro { position: static }
+}
+@media (max-width: 700px), (max-height: 540px) {
+  .intro__card { gap: 8px; padding: 9px 14px 11px }
+  .intro__card p { line-height: 1.3; min-height: 3.9em }   /* room for three lines on every page, so the picture stays put */
+}
+@media (max-width: 700px), (max-height: 540px) {
+  .screen__overlay--long { gap: 7px; padding: 8px 10px }
+  .screen__overlay--long .screen__big { font-size: 1.25rem }
+}
 .screen__big { font: 700 clamp(1.6rem, 4vw, 2.6rem)/1 var(--pixel); color: var(--phos); text-transform: uppercase; text-shadow: 0 0 18px rgba(141,255,106,.6); font-size: round(down, clamp(1.6rem, 4vw, 2.6rem), 8px) }
 .screen__overlay--over .screen__big { color: var(--blood); text-shadow: 0 0 18px rgba(255,45,45,.55) }
+.screen__overlay--over .screen__big--won { color: var(--phos); text-shadow: 0 0 18px rgba(141,255,106,.6) }
+.screen__breakdown { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 25rem); font: 700 12px/1.4 var(--label); text-transform: uppercase; color: var(--text) }
+.screen__breakdown div + div { border-left: 1px solid currentColor }
+.screen__breakdown dd { margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text) }
+@media (max-width: 700px), (max-height: 540px) {
+  .screen__overlay--long .screen__score { font-size: 1.5rem; gap: 6px }
+  .screen__overlay--long .screen__detail, .screen__breakdown dd { font-size: 12px }
+}
 .screen__score { font: 700 clamp(2rem, 6vw, 3.4rem)/1 var(--pixel); color: var(--text); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: round(down, clamp(2rem, 6vw, 3.4rem), 8px) }
-.screen__new { font-size: 13px; background: var(--ember); color: #000; padding: 5px 7px; animation: blink 1s steps(1) infinite }
+.screen__new { font: 700 13px/1 var(--label); letter-spacing: .06em; text-transform: uppercase; background: var(--ember); color: #000; padding: 5px 7px; animation: blink 1s steps(1) infinite }
 .screen__controls { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font: 700 12px var(--label); color: var(--dim); text-transform: uppercase; max-width: 30rem; letter-spacing: .06em }
 .screen__fine { font-size: 12.5px; color: var(--dim) }
 .cabinet__board .mini-board li { padding: 7px 0 }
@@ -342,6 +379,32 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pad--directional .pad__btn--left { grid-column: 1; grid-row: 2 }
 .pad--directional .pad__btn--down { grid-column: 2; grid-row: 2 }
 .pad--directional .pad__btn--right { grid-column: 3; grid-row: 2 }
+.pad--flight { grid-template-columns: repeat(4, 1fr); grid-template-areas: "left right thrust fire" "left right shield fire" }
+.pad--flight .pad__btn { height: auto; min-height: 56px }
+.pad--flight .pad__btn--left { grid-area: left }
+.pad--flight .pad__btn--right { grid-area: right }
+.pad--flight .pad__btn--thrust { grid-area: thrust }
+.pad--flight .pad__btn--shield { grid-area: shield }
+.pad--flight .pad__btn--fire { grid-area: fire; background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
+.pad--flight .pad__btn--thrust, .pad--flight .pad__btn--shield { font-size: 13px }
+.pad--tug { grid-template-columns: 1fr 1fr; grid-template-areas: "stick laser" "stick tow" "swap swap"; align-items: center; max-width: 480px; margin-inline: auto }
+.pad--tug.pad--swap { grid-template-areas: "laser stick" "tow stick" "swap swap" }
+.pad--tug .pad__stick { grid-area: stick }
+.pad--tug .pad__btn--laser { grid-area: laser }
+.pad--tug .pad__btn--tow { grid-area: tow }
+.pad--tug .pad__swap { grid-area: swap }
+.pad__stick { position: relative; width: min(100%, 168px); aspect-ratio: 1; justify-self: center; display: grid; place-items: center; border: 2px solid var(--line-3); border-radius: 50%; background: var(--bg-2); box-shadow: 4px 4px 0 #000; touch-action: none }
+.pad__nub { width: 40%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--text); background: var(--line-3); pointer-events: none }
+.pad--tug .pad__btn { height: auto; min-height: 78px; font-size: 16px }
+.pad--tug .pad__btn--laser { border-color: var(--phos); color: var(--phos) }
+.pad--tug .pad__btn--tow { background: var(--phos); color: #000; border-color: var(--phos); box-shadow: 4px 4px 0 var(--phos-deep) }
+.pad--tug .pad__btn--tow.is-detach { background: var(--bg-2); color: var(--mist); border-color: var(--line-3); box-shadow: 4px 4px 0 #000 }
+.pad--tug .pad__btn--tow.is-detach:active { color: var(--ember); border-color: var(--ember); box-shadow: 1px 1px 0 #000 }
+/* Keep the thumb positions fixed when swapping becomes available on pause. */
+.pad--tug .pad__swap:disabled { visibility: hidden; pointer-events: none }
+.pad__swap { grid-column: 1 / -1; justify-self: center; padding: 6px 10px; border: 1px solid var(--line-3); background: var(--bg-1); color: var(--text); font: 700 11px var(--label); text-transform: uppercase; letter-spacing: .06em }
+.pad__pause { display: none }
+.cab__tag { display: inline-block; margin-left: 10px; padding: 2px 7px; border: 1px solid var(--gold); color: var(--gold); font: 700 10px var(--label); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle }
 .maze-power { min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin: 0 0 12px; border: 1px solid #67517a; background: linear-gradient(110deg,#19132a,#0b1720); color: #eee7f8 }
 .maze-power__symbol { font-size: 36px; line-height: 1; color: var(--gold) }
 .maze-power b { font: 700 14px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }
@@ -684,6 +747,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes music-hint { 0% { opacity: 0; translate: 0 6px } 100% { opacity: 1; translate: 0 0 } }
 /* on a touchscreen the player would sit on the game's touch pad, so it steps aside while a run is in play; the music keeps playing */
 @media (pointer: coarse) { body:has(.cabinet.is-playing, .ad-play) :is(.mp, .music-hint) { visibility: hidden; pointer-events: none } }
+/* The tug's two thumb controls also fill the corners on the start and results screens. Keep the player by the footer. */
+@media (pointer: coarse) {
+  body:has(.pad--tug) .mp { position: static; width: fit-content; margin: -80px 16px 20px auto }
+  body:has(.pad--tug) .music-hint { position: static; width: fit-content; margin-inline: auto 16px }
+  body:has(.pad--tug) .music-hint::after { display: none }
+}
 @media (max-width: 760px) { .unlock { bottom: 84px } .toast { bottom: 84px } }   /* pop-ups clear the player where they'd meet it */
 @media (max-width: 560px) {
   .mp { right: 10px; bottom: 10px; border-radius: 22px }
@@ -799,13 +868,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard__face::before { content: ""; position: absolute; inset: 3.4%; border: 2px solid var(--tc); box-shadow: inset 0 0 0 4px #000, inset 0 0 0 5px color-mix(in srgb, var(--tc) 38%, transparent); pointer-events: none }
 .pcard__top { position: absolute; left: 8.5%; right: 8.5%; top: 6.6%; display: flex; justify-content: space-between; font: 700 max(13px, 3.6cqw) var(--label); letter-spacing: .06em; text-transform: uppercase; color: var(--tc) }
 .pcard__top span:first-child { color: var(--phos) }
-.pcard__window { position: absolute; left: 8.5%; right: 8.5%; top: 12%; height: 36%; display: grid; place-items: center; overflow: hidden; border: 1px solid #262626;
+.pcard__window { position: absolute; left: 8.5%; right: 8.5%; top: 12%; height: 29%; display: grid; place-items: center; overflow: hidden; border: 1px solid #262626;
   background: radial-gradient(1.5px 1.5px at 18% 22%, #f1efe6 50%, transparent 51%), radial-gradient(1.5px 1.5px at 76% 30%, #8f8f8f 50%, transparent 51%), radial-gradient(1.5px 1.5px at 30% 78%, #8f8f8f 50%, transparent 51%), radial-gradient(1.5px 1.5px at 86% 74%, #f1efe6 50%, transparent 51%), radial-gradient(1.5px 1.5px at 60% 12%, #5a5a5a 50%, transparent 51%), radial-gradient(60% 60% at 50% 50%, color-mix(in srgb, var(--tc) 20%, transparent), transparent), #000 }
-.pcard__art { width: 36cqw; height: auto; filter: drop-shadow(0 0 3cqw color-mix(in srgb, var(--tc) 55%, transparent)) }
-.pcard__name { position: absolute; left: 8.5%; right: 8.5%; top: 51%; font: 800 8.6cqw/1 var(--sans); font-stretch: 70%; text-transform: uppercase; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.pcard__tier { position: absolute; left: 8.5%; right: 8.5%; top: 59.6%; text-align: center; font: 700 3.8cqw var(--label); color: var(--tc); text-transform: uppercase; letter-spacing: .08em }
+.pcard__art { width: 32cqw; height: auto; filter: drop-shadow(0 0 3cqw color-mix(in srgb, var(--tc) 55%, transparent)) }
+.pcard__name { position: absolute; left: 8.5%; right: 8.5%; top: 43%; font: 800 8.6cqw/1 var(--sans); font-stretch: 70%; text-transform: uppercase; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pcard__tier { position: absolute; left: 8.5%; right: 8.5%; top: 51.6%; text-align: center; font: 700 3.8cqw var(--label); color: var(--tc); text-transform: uppercase; letter-spacing: .08em }
 .pcard__tier em { font-style: normal; color: var(--mist) }
-.pcard__stats { position: absolute; left: 9.5%; right: 9.5%; top: 66.5%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.4cqw 5cqw }
+.pcard__stats { position: absolute; left: 9.5%; right: 9.5%; top: 58.5%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.4cqw 5cqw }
 .pcard__stats > span { display: flex; justify-content: space-between; align-items: baseline; gap: 2cqw; min-width: 0; padding-bottom: .9cqw; border-bottom: 1px dotted rgba(255,255,255,.16) }
 .pcard__stats b { font: 700 max(12px, 2.7cqw) var(--label); letter-spacing: .05em; color: var(--dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
 .pcard__stats > span > span { font: 700 max(13px, 3.6cqw) var(--label); font-variant-numeric: tabular-nums; white-space: nowrap }
@@ -814,11 +883,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pcard__next { color: var(--phos); white-space: nowrap }
 /* Small cards: the labels stop shrinking at 12px, so the stats sit a little higher and tighter to clear the footer */
 @container (max-width: 400px) {
-  .pcard__stats { top: 64.6%; row-gap: 1cqw }
+  .pcard__stats { top: 57.2%; row-gap: 1cqw }
   .pcard__stats > span { padding-bottom: .4cqw; line-height: 1.15 }
 }
 @container (max-width: 300px) {
-  .pcard__stats { top: 63.8%; row-gap: .6cqw }
+  .pcard__stats { top: 56.8%; row-gap: .6cqw }
   .pcard__stats b, .pcard__foot { font-size: 11px }
   .pcard__stats > span > span { font-size: 12px }
 }
@@ -1494,6 +1563,18 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
   .cabinet__play .hud { grid-area: hud; margin: 0 }
   .cabinet__play .pad { grid-area: pad; margin-top: 0 }
   .cabinet__play .pad__btn { height: 56px }
+  /* a stick and a button: one under each thumb, with the picture between them, edge to edge */
+  .cabinet__play:has(.pad--tug) { --side: max(104px, calc((100vw - (100svh - 16px) * var(--ar, 1.3333)) / 2 - 20px)); width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "hud screen swap" "hud screen pause" "stick screen laser" "stick screen tow"; gap: 8px 12px; align-items: end }
+  .cabinet__play:has(.pad--tug) .screen { margin-inline: 0; max-width: calc(100vw - 2 * var(--side) - 40px); height: auto; width: calc((100svh - 16px) * var(--ar, 1.3333)); align-self: center }
+  .cabinet__play:has(.pad--tug) .hud { align-self: start; gap: 4px 10px; padding: 8px 10px; font-size: 11px }
+  .cabinet__play .pad--tug { display: contents }
+  .cabinet__play .pad--tug > * { touch-action: none; user-select: none; -webkit-user-select: none }
+  .cabinet__play .pad--tug .pad__stick { grid-area: stick; width: min(100%, 52svh); justify-self: center; margin-bottom: 14px }
+  .cabinet__play .pad--tug .pad__btn { width: 100%; max-width: 52svh; justify-self: center; height: min(27svh, 104px); min-height: 0; font-size: 16px }
+  .cabinet__play .pad--tug .pad__btn--tow { margin-bottom: 14px }
+  .cabinet__play .pad--tug .pad__swap { display: block; grid-area: swap; align-self: start; min-height: 34px }
+  .cabinet__play .pad--tug .pad__pause { grid-area: pause }
+  .cabinet__play:has(.pad--swap) { grid-template-areas: "hud screen swap" "hud screen pause" "laser screen stick" "tow screen stick" }
 }
 
 /* ---------- the daily prizes ---------- */
@@ -1762,7 +1843,7 @@ p, li, dd, figcaption { text-wrap: pretty }
 .ngb__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px }
 .ngb__close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 1px solid var(--line-3); background: rgba(0,0,0,.6); color: var(--mist); font: 700 20px/1 var(--sans); cursor: pointer }
 .ngb__close:hover, .ngb__close:focus-visible { color: var(--text); border-color: var(--phos) }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .ngb { grid-template-columns: 1fr }
   .ngb__art { aspect-ratio: 4 / 3 }   /* the arcade's covers are 4:3: on a phone show all of it */
   .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }
@@ -1777,7 +1858,7 @@ p, li, dd, figcaption { text-wrap: pretty }
 .ngb--free .ngb__prize { border-color: var(--phos-deep); background: rgba(10, 40, 12, .55) }
 .ngb--free .ngb__prize svg, .ngb--free .ngb__prize b { color: var(--phos) }
 .ngb--free .ngb__lead b { color: var(--phos) }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .ngb--flip { grid-template-columns: 1fr }
   .ngb--flip .ngb__art { order: 0 }
   .ngb--flip .ngb__art::after { background: linear-gradient(180deg, transparent 55%, #07060f 100%) }

@@ -62,7 +62,10 @@ try {
     await shows('.cabinet', `${game} opens ${how}`)
     if (panel) await shows('.cabinet__side .buddy', `${game} shows its Cozmling panel ${how}`)
     else if (hidden) assert.equal(await page.locator('.buddy').count(), 0, `${game} has no Cozmling panel ${how}`)
-    await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
+    const intro = page.locator('.intro__skip'), start = page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true })
+    await seen(intro.or(start), `${game} is ready to start ${how}`)
+    if (await intro.count()) await intro.click()   // a game with an introduction opens on it the first time
+    await start.click()
     await shows('.cabinet.is-playing', `Start begins a run of ${game} ${how}`)
   }
 
@@ -75,6 +78,14 @@ try {
     await page.reload()
     await cabinetWorks(game, 'from its own address')
   }
+
+  // Nightshift Salvage draws in 3D with code loaded when it opens: that too comes from the precache. The scene is its own
+  // file, and the 3D library is another (three-…js), shared with the 3D pictures of Moonshot, Moon Bounce and Brick by Brick
+  await fresh('arcade/nightshift-salvage')
+  await page.waitForFunction(() => {
+    const got = (name, least) => performance.getEntriesByType('resource').some(r => name.test(r.name) && r.decodedBodySize > least)
+    return got(/\/salvageScene-[\w-]+\.js$/, 10_000) && got(/\/three-[\w-]+\.js$/, 100_000)
+  }, null, { timeout: 8000 }).catch(() => assert.fail('offline, Nightshift Salvage gets its 3D scene and the 3D library'))
 
   await fresh('home')
   if (hidden) {

@@ -1,5 +1,6 @@
 /* ============================================================
    THE NEW-GAME BANNERS on Home, right under the welcome, one per launch:
+     Nightshift Salvage: The Scrap Belt, live since 25 Dec 2026, which joins the daily prizes on Thursday 31 Dec;
      Reaper Relics: The Eclipse Gate, which joins the daily prizes on Monday 21 Dec 2026
        (before it: Infinity Maze, until 14 Dec);
      Adrift, the word rescue, rebuilt on 20 Dec 2026 with Rescue Run (free, outside the prizes).
@@ -36,15 +37,15 @@ export interface Launch {
 
 export const NEW_GAMES: Launch[] = [
   {
-    id: 'reapers-relics',
-    title: 'Reaper Relics',
-    subtitle: 'The Eclipse Gate',
-    art: '/assets/reapers-relics/cover.webp', artWidth: 1024, artHeight: 768,
-    artPosition: 'left center',       // the cover's title is on the left; the reaper's cape on the right can go
-    until: '2026-12-31T00:00:00Z',    // 10 days after its first prize day (Mon 21 Dec)
-    lead: <>Tap free relics into the tray and match them before it fills. Clear the board and the next level is dealt, each one harder, on the climb to the <b>Eclipse Gate</b>.</>,
-    href: '#/arcade/reapers-relics', prize: true,
-    second: { label: 'Daily Challenge', href: '#/arcade/reapers-relics/daily' },
+    id: 'nightshift-salvage',
+    title: 'Nightshift Salvage',
+    subtitle: 'The Scrap Belt',
+    art: '/assets/nightshift-salvage/cover.webp', artWidth: 1280, artHeight: 960,
+    artPosition: 'left center',       // the title and the tug are on the left; the satellite's far panel can go
+    until: '2027-01-15T00:00:00Z',    // 15 days after its first prize day (Thu 31 Dec)
+    lead: <>Fly a salvage tug through a belt of wreckage. Latch three dead satellites, tow each one through its recycler ring, and clear the lane before the <b>last ferry</b> leaves.</>,
+    href: '#/arcade/nightshift-salvage', prize: true,
+    second: { label: 'Daily Challenge', href: '#/arcade/nightshift-salvage/daily' },
   },
   {
     id: 'adrift',
@@ -58,6 +59,17 @@ export const NEW_GAMES: Launch[] = [
     note: <><b>Free and just for fun.</b> No wallet, no prizes: beat your own best and keep your daily streak going.</>,
     second: { label: 'Rescue Run', href: '#/arcade/adrift/run' },
     flip: true,
+  },
+  {
+    id: 'reapers-relics',
+    title: 'Reaper Relics',
+    subtitle: 'The Eclipse Gate',
+    art: '/assets/reapers-relics/cover.webp', artWidth: 1024, artHeight: 768,
+    artPosition: 'left center',       // the cover's title is on the left; the reaper's cape on the right can go
+    until: '2026-12-31T00:00:00Z',    // 10 days after its first prize day (Mon 21 Dec)
+    lead: <>Tap free relics into the tray and match them before it fills. Clear the board and the next level is dealt, each one harder, on the climb to the <b>Eclipse Gate</b>.</>,
+    href: '#/arcade/reapers-relics', prize: true,
+    second: { label: 'Daily Challenge', href: '#/arcade/reapers-relics/daily' },
   },
 ]
 /** The first launch (kept for code that names one). */

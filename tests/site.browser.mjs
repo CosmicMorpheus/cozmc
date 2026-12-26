@@ -44,7 +44,7 @@ const active = () => page.evaluate(() => {
 const taken = key => page.evaluate(k => { const e = new KeyboardEvent('keydown', { key: k, cancelable: true, bubbles: true }); document.body.dispatchEvent(e); return e.defaultPrevented }, key)
 
 try {
-  for (const game of ['brick-by-brick', 'moon-bounce', 'moonshot', 'stardust-run', 'reapers-relics']) {
+  for (const game of ['brick-by-brick', 'moon-bounce', 'moonshot', 'stardust-run', 'reapers-relics', 'nightshift-salvage']) {
     await go(`arcade/${game}`)
     // before a run, the page keeps its keys (Space and the arrows scroll)
     assert.equal(await taken('ArrowDown'), false, `${game}: no run, no keys taken`)
@@ -57,6 +57,7 @@ try {
     assert.equal(await page.locator('.cabinet.is-playing').count(), 0, `${game}: Space in the search doesn't start a run`)
     await page.keyboard.press('Escape')
     // during a run the game has its keys
+    if (await page.locator('.intro__skip').count()) await page.locator('.intro__skip').click()   // a game with an introduction opens on it the first time
     await page.locator('.cabinet').getByRole('button', { name: 'Start', exact: true }).click()
     await page.waitForTimeout(400)
     const key = game === 'moonshot' ? ' ' : 'ArrowLeft'

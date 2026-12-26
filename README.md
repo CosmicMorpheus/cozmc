@@ -139,7 +139,7 @@ Names, thresholds and the pixel badges can all be edited there.
 ## Daily prizes (Arcade › Daily prizes)
 
 From **Monday 9 Nov 2026** the weekly giveaway is replaced by daily high-score prizes: **9,000 COZMC every day**.
-- Each UTC day has one **prize game**, rotating Moon Bounce → Moonshot → Brick by Brick.
+- Each UTC day has one **prize game**, rotating Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze (from 31 Dec 2026; the dated entries in `rotationUpdates` keep earlier days as they were).
 - That day's **Daily Challenge** board for it decides the winners. Each wallet's best paid run posted that day counts, and ties go to the earlier post.
 - The top three win **5,000 / 3,000 / 1,000 COZMC**.
 - The logic is in `src/lib/dailyPrize.ts`, and the site and the payout job both use it, so they always agree.
@@ -338,6 +338,28 @@ To join in on everything else:
 It automatically gets a cabinet, a leaderboard tab and on-chain score posting. Pick a permanent `id`, because it's written into every score.
 
 It also works offline once the site has loaded, as long as anything it loads on demand (`import()`) lives in `src/arcade/games/art/`: that folder is precached with the app (`PRECACHED_ON_DEMAND` in `vite.config.ts`). To check, `npm run test:browser -- offline` opens every cabinet offline in a real browser (`tests/offline-arcade.browser.mjs`).
+
+**Nightshift Salvage: The Scrap Belt** (`nightshift-salvage`) is the COZMC salvage run, live since 25 Dec 2026: you fly a salvage tug, seen from behind, latch three dead satellite modules and tow each through a recycler ring so the last ferry can cross. The plan and North Star AI's review are in `docs/asteroid-game/`.
+- `src/arcade/games/salvageEngine.ts`: the fixed-step, seeded rules, with no drawing. The towed module is one body on a tether. The score of one mission is bounded at 1,850 and pays each thing once. A Daily run is one mission. In Free Play each ferry across opens a harder level (`layout(seed, level)`, `levelTicks`, up to `LEVELS`), all in one recording, so a run can reach 37,000; `dailyLimits` keeps the Daily board at 1,850. Waylight, the tug's laser (`WAYLIGHT`, `LASER`), has three tiers that Free Play contracts unlock (`rigFor`); every Daily run is flown with the same (`DAILY_RIG`). `recorder`, `replay` and `verify` record a run's inputs and check its score by replaying them. A recording only replays under the rules it was made with: raise `RULES` with any change to them.
+- `src/arcade/games/salvageScene.ts`: the 3D scene (Three.js), loaded only when the cabinet opens. `salvageLook.ts` has the materials, sky and light, `salvagePipeline.ts` the steps that make a frame, `salvagePace.ts` the settings it moves down through on a slow device. `V` switches between the full picture and the classic 640 × 480 and 320 × 240 ones. `src/arcade/games/salvageArt.ts`: the chase camera's arithmetic, the instruments, and the flat 2D view that plays until the 3D code arrives or where it can't run.
+- `src/arcade/games/salvage.ts`: the cabinet (keys, the mouse, the touch stick and buttons, a controller). `salvageDemo.ts` is a recorded contract it plays before a run and replays unseen as a check that the device works the rules out like every other; `npx tsx tests/makeSalvageDemo.ts` writes it again after a change to the rules.
+- `src/arcade/games/salvageIntro.ts`: the introduction's words and the parts of the demo that act them out. `src/arcade/Intro.tsx` shows it for any game whose handle has `intro` and `showIntro`. If the demo is recorded again, move the clips to match; `tests/salvageIntro.test.ts` checks them.
+- Its cover (`public/assets/nightshift-salvage/cover.webp`) is a picture of the game's own 3D scene with the title set in Silkscreen.
+- **Prizes.** It joins the daily prizes at **00:00 UTC on Thursday 31 Dec 2026** (the 2026-12-31 entry in `DAILY_PRIZES.rotationUpdates`). From then the prize game rotates Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze, one a day. `RELEASE-NIGHTSHIFT-SALVAGE.md` has the Discord notice.
+- Tests: `tests/salvage.test.ts` (a test pilot, `tests/salvageBot.ts`, finishes the contract on several seeds).
+
+### A game still being built
+
+A game that isn't ready goes in `IN_THE_WORKS` in `src/arcade/games/index.ts`, not in the released list. It then shows only in local work (`npm run dev`) and in a build made with `VITE_GAMES_IN_THE_WORKS=1` for a test site. An ordinary build has none of its code, and the live site's builds never take it, whatever is set (`gamesInTheWorks` in `vite.config.ts`). To release it, move it into the released list. It joins the daily prizes only with a dated entry in `DAILY_PRIZES.rotationUpdates`, on a day the founder picks.
+
+**Moonshot, Moon Bounce and Brick by Brick in 3D** (on the branch `feature/arcade-3d`, for review; not live). The three games can draw their picture in 3D, with a "Graphics" button in the cabinet's bar that goes back to the classic pixel picture; the game underneath is unchanged. `src/arcade/gfx/` is the engine the three share, `src/arcade/games/moonshot3d/`, `moonbounce3d/` and `brick3d/` are each game's scene with its pictures made beforehand, and `scripts/arcade-3d/` makes those pictures again. Three.js and all of this load only when one of the three cabinets opens. How the switch and the quality tiers work, how to make the pictures again and what has not been tested yet (real graphics cards, phones, Safari, people playing): `docs/arcade-3d.md`.
+
+**Belt Breaker** (a working title) is the first design for what became Nightshift Salvage, which North Star AI's review replaced; it is still listed until Markus says to remove it: an asteroid shooter with six zones named after the holder tiers, each three waves of rocks and then a warden. The plan, the stages and what is decided are in `docs/asteroid-game/PLAN.md`.
+- `src/arcade/games/beltBreakerEngine.ts`: the fixed-step, seeded rules (no DOM). What a wave holds comes from the run's seed and the wave's number alone, so a Daily Challenge is the same climb for everyone. Gameplay numbers use only + - * / and square roots, with directions from a rounded table, so a run replays the same on any device.
+- `src/arcade/games/beltBreakerArt.ts`: stand-in 2D drawing, to be replaced by the 3D look.
+- `src/arcade/games/beltBreaker.ts`: the cabinet. Its `maxPerSecond` comes from the engine's `MAX_RATE`.
+- Points come only from the player's shots and the drone's. A shield ram or a Nova scores nothing, and voidlings that arrive because a wave was left unfinished carry no bounty, so stalling never pays.
+- Tests: `tests/belt-breaker.test.ts` (a bot, `tests/beltBot.ts`, clears all six zones on several seeds).
 
 ## Files
 
