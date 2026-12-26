@@ -89,6 +89,13 @@ export const createPipeline: CreatePipeline = (r, tier, { halfFloatOnly }) => {
 
   const quad = new Mesh(new PlaneGeometry(2, 2), finish as Material), screen = new Scene(), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   quad.frustumCulled = false; screen.add(quad); screen.matrixWorldAutoUpdate = false
+  /* Hand every pass to the graphics card now, without waiting: they are first drawn with at the end of building, and a computer's browser needs a
+     while for each (compile.ts). Each with the kind of target it will draw into: three prepares a different shader for the screen. */
+  for (const m of materials) {
+    if (r.getContext().isContextLost()) break
+    quad.material = m; r.setRenderTarget(m === finish ? null : picture.target); r.compile(screen, flat)
+  }
+  r.setRenderTarget(null); quad.material = finish
   /* A phone's graphics chip draws in small tiles, and copies each to memory and back unless told that what is there no longer matters. three only
      says so on one headset's browser, so it is said here: the samples once they are resolved, and whatever a full-screen pass is about to cover. */
   const gl = r.getContext() as WebGL2RenderingContext, COLOUR = [gl.COLOR_ATTACHMENT0], SAMPLES = [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]

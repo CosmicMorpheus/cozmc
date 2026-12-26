@@ -22,6 +22,11 @@ export interface GfxHook {
   software?: boolean; tier?: TierName; governor?: boolean
   /** ms of idle time to wait for 3D before giving up, in place of TIME_TO_READY; it counts on software WebGL too (the founder's preview page sets it) */
   patience?: number
+  /** true: as on the site, the first picture comes as soon as what it shows is built, and the rest is built after it. Left out, everything is built
+      before 'ready', so that a tool can go straight to any moment of a run and count what it finds. */
+  lazy?: boolean
+  /** lazy only: everything is built */
+  complete?: boolean
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
   renderer?: Renderer3D<unknown> | null; gl?: WebGL2RenderingContext | null; canvas?: HTMLCanvasElement | null; rules?: unknown
   /** resolves with the state once loading has ended, whichever way */
@@ -239,10 +244,23 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       r = made; built = t
       await quiet(() => made.warm(pause, tell))
       await pause()
+      /* What the first picture does not show is built after it, so that the player sees 3D and can aim sooner. */
+      const lazy = !!made.rest && (test ? test.lazy === true : true)
+      if (made.rest && !lazy) { await quiet(() => made.rest!(pause, tell)); await pause() }
       tell(1, 1, 'ready')
       if (context.isContextLost()) throw new Error('context lost while building')
       step = worst = 0; ready = true
       still()                                                             // the idle picture asks frame(), which puts 3D on
+      if (lazy) {
+        const more = (done: number, of: number, what: string) => {
+          if (gone || me !== job) return
+          timeline.push([`+${what}`, Math.round(performance.now() - began)])
+          canvas.dispatchEvent(new CustomEvent<Progress>('cozmc:graphics-rest', { detail: { done, of, what } }))
+        }
+        await quiet(() => made.rest!(pause, more))
+        mine(); more(1, 1, 'complete')
+        if (test) test.complete = true
+      }
     } catch (e) {
       if (!(e instanceof Stopped) && me === job && !gone && !lost) fail(e)
     } finally { clearInterval(clock) }

@@ -32,8 +32,8 @@ function coarse(g: BufferGeometry, cell: number): { full: number; low: number } 
 /** Once, while building and before anything is drawn, when every shape is on some mesh. `cell`: in the shape's own units, a few texels of the shadow
     map. A shape whose corners stand elsewhere than they are drawn (its shader bends it) sets userData.wholeShadow.
     A shape much larger than its neighbours may ask for larger cells: userData.shadowCoarser, a factor. */
-export function cheapShadows(root: Object3D, cell: number) {
-  const known = new Map<BufferGeometry, { full: number; low: number } | null>()
+const known = new WeakMap<BufferGeometry, { full: number; low: number } | null>()   // for every call: parts built later share shapes with earlier ones
+export function cheapShadows(root: Pick<Object3D, 'traverse'>, cell: number) {
   root.traverse(o => {
     if (!(o instanceof Mesh) || !o.castShadow || Array.isArray(o.material)) return
     const g = o.geometry as BufferGeometry
