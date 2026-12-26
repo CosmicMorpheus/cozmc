@@ -94,7 +94,11 @@ export interface World {
   /** The colour as numbers, cached: never make a Color in update(). */
   tone(color: string): THREE.Color
 }
-export interface Kit { scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer }
+export interface Kit {
+  scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer
+  /** maps made beforehand (gfx/premade.ts): ask it before drawing one, and tell it when one was drawn */
+  maps: import('../../gfx/premade').Premade
+}
 export interface Part {
   /** Resolves when what this part unpacks (ready-made maps) is there. index.ts waits for it before the first picture; never touch three after it. */
   readonly ready?: Promise<void>

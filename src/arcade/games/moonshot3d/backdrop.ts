@@ -3,7 +3,8 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RepeatWrapping, RGBAFormat, RGFormat, Scene, ShaderMaterial, type Texture, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type WebGLRenderer, ZeroFactor,
 } from 'three'
-import { LAYER } from '../../gfx/contract'
+import { LAYER, type Tier } from '../../gfx/contract'
+import type { Premade } from '../../gfx/premade'
 import { FULLSCREEN_VERT } from '../../gfx/glsl'
 import type { CreatePart } from './contract'
 
@@ -63,17 +64,20 @@ float high(sampler2D map, vec2 p) { vec2 h = textureLod(map, p, 0.0).rg; return 
 export const brushOf = (body: string) => new ShaderMaterial({ depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: FULLSCREEN_VERT, fragmentShader: `precision highp int; varying vec2 vUv;${NOISE}${HEIGHTS}\n${body}` })
 
 /** One picture, drawn by a fragment shader. `kind`: 'height' is one signed number a pixel, 'picture' is ordinary colour. */
-export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'picture', body: string, uniforms: Record<string, IUniform> = {}, repeatY = false, small = true) {
+/** `name`: what premade.ts knows this picture by. Where it is waiting there it is copied from that, and `body` is never made into a shader. */
+export function bake(r: WebGLRenderer, w: number, h: number, kind: 'height' | 'picture', body: string, uniforms: Record<string, IUniform> = {}, repeatY = false, small = true, maps?: Premade, name?: string) {
   const height = kind === 'height'
   const target = new WebGLRenderTarget(w, h, {
     depthBuffer: false, format: height ? RGFormat : RGBAFormat, ...(height && { type: HalfFloatType }), wrapS: RepeatWrapping, wrapT: repeatY ? RepeatWrapping : ClampToEdgeWrapping,
     magFilter: LinearFilter, minFilter: height || !small ? LinearFilter : LinearMipmapLinearFilter, generateMipmaps: !height && small, anisotropy: height || !small ? 1 : 4,
   })
+  if (name && maps?.put(r, name, target)) return target
   const brush = brushOf(body); brush.uniforms = uniforms
   const sheet = new Mesh(new PlaneGeometry(2, 2), brush), scene = new Scene(), was = r.getRenderTarget()
   sheet.frustumCulled = false; scene.add(sheet)
   r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1)); r.setRenderTarget(was)
   brush.dispose(); sheet.geometry.dispose()
+  if (name) maps?.drew(r, name, target)
   return target
 }
 
@@ -175,13 +179,14 @@ const copier = () => new ShaderMaterial({ depthTest: false, depthWrite: false, b
 
 /** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
     Playing shows this picture; no slope is ever stretched over a few triangles. */
-function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean, coarse = 1) {
+function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean, maps: Premade, name: string, coarse = 1) {
+  const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
+  if (maps.put(r, name, target)) return target                             // made beforehand: no heights, no lights, no drawing in perspective, and none of their shaders
   const mw = (fine ? 2560 : 2048) / coarse, mh = (fine ? 2560 : small ? 1024 : 1536) / coarse,      // as fine up a slope as across it, or a steep face is smeared downwards
      texel = { value: new Vector2(1 / mw, 1 / mh) }
   const map = bake(r, mw, mh, 'height', COUNTRY, { ...numbers(q), peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', LIGHTS, { ...numbers(q), map: { value: map.texture }, texel })
   // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
-  const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
   const columns = (fine ? 1024 : 768) / coarse, rows = (fine ? 560 : 420) / coarse, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
   for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
   for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
@@ -196,6 +201,7 @@ function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: bool
   r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
   r.autoClear = auto; r.setClearColor(colour, alpha); r.setRenderTarget(was)
   strip.dispose(); page.dispose(); brush.dispose(); copy.dispose(); map.dispose(); light.dispose(); canvas.dispose()
+  maps.drew(r, name, target)
   return target
 }
 
@@ -268,17 +274,30 @@ const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
 
 /** Every shader this file draws its maps with, for handing to the graphics card before createBackdrop() needs them (`bare`: see handOver). Keep
     them until it has run. */
-export const backdropShaders = () => ({ sheets: [...[COUNTRY, LIGHTS, SKY_MAP, EARTH_MAP].map(brushOf), copier()], bare: [perspective()] })
+/** `maps`: what is waiting there as a picture needs no shader (premade.ts). */
+export const backdropShaders = (maps: Premade, tier: Tier) => {
+  const [far, near, wide, tall] = sheetSizes(tier), country = !maps.has('backdrop/far', far[0], far[1]) || !maps.has('backdrop/near', near[0], near[1])
+  return {
+    sheets: [...(country ? [COUNTRY, LIGHTS].map(brushOf) : []), ...(maps.has('backdrop/sky', wide, tall) ? [] : [brushOf(SKY_MAP)]), ...(maps.has('backdrop/earth', wide, tall) ? [] : [brushOf(EARTH_MAP)]), ...(country ? [copier()] : [])],
+    bare: country ? [perspective()] : [],
+  }
+}
+/** How big the far and the near country's pictures are, and the sky's and the Earth's (both the same). */
+const sheetSizes = (tier: Tier) => {
+  const fine = tier.layered, small = tier.textures < 512
+  return [[fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256], [fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276], small ? 512 : 1024, small ? 256 : 512] as const
+}
 
 /** `coarse` (a whole number, Moonshot leaves it out): the hills worked out that many times coarser each way, for a game that shows them small and far off
-    (Brick by Brick: 23 rows of them, behind its rig). Their making is most of the sky's cost on a computer without a graphics card. */
-export const createBackdrop = ({ scene, rules, tier, gl }: Parameters<CreatePart>[0], coarse = 1): ReturnType<CreatePart> => {
+    (Brick by Brick: 23 rows of them, behind its rig). Their making is most of the sky's cost on a computer without a graphics card. The pictures made
+    beforehand are that game's own (premade.ts), drawn with the same number. */
+export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<CreatePart>[0], coarse = 1): ReturnType<CreatePart> => {
   const { W, H, hash } = rules, fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
 
   /* ---- mountains: each country is one picture on one upright sheet that follows the camera; the picture slides past ---- */
   const mountains = (q: Country, w: number, h: number, order: number) => {
-    const map = keep(panorama(gl, q, w, h, fine, small, coarse)), seen = W * (1 - q.z / 586.41) * 1.06
+    const map = keep(panorama(gl, q, w, h, fine, small, maps, q === FAR ? 'backdrop/far' : 'backdrop/near', coarse)), seen = W * (1 - q.z / 586.41) * 1.06
     const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
       uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 }, tile: { value: q.tile }, haze: { value: q.haze } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
@@ -296,13 +315,13 @@ export const createBackdrop = ({ scene, rules, tier, gl }: Parameters<CreatePart
     const mesh = new Mesh(g, m); mesh.position.z = q.z; mesh.renderOrder = order; mesh.frustumCulled = false; scene.add(mesh)      // layer 0: world
     return { mesh, tile: q.tile, from: m.uniforms.from, dim: m.uniforms.dim }
   }
-  const ranges = [mountains(FAR, fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256, -31), mountains(NEAR, fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276, -30)]      // far first: near is laid over it
+  const [farSize, nearSize] = sheetSizes(tier), ranges = [mountains(FAR, farSize[0], farSize[1], -31), mountains(NEAR, nearSize[0], nearSize[1], -30)]      // far first: near is laid over it
 
   /* ---- sky ---- */
   const view = { cam: { value: new Vector4() }, size: { value: new Vector2(W, H) } }, plain = { depthTest: false, depthWrite: false }
   const none = keep(new CanvasTexture(document.createElement('canvas')))
   const given = (t: Texture | null) => ({ art: { value: t ?? none }, given: { value: t ? 1 : 0 } })
-  const nebula = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', SKY_MAP, given(SKY_ART.sky), false, false))
+  const nebula = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', SKY_MAP, given(SKY_ART.sky), false, false, SKY_ART.sky ? undefined : maps, 'backdrop/sky'))
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { ...view, map: { value: nebula.texture } }, blending: NoBlending,
     vertexShader: `uniform vec4 cam; varying vec2 at; void main() { at = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5) * vec2(${W}.0, ${H}.0) - cam.zw; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
@@ -368,7 +387,7 @@ export const createBackdrop = ({ scene, rules, tier, gl }: Parameters<CreatePart
     fragmentShader: 'varying vec3 vLight; void main() { vec2 p = (gl_PointCoord - 0.5) * 5.0; gl_FragColor = vec4(vLight * exp(-dot(p, p) * 1.1), 0.0); }',
   })))
 
-  const land = coastlines(), globe = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', EARTH_MAP, { land: { value: land }, ...given(SKY_ART.earth) })); land.dispose()
+  const land = coastlines(), globe = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', EARTH_MAP, { land: { value: land }, ...given(SKY_ART.earth) }, false, true, SKY_ART.earth ? undefined : maps, 'backdrop/earth')); land.dispose()
   const turn = { value: 0 }
   const earth = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { ...view, map: { value: globe.texture }, turn }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, type MeshStandardMaterial, Quaternion, Vector2, Vector3, Vector4 } from 'three'
+import type { Tier } from '../../gfx/contract'
 import { assemble, dress } from '../../gfx/materials'
 import { bake } from '../moonshot3d/backdrop'
 import { type CreatePart, DIST } from './contract'
@@ -78,12 +79,15 @@ const STONES: readonly (readonly [number, number, number])[] = [
   [228, -640, 9], [262, -900, 13], [205, -980, 7], [-140, -700, 10], [16, 13, 0.45], [52, -20, 0.5], [-4, -52, 0.8], [30, -76, 0.6], [187, 12, 0.5], [296, -760, 6],
 ]
 
-export const createGround: CreatePart = ({ scene, mats, tier, gl }) => {
-  const fine = tier.layered, small = tier.textures < 512, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
-  const size = fine ? 1280 : small ? 512 : 768             // Medium: 768, not 1024, keeps all maps and the shadow map together inside 32 MB
-  const heightMap = bake(gl, size, size, 'height', HEIGHT.replaceAll('STONES', String(STONES.length)), { stones: { value: STONES.map(s => new Vector4(s[0], s[1], s[2], 0)) } }, true)
-  const shape = keep(bake(gl, size, size, 'picture', SHADE, { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / size, 1 / size) } }, true))
-  heightMap.dispose()
+/** How big the ground's picture is on a tier. */
+const shapeSize = (tier: Tier) => (tier.layered ? 1280 : tier.textures < 512 ? 512 : 768)       // Medium: 768, not 1024, keeps all maps and the shadow map together inside 32 MB
+
+export const createGround: CreatePart = ({ scene, mats, tier, gl, maps }) => {
+  const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
+  const size = shapeSize(tier), there = maps.has('ground/shape', size, size)      // made beforehand (premade/): no heights are worked out at all
+  const heightMap = there ? null : bake(gl, size, size, 'height', HEIGHT.replaceAll('STONES', String(STONES.length)), { stones: { value: STONES.map(s => new Vector4(s[0], s[1], s[2], 0)) } }, true)
+  const shape = keep(bake(gl, size, size, 'picture', SHADE, { map: { value: heightMap?.texture ?? null }, texel: { value: new Vector2(1 / size, 1 / size) } }, true, true, maps, 'ground/shape'))
+  heightMap?.dispose()
 
   const uniforms = { shape: { value: shape.texture }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 } }
   const m: MeshStandardMaterial = keep(mats.surface({ color: '#525459', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own

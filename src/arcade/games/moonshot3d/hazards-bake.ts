@@ -2,6 +2,7 @@ import {
   type Camera, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, type Material, Mesh, MeshDepthMaterial, type MeshStandardMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial,
   type Texture, UnsignedByteType, WebGLCubeRenderTarget, WebGLRenderTarget, type WebGLRenderer,
 } from 'three'
+import type { Premade } from '../../gfx/premade'
 
 /* ============================================================
    What the hazards' files share: pictures drawn once on the graphics
@@ -44,7 +45,8 @@ float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; 
 const FULL = 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 type Uniforms = Record<string, { value: unknown }>
 /** Draws pictures, all of them in steps(): asked for first, their shaders compile side by side. `body` is shader text with `vec4 paint(vec3 d)` for a cube (d = the direction looked in) or `vec4 paint(vec2 uv)` for a flat one. */
-export function painter(gl: WebGLRenderer) {
+/** `name` is what premade.ts knows the picture by: where it is waiting there, it is copied from that, and its shader is never made. */
+export function painter(gl: WebGLRenderer, maps?: Premade) {
   const scene = new Scene(), camera: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new Mesh(new PlaneGeometry(2, 2)), used: Material[] = [], jobs: (() => void)[] = []
   quad.frustumCulled = false; scene.add(quad)
   const load = (to: WebGLRenderTarget, body: string, main: string, uniforms: Uniforms) => {
@@ -55,21 +57,26 @@ export function painter(gl: WebGLRenderer) {
   }
   const kind = (half: boolean) => ({ type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter } as const)
   return {
-    cube(size: number, body: string, uniforms: Uniforms = {}): WebGLCubeRenderTarget {
+    cube(name: string, size: number, body: string, uniforms: Uniforms = {}): WebGLCubeRenderTarget {
       const t = new WebGLCubeRenderTarget(size, kind(false)), face = { value: 0 }
+      if (maps?.has(name, size, size)) {
+        for (let i = 0; i < 6; i++) jobs.push(() => { t.texture.generateMipmaps = i === 5; maps.put(gl, name, t, i) })
+        return t
+      }
       const m = load(t, body, `uniform int face; void main() {
         vec2 q = vAt * 2.0 - 1.0;
         vec3 d = face == 0 ? vec3(1.0, -q.y, -q.x) : face == 1 ? vec3(-1.0, -q.y, q.x) : face == 2 ? vec3(q.x, 1.0, q.y) : face == 3 ? vec3(q.x, -1.0, -q.y) : face == 4 ? vec3(q.x, -q.y, 1.0) : vec3(-q.x, -q.y, -1.0);
         gl_FragColor = paint(normalize(d)); }`, { ...uniforms, face })
-      for (let i = 0; i < 6; i++) jobs.push(() => { quad.material = m; face.value = i; t.texture.generateMipmaps = i === 5; gl.setRenderTarget(t, i); gl.render(scene, camera) })
+      for (let i = 0; i < 6; i++) jobs.push(() => { quad.material = m; face.value = i; t.texture.generateMipmaps = i === 5; gl.setRenderTarget(t, i); gl.render(scene, camera); maps?.drew(gl, name, t, i) })
       return t
     },
-    flat(w: number, h: number, body: string, uniforms: Uniforms = {}, wrap = true): WebGLRenderTarget {
+    flat(name: string, w: number, h: number, body: string, uniforms: Uniforms = {}, wrap = true): WebGLRenderTarget {
       const t = new WebGLRenderTarget(w, h, kind(false))
       if (wrap) t.texture.wrapS = t.texture.wrapT = RepeatWrapping
       t.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy())
+      if (maps?.has(name, w, h)) { jobs.push(() => { maps.put(gl, name, t) }); return t }
       const m = load(t, body, 'void main() { gl_FragColor = paint(vAt); }', uniforms)
-      jobs.push(() => { quad.material = m; gl.setRenderTarget(t); gl.render(scene, camera) })
+      jobs.push(() => { quad.material = m; gl.setRenderTarget(t); gl.render(scene, camera); maps?.drew(gl, name, t) })
       return t
     },
     /** The drawing itself, a picture (or one side of a cube) at a time, then the tidying up: for Part.build. */

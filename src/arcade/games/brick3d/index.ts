@@ -1,14 +1,15 @@
-import { Color, DirectionalLight, NoToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
-import { bakeDetails, detailShaders, sheetsOf } from '../../gfx/bakes'
+import { Color, DirectionalLight, NoToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
+import { bakeDetails, detailShaders, detailsPremade, sheetsOf } from '../../gfx/bakes'
 import { handOver, mark, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { prepareEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
 import { createPipeline } from '../../gfx/pipeline'
 import { quiet } from '../../gfx/quiet'
-import { cheapShadows } from '../../gfx/shadow'
+import { createPremade, type MapList } from '../../gfx/premade'
+import { cheapShadows, earlyShadows } from '../../gfx/shadow'
 import { backdropShaders } from '../moonshot3d/backdrop'
-import { createBackdrop } from './backdrop'
+import { createBackdrop, skyTier } from './backdrop'
 import { createBricks } from './bricks'
 import { type BrickFrame, type CreatePart, DIST, EYE_ROW, FLOOR, FOV, type Kit, type Part, type Piece, type Rules, type World } from './contract'
 import { createCrew } from './crew'
@@ -16,6 +17,7 @@ import { createFx } from './fx'
 import { createGhost } from './ghost'
 import { createGround } from './ground'
 import { createMinis } from './minis'
+import list from './premade/maps.json'
 import { createRig } from './rig'
 
 /* ============================================================
@@ -31,6 +33,13 @@ const PARTS: readonly (readonly [string, CreatePart])[] = [
   ['backdrop', createBackdrop], ['rig', createRig], ['bricks', createBricks], ['ghost', createGhost], ['minis', createMinis],
   ['crew', createCrew], ['fx', createFx], ['ground', createGround],
 ]
+/* Every map made beforehand (kit3d/prebake-bb.mjs wrote the list and the pictures): the light all round, the surfaces, the hills, the sky, the Earth
+   and the ground. For the site each picture is a file of its own beside this code; a page built as one file carries them inside itself. A map
+   whose picture is missing or does not decode is drawn as it always was (gfx/premade.ts). The builder's suit has its own sheets (crewMaps.ts). */
+const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', import: 'default', eager: true })
+const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
+/** How long (ms) the site waits for the pictures before those still on their way are drawn instead. */
+const FETCH = 2000
 const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
 
 /** What the gallery (kit3d) uses to look at one part up close. The game never touches it. */
@@ -65,7 +74,8 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
   earthshine.target.position.copy(middle); earthshine.position.set(middle.x + 200, middle.y + 160, -220)
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
-  const parts: Part[] = [], junk: (() => void)[] = []
+  const maps = createPremade(list as unknown as MapList, URLS, o.tier, o.maps)
+  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose()]
   const debug: Debug = { camera, scene, renderer, owned: {}, before: null }
 
   /* ---- what is worked out once per picture for every part ---- */
@@ -107,18 +117,31 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
 
   return {
     debug,
-    async warm(pause, tell) {
+    async warm(pause, heard) {
+      /* (BuildOptions.fine) How far it is, by time rather than by steps, as well as that can be known beforehand: where the graphics card is slow
+         three quarters of the time go into the first use of each shader (below), and the builder guesses from this how long is left. (As Moonshot does.) */
+      let stretch = 0, firsts = 0
+      const tell: typeof heard = o.fine && heard ? (d, _of, what) => heard(stretch === 0 ? 0.2 * Math.min(1, d / (PARTS.length + 2)) : stretch === 1 ? 0.2 + 0.75 * firsts : 0.97, 1, what) : heard
+      const fine = o.fine === true, cell = o.tier === 'high' ? 0.95 : 1.15
       const OF = PARTS.length + 9, WAIT = 4                               // WAIT: how many of those the wait for the graphics card counts as
       let done = 0, toldAt = 0
       /** Say what comes next, and let the page draw that before the work holds it up. */
       const say = async (what: string) => { if (tell) { toldAt = performance.now(); tell(done++, OF, what); await pause() } }
       /** Part of the way through what say() named. Told at most eight times a second. */
       const part = (k: number, what: string) => { const now = performance.now(); if (tell && now - toldAt > 120) { toldAt = now; tell(done - 1 + k, OF, what) } }
-      const run = async (fn: () => void) => { quiet(fn); await pause() }  // quiet() round each slice, never across an await
-      /* Hand each part's shaders to the graphics card as soon as the part exists, without waiting for them: a card that compiles in the background
-         works on them while the next parts are made. With the scene's target bound: unbound, three prepares the wrong variants. */
-      const early = () => { renderer.setRenderTarget(pipeline.targets[0]); renderer.compile(scene, camera); renderer.setRenderTarget(null) }
-      const kit = { scene, tier, rules, gl: renderer } as { -readonly [K in keyof Kit]: Kit[K] }
+      const run = async (fn: () => void) => {                             // quiet() round each slice, never across an await
+        if (o.spent) { const from = performance.now(); quiet(fn); o.spent(performance.now() - from) } else quiet(fn)
+        await pause()
+      }
+      /* Hand shaders to the graphics card as soon as what wears them exists, without waiting for them: a card that compiles in the background
+         works on them while the next parts are made. With the scene's target bound: unbound, three prepares the wrong variants.
+         `roots`: only these newcomers (which bring no lights), with the scene's lights; left out, everything in the scene. */
+      const early = (roots?: readonly Object3D[]) => {
+        renderer.setRenderTarget(pipeline.targets[0])
+        if (roots) for (const m of roots) renderer.compile(m, camera, scene); else renderer.compile(scene, camera)
+        renderer.setRenderTarget(null)
+      }
+      const kit = { scene, tier, rules, gl: renderer, maps } as { -readonly [K in keyof Kit]: Kit[K] }
       const unpacking: Promise<void>[] = []
       /* Let the graphics card finish the maps it was asked for before the next is asked of it: whatever comes next would otherwise wait for them with
          the page standing still. Asked without waiting; the page stays alive and its bar keeps moving. (As Moonshot does.) */
@@ -127,45 +150,99 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       }
       let env!: ReturnType<ReturnType<typeof prepareEnvironment>>, details!: ReturnType<typeof bakeDetails>, paintEnv!: ReturnType<typeof prepareEnvironment>
       /* The shaders that draw the maps are known before anything exists: the light all round and its blurs, the surfaces, the hills, the sky and the
-         Earth. They go to the graphics card in one batch, and nothing is drawn until they are finished: used sooner, each would hold the page until
-         it is. These copies are kept until the last map is drawn. (The builder's suit needs none: crewMaps.ts.) */
+         Earth. Those whose map is not waiting as a picture go to the graphics card in one batch, and nothing is drawn until they are finished: used
+         sooner, each would hold the page until it is. These copies are kept until the last map is drawn. (The builder's suit needs none: crewMaps.ts.) */
       const spare: { dispose(): void }[] = [], unspare = () => { for (const m of spare.splice(0)) m.dispose() }
       junk.push(unspare)
       await say('light')
+      /* The maps made beforehand are fetched and decoded now, off the page's own thread and all at once. On a slow connection drawing a map is quicker
+         than fetching it, and the stage gives 3D up after a few seconds of waiting: so the site (a lazy start) waits only so long, and goes on with
+         what has come. A page that wants everything built first (the tools, the one-file preview) waits for all of it. */
+      const fetched = maps.load(() => true)
+      await (o.lazy === true ? Promise.race([fetched, new Promise<void>(go => setTimeout(go, FETCH))]) : fetched)
+      await pause()
       await run(() => {
-        const { sheets, bare } = backdropShaders(), all = [...detailShaders(), ...sheets]
-        spare.push(...all, ...bare); handOver(renderer, all, bare); paintEnv = prepareEnvironment(renderer)
+        const { sheets, bare } = backdropShaders(maps, skyTier(tier)), all = [...maps.shaders(), ...(detailsPremade(maps, tier.textures) ? [] : detailShaders()), ...sheets]
+        spare.push(...all, ...bare); handOver(renderer, all, bare); paintEnv = prepareEnvironment(renderer, maps)
       })
       await whenSettled(renderer, pause, 20_000, (left, of) => part((0.9 * (of - left)) / of, 'light'))
       await run(() => { env = paintEnv(); junk.push(() => env.dispose()) })
       await caughtUp(0.95, 'light')
       await say('surfaces')
-      await run(() => { details = bakeDetails(renderer, tier.textures); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
+      await run(() => { details = bakeDetails(renderer, tier.textures, maps); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
       await caughtUp(0.5, 'surfaces')
       await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
-      for (const [name, make] of PARTS) { await say(name); await run(() => {
-        const n = scene.children.length, made = make(kit)
-        parts.push(made); debug.owned[name] = scene.children.slice(n)
+      for (const [name, make] of PARTS) {
+        await say(name)
+        let made!: Part
+        const n = scene.children.length
+        if (fine) {                                                       // making it, and handing over each of its shaders, are slices of their own
+          await run(() => { made = make(kit) })
+          for (const m of scene.children.slice(n)) await run(() => early([m]))
+          await caughtUp(0.5, name)                                       // a map it copied from a picture, or drew
+        } else await run(() => { made = make(kit); early() })
+        quiet(() => { parts.push(made); debug.owned[name] = scene.children.slice(n) })
         if (made.ready) unpacking.push(made.ready)
-        early()
-      }) }
+      }
       await say('shaders')
       await Promise.all(unpacking); await pause()                         // ready-made maps (the builder's suits): a few hundredths of a second
-      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(); parts.forEach(p => p.showAll()); cheapShadows(scene, o.tier === 'high' ? 0.95 : 1.15) })
-      let compiled!: Promise<unknown>
-      quiet(() => { renderer.setRenderTarget(pipeline.targets[0]); compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null) })
+      await run(() => { pipeline.resize(64, 48); renderer.setSize(64, 48, false); look(blank); shade(); parts.forEach(p => p.showAll()); cheapShadows(scene, cell) })
+      let compiled!: Promise<unknown>, shadowsDrawn!: () => void
+      quiet(() => {
+        renderer.setRenderTarget(pipeline.targets[0])
+        shadowsDrawn = earlyShadows(renderer, scene, camera)              // the shadow pass's own shaders: three would make them inside the test picture
+        junk.push(shadowsDrawn)
+        compiled = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null)
+      })
       // a computer's browser makes the shaders in the background: wait here, where the page stays alive and can say how far it is, not inside the first drawing
       await whenSettled(renderer, pause, 30_000, (left, of) => part((of - left) / of, 'shaders'))
       await compiled; await pause()
+      /* (BuildOptions.fine: a tier prepared beside the picture that is on) The test picture below uses every shader and every map for the first time,
+         and the graphics card pays for each first use: in one piece that is a second or two on a processor standing in for a card, with whatever else
+         is asked of it (a run's pictures) waiting behind. So draw the things one at a time first, and wait after each: little is then left. (As Moonshot does.) */
+      if (fine) {
+        const draws: Object3D[] = [], seen = new Set<string>()
+        // one of each kind is enough: what costs is the first use of a shader and of its maps, and a second thing that wears the same costs nothing more
+        scene.traverse(m => {
+          const k = m as unknown as { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean; isInstancedMesh?: boolean; isSkinnedMesh?: boolean; visible: boolean; castShadow: boolean; material?: { uuid: string } | { uuid: string }[] }
+          if (!(k.isMesh || k.isPoints || k.isLine || k.isSprite) || !k.visible || !k.material) return
+          const key = `${[k.material].flat().map(x => x.uuid).join()}|${k.isInstancedMesh ? 'i' : ''}${k.isSkinnedMesh ? 's' : ''}${k.castShadow ? 'c' : ''}`
+          if (!seen.has(key)) { seen.add(key); draws.push(m) }
+        })
+        const all: Object3D[] = []
+        scene.traverse(m => { const k = m as unknown as Record<string, unknown>; if (k.isMesh || k.isPoints || k.isLine || k.isSprite) all.push(m) })
+        const was = all.map(m => m.visible), to = pipeline.targets[0], view = to.viewport.clone()
+        const hide = () => { for (const m of all) m.visible = false }, show = () => all.forEach((m, i) => { m.visible = was[i] })
+        const layers = camera.layers.mask
+        /** `shadow`: its shadow only (the camera looks at no layer). Otherwise the thing itself, and the shadow map is left alone. */
+        const draw = (m: Object3D, shadow: boolean) => run(() => {
+          hide(); m.visible = true
+          try {
+            if (shadow) camera.layers.mask = 0
+            sun.shadow.needsUpdate = shadow; to.viewport.set(0, 0, Math.min(64, to.width), Math.min(48, to.height))
+            renderer.setRenderTarget(to); renderer.render(scene, camera); renderer.setRenderTarget(null)
+          } finally { camera.layers.mask = layers; to.viewport.copy(view); show() }
+        })
+        stretch = 1
+        for (let i = 0; i < draws.length; i++) {
+          if (draws[i].castShadow && tier.shadows) { await o.between?.(); await draw(draws[i], true) }
+          await o.between?.(); await draw(draws[i], false)
+          firsts = (i + 1) / draws.length; part(0, 'shaders')
+        }
+        stretch = 2
+      }
       // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
       const input = { calm: false, still: false, cut: true, gapMs: 16 }
       await say('picture')
+      if (fine) await o.between?.()                                       // the screen's own shaders are used for the first time here
       await run(() => pipeline.render(scene, camera, sun, input))
       await say('shadows')
+      if (fine) await o.between?.()
       await run(() => { sun.shadow.needsUpdate = true; pipeline.render(scene, camera, sun, { ...input, cut: false }) })
       quiet(() => {
         const error = o.gl.getError()
         if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
+        shadowsDrawn()
         renderer.debug.checkShaderErrors = false; warm = true; cut = true
         sheetsOf(details).rest(); unspare()                               // every map has been drawn by now
       })
