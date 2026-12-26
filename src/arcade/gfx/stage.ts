@@ -33,8 +33,11 @@ export interface GfxHook {
   keep?: boolean
   /** with `keep`, from the stage: prepare tier `t` that way now. False: not now (a run is on, not everything is built yet, or 3D is off). */
   swap?: (t: TierName) => boolean
-  /** with `keep`: the tier being prepared beside the picture. The canvas is told with 'cozmc:graphics-swap' (detail: { phase: 'begin' | 'done' | 'dropped', to, ms }). */
+  /** with `keep`: the tier being prepared beside the picture. The canvas is told with 'cozmc:graphics-swap' (detail: { phase: 'begin' | 'done' | 'dropped' | 'rest', to, ms }). */
   preparing?: TierName | null
+  /** with `keep`: this run is too slow for the game itself, so it is in the classic picture to its end ('rest'); the 3D stays whole behind it, comes back
+      for the picture between runs, and a tier lower is prepared beside it then. (Without `keep` the 3D is taken down at that moment, and the state says 'loading'.) */
+  resting?: boolean
   /** maps made beforehand: leave some out, spoil some, or capture what is drawn (premade.ts: MapTest). The stage hands it to the game's 3D. */
   maps?: import('./premade').MapTest
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
@@ -185,7 +188,8 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   function strip() {                                                      // frees everything WebGL; the 2D canvas is left as it is
     const old = r, c = glCanvas, context = gl
     if (c && lose) c.removeEventListener('webglcontextlost', lose)
-    r = null; glCanvas = null; gl = null; lose = null; ready = false; built = null; lost = false; whole = null
+    r = null; glCanvas = null; gl = null; lose = null; ready = false; built = null; lost = false; whole = null; resting = false
+    if (test) test.resting = false
     drop()
     try { if (old) quiet(() => old.dispose()) } catch { /* it is going anyway */ }
     try { if (context && !context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext() } catch { /* likewise */ }
@@ -204,8 +208,10 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
 
   /* ---- a change of tier that keeps the picture (GfxHook.keep: the founder's preview page, never the site) ---- */
   type Spare = { to: TierName; c: HTMLCanvasElement | null; gl: WebGL2RenderingContext | null; r: Renderer3D<F> | null; lose: ((e: Event) => void) | null }
-  let pending: Spare | null = null
-  const swapping = (phase: 'begin' | 'done' | 'dropped', to: TierName, ms = 0) => { if (!gone) canvas.dispatchEvent(new CustomEvent('cozmc:graphics-swap', { detail: { phase, to, ms } })) }
+  let pending: Spare | null = null, resting = false                       // resting: classic picture to the end of this run, with the 3D kept whole
+  /** The run that rested is over, or another begins: 3D is in the picture again. */
+  const wake = () => { if (!resting) return; resting = false; resized = true; if (test) test.resting = false }
+  const swapping = (phase: 'begin' | 'done' | 'dropped' | 'rest', to: TierName, ms = 0) => { if (!gone) canvas.dispatchEvent(new CustomEvent('cozmc:graphics-swap', { detail: { phase, to, ms } })) }
   /** Give up what is being prepared. The 3D that is on stays as it is. */
   function drop() {
     const p = pending
@@ -417,6 +423,8 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (v === 'lower') { tooSlow = true; noUp = true; return }
     if (v !== 'classic') { setStep(Math.min(STEPS.length - 1, step + (v === 'down2' ? 2 : 1)) as Step); return }
     if (built === 'low') { save(TIER_KEY, 'classic'); fail(new Error('too slow'), 'unavailable'); return }
+    // the preview page: nothing is taken down. Classic to the end of this run; afterRun() then asks for a tier lower (the step is at its last), prepared beside the 3D
+    if (kept()) { resting = true; test!.resting = true; undress(); swapping('rest', ORDER[ORDER.indexOf(built!) - 1]); return }
     const lower = ORDER[ORDER.indexOf(built!) - 1]                        // classic for the rest of this run, then one tier down
     noUp = true; if (trying) { trying = false; save(TRY_KEY, 'no') }
     save(TIER_KEY, lower); undress(); strip(); tier = rebuild = lower; announce('loading')
@@ -463,16 +471,18 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   /** The only place 2D and 3D are swapped. */
   function choose(idle: boolean): boolean {
     if (!idle) starting = false
-    else if (running && !starting) { running = false; lastAt = 0; afterRun(); open(); if (rebuild) later(next, 50) }
+    else if (running && !starting) { running = false; lastAt = 0; wake(); afterRun(); open(); if (rebuild) later(next, 50) }
     if (lost) dropped()
     if (state !== '3d') {
       // everything is built by now, so it may also come on with a run's first picture, or in mid-flight if the player asks
       if (ready && r && want && fx && (!running || starting || asked)) { dress(); announce('3d'); gov.settle(); lastAt = 0 } else { undress(); return false }
     } else if (running && idle === false) {
       const now = performance.now()
-      watch(now); lastAt = now
+      if (!resting) watch(now)
+      lastAt = now
       if (state !== '3d') return false                                  // the governor has just given up
     }
+    if (resting) { if (dressed) undress(); return false }               // (GfxHook.keep) the game draws its classic picture to the end of this run
     asked = false
     if (!running) look()
     if (resized) dress()
@@ -480,9 +490,9 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   }
 
   const view: View<F> = {
-    get state() { return state },
+    get state() { return resting ? 'loading' : state },
     get k() { return k },
-    begin() { running = starting = true; gov.newRun(); lastAt = 0; probe++; looking = false; worst = step; tooSlow = false },
+    begin() { wake(); running = starting = true; gov.newRun(); lastAt = 0; probe++; looking = false; worst = step; tooSlow = false },
     frame(idle) {
       if (gone) return false
       drawing = true
