@@ -80,7 +80,7 @@ const STONES: readonly (readonly [number, number, number])[] = [
 
 export const createGround: CreatePart = ({ scene, mats, tier, gl }) => {
   const fine = tier.layered, small = tier.textures < 512, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
-  const size = fine ? 1280 : small ? 512 : 1024
+  const size = fine ? 1280 : small ? 512 : 768             // Medium: 768, not 1024, keeps all maps and the shadow map together inside 32 MB
   const heightMap = bake(gl, size, size, 'height', HEIGHT.replaceAll('STONES', String(STONES.length)), { stones: { value: STONES.map(s => new Vector4(s[0], s[1], s[2], 0)) } }, true)
   const shape = keep(bake(gl, size, size, 'picture', SHADE, { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / size, 1 / size) } }, true))
   heightMap.dispose()
