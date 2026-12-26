@@ -1,4 +1,4 @@
-/* MADE BY A TOOL (kit3d/gen-suit-bb.mjs 256 0.75): do not edit. The builder's six suits, painted once by Moonshot's own painter
+/* MADE BY A TOOL (scripts/arcade-3d/crew-suits.mjs 256 0.75): do not edit. The builder's six suits, painted once by Moonshot's own painter
    (moonshot3d/heroMaps.ts) with the colours in crewSuit.ts, so that nothing has to be painted when the game starts. Layout: crewMaps.ts. */
 export const SUIT_SIZE = 256
 /** The helmet shell's slopes are stored as 0.5 + slope / (2 * SHELL_SLOPE). */

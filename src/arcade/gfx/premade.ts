@@ -6,7 +6,7 @@ import { quiet } from './quiet'
    Every map the 3D games draw on the graphics card at start-up
    (suits, hazards, mountains, soil, surfaces, the light all round)
    comes out the same on every visit. So they are drawn once, when
-   the game is built (kit3d/prebake.mjs), and shipped as pictures.
+   the game is built (scripts/arcade-3d/prebake.mjs), and shipped as pictures.
    At start-up a picture is decoded off the page's own thread and
    copied into the very target the drawing would have filled, with
    one tiny shader for all of them: the target, its filtering, its

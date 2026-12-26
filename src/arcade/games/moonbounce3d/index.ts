@@ -33,7 +33,7 @@ const PARTS: readonly (readonly [string, CreatePart])[] = [
 /** What the picture before a run does not show: where the page asks for a lazy start (BuildOptions.lazy) these are built after it, by rest(), so
     that the player sees 3D sooner. A run begun before they are there has them built in its first picture. */
 const LATER: ReadonlySet<string> = new Set(['foes', 'fx'])
-/* Every map made beforehand (kit3d/prebake-mb.mjs wrote the list and the pictures): for the site each picture is a file of its own beside this
+/* Every map made beforehand (scripts/arcade-3d/prebake.mjs wrote the list and the pictures): for the site each picture is a file of its own beside this
    code, fetched only when wanted; a page built as one file carries them inside itself. The aliens have no maps of their own. */
 const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', import: 'default', eager: true })
 const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
@@ -41,7 +41,7 @@ const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES)
 const FETCH = 2000
 const SUN = new Vector3(...TO_SUN).normalize(), SHADOW_BOX = 250
 
-/** What the gallery (kit3d) uses to look at one part up close. The game never touches it. */
+/** What the picture tools use to look at one part up close. The game never touches it. */
 export interface Debug { camera: PerspectiveCamera; scene: Scene; renderer: WebGLRenderer; owned: Record<string, readonly { visible: boolean }[]>; before: (() => void) | null }
 
 export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFrame> & { debug: Debug } {

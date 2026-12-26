@@ -7,7 +7,7 @@ import { SUIT_SHEETS, SUIT_SIZE } from './crewMapsData'
    browser has to translate that painter's shader first (or has no
    graphics card to run it on) this alone took ten seconds and more, for
    a figure forty pixels tall. So here the six suits were painted once,
-   by the same painter, when the game was built (kit3d/gen-suit-bb.mjs),
+   by the same painter, when the game was built (scripts/arcade-3d/crew-suits.mjs),
    and are only unpacked: six small pictures, one per suit.
    A sheet is 4 x SUIT_SIZE wide and 2.5 x SUIT_SIZE tall. Numbers that
    are not colours are stored as grey:

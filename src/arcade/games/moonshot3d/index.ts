@@ -37,7 +37,7 @@ const PARTS: readonly (readonly [string, CreatePart])[] = [
     octopuses and black holes come later still. Pick-ups and effects are NOT here: a pad, a bonfire with its glow or a fuel can at x = 200 reaches
     into the right edge of the aiming picture, and would pop in. */
 const LATER: ReadonlySet<string> = new Set(['hazards'])
-/* Every map made beforehand (kit3d/prebake.mjs wrote the list and the pictures): for the site each picture is a file of its own beside this
+/* Every map made beforehand (scripts/arcade-3d/prebake.mjs wrote the list and the pictures): for the site each picture is a file of its own beside this
    code, fetched only when wanted; a page built as one file carries them inside itself. */
 const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', import: 'default', eager: true })
 const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
@@ -47,7 +47,7 @@ const forLater = (name: string) => name.startsWith('hazard/')
 const FETCH = 2000
 const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
 
-/** What the gallery (kit3d) uses to look at one part up close. The game never touches it. */
+/** What the picture tools use to look at one part up close. The game never touches it. */
 export interface Debug { camera: PerspectiveCamera; scene: Scene; renderer: WebGLRenderer; owned: Record<string, readonly { visible: boolean }[]>; before: (() => void) | null }
 
 export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & { debug: Debug } {
