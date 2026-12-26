@@ -150,7 +150,7 @@ const PAINTED = /* glsl */`
   }
   if (glass > 0.0 && !lit) { float edgeLight = bevel + front * smoothstep(0.5, 0.0, near) * 0.6 + bGroove * 0.5; bGlow += own * glass * edgeLight * (falling ? 0.9 : sample_ ? 0.55 : 0.36) + own * glass * front * (falling ? 0.0 : 0.05); }
   if (ember > 0.0 && !lit) bGlow += vec3(1.0, 0.42, 0.10) * ember * (bGroove * 0.45 + bevel * 0.10 * (1.0 - bPower)) * (falling || sample_ ? 1.0 : 0.55);
-  if (lit) { base = mix(base, vec3(1.0), 0.8); bGlow = mix(own, vec3(1.0), 0.25) * (side > 0.5 ? 0.8 : 1.5) * (1.0 - 0.35 * bGroove); bRough = 0.6; bMetal = 0.0; bShut = 1.0; }
+  if (lit) { base = mix(base, vec3(1.0), 0.8); bGlow = mix(own, vec3(1.0), 0.25) * (side > 0.5 ? 0.6 : 1.05) * (1.0 - 0.35 * bGroove); bRough = 0.6; bMetal = 0.0; bShut = 1.0; }
   float dim = pow(vState.z, 1.4); base *= dim; bGlow *= dim;                                       // 45 % on the screen is about a third of the light
   diffuseColor.rgb = base;
 }`
