@@ -73,13 +73,13 @@ void main() {
   gl_FragColor = vec4(sqrt(clamp(c / 0.1, 0.0, 1.0)), a);
 }`
 
-export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
+export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => {
   const fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   const shake = { value: new Vector2() }, plain = { depthTest: false, depthWrite: false }
 
   /* ---- the ridge: one picture on one upright sheet ---- */
-  const seen = W * (1 - HILLS.z / DIST) * 1.08, map = keep(ridge(gl, fine ? 2560 : small ? 1280 : 2048, fine ? 192 : small ? 96 : 128, fine, small))
+  const seen = W * (1 - HILLS.z / DIST) * 1.08, map = keep(ridge(gl, fine ? 2560 : small ? 1280 : 2048, fine ? 192 : small ? 96 : 128, fine, small, maps, 'backdrop/hills'))
   const sheet = keep(new PlaneGeometry(seen, HILLS.high - HILLS.low)); sheet.translate(0, (HILLS.high + HILLS.low) / 2, 0)
   const hills = new Mesh(sheet, keep(new ShaderMaterial({
     uniforms: { map: { value: map.texture } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
@@ -97,7 +97,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
   hills.position.set(EYE.x, 0, HILLS.z); hills.renderOrder = -30; hills.frustumCulled = false; scene.add(hills)                // layer 0: world
 
   /* ---- deep space ---- */
-  const nebula = keep(bake(gl, fine ? 768 : 512, fine ? 576 : 384, 'picture', SKY_MAP, {}, false, false))
+  const nebula = keep(bake(gl, fine ? 768 : 512, fine ? 576 : 384, 'picture', SKY_MAP, {}, false, false, maps, 'backdrop/sky'))
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { shake, map: { value: nebula.texture } }, blending: NoBlending,
     vertexShader: `varying vec2 at, vAt; ${PLACE} void main() { vAt = position.xy * 0.5 + 0.5; at = vec2(vAt.x * ${W + 2 * EDGE}.0 - ${EDGE}.0, (1.0 - vAt.y) * ${H + 2 * EDGE}.0 - ${EDGE}.0); gl_Position = place(at); }`,
@@ -145,7 +145,7 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl }) => {
   })))
 
   /* ---- the ringed planet ---- */
-  const size = fine ? 512 : small ? 256 : 384, globe = keep(bake(gl, size, size, 'picture', planetMap(size)))
+  const size = fine ? 512 : small ? 256 : 384, globe = keep(bake(gl, size, size, 'picture', planetMap(size), {}, false, true, maps, 'backdrop/planet'))
   const planet = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { shake, map: { value: globe.texture } }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `varying vec2 vAt; ${PLACE} void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = place(vec2(${PLANET.x}.0, ${PLANET.y}.0) + vec2(position.x, -position.y) * ${(PLANET.r * PLANET.half).toFixed(2)}); }`,

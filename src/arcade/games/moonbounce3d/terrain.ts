@@ -85,7 +85,7 @@ void main() {
 /** How far behind something its shadow falls for each unit it stands above the soil, and how far to the right (TO_SUN in the contract). */
 const BACK = 0.334 / 0.735
 
-export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
+export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   const fine = tier.layered, small = tier.textures < 512, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   let seed = 41
   const chance = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -98,9 +98,10 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl }) => {
     return new Vector4((i + chance() * 0.95) * (LONG / COUNT), z, r, chance())
   })
   const w = fine ? 2048 : small ? 1024 : 1536, h = Math.round(w / 6)
-  const heightMap = bake(gl, w, h, 'height', HEIGHT.replaceAll('STONES', String(COUNT)), { stones: { value: stones } })
-  const shape = keep(bake(gl, w, h, 'picture', SHADE, { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / w, 1 / h) } }))
-  heightMap.dispose()
+  const there = maps.has('terrain/shape', w, h)                             // made beforehand: no heights are worked out at all
+  const heightMap = there ? null : bake(gl, w, h, 'height', HEIGHT.replaceAll('STONES', String(COUNT)), { stones: { value: stones } })
+  const shape = keep(bake(gl, w, h, 'picture', SHADE, heightMap ? { map: { value: heightMap.texture }, texel: { value: new Vector2(1 / w, 1 / h) } } : {}, false, true, maps, 'terrain/shape'))
+  heightMap?.dispose()
 
   /* ---- soil ---- */
   const uniforms = { shape: { value: shape.texture }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 }, eye: { value: new Vector3() } }

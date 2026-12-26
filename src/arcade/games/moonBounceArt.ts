@@ -460,7 +460,7 @@ function topMarker(ctx: Ctx, p: Player, skin: string) {
 export interface MoonBounceArt {
   frame(ctx: Ctx, v: View): void; idle(ctx: Ctx, skin: string): void; destroy(): void
   /** The same picture in 3D, where it can be had. `still` repaints whatever is showing while no run is on. Call once, from create(). */
-  view(ctx: Ctx, still: () => void): Stage<BounceFrame>
+  view(ctx: Ctx, still: () => void, look?: () => string): Stage<BounceFrame>
 }
 const START: Player = { x: W / 2, y: FLOOR - R, vx: 0, vy: 0, look: 1, sx: 1, sy: 1 }
 
@@ -566,7 +566,7 @@ export function createArt(stars: { x: number; y: number; z: number }[], ready: (
   return {
     idle(ctx, skin) { if (in3d(ctx, waiting(skin), true)) return; space(ctx); drawGround(ctx, W / 2, 0, null); man(ctx, START, skin, 0) },
     destroy() { loading.delete(refresh) },
-    view: (ctx, still) => stage<BounceFrame, BounceRules>(ctx, rules, still, () => import('./moonbounce3d')),
+    view: (ctx, still, look) => stage<BounceFrame, BounceRules>(ctx, rules, still, () => import('./moonbounce3d'), look),
     frame(ctx, v) {
       if (in3d(ctx, v, !!v.over)) return
       const still = !!calm?.matches, { p } = v

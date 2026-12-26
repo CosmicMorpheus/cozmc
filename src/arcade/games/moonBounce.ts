@@ -293,7 +293,7 @@ export const moonBounce: ArcadeGame = {
     const idle = () => { resting = true; if (fx) { art.idle(ctx, skin); return } ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); sky(ctx, bg); ground(ctx, W / 2, 0); astronaut(ctx, W / 2, FLOOR - R, 1, 1, 1, skin, 0) }
     /** The picture while no run is on, drawn again: the 3D view asks for it when it comes on, goes off or changes size. */
     const still = () => { if (running) return; if (resting) idle(); else draw() }
-    const view = art.view(ctx, still)                     // the same picture in 3D, where it can
+    const view = art.view(ctx, still, () => skin)                     // the same picture in 3D, where it can
     idle()
     raf = requestAnimationFrame(step)
 

@@ -97,10 +97,11 @@ const soft = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 const TRAIL = 7, FINE = 4, POINTS = (TRAIL - 1) * FINE + 1               // the game keeps 6 trail points, and the astronaut is the seventh
 type Dot = { x: number; y: number }
 
-export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
+export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, look, again }) => {
   const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
-  const maps = keep(createMaps(gl, fine ? 512 : 256)), pose = keep(createPose())      // the figure is a few dozen pixels tall: a quarter of the picture Moonshot's needs
-  let painted = ''
+  const first = look && LOOKS[look] ? look : 'classic'                      // the suit the game says the first picture wears
+  const maps = keep(createMaps(gl, fine ? 512 : 256, premade, first)), pose = keep(createPose())      // the figure is a few dozen pixels tall: a quarter of the picture Moonshot's needs
+  let painted = '', awaited = ''
 
   /* ---- materials: one set, dressed anew for each suit ---- */
   const edge = { value: new Color() }, kind = { value: 0 }, light = { value: new Color() }, back = { value: 0 }, weave = mats.surface({ color: '#ffffff', rough: 1, detail: 'fabric' }).normalMap
@@ -156,7 +157,14 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
 
   function dress(skin: string) {
     const id = LOOKS[skin] ? skin : 'classic'; if (id === painted) return
-    painted = id; const k = LOOKS[id]; maps.paint(k)
+    /* Another suit: its maps are pictures that must be fetched and decoded first (a moment). The old suit is worn until they are here. Where one
+       does not come, it is no longer listed, and the map is drawn as it always was. */
+    if (painted && !maps.ready(id) && maps.listed(id)) {
+      if (awaited !== id) { awaited = id; void premade.load(n => n.startsWith(`hero/${id}/`)).then(() => again?.()) }
+      return
+    }
+    awaited = ''
+    painted = id; const k = LOOKS[id]; maps.paint(id, k)
     edge.value.set(k.edge).multiplyScalar(k.edgeGlow + 0.10); kind.value = k.kind; lamp.set(k.light); paint.uniforms.uColor.value.set(k.trail).multiplyScalar(k.faint)
     glass.uniforms.uCoat.value.set(k.coat); glass.uniforms.uCoat2.value.set(k.coat2); glass.uniforms.uFilm.value = k.film; glass.uniforms.uTint.value.set(k.coat2).multiplyScalar(0.6)
   }
@@ -201,6 +209,10 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
   const moment: Moment = { dt: 0, snap: true, now: 0, calm: false, vx: 0, vy: 0, look: 1, idle: false, high: 0, reach: 0, fold: 0, kind: 'land', big: false, ax: 0, dead: -1, away: 1 }
   const knot = (i: number, n: number, s: readonly Dot[], h: Dot) => i >= n - 1 ? h : s[Math.max(0, i)], here = { x: 0, y: 0 }
   const place = (g: typeof one, on: boolean, x: number, y: number, z: number, f: BounceFrame) => { g.all.visible = on; if (on) { pin(g.all, x, GROUND - y, z, f, S); g.helmet.quaternion.copy(pose.head) } }
+
+  // prebake.mjs wants every suit there is; the first one last, so that it is the one worn
+  if (premade.capturing) for (const id of Object.keys(LOOKS)) if (id !== first) maps.paint(id, LOOKS[id])
+  dress(first)
 
   return {
     update(f, w) {
@@ -278,7 +290,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl }) => {
       seen = true; lastX = x; lastY = cy; lastSx = p.sx; wasDead = dead; lastSkin = v.skin
     },
     showAll() {
-      dress('classic'); seen = false
+      seen = false
       one.all.visible = two.all.visible = true; one.all.position.set(80, 60, 0); two.all.position.set(110, 60, 0); one.all.scale.setScalar(S); two.all.scale.setScalar(S)
       for (let i = 0; i < POINTS; i++) { tail.at.setXYZ(i * 2, 30 + i, 40, 0); tail.at.setXYZ(i * 2 + 1, 30 + i, 44, 0) }
       for (let i = 0; i < 8; i++) jetAt.setXYZ(i, 60 + (i % 2) * 6, 40 + (i >> 1) * 6, 0)

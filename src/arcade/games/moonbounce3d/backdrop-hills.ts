@@ -1,5 +1,6 @@
 import { BufferAttribute, type BufferGeometry, Color, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, ClampToEdgeWrapping, RGFormat, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type WebGLRenderer } from 'three'
 import { FULLSCREEN_VERT } from '../../gfx/glsl'
+import type { Premade } from '../../gfx/premade'
 import { bake, HEIGHTS } from '../moonshot3d/backdrop'
 import { DIST, EYE } from './contract'
 
@@ -76,11 +77,12 @@ void main() {
 }` }
 
 /** The country in real perspective on one sheet, w by h. r: brightness (square root), g: how much of the pixel it fills. */
-export function ridge(r: WebGLRenderer, w: number, h: number, fine: boolean, small: boolean) {
+export function ridge(r: WebGLRenderer, w: number, h: number, fine: boolean, small: boolean, maps: Premade, name: string) {
+  const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
+  if (maps.put(r, name, target)) return target                             // made beforehand: no heights, no lights, no drawing in perspective, and none of their shaders
   const q = HILLS, mw = fine ? 2048 : small ? 1024 : 1536, mh = fine ? 2048 : small ? 768 : 1024, texel = { value: new Vector2(1 / mw, 1 / mh) }, away = DIST - q.z
   const map = bake(r, mw, mh, 'height', heights(), { peaks: { value: PEAKS.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', lights(), { map: { value: map.texture }, texel })
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
-  const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
   const columns = fine ? 768 : 512, rows = fine ? 420 : 300, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
   for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
   for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
@@ -108,5 +110,6 @@ export function ridge(r: WebGLRenderer, w: number, h: number, fine: boolean, sma
   r.setRenderTarget(target); r.render(scene, new OrthographicCamera(-1, 1, 1, -1, 0, 1))
   r.autoClear = auto; r.setClearColor(colour, alpha); r.setRenderTarget(was)
   strip.dispose(); page.dispose(); brush.dispose(); copy.dispose(); map.dispose(); light.dispose(); canvas.dispose()
+  maps.drew(r, name, target)
   return target
 }

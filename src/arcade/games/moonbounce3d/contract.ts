@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { Cue, Face, FoeView, Player, View } from '../moonBounceArt'
 import type { Kind } from '../space'
 import { LAYER, type Materials, type Tier } from '../../gfx/contract'
+import type { Premade } from '../../gfx/premade'
 
 /* ============================================================
    MOON BOUNCE IN 3D: what its files agree on. Frozen: a change
@@ -89,12 +90,23 @@ export interface World {
   /** Ask for the one shared point light, in world units (Y up); the highest priority wins. strength is three's intensity (candela). Nothing on Low. */
   light(priority: number, x: number, y: number, z: number, color: string, strength: number): void
 }
-export interface Kit { scene: THREE.Scene; mats: Materials; tier: Tier; rules: BounceRules; gl: THREE.WebGLRenderer }
+export interface Kit {
+  scene: THREE.Scene; mats: Materials; tier: Tier; rules: BounceRules; gl: THREE.WebGLRenderer
+  /** maps made beforehand (gfx/premade.ts): ask it before drawing one, and tell it when one was drawn */
+  maps: Premade
+  /** the suit the first picture wears, where the game said */
+  look?: string
+  /** call when something that was being fetched has come and the picture would now look different */
+  again?: () => void
+}
 export interface Part {
   update(f: BounceFrame, w: World): void              // allocate nothing, create nothing
   /** Show one of everything this part can draw (all skins, all aliens alive and stomped, every effect) inside the picture, for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** As in Moonshot (moonshot3d/contract.ts): what create() left of making its objects, and of drawing its maps, one piece to a slice. No part here has any yet. */
+  readonly make?: readonly (() => void)[]
+  readonly build?: readonly (() => void)[]
 }
 export type CreatePart = (kit: Kit) => Part
 
