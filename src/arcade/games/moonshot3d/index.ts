@@ -132,7 +132,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
     },
   }
 
-  let step: Step = 0, cut = true, lastAt = 0, lastX = 0, lastY = 0, lastPhase = '', lastT = 0, warm = false
+  let step: Step = 0, cut = true, lastAt = 0, lastX = 0, lastY = 0, lastPhase = '', lastT = 0, lastStill = true, warm = false
 
   function look(f: MoonFrame) {
     camera.position.set(f.camX + rules.W / 2 - f.jx, rules.GROUND - EYE_ROW - f.camY + f.jy, DIST)
@@ -162,8 +162,12 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
 
   return {
     debug,
-    async warm(pause, tell) {
-      const each = PARTS.map((p, i) => [i, ...p] as const), lazy = o.lazy === true
+    async warm(pause, heard) {
+      /* (BuildOptions.fine) How far it is, by time rather than by steps, as well as that can be known beforehand: where the graphics card is slow
+         three quarters of the time go into the first use of each shader (below), and the builder guesses from this how long is left. */
+      let stretch = 0, firsts = 0
+      const tell: typeof heard = o.fine && heard ? (d, _of, what) => heard(stretch === 0 ? 0.2 * Math.min(1, d / (PARTS.length + 2)) : stretch === 1 ? 0.2 + 0.75 * firsts : 0.97, 1, what) : heard
+      const each = PARTS.map((p, i) => [i, ...p] as const), lazy = o.lazy === true, fine = o.fine === true
       const first = lazy ? each.filter(p => !LATER.has(p[1])) : each, late = lazy ? each.filter(p => LATER.has(p[1])) : []
       /* The bar: light, surfaces, one for each part built here, shaders, picture, shadows, the wait for the graphics card (which counts as WAIT of
          them) and the first picture. That is first.length + 5 + WAIT + 1. */
@@ -174,7 +178,10 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       const say = async (what: string) => { if (tell) { toldAt = performance.now(); tell(done++, OF, what); await pause() } }
       /** Part of the way through what say() named. Told at most eight times a second: each telling lets the page draw, which a fast computer need not wait for. */
       const part = (k: number, what: string) => { const now = performance.now(); if (tell && now - toldAt > 120) { toldAt = now; tell(done - 1 + k, OF, what) } }
-      const run = async (fn: () => void) => { quiet(fn); await pause() }  // quiet() round each slice, never across an await
+      const run = async (fn: () => void) => {                             // quiet() round each slice, never across an await
+        if (o.spent) { const from = performance.now(); quiet(fn); o.spent(performance.now() - from) } else quiet(fn)
+        await pause()
+      }
       /* Hand shaders to the graphics card as soon as what wears them exists, without waiting for them: a card that compiles in the background
          works on them while the next parts draw their maps. With the scene's target bound: unbound, three prepares the wrong variants.
          `roots`: only these newcomers (which bring no lights), with the scene's lights; left out, everything in the scene. */
@@ -231,7 +238,10 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
         await say(name)
         let made!: Part
         const n = scene.children.length
-        await run(() => { made = make(kit); early() })
+        if (fine) {                                                       // making it, and handing over each of its shaders, are slices of their own
+          await run(() => { made = make(kit) })
+          for (const m of scene.children.slice(n)) await run(() => early([m]))
+        } else await run(() => { made = make(kit); early() })
         for (const step of made.make ?? []) await run(() => { const from = scene.children.length; step(); early(scene.children.slice(from)) })
         quiet(() => { join(i, made); debug.owned[name] = scene.children.slice(n) })
         const steps = made.build ?? []
@@ -253,11 +263,47 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       })
       await whenSettled(renderer, pause, 30_000, (left, of) => part((of - left) / of, 'shaders'))      // the same wait, with the page told how far it is
       await compiled; await pause()
+      /* (BuildOptions.fine) The test picture below uses every shader and every map for the first time, and the graphics card pays for each first use:
+         in one piece that is a second or two on a processor standing in for a card, with whatever else is asked of it (a run's first picture)
+         waiting behind. So draw the things one at a time first, more at a time where the card keeps up, and wait after each: little is then left. */
+      if (fine) {
+        const draws: Object3D[] = [], seen = new Set<string>()
+        // one of each kind is enough: what costs is the first use of a shader and of its maps, and a second thing that wears the same costs nothing more
+        scene.traverse(m => {
+          const k = m as unknown as { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean; isInstancedMesh?: boolean; isSkinnedMesh?: boolean; visible: boolean; castShadow: boolean; material?: { uuid: string } | { uuid: string }[] }
+          if (!(k.isMesh || k.isPoints || k.isLine || k.isSprite) || !k.visible || !k.material) return
+          const key = `${[k.material].flat().map(x => x.uuid).join()}|${k.isInstancedMesh ? 'i' : ''}${k.isSkinnedMesh ? 's' : ''}${k.castShadow ? 'c' : ''}`
+          if (!seen.has(key)) { seen.add(key); draws.push(m) }
+        })
+        const all: Object3D[] = []
+        scene.traverse(m => { const k = m as unknown as Record<string, unknown>; if (k.isMesh || k.isPoints || k.isLine || k.isSprite) all.push(m) })
+        const was = all.map(m => m.visible), to = pipeline.targets[0], view = to.viewport.clone()
+        const hide = () => { for (const m of all) m.visible = false }, show = () => all.forEach((m, i) => { m.visible = was[i] })
+        const layers = camera.layers.mask
+        /** `shadow`: its shadow only (the camera looks at no layer). Otherwise the thing itself, and the shadow map is left alone. */
+        const draw = (m: Object3D, shadow: boolean) => run(() => {
+          hide(); m.visible = true
+          try {
+            if (shadow) camera.layers.mask = 0
+            sun.shadow.needsUpdate = shadow; to.viewport.set(0, 0, Math.min(64, to.width), Math.min(48, to.height))
+            renderer.setRenderTarget(to); renderer.render(scene, camera); renderer.setRenderTarget(null)
+          } finally { camera.layers.mask = layers; to.viewport.copy(view); show() }
+        })
+        stretch = 1
+        for (let i = 0; i < draws.length; i++) {
+          if (draws[i].castShadow && tier.shadows) { await o.between?.(); await draw(draws[i], true) }
+          await o.between?.(); await draw(draws[i], false)
+          firsts = (i + 1) / draws.length; part(0, 'shaders')
+        }
+        stretch = 2
+      }
       // one small hidden picture of everything, through every pass: this is what reaches the shadow and screen shaders
       const input = { calm: false, still: false, cut: true, gapMs: 16 }
       await say('picture')
+      if (fine) await o.between?.()                                       // the screen's own shaders are used for the first time here
       await run(() => pipeline.render(scene, camera, sun, input))
       await say('shadows')
+      if (fine) await o.between?.()
       await run(() => { sun.shadow.needsUpdate = true; pipeline.render(scene, camera, sun, { ...input, cut: false }) })
       quiet(() => {
         check(); shadowsDrawn()
@@ -334,6 +380,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       await say('first')
     },
     get left() { return todo.length },
+    get aiming() { return !lastStill && (lastPhase === 'aim' || lastPhase === 'power') },
     /* The stage calls this after the first picture, and it goes on only while no run is on (pause). During a run render() takes the turns. */
     async rest(pause, tell) {
       telling = tell
@@ -354,7 +401,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
     render(f) {
       const now = performance.now(), gapMs = lastAt ? now - lastAt : 1000, { phase, phaseT } = f.s
       if (gapMs > 250 || Math.hypot(f.camX - lastX, f.camY - lastY) > 64 || (phase === 'aim' && (lastPhase !== 'aim' || phaseT < lastT))) cut = true
-      lastAt = now; lastX = f.camX; lastY = f.camY; lastPhase = phase; lastT = phaseT
+      lastAt = now; lastX = f.camX; lastY = f.camY; lastPhase = phase; lastT = phaseT; lastStill = f.still
       renderer.info.reset()
       // the shot has gone off before everything it may meet was built: build the rest now, whatever it takes, so that nothing in its way is unseen
       if (todo.length && phase !== 'aim' && phase !== 'power') while (todo.length) more(true)

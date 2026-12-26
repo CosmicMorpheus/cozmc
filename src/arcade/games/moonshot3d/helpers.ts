@@ -264,8 +264,16 @@ export function weld(list: BufferGeometry[], cell = 0.7, depth = 0.8, floor = -1
 }
 
 /** 32 cubed of tiling noise: how high (red) and which way is uphill (the rest). Used by every worn surface and by fire, smoke and dust. */
+/* The numbers in both pictures are worked out by the page itself (a quarter of a second on a slow computer) and are the same every time, so they
+   are worked out once a visit: a second 3D built in the same visit (another tier) makes its own textures from the same numbers. */
+let grainBytes: Uint8Array<ArrayBuffer> | undefined, marksBytes: Uint8Array<ArrayBuffer> | undefined
 function grainCloud(): Data3DTexture {
-  const N = 32, v = new Float32Array(N ** 3), data = new Uint8Array(N ** 3 * 4)
+  const N = 32, t = new Data3DTexture(grainBytes ??= grainNumbers(N), N, N, N)
+  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.needsUpdate = true
+  return t
+}
+function grainNumbers(N: number) {
+  const v = new Float32Array(N ** 3), data = new Uint8Array(N ** 3 * 4)
   ;[[4, 0.55], [8, 0.3], [16, 0.15]].forEach(([cells, k], o) => {
     const box = Array.from({ length: cells ** 3 }, (_, i) => chance(i * 1.37 + o * 977)), get = (x: number, y: number, z: number) => box[(x % cells) + cells * ((y % cells) + cells * (z % cells))], step = cells / N
     const ease = Array.from({ length: N }, (_, i) => { const p = i * step, c = Math.floor(p), f = p - c; return [c, f * f * (3 - 2 * f)] })
@@ -279,14 +287,17 @@ function grainCloud(): Data3DTexture {
   for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) {
     data[i] = byte(at(x, y, z)); data[i + 1] = byte(0.5 + (at(x + 1, y, z) - at(x - 1, y, z)) * 1.4); data[i + 2] = byte(0.5 + (at(x, y + 1, z) - at(x, y - 1, z)) * 1.4); data[i + 3] = byte(0.5 + (at(x, y, z + 1) - at(x, y, z - 1)) * 1.4)
   }
-  const t = new Data3DTexture(data, N, N, N)
-  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.needsUpdate = true
-  return t
+  return data
 }
 
 /** Four pictures of 256: a coin's face, a can's front, the gun's stencil, a hatch. Red: where paint goes; green: soft shade; blue and alpha: the slope of the relief. */
 function marksPicture(): DataTexture {
-  const T = 256, N = T * 2, data = new Uint8Array(N * N * 4), clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
+  const T = 256, N = T * 2, t = new DataTexture(marksBytes ??= marksNumbers(T), N, N)
+  t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true
+  return t
+}
+function marksNumbers(T: number) {
+  const N = T * 2, data = new Uint8Array(N * N * 4), clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
   const loop = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, k = 1 / (1 + Math.sin(a) ** 2); return [Math.cos(a) * k, Math.sin(a) * Math.cos(a) * k * 1.25] })
   const seg = (x: number, y: number, a: number, b: number, c: number, d: number) => { const ux = c - a, uy = d - b, t = clamp(((x - a) * ux + (y - b) * uy) / (ux * ux + uy * uy)); return Math.hypot(x - a - ux * t, y - b - uy * t) }
   const infinity = (x: number, y: number, k: number) => { let d = 9; x /= k; y /= k; if (Math.abs(x) < 1.4 && Math.abs(y) < 0.8) for (let i = 0; i < 72; i++) { const q = loop[(i + 1) % 72]; d = Math.min(d, seg(x, y, loop[i][0], loop[i][1], q[0], q[1])) } return d * k }
@@ -323,9 +334,7 @@ function marksPicture(): DataTexture {
       data[o] = byte(paint); data[o + 1] = byte(shade); data[o + 2] = byte(0.5 + (h(x + 1, y) - h(x - 1, y)) * T * 0.0625); data[o + 3] = byte(0.5 + (h(x, y + 1) - h(x, y - 1)) * T * 0.0625)      // half the slope, over ±2
     }
   })
-  const t = new DataTexture(data, N, N)
-  t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true
-  return t
+  return data
 }
 
 const WORN_VERT = /* glsl */`
