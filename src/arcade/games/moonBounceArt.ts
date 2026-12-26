@@ -4,10 +4,16 @@
    Play's spawns share it). moonBounce.ts keeps the original drawing,
    which is what the player gets with the effects switched off.
 
+   In 3D (moonbounce3d/, loaded when wanted) the scene is drawn there,
+   and this canvas keeps only the words and the marks, laid over it.
+
    Light comes from the upper left. Aliens are bright above the line
    you can land on, darker below it, and red-hot underneath.
    ============================================================ */
 import { HELMETS, SPRITES, astronaut, type Kind } from './space'
+import type { View as Stage } from '../gfx/contract'
+import { stage, viewOf } from '../gfx/stage'
+import type { BounceFrame, BounceRules } from './moonbounce3d/contract'
 
 const W = 192, H = 144, FLOOR = 128, R = 6, G = 336
 const SAFE = '#8dff6a', DANGER = '#ff2d2d', INK = '#05040a'
@@ -34,13 +40,16 @@ export interface Player { x: number; y: number; vx: number; vy: number; look: nu
 export interface View {
   p: Player; foes: FoeView[]
   pops: { x: number; y: number; text: string; t: number; color: string }[]
-  bits: { x: number; y: number; color: string }[]
+  /** each also has its speed and the seconds it has left, which only the 3D picture reads */
+  bits: { x: number; y: number; color: string; vx?: number; vy?: number; life?: number }[]
   trail: { x: number; y: number }[]
   combo: number; dying: boolean; dipX: number; dip: number; skin: string
   /** the last frame's length in seconds, whether jump is held, the clock, and the shake offset */
   dt: number; jump: boolean; now: number; ox: number; oy: number
   /** the direction held (-1, 0, 1), and the milliseconds a tapped jump still counts for */
   ax: number; tap: number
+  /** the run has just ended and this is its last picture (only the 3D picture needs to know) */
+  over?: boolean
 }
 
 /* ---------- canvases ---------- */
@@ -76,7 +85,7 @@ const urls: Record<string, string> = (() => {
 })()
 const SIZES: Record<string, [number, number]> = { ufo: [14, 8], alien: [11, 11], probe: [12, 8], octo: [13, 10], backdrop: [W, H], 'moon-ground': [W, 10] }
 const pngs: Record<string, HTMLImageElement> = {}
-const waiting = new Set<() => void>()
+const loading = new Set<() => void>()
 let asked = false
 function loadPngs() {
   if (asked || typeof Image === 'undefined') return
@@ -89,7 +98,7 @@ function loadPngs() {
       if (img.naturalWidth !== w || img.naturalHeight !== h) return   // wrong size: keep the code art
       pngs[name] = img
       for (const k in foeArt) delete foeArt[k as Kind]
-      waiting.forEach(f => f())
+      loading.forEach(f => f())
     }
     img.src = url
   }
@@ -159,7 +168,7 @@ function drawFoe(ctx: Ctx, kind: Kind, x: number, y: number, right: boolean, bli
    game's own order and with the keys as they are now, and marks what that course really leads to.
    What it cannot know: a key you have yet to press, how high a hopper will bounce next, new arrivals. */
 export type Cue = 'safe' | 'fatal'
-type Face = 'left' | 'right' | 'under'
+export type Face = 'left' | 'right' | 'under'
 /** What the keys are doing: jump held, left or right (-1, 0, 1), and the milliseconds a tapped jump still counts for. */
 export interface Hands { jump: boolean; ax: number; tap: number }
 export interface Forecast { cue: Cue | null; face: Face; eta: number }
@@ -448,7 +457,11 @@ function topMarker(ctx: Ctx, p: Player, skin: string) {
 }
 
 /* ---------- a frame ---------- */
-export interface MoonBounceArt { frame(ctx: Ctx, v: View): void; idle(ctx: Ctx, skin: string): void; destroy(): void }
+export interface MoonBounceArt {
+  frame(ctx: Ctx, v: View): void; idle(ctx: Ctx, skin: string): void; destroy(): void
+  /** The same picture in 3D, where it can be had. `still` repaints whatever is showing while no run is on. Call once, from create(). */
+  view(ctx: Ctx, still: () => void): Stage<BounceFrame>
+}
 const START: Player = { x: W / 2, y: FLOOR - R, vx: 0, vy: 0, look: 1, sx: 1, sy: 1 }
 
 /** `ready` is called when a replacement PNG has arrived, so a still screen can be drawn again. */
@@ -458,13 +471,103 @@ export function createArt(stars: { x: number; y: number; z: number }[], ready: (
   const held = new WeakMap<FoeView, Held>(), places = new WeakMap<object, { dx: number; w: number }>()
   let back: HTMLCanvasElement | null = null
   const refresh = () => { back = null; ready() }
-  waiting.add(refresh); loadPngs()
+  loading.add(refresh); loadPngs()
   const space = (ctx: Ctx) => ctx.drawImage(back ??= backdrop(stars), 0, 0)
 
+  /** The chain so far, large at the top: fainter while something is in front of it. */
+  function counter(ctx: Ctx, v: View) {
+    const { p } = v
+    if (v.combo >= 2 && !v.dying) {
+      const s = `x${v.combo}`, w = long(ctx, s, 16), left = Math.round((W - w) / 2)
+      let busy = false
+      const over = (x: number, y: number, rx: number, ry: number) => { if (x + rx > left && x - rx < left + w && y + ry > 7 && y - ry < 21) busy = true }
+      over(p.x, p.y, R + 1, R + 3)
+      for (const f of v.foes) over(f.x, f.y, f.w / 2, f.h / 2)
+      ctx.globalAlpha = busy ? 0.55 : 1
+      ctx.fillStyle = v.combo >= 10 ? '#ff8ad8' : v.combo >= 5 ? '#ffb020' : SAFE
+      words(ctx, s, left, 20, 16)
+      ctx.globalAlpha = 1
+    }
+  }
+  /** The words that rise and fade. */
+  function said(ctx: Ctx, v: View) {
+    const { p } = v
+    for (const q of v.pops) {
+      let at = places.get(q)
+      if (!at) {                                     // placed once: whole on the screen, and a score beside the astronaut, not under
+        const w = long(ctx, q.text, 8), beside = q.text[0] === '+' && Math.abs(q.x - p.x) < w / 2 + R + 2 && Math.abs(q.y - 3 - p.y) < 12
+        let l = Math.round(q.x - w / 2)
+        if (beside) l = Math.round(p.x) + (p.x + R + 4 + w <= W ? R + 4 : -R - 3 - w)
+        places.set(q, at = { dx: Math.max(1, Math.min(W - w - 1, l)) - Math.round(q.x), w })
+      }
+      const x = Math.round(q.x) + at.dx, y = Math.round(q.y)
+      ctx.globalAlpha = Math.max(0, 1 - q.t / 0.9)
+      ctx.fillStyle = '#000'; words(ctx, q.text, x + 1, y + 1, 8)
+      ctx.fillStyle = q.color; words(ctx, q.text, x, y, 8)
+    }
+    ctx.globalAlpha = 1
+  }
+  const touching = (p: Player, f: FoeView) => !f.dead && Math.abs(p.x - f.x) < f.w / 2 + R - 2 && Math.abs(p.y - f.y) < f.h / 2 + R - 2
+
+  /* ---- in 3D ---- */
+  const rules: BounceRules = { W, H, FLOOR, GROUND: 134, R, stars }
+  const faces: Face[] = []
+  let diedAt = -1
+  /** What the 3D picture is told. The marks are worked out here, once, exactly as the classic picture works them out. */
+  function frameOf(v: View, idle: boolean): BounceFrame {
+    const still = !!calm?.matches, { p } = v
+    let dead = -1, killer: FoeView | null = null, killerFace: Face = 'under'
+    if (v.dying) {
+      if (diedAt < 0) diedAt = v.now
+      dead = still ? 0.9 : Math.max(0, Math.min(0.9, (v.now - diedAt) / 1000))
+      killer = v.foes.find(f => touching(p, f)) ?? null
+      if (killer) killerFace = held.get(killer)?.face ?? faceOf(p.x - killer.x, p.y - killer.y, killer.vx - p.vx, killer)
+      for (let i = 0; i < v.foes.length; i++) showing[i] = null
+    } else {
+      diedAt = -1
+      forecast(p, v.foes, v, v.dt, coming)
+      for (let i = 0; i < v.foes.length; i++) {
+        const f = v.foes[i]
+        let m = held.get(f)
+        if (!m) held.set(f, m = { shown: null, face: 'under', want: null, since: v.now, turn: 'under', turned: v.now })
+        showing[i] = f.dead ? null : settle(m, coming[i], v.now, v.dt); faces[i] = m.face
+      }
+    }
+    return { v, hero: p, dead, killer, killerFace, cues: showing, faces, jx: still ? 0 : v.ox, jy: still ? 0 : v.oy, now: still ? 0 : v.now, calm: still, still: idle }
+  }
+  /** Everything the 2D canvas still draws over a 3D picture. The stage has set it to k device pixels for each of the game's, so the same drawing serves. */
+  function overlay(ctx: Ctx, v: View, f: BounceFrame) {
+    ctx.save(); ctx.translate(f.jx, f.jy)
+    counter(ctx, v); said(ctx, v)
+    if (f.dead >= 0) { if (f.killer) drawFatal(ctx, f.killer, f.killerFace, false) }
+    else {
+      for (let i = 0; i < v.foes.length; i++) {
+        const c = f.cues[i]
+        if (c === 'safe') { drawSafe(ctx, v.foes[i], false); drawSafe(ctx, v.foes[i], true) }
+        else if (c) { drawFatal(ctx, v.foes[i], f.faces[i], false); drawFatal(ctx, v.foes[i], f.faces[i], true) }
+      }
+      if (v.p.y < -R) topMarker(ctx, v.p, v.skin)
+    }
+    ctx.textAlign = 'left'
+    ctx.restore()
+  }
+  /** Draws the picture in 3D if that is on. False: draw the classic one now (the canvas is as the game made it, and black). */
+  function in3d(ctx: Ctx, v: View, idle: boolean) {
+    const g = viewOf<BounceFrame>(ctx)
+    if (!g?.frame(idle)) return false
+    const f = frameOf(v, idle)
+    if (!g.render(f)) return false
+    overlay(ctx, v, f); if (f.still) g.flatten()
+    return true
+  }
+  const waiting = (skin: string): View => ({ p: START, foes: [], pops: [], bits: [], trail: [], combo: 0, dying: false, dipX: W / 2, dip: 0, skin, dt: 1 / 60, jump: false, now: 0, ox: 0, oy: 0, ax: 0, tap: 0 })
+
   return {
-    idle(ctx, skin) { space(ctx); drawGround(ctx, W / 2, 0, null); man(ctx, START, skin, 0) },
-    destroy() { waiting.delete(refresh) },
+    idle(ctx, skin) { if (in3d(ctx, waiting(skin), true)) return; space(ctx); drawGround(ctx, W / 2, 0, null); man(ctx, START, skin, 0) },
+    destroy() { loading.delete(refresh) },
+    view: (ctx, still) => stage<BounceFrame, BounceRules>(ctx, rules, still, () => import('./moonbounce3d')),
     frame(ctx, v) {
+      if (in3d(ctx, v, !!v.over)) return
       const still = !!calm?.matches, { p } = v
       ctx.save()
       ctx.fillStyle = '#020106'; ctx.fillRect(0, 0, W, H)
@@ -477,39 +580,15 @@ export function createArt(stars: { x: number; y: number; z: number }[], ready: (
         drawFoe(ctx, f.kind, f.x, f.y + bob, f.vx > 0, blink, f.dead)
       }
 
-      // words go behind everything that can kill you or save you
-      if (v.combo >= 2 && !v.dying) {
-        const s = `x${v.combo}`, w = long(ctx, s, 16), left = Math.round((W - w) / 2)
-        let busy = false
-        const over = (x: number, y: number, rx: number, ry: number) => { if (x + rx > left && x - rx < left + w && y + ry > 7 && y - ry < 21) busy = true }
-        over(p.x, p.y, R + 1, R + 3)
-        for (const f of v.foes) over(f.x, f.y, f.w / 2, f.h / 2)
-        ctx.globalAlpha = busy ? 0.55 : 1
-        ctx.fillStyle = v.combo >= 10 ? '#ff8ad8' : v.combo >= 5 ? '#ffb020' : SAFE
-        words(ctx, s, left, 20, 16)
-        ctx.globalAlpha = 1
-      }
+      counter(ctx, v)                                 // words go behind everything that can kill you or save you
       drawGround(ctx, v.dipX, v.dip, v.dying ? null : p)
       for (const f of v.foes) if (f.dead) foe(f)
-      for (const q of v.pops) {
-        let at = places.get(q)
-        if (!at) {                                     // placed once: whole on the screen, and a score beside the astronaut, not under
-          const w = long(ctx, q.text, 8), beside = q.text[0] === '+' && Math.abs(q.x - p.x) < w / 2 + R + 2 && Math.abs(q.y - 3 - p.y) < 12
-          let l = Math.round(q.x - w / 2)
-          if (beside) l = Math.round(p.x) + (p.x + R + 4 + w <= W ? R + 4 : -R - 3 - w)
-          places.set(q, at = { dx: Math.max(1, Math.min(W - w - 1, l)) - Math.round(q.x), w })
-        }
-        const x = Math.round(q.x) + at.dx, y = Math.round(q.y)
-        ctx.globalAlpha = Math.max(0, 1 - q.t / 0.9)
-        ctx.fillStyle = '#000'; words(ctx, q.text, x + 1, y + 1, 8)
-        ctx.fillStyle = q.color; words(ctx, q.text, x, y, 8)
-      }
-      ctx.globalAlpha = 1
+      said(ctx, v)
       for (const f of v.foes) if (!f.dead) foe(f)
       if (!still) for (const b of v.bits) { ctx.fillStyle = b.color; ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1) }
 
       if (v.dying) {                                  // keep the teeth on whatever ended the run
-        const k = v.foes.find(f => !f.dead && Math.abs(p.x - f.x) < f.w / 2 + R - 2 && Math.abs(p.y - f.y) < f.h / 2 + R - 2)
+        const k = v.foes.find(f => touching(p, f))
         if (k) { const face = held.get(k)?.face ?? faceOf(p.x - k.x, p.y - k.y, k.vx - p.vx, k); drawFatal(ctx, k, face, false) }
       } else {
         const tr = HELMETS[v.skin]?.trail
