@@ -209,7 +209,10 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
 
   /* the monitor's glass */
   const glassG = keep(new PlaneGeometry(v.w, v.h).translate(v.x + v.w / 2, FLOOR - v.y - v.h / 2, 0.15))
-  const glass = subject(new Mesh(glassG, mats.surface({ color: '#030504', rough: 0.34, emissive: '#0d2a1c', glow: 0.12 })), false); scene.add(glass)
+  // darker than the dimmest thing the 2D canvas draws on it (the meter's lines), with only a breath of the plain mirrored in it
+  const glassM = keep(mats.surface({ color: '#020303', rough: 0.3, clearcoat: 0 }).clone()) as MeshPhysicalMaterial
+  glassM.specularIntensity = 0.3; glassM.envMapIntensity = 0.5
+  const glass = subject(new Mesh(glassG, glassM), false); scene.add(glass)
 
   const CALM = '#2f6424', RED = '#ff2d2d', DULL = '#c22424'
   return {
