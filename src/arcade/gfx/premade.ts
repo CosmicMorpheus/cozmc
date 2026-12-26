@@ -1,4 +1,5 @@
 import { type Camera, ClampToEdgeWrapping, Mesh, NearestFilter, NoBlending, NoColorSpace, OrthographicCamera, PlaneGeometry, RGBAFormat, ShaderMaterial, Texture, UnsignedByteType, Vector4, type WebGLRenderTarget, type WebGLRenderer } from 'three'
+import { quiet } from './quiet'
 
 /* ============================================================
    MAPS MADE BEFOREHAND.
@@ -121,11 +122,12 @@ export function createPremade(list: MapList, urls: Record<string, string | undef
       return picture
     })).then(pictures => {
       if (gone) { for (const p of pictures) p.close(); return }
-      ready.set(k, { e, left: e.n, keep, pictures: pictures.map(p => {
+      // inside quiet(): the pictures may arrive in the middle of a run, and three draws random numbers for every texture it makes
+      quiet(() => ready.set(k, { e, left: e.n, keep, pictures: pictures.map(p => {
         const t = new Texture(p as unknown as HTMLImageElement, undefined, ClampToEdgeWrapping, ClampToEdgeWrapping, NearestFilter, NearestFilter, RGBAFormat, UnsignedByteType)
         t.colorSpace = NoColorSpace; t.flipY = false; t.premultiplyAlpha = false; t.generateMipmaps = false; t.needsUpdate = true
         return t
-      }) })
+      }) }))
     }, error => { failed.add(k); test?.failed?.push(`${k}: ${String(error)}`) })
   }
 

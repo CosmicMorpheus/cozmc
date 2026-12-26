@@ -27,6 +27,14 @@ export interface GfxHook {
   lazy?: boolean
   /** everything is built: with `lazy` some time after the state becomes '3d', otherwise together with it */
   complete?: boolean
+  /** true (the founder's preview page): a change of tier between runs is built beside the 3D that is on, everything of it, and put in its place
+      when it is done. Until then the old tier stays in the picture and a run may begin with it; nothing is built while a run is on. Two 3D
+      pictures are in the graphics card's memory for that while, which is why the site does not do it: there the old one is taken down first. */
+  keep?: boolean
+  /** with `keep`, from the stage: prepare tier `t` that way now. False: not now (a run is on, not everything is built yet, or 3D is off). */
+  swap?: (t: TierName) => boolean
+  /** with `keep`: the tier being prepared beside the picture. The canvas is told with 'cozmc:graphics-swap' (detail: { phase: 'begin' | 'done' | 'dropped', to, ms }). */
+  preparing?: TierName | null
   /** maps made beforehand: leave some out, spoil some, or capture what is drawn (premade.ts: MapTest). The stage hands it to the game's 3D. */
   maps?: import('./premade').MapTest
   state?: ViewState; step?: Step; running?: TierName | null; T?: number; error?: unknown
@@ -177,7 +185,8 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   function strip() {                                                      // frees everything WebGL; the 2D canvas is left as it is
     const old = r, c = glCanvas, context = gl
     if (c && lose) c.removeEventListener('webglcontextlost', lose)
-    r = null; glCanvas = null; gl = null; lose = null; ready = false; built = null; lost = false
+    r = null; glCanvas = null; gl = null; lose = null; ready = false; built = null; lost = false; whole = null
+    drop()
     try { if (old) quiet(() => old.dispose()) } catch { /* it is going anyway */ }
     try { if (context && !context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext() } catch { /* likewise */ }
     c?.remove()
@@ -191,6 +200,88 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     undress(); strip(); announce(to); repaint(worn)
   }
   const open = () => { if (running || gone) return; const go = openGate; openGate = []; go.forEach(f => f()) }
+  let whole: (() => void) | null = null                                   // says that everything is built, once (asked by render() for a page that listens)
+
+  /* ---- a change of tier that keeps the picture (GfxHook.keep: the founder's preview page, never the site) ---- */
+  type Spare = { to: TierName; c: HTMLCanvasElement | null; gl: WebGL2RenderingContext | null; r: Renderer3D<F> | null; lose: ((e: Event) => void) | null }
+  let pending: Spare | null = null
+  const swapping = (phase: 'begin' | 'done' | 'dropped', to: TierName, ms = 0) => { if (!gone) canvas.dispatchEvent(new CustomEvent('cozmc:graphics-swap', { detail: { phase, to, ms } })) }
+  /** Give up what is being prepared. The 3D that is on stays as it is. */
+  function drop() {
+    const p = pending
+    if (!p) return
+    pending = null; if (test) test.preparing = null
+    if (p.c && p.lose) p.c.removeEventListener('webglcontextlost', p.lose)
+    try { if (p.r) quiet(() => p.r!.dispose()) } catch { /* it is going anyway */ }
+    try { if (p.gl && !p.gl.isContextLost()) p.gl.getExtension('WEBGL_lose_context')?.loseContext() } catch { /* likewise */ }
+    swapping('dropped', p.to)
+  }
+  /** Build tier `t` whole beside the 3D that is on, between runs only, then put it in the old one's place. `trial`: a better tier, to be judged by its first run. */
+  async function prepare(t: TierName, trial: boolean) {
+    drop()
+    const p: Spare = { to: t, c: null, gl: null, r: null, lose: null }, began = performance.now()
+    pending = p; if (test) test.preparing = t
+    swapping('begin', t)
+    const mine = () => { if (gone || pending !== p) throw new Stopped() }
+    let slice = Date.now()
+    const pause = async () => {
+      mine()
+      if (!running && Date.now() - slice < 8) return
+      do {
+        await new Promise<void>(go => setTimeout(go))
+        mine()
+        if (running) await new Promise<void>(go => openGate.push(go))
+      } while (running)
+      mine()
+      slice = Date.now()
+    }
+    try {
+      await new Promise<void>(go => setTimeout(go))
+      await pause()
+      const c = document.createElement('canvas')
+      const context = c.getContext('webgl2', {
+        alpha: false, depth: false, stencil: false, antialias: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !test?.software,
+      }) as WebGL2RenderingContext | null
+      if (!context) throw new Unfit()
+      p.c = c; p.gl = context
+      const full = !!context.getExtension('EXT_color_buffer_float')
+      if (!full && !context.getExtension('EXT_color_buffer_half_float')) throw new Unfit()
+      c.setAttribute('aria-hidden', 'true')
+      c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:auto;display:none'
+      p.lose = e => { e.preventDefault(); if (pending === p) drop() }
+      c.addEventListener('webglcontextlost', p.lose)
+      const chunk = await load()
+      await pause()
+      const made: Renderer3D<F> = quiet(() => chunk.create(rules, { gl: context, canvas: c, tier: t, halfFloatOnly: !full, lazy: false, look: wears?.(), maps: test?.maps, again: () => { if (r === made && ready && !gone && !running && !drawing) still() } }))
+      p.r = made
+      await quiet(() => made.warm(pause, () => {}))
+      await pause()                                                       // comes back between runs only
+      if (context.isContextLost()) throw new Error('context lost while building')
+      /* the change itself, within one task: the old one goes, the new one takes its canvas's place and draws the idle picture */
+      pending = null; if (test) test.preparing = null
+      c.removeEventListener('webglcontextlost', p.lose)
+      strip()
+      r = made; glCanvas = c; gl = context; built = tier = t
+      lose = e => { e.preventDefault(); lost = true; if (!running) dropped() }
+      c.addEventListener('webglcontextlost', lose)
+      step = worst = 0; ready = true; trying = trial
+      if (trial) save(TRY_KEY, `${t}?`)
+      if (dressed) dress()
+      announce(state)
+      swapping('done', t, Math.round(performance.now() - began))
+      if (!running) still()
+    } catch (e) {
+      if (pending === p) drop()                                           // whatever went wrong, the 3D that is on stays
+      if (import.meta.env.DEV && !(e instanceof Stopped)) console.warn('3D tier not changed:', e)
+    }
+  }
+  /** Is there a whole 3D to keep in the picture while another is prepared? */
+  const kept = () => !!test?.keep && ready && !!r && !lost
+  if (test?.keep) test.swap = t => {
+    if (gone || running || !kept() || !want || !fx || !test.complete || pending || t === built || !ORDER.includes(t)) return false
+    void prepare(t, ORDER.indexOf(t) > ORDER.indexOf(built!))
+    return true
+  }
 
   async function build(t: TierName) {
     const me = ++job
@@ -257,15 +348,17 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       still()                                                             // the idle picture asks frame(), which puts 3D on
       if (!lazy || !made.rest) { if (test) test.complete = true }
       else {
+        let said = false
         const more = (done: number, of: number, what: string) => {
           if (gone || me !== job) return
           timeline.push([`+${what}`, Math.round(performance.now() - began)])
           canvas.dispatchEvent(new CustomEvent<Progress>('cozmc:graphics-rest', { detail: { done, of, what } }))
         }
         const rest = made.rest.bind(made)
+        const end = () => { if (said || gone || me !== job) return; said = true; whole = null; more(1, 1, 'complete'); if (test) test.complete = true }
+        if (test) whole = end                                             // a run begun at once holds rest() up to its end, though render() builds what is left at the shot: say so then
         await quiet(() => rest(pause, more))
-        mine(); more(1, 1, 'complete')
-        if (test) test.complete = true
+        mine(); end()
       }
     } catch (e) {
       if (!(e instanceof Stopped) && me === job && !gone && !lost) fail(e)
@@ -281,7 +374,16 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (!running) later(next, 500)
   }
   let rebuild: TierName | null = null
-  const next = () => { if (rebuild && !running && want && fx) { const t = rebuild; rebuild = null; void build(t) } }
+  const next = () => {
+    if (!rebuild || running || !want || !fx) return
+    if (kept()) {                                                         // the preview page: the old tier stays in the picture meanwhile
+      if (!test!.complete) { later(next, 200); return }
+      const t = rebuild; rebuild = null; tier = built!
+      if (pending?.to !== t) void prepare(t, false)
+      return
+    }
+    const t = rebuild; rebuild = null; void build(t)
+  }
   const go = () => { if (ready) { asked = true; if (!running) still() } else if (rebuild) { announce('loading'); later(next) } else void build(tier) }
 
   /** Switched off, a finished renderer waits half a minute for a change of mind, then gives its memory back. */
@@ -392,6 +494,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
         if (!r || !gl) return false
         const it = r
         quiet(() => it.render(frame))
+        if (whole && !it.left) whole()
         if (gl.isContextLost()) { lost = true; dropped(); return false }
         size2d(); ctx.clearRect(0, 0, LW, LH)
         return true
@@ -407,6 +510,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       if (name === '3d-off' || name === 'fx-off') {
         if (name === '3d-off') { want = false; save(ON_KEY, 'off') } else fx = false
         asked = false
+        drop()
         if (ready) shelve(); else { job++; strip() }                      // half built: stop
         undress(); announce('classic')
         if (name === '3d-off') still()
