@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 27 Dec 2026, 16:55 UTC**, against `main` 2edccdc, Netlify and the live site.
+**Last checked 27 Dec 2026, 18:32 UTC**, against `main` fc542eef, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -18,7 +18,7 @@ before trusting this page.
 
 | Part | State | Details |
 |---|---|---|
-| The site | cozmc.live runs `main` 2edccdc (the same code as c1313497 plus this plan; Netlify deploy `6b314260`, published 27 Dec about 16:53 UTC, to take the Starprint settings). `npm run check:live` passes. | CLAUDE.md |
+| The site | cozmc.live runs `main` fc542eef (Netlify deploy `6b31592e`, 27 Dec about 18:32 UTC), with Cosmic Pool. `npm run check:live` passes. | CLAUDE.md |
 | Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
 | Starprints | Anyone can choose a moment and see its sky. Since 27 Dec a verified wallet can keep up to 10 (`COZMC_STARPRINTS_ENABLED=1` on c0zmc). | STARPRINT-NFT-REVIEW.md |
@@ -27,6 +27,7 @@ before trusting this page.
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
+| Cosmic Pool | The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and an unranked free rack. Not a prize game. | README.md, "Cosmic Pool" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
 | Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
@@ -52,10 +53,8 @@ before trusting this page.
 5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
    RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
-6. **Cosmic Pool.** A seventh cabinet, merged into `main` on 27 Dec (pull request 18) but not deployed: the next deploy
-   of `main` puts it on cozmc.live. Mark to say when it goes live, and decide later whether it ever becomes a prize game (its scores
-   are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first). It also needs a try
-   on real phones.
+6. **Cosmic Pool.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
+   its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
 
 ## Next: Starprint NFTs on MainNet
 
