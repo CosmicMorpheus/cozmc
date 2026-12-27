@@ -1,8 +1,13 @@
 import { circle, label, lime, gray, sky, milk, line, round, Table, X, Y, S } from './table'
 import { face, type Ctx } from './spheres'
 import { Session, MAX_TRIES } from './session'
+import { groupOf, left, type Side } from './eightball'
+import { LEVELS } from './rival'
 
-export type Control = 'spin' | 'power' | 'less' | 'more' | 'reset' | 'action' | 'table' | 'replay' | 'help' | 'close' | 'mode' | 'none'
+export type Control = 'spin' | 'power' | 'less' | 'more' | 'reset' | 'action' | 'table' | 'replay' | 'help' | 'close' | 'mode' | Choice | 'none'
+/** The games on offer: the five ranked shots, the computer at three strengths, and the free rack. */
+export type Choice = 'five' | 'match0' | 'match1' | 'match2' | 'rack'
+export const CHOICES: Choice[] = ['five', 'match0', 'match1', 'match2', 'rack']
 const dark = '#071119', edge = '#264254'
 const layouts = [
   { w: 1200, h: 900, spin: 86, cy: 824, r: 55, p0: 292, p1: 649, py: 844, step0: 722, step1: 873, stepY: 842, btn: 951, by: 777, bw: 220, bh: 94 },
@@ -19,11 +24,23 @@ export function oriented(text: string, port: boolean) {
 export class Display {
   portrait = false
   help = false
+  menu = false
+  pick = 0
+  /** the player's wins and losses against each strength, for the menu */
+  record: [number, number][] = [[0, 0], [0, 0], [0, 0]]
+  get covered() { return this.help || this.menu }
   hover: Control = 'none'
   down: Control = 'none'
   private table = new Table()
   get l() { return layouts[+this.portrait] }
-  /** On the help panel: the way into unranked practice, and back to the five challenges. */
+  /** The menu's buttons. */
+  private slots() {
+    const p = this.portrait, x = p ? 62 : 224, w = p ? 644 : 752, third = (w - 32) / 3
+    const at = p ? { five: 510, match: 742, rack: 1010, h: 96 } : { five: 246, match: 432, rack: 632, h: 78 }
+    return { at, box: (c: Choice) => c === 'five' || c === 'rack' ? { x, y: at[c], w, h: at.h }
+      : { x: x + Number(c[5]) * (third + 16), y: at.match, w: third, h: at.h } }
+  }
+  /** On the help panel: the way to the other games. */
   private get modeButton() {
     return this.portrait ? { x: 62, y: 1064, w: 644, h: 74 } : { x: 224, y: 684, w: 356, h: 62 }
   }
@@ -35,12 +52,16 @@ export class Display {
   locate(s: Session, x: number, y: number): Control {
     const { w, h, spin, cy, r, p0, p1, py, step0, step1, stepY, btn, by, bw, bh } = this.l
     const p = this.portrait
+    if (this.menu) {
+      const { box } = this.slots()
+      return CHOICES.find(k => { const b = box(k); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h }) ?? (y < (p ? 440 : 200) && x > (p ? 640 : 900) ? 'close' : 'none')
+    }
     if (this.help) {
       const m = this.modeButton
       return x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h ? 'mode' : 'close'
     }
     if (y < (p ? 88 : 99) && x > w - 97) return 'help'
-    if (y < (p ? 88 : 99) && x > w - 207 && s.last && s.phase !== 'rolling') return 'replay'
+    if (y < (p ? 88 : 99) && x > w - 207 && s.canReplay) return 'replay'
     if (x >= btn - 12 && x <= btn + bw + 12 && y >= by - 22 && y <= by + bh + 22) return 'action'
     if (s.phase === 'aim') {
       if (Math.hypot(x - spin, y - cy) < r + 16) return 'spin'
@@ -64,33 +85,36 @@ export class Display {
     c.restore()
     this.top(c, s)
     this.controls(c, s)
-    if (this.help) this.helpPanel(c, s)
+    if (this.menu) this.menuPanel(c)
+    else if (this.help) this.helpPanel(c, s)
   }
   private top(c: Ctx, s: Session) {
     const p = this.portrait, { w } = this.l, card = s.card
     const target = s.practice && !s.breaking && s.phase === 'aim' ? this.table.target : -1
     const id = s.practice ? (target > 0 ? target : 8) : card.balls[1].id
-    const title = s.practice ? 'Free rack' : card.title
+    const title = s.versus ? 'You v ' + s.rival : s.practice ? 'Free rack' : card.title
     const names = ['Moon', 'Sun', 'Blue Jupiter', 'Mars', 'Star nursery', 'Lava moon', 'Aurora', 'Star cloud', 'Black hole']
     let desc = s.practice ? target > 0 ? 'Aiming at ' + target + '   /   ' + names[id > 8 ? id - 8 : id] : 'Clear all 15 balls. A scratch gives ball in hand.' : card.goal
+    if (s.versus) desc = s.feedback
     let highlight = milk
     if (s.phase === 'result' || s.phase === 'place') {
-      desc = s.feedback; highlight = s.cleared ? lime : '#ffc377'
+      desc = s.feedback; highlight = s.cleared || s.versus && s.phase === 'place' ? lime : '#ffc377'
     } else if (s.replaying) { desc = 'Replay   /   Half speed'; highlight = sky }
     if (!s.practice && !s.replaying && s.phase === 'result' && s.cleared) desc = '+' + s.results[s.level] + '   ' + desc
     face(c, id, p ? 48 : 60, p ? 44 : 54, p ? 35 : 39)
     const tx = p ? 100 : 119
     label(c, title, tx, p ? 43 : 37, p ? 39 : 36, 800, milk, 'left', p ? 212 : 296)
     const info = s.practice ? s.totalShots + (s.totalShots === 1 ? ' shot' : ' shots') : (s.level + 1) + ' / 5'
-    label(c, info, p ? 337 : 395, p ? 43 : 37, p ? 24 : 21, 700, sky, 'left', p ? 168 : 240)
-    label(c, oriented(desc, p), p ? 20 : tx, p ? 104 : 78, p ? 29 : 25, 500, highlight, 'left', p ? 730 : 652)
+    if (!s.versus) label(c, info, p ? 337 : 395, p ? 43 : 37, p ? 24 : 21, 700, sky, 'left', p ? 168 : 240)
+    label(c, oriented(desc, p), p ? 20 : tx, p ? 104 : 78, p ? 29 : 25, 500, highlight, 'left', p ? 730 : s.versus ? 525 : 652)
     if (!s.practice) {
       if (!p) label(c, 'ATTEMPT', 809, 34, 17, 700, gray)
       const used = s.attempts + (s.phase === 'aim' ? 1 : 0)
       for (let i = 0; i < MAX_TRIES; i++)round(c, (p ? 449 : 809) + i * 33, p ? 38 : 60, 26, 8, 4, i < used ? lime : '#2b3c4e')
     }
-    if (p && s.practice) label(c, s.potted + ' / 15', 449, 43, 24, 700, lime, 'left', 98)
-    if (!p && s.practice) {
+    if (s.versus) this.score8(c, s)
+    if (p && s.practice && !s.versus) label(c, s.potted + ' / 15', 449, 43, 24, 700, lime, 'left', 98)
+    if (!p && s.practice && !s.versus) {
       for (let i = 0; i < 15; i++) {
         const b = s.frame.balls.find(b => b.id === i + 1)
         c.globalAlpha = b?.pocket === -1 ? .36 : 1
@@ -99,7 +123,7 @@ export class Display {
       c.globalAlpha = 1
     }
     const y = p ? 44 : 54
-    const replay = !!s.last && s.phase !== 'rolling'
+    const replay = s.canReplay
     c.globalAlpha = replay ? 1 : .34
     const rx = w - 148
     round(c, rx - 44, y - 33, 88, 66, 18, this.hover === 'replay' ? '#173044' : dark, edge, 1.4)
@@ -109,6 +133,32 @@ export class Display {
     c.globalAlpha = 1
     round(c, w - 89, y - 33, 68, 66, 18, this.hover === 'help' ? '#173044' : dark, edge, 1.4)
     label(c, '?', w - 55, y + 1, 39, 600, milk, 'center')
+  }
+  /** Who has which balls, and how many are left. The side to shoot is lit. */
+  private score8(c: Ctx, s: Session) {
+    const p = this.portrait
+    for (const side of [0, 1] as Side[]) {
+      const group = s.groups[side], n = group ? left(s.frame.balls, group) : 7
+      const on = s.phase !== 'result' && s.turn === side, tint = on ? lime : gray
+      if (p) {
+        const x = 338 + side * 118
+        round(c, x, 14, 110, 60, 12, dark, on ? lime : edge, on ? 2.4 : 1.4)
+        label(c, side ? s.rival : 'You', x + 55, 32, 21, 700, tint, 'center', 98)
+        label(c, !group ? 'open' : n ? n + ' left' : 'on the 8', x + 55, 56, 20, 600, milk, 'center', 98)
+        continue
+      }
+      const y = 36 + side * 33
+      if (on) round(c, 660, y - 14, 5, 28, 2, lime)
+      label(c, side ? s.rival : 'You', 676, y, 20, 700, tint, 'left', 74)
+      if (!group) { label(c, 'open table', 756, y, 19, 500, gray); continue }
+      for (const [i, b] of s.frame.balls.filter(b => groupOf(b.id) === group).sort((a, b) => a.id - b.id).entries()) {
+        c.globalAlpha = b.pocket < 0 ? 1 : .2
+        face(c, b.id, 768 + i * 29, y, 13)
+      }
+      c.globalAlpha = n ? .25 : 1
+      face(c, 8, 768 + 7 * 29 + 5, y, 13)
+      c.globalAlpha = 1
+    }
   }
   private controls(c: Ctx, s: Session) {
     const p = this.portrait
@@ -144,9 +194,9 @@ export class Display {
       if (!p) label(c, 'FINE AIM', mid, 799, 19, 700, gray, 'center')
       label(c, Math.abs(offset) < .01 ? 'Reset' : (offset > 0 ? '+' : '') + offset.toFixed(2) + '°', mid, stepY + 1, p ? 26 : 20, 650, sky, 'center', p ? 145 : 89)
     } else {
-      const title = s.phase === 'place' ? 'Ball in hand' : s.phase === 'rolling' ? (s.replaying ? 'Replay' : 'In motion') :
+      const title = s.phase === 'place' ? 'Ball in hand' : s.phase === 'rolling' ? (s.replaying ? 'Replay' : 'In motion') : s.phase === 'think' ? s.rival + (s.lining ? ' lines it up' : ' is thinking') : s.versus ? (s.cleared ? 'You win' : s.rival + ' wins') :
         s.cleared ? 'Nice shot' : s.done ? 'On to the next' : 'Try again'
-      const action = s.phase === 'place' ? 'Choose a spot or use the default.' : s.phase === 'rolling' ?
+      const action = s.phase === 'place' ? (s.cue.pocket < 0 ? 'Tap a new spot, or keep this one.' : 'Choose a spot or use the default.') : s.phase === 'think' ? 'Skip wait plays the shot now.' : s.versus && s.phase === 'result' ? 'Breaks alternate each game.' : s.phase === 'rolling' ?
         (s.replaying ? 'The dotted line tracks the Moon.' : 'Finish roll skips the wait.') : s.practice ? 'Rack up for another break.' :
           s.cleared ? 'Replay the stroke or keep going.' : s.done ? 'Three attempts used.' : s.card.hint
       label(c, title, 32, cy - 24, p ? 40 : 33, 800, s.cleared && !s.replaying ? lime : milk)
@@ -163,9 +213,9 @@ export class Display {
     const pw = p ? 722 : 830, ph = p ? 910 : 660, x = (w - pw) / 2, y = (h - ph) / 2
     round(c, x, y, pw, ph, 30, '#091725', '#355065', 2)
     const tx = x + 39
-    label(c, s.practice ? 'Free rack' : s.card.title, tx, y + 64, 47, 800, milk)
+    label(c, s.versus ? 'Eight-ball' : s.practice ? 'Free rack' : s.card.title, tx, y + 64, 47, 800, milk)
     label(c, '×', x + pw - 55, y + 52, 55, 400, gray, 'center')
-    const h1 = s.practice ? 'Clear all 15 in as few strokes as you can.' : s.card.hint
+    const h1 = s.versus ? 'Clear your seven, then pot the 8 in any pocket.' : s.practice ? 'Clear all 15 in as few strokes as you can.' : s.card.hint
     label(c, oriented(h1, p), tx, y + 124, 28, 600, sky, 'left', pw - 78)
     const rows = [
       ['Aim', 'Tap the cloth or drag to set your line.', 'Tap the arrows to fine-tune. Reset restores aim.'],
@@ -174,6 +224,7 @@ export class Display {
       ['Replay', 'Watch the last shot at half speed.', 'Replays do not change your score.']
     ]
     if (!p) rows[3] = ['Keys', 'Arrows aim and set power. WASD sets spin.', 'Space shoots. R replays. 0 centers spin. ? opens help.']
+    if (s.versus) rows[3] = ['Fouls', 'Hit your own balls first, and reach a rail or a pocket.', 'After a foul the other side places the Moon anywhere.']
     rows.forEach(([caption, a, b], i) => {
       const rowY = y + 179 + i * (p ? 141 : 90)
       line(c, tx, rowY - 18, x + pw - 39, rowY - 18, edge)
@@ -184,8 +235,8 @@ export class Display {
     })
     const m = this.modeButton
     round(c, m.x, m.y, m.w, m.h, 16, this.hover === 'mode' ? '#243c51' : '#112335', sky, 1.6)
-    label(c, s.practice ? 'Back to the challenges' : 'Free rack practice', m.x + m.w / 2, m.y + m.h / 2 + 1, p ? 32 : 27, 750, sky, 'center', m.w - 28)
-    const note = s.practice ? 'Starts a new five-shot run.' : 'All 15 balls, unranked.' + (s.totalShots ? ' Ends this run.' : '')
+    label(c, 'Change game', m.x + m.w / 2, m.y + m.h / 2 + 1, p ? 32 : 27, 750, sky, 'center', m.w - 28)
+    const note = 'Five shots, the computer or a free rack.'
     if (p) {
       label(c, note, w / 2, m.y + 101, 24, 450, gray, 'center')
       label(c, 'Tap to return', w / 2, m.y + 141, 26, 750, lime, 'center')
@@ -193,5 +244,25 @@ export class Display {
       label(c, note, m.x + m.w + 28, m.y + 15, 22, 450, gray, 'left', 368)
       label(c, 'Tap to return', m.x + m.w + 28, m.y + 46, 26, 750, lime)
     }
+  }
+  private menuPanel(c: Ctx) {
+    const p = this.portrait, { w, h } = this.l, { at, box } = this.slots()
+    c.fillStyle = '#000915d9'; c.fillRect(0, 0, w, h)
+    const pw = p ? 722 : 830, ph = p ? 830 : 690, x = (w - pw) / 2, y = (h - ph) / 2, tx = box('five').x
+    round(c, x, y, pw, ph, 30, '#091725', '#355065', 2)
+    label(c, 'Choose a game', tx, y + 58, 45, 800, milk)
+    label(c, '×', x + pw - 55, y + 52, 55, 400, gray, 'center')
+    const note = (text: string, top: number) => label(c, text, tx, top, p ? 25 : 22, 500, gray, 'left', box('five').w)
+    note('Ranked: up to 5,000 points for the leaderboard.', at.five + at.h + (p ? 28 : 23))
+    label(c, 'Play the computer', tx, at.match - (p ? 38 : 31), p ? 32 : 29, 750, milk)
+    note(this.record.some(([won, lost]) => won + lost) ? 'Eight-ball, unranked. Wins and losses are kept on this device.' : 'A whole game of eight-ball, just for fun: solids, stripes and the 8.', at.match + at.h + (p ? 28 : 23))
+    note('All 15 balls to yourself. No score.', at.rack + at.h + (p ? 28 : 23))
+    CHOICES.forEach((k, i) => {
+      const b = box(k), main = k === 'five', chosen = this.pick === i, level = k.startsWith('match') ? Number(k[5]) : -1
+      round(c, b.x, b.y, b.w, b.h, 17, main ? lime : this.hover === k ? '#243c51' : '#112335', chosen ? milk : main ? lime : sky, chosen ? 3.5 : 1.5)
+      const [won, lost] = level < 0 ? [0, 0] : this.record[level], tally = won + lost > 0
+      label(c, main ? 'Five shots' : level < 0 ? 'Free rack' : LEVELS[level].name, b.x + b.w / 2, b.y + b.h / 2 + (tally ? -11 : 1), p ? 34 : 30, 800, main ? '#06110d' : sky, 'center', b.w - 24)
+      if (tally) label(c, won + ' won, ' + lost + ' lost', b.x + b.w / 2, b.y + b.h - (p ? 23 : 18), p ? 21 : 18, 600, milk, 'center', b.w - 20)
+    })
   }
 }
