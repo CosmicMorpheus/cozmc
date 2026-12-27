@@ -60,8 +60,8 @@ export const createCamp: CreatePart = ({ scene, mats, tier, brand }) => {
 
   /* ---- the marks: one mesh, one draw call ---- */
   const specs: PlateSpec[] = [
-    { x, y: mid, z: MARKER.z, w: MARKER.icon, field: MARKER.edge / MARKER.icon, glow: 0.7, finish: 'board' },
-    ...BADGES.map(bx => ({ x: bx, y: NET - 1.25 - BADGE / 2 - 0.12, z: NET_FRONT + 1.45, w: BADGE, field: 0.12 / BADGE, glow: 0.5, finish: 'enamel' as const })),
+    { x, y: mid, z: MARKER.z, w: MARKER.icon, field: MARKER.edge / MARKER.icon, glow: 0.6, finish: 'board' },
+    ...BADGES.map(bx => ({ x: bx, y: NET - 1.25 - BADGE / 2 - 0.12, z: NET_FRONT + 1.45, w: BADGE, field: 0.12 / BADGE, glow: 0.6, finish: 'enamel' as const })),
   ]
   const plates = brandPlates(brand, mats, 'icon', specs)
   keep(plates.geometry); keep(plates.material)
