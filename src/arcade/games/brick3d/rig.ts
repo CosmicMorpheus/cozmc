@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, PlaneGeometry } from 'three'
+import { BRAND } from '../../gfx/brand'
 import { assemble, type Dress, dress, type StuffName } from '../../gfx/materials'
 import { bar } from '../moonshot3d/helpers'
 import { type CreatePart, FLOOR, PANEL, subject, WALLS, WELL } from './contract'
@@ -53,7 +54,8 @@ const strut = (ax: number, ay: number, bx: number, by: number, wide: number): Fl
 /* Wear reaches in from every sharp edge, up to about a unit at 1: on bars a unit wide it must stay low, or no paint is left. */
 const GREEN: Dress = { color: '#4f7a40', wear: 0.2, dust: 0.14, size: 11 }, FRAME: Dress = { color: '#3d4046', wear: 0.3, dust: 0.12 }, TRUSS: Dress = { color: '#8e8a82', wear: 0.25, dust: 0.16 }
 const CASE: Dress = { color: '#4a5044', rough: 0.6, wear: 0.3, dust: 0.14, size: 16 }
-const GREEN_LAMP = '#5dff7a', ARROW = '#ff5a1f'
+/* The lamps are COZMC's phosphor green (the brand guide's own number); the danger arrows keep the colour and the shape they always had. */
+const GREEN_LAMP = BRAND.phosphor, ARROW = '#ff5a1f'
 
 export const createRig: CreatePart = ({ scene, mats, tier }) => {
   const hi = tier.layered, lo = !tier.shadows
@@ -144,7 +146,7 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
   S(rect(mx0, v.y, v.x, v.y + v.h), 1, -6, 'panel', CASE); S(rect(v.x + v.w, v.y, mx1, v.y + v.h), 1, -6, 'panel', CASE)
   for (const [x, y] of [[mx0, my0], [mx1 - 2.2, my0], [mx0, my1 - 2.2], [mx1 - 2.2, my1 - 2.2]]) F(rect(x, y, x + 2.2, y + 2.2), 1.3, -5, 'rubber', { color: '#1b1c1e', dust: 0.5 })      // corner guards
   S(rect(153, 104.9, 173, 105.8), -1.4, -2.6, 'steel', { color: '#8c8f93' }); S(rect(153, 105.8, 154, 107), -1.4, -2.6, 'steel', { color: '#8c8f93' }); S(rect(172, 105.8, 173, 107), -1.4, -2.6, 'steel', { color: '#8c8f93' })      // carrying handle
-  lamp(rect(141.2, 107.6, 143, 108.4), 1, '#63c570', 1.6); lamp(rect(144, 107.75, 152, 108.25), 1, '#1f7a5c', 0.5)
+  lamp(rect(141.2, 107.6, 143, 108.4), 1, GREEN_LAMP, 1.6); lamp(rect(144, 107.75, 152, 108.25), 1, '#1f7a5c', 0.5)
   if (!lo) {
     for (let i = 0; i < (hi ? 5 : 3); i++) F(rect(176 + i * 1.5, 107.5, 176.8 + i * 1.5, 108.5), 1.0, 0.8, 'paint', { color: '#0d0e0f', wear: 0, rough: 0.7 }, true)      // vent slots
     fine.push(dress(bar([[141, 0.5, -5], [139.6, 1.2, -1.5], [137, 0.35, 2.6], [131, 0.3, 4.4], [118, 0.32, 5.3]], 0.28, hi ? 16 : 8, hi ? 5 : 3), 'rubber', { color: '#161718', dust: 0.6 }))      // its lead, out across the sill
@@ -195,9 +197,9 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
   }
   const wall = subject(new Mesh(darkG, darkM)); scene.add(wall)
 
-  /* the guide light on each rail's inner edge: dim green, red in danger, and dark below the row the grey stone has reached */
+  /* the guide light on each rail's inner edge: dim phosphor green, red in danger, and dark below the row the grey stone has reached */
   const dead = { value: -1 }
-  const stripM: MeshStandardMaterial = keep(mats.surface({ color: '#0b130a', rough: 0.7, emissive: '#2f6424', glow: 1 }).clone())
+  const stripM: MeshStandardMaterial = keep(mats.surface({ color: '#0b130a', rough: 0.7, emissive: BRAND.phosphorDeep, glow: 1 }).clone())
   stripM.envMapIntensity = 0.15
   stripM.onBeforeCompile = s => {
     s.uniforms.uDead = dead
@@ -214,7 +216,7 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
   glassM.specularIntensity = 0.3; glassM.envMapIntensity = 0.5
   const glass = subject(new Mesh(glassG, glassM), false); scene.add(glass)
 
-  const CALM = '#2f6424', RED = '#ff2d2d', DULL = '#c22424'
+  const CALM = BRAND.phosphorDeep, RED = '#ff2d2d', DULL = '#c22424'
   return {
     update(f, w) {
       const s = f.s, over = s.overT > 0
