@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, NoToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
 import { bakeDetails, detailShaders, detailsPremade, sheetsOf } from '../../gfx/bakes'
+import { loadBrandArt } from '../../gfx/brand'
 import { handOver, mark, settled, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { prepareEnvironment } from '../../gfx/env'
@@ -10,6 +11,7 @@ import { quiet } from '../../gfx/quiet'
 import { cheapShadows, earlyShadows } from '../../gfx/shadow'
 import { mapShaders, suitPremade } from '../moonshot3d/heroMaps'
 import { createBackdrop } from './backdrop'
+import { createCamp } from './camp'
 import { type BounceFrame, type BounceRules, type CreatePart, DIST, EYE, FOV, type Kit, NET, type Part, TO_SUN, type World } from './contract'
 import { createFoes } from './foes'
 import { createFx } from './fx'
@@ -28,7 +30,7 @@ import { createTrampoline } from './trampoline'
 
 /** In the order they are updated. The trampoline and the soil are last: they read the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
-  ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['trampoline', createTrampoline], ['terrain', createTerrain],
+  ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['camp', createCamp], ['trampoline', createTrampoline], ['terrain', createTerrain],
 ]
 /** What the picture before a run does not show: where the page asks for a lazy start (BuildOptions.lazy) these are built after it, by rest(), so
     that the player sees 3D sooner. A run begun before they are there has them built in its first picture. */
@@ -73,7 +75,8 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
   const maps = createPremade(list as unknown as MapList, URLS, o.tier, o.maps)
-  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose()]                     // parts: those that are built, in the order of PARTS
+  const brand = loadBrandArt(tier, ['icon'], () => o.again?.())             // no wordmark here: nothing below the net is large enough for it
+  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose(), () => brand.dispose()]                     // parts: those that are built, in the order of PARTS
   const slots: (Part | undefined)[] = PARTS.map(() => undefined), unjoined: Part[] = []      // unjoined: made after the first picture, and not in it yet
   const join = (i: number, p: Part) => { slots[i] = p; parts.length = 0; for (const q of slots) if (q) parts.push(q) }
   /* What is left to build after the first picture, a slice at a time. A slice answers false while it waits for the graphics card's shaders (asked,
@@ -186,7 +189,7 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
         const error = o.gl.getError()
         if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
       }
-      const kit = { scene, tier, rules, gl: renderer, maps, look: o.look, again: o.again } as { -readonly [K in keyof Kit]: Kit[K] }
+      const kit = { scene, tier, rules, gl: renderer, maps, brand, look: o.look, again: o.again } as { -readonly [K in keyof Kit]: Kit[K] }
       let env!: ReturnType<ReturnType<typeof prepareEnvironment>>, details!: ReturnType<typeof bakeDetails>, paintEnv!: ReturnType<typeof prepareEnvironment>
       /* The shaders that draw the light all round, the surfaces and the suit's maps go to the graphics card in one batch, where those maps are not
          waiting as pictures, and nothing is drawn until they are finished. (The sky, the planet, the hills and the soil, where their pictures are
@@ -203,7 +206,7 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
          only so long (FETCH), and goes on with what has come. A page that wants everything built first (the tools) waits for all of it. */
       const within = (p: Promise<unknown>, ms: number) => (lazy ? Promise.race([p, new Promise<void>(go => setTimeout(go, ms))]) : p)
       // the tools also change suits and draw at once: every suit is kept at hand for them
-      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(name => !name.startsWith('hero/') || name.startsWith(`hero/${wear}/`))]), FETCH)
+      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(name => !name.startsWith('hero/') || name.startsWith(`hero/${wear}/`)), brand.ready]), FETCH)
       await pause()
       await run(() => {
         const size = tier.layered ? 512 : 256                               // the suit's maps here: a quarter of Moonshot's

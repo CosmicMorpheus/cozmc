@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, Mesh, type MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three'
+import { BRAND } from '../../gfx/brand'
 import { assemble, dress, type Dress, type StuffName } from '../../gfx/materials'
 import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } from './contract'
 
@@ -7,6 +8,10 @@ import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } fr
    lit by cyan light fibres, hung on steel springs between two carbon
    rails that stand on titanium legs, one every 16 units where the
    classic picture has its posts.
+   COZMC's green is in the frame: a phosphor marker lamp on each front
+   post and a thin phosphor light strip under the front rail, so the
+   deck has a green glowing lower edge. The fibres and the landing
+   light stay cyan: the hoppers are green and stand on the net.
    The membrane's top is the game's net: netY() in the contract, for
    every Z, bent on the graphics card. It also dips where the
    astronaut's second copy stands (WRAP further along), so both land
@@ -19,6 +24,8 @@ import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } fr
 
 /** What is built: a little more than the screen, for the shake. The cloth itself ends HEM short of the rails; springs bridge the gap. */
 const X0 = -16, X1 = W + 16, HEM = 1.4, RAIL = 0.55, RAIL_Y = NET - 0.62, FRONT = NET_FRONT + 0.5, BACK = NET_BACK - 0.5, STEP = 16, FIRST = 6
+/** The light strip under the front rail: how far below the rail's middle, how tall, how bright. */
+const STRIP = { down: 0.52, high: 0.3, glow: 1.6 } as const
 /** The same bend as sag() in the contract, at the bounce and one screen-wrap to each side of it. */
 const SAG = /* glsl */`uniform vec4 dip;
 float sagAt(float x, float at) { float d = max(0.0, 1.0 - abs(x - at) / 26.0); return d * d; }
@@ -95,6 +102,8 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
   for (const z of [FRONT, BACK]) {
     const front = z > 0, out = front ? 1 : -1
     parts.push(rod(X0, RAIL_Y, z, X1, RAIL_Y, z, RAIL, fine ? 10 : 6, 'carbon', { wrap: 'x', size: 3.2, dust: 0.3, wear: 0.4, rough: 0.34 }))
+    // the light strip: under the front rail, the whole width (the collars of the posts stand in front of it)
+    if (front) parts.push(block((X0 + X1) / 2, RAIL_Y - STRIP.down, z + 0.42, X1 - X0, STRIP.high, 0.16, 'lamp', { color: BRAND.phosphor, glow: STRIP.glow }))
     for (let x = FIRST - STEP; x <= X1; x += STEP) {
       const lx = x + 0.5, foot = z + out * 0.35
       // a leg, leaning out a little, on a dusty pad; a collar where it meets the rail
@@ -103,7 +112,7 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
         parts.push(dress(new CylinderGeometry(0.85, 1.15, 0.34, fine ? 10 : 6).translate(lx, 0.17, foot), 'gunmetal', { dust: 0.9, size: 2 }))
         parts.push(block(lx, RAIL_Y, z, 1.5, 1.42, 1.42, 'gunmetal', { size: 2.2, wear: 0.8, dust: 0.3 }))
       }
-      if (front) parts.push(block(lx, RAIL_Y + 0.05, z + 0.74, 0.62, 0.42, 0.14, 'lamp', { color: '#59e6ff', glow: 1.5 }))      // a small cyan marker light on each post
+      if (front) parts.push(block(lx, RAIL_Y + 0.05, z + 0.74, 0.62, 0.42, 0.14, 'lamp', { color: BRAND.phosphor, glow: 2.2 }))      // a small phosphor marker light on each post
       if (!low) {
         // knee braces up to the rail
         for (const s of [-1, 1]) parts.push(rod(lx, 2.3, z + out * 0.16, lx + s * 3.0, RAIL_Y - 0.3, z, 0.19, 4, 'steel', { wrap: 'y', size: 2, dust: 0.25 }))
