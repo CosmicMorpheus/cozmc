@@ -179,6 +179,47 @@ The zodiac's stars are entered from published J2000 positions and magnitudes (th
 d3-celestial 0.7.35's star list), to a hundredth of a degree; the lines are the customary stick figures.
 The list is `src/arcade/gfx/zodiac.ts`; `tests/arcade-sky.test.ts` keeps it whole.
 
+### Moon Bounce
+
+Everything of the theme is below the net or in the sky; the play space is untouched. Only rows 130 to 144 lie below the
+net, and the soil that shows there is 7 to 26 units in front of the play plane.
+
+| What | Now |
+|---|---|
+| The deck (`trampoline.ts`) | the marker lamp on each front post is phosphor green; a thin phosphor light strip runs under the front rail. The fibres and the landing light stay cyan, because the hoppers are green and stand on the net |
+| The camp (new, `camp.ts`) | the Bonfire (the shared one, moon stones) on the soil at the bottom left, made lower so that its flame ends under the front rail; a site marker at the bottom right, a black board on a short stake with the icon (32 px on a canvas 700 px wide or more); two small enamel badges with the icon on front legs. One draw call for the three marks. No wordmark |
+| The fire's light | worked out in the soil's and the stones' own shaders (`FIRELIGHT` in `terrain.ts`), so it is steady and there on every tier. The one shared lamp is not used: the astronaut's jets take it |
+| Sky (`backdrop.ts`) | two faint galaxies and three thin veils in the sky's picture; Leo, Scorpius and Gemini as star points and hair lines. The chain counter's corner stays plain |
+| Stomp ring (`fx.ts`) | phosphor green; gold from a chain of 5; from 7 holographic foil, its colours running round the ring. Same size, place and time; off with reduced motion |
+| The aliens (`foes-bake.ts`) | a cool rim light along their upper edges, so that the dark hopper and octopus stand off the black sky. A sheen on the surface, under the glow pass: no halo; shapes, colours and lamps as before |
+| The net, fibres, landing light, planet, hills, the words on screen | unchanged |
+
+The soil in front of the deck is below the world's Y = 0, where the shared materials show nothing: what stands there is
+drawn in the world layer with a material of this game's own, and the marks' plate has its clipping taken off.
+
+### Brick by Brick
+
+The theme is one part, `brick3d/site.ts`, and it is scenery in the builder's corner and the two top corners of the rig; the
+well, the racks and the monitor are untouched.
+
+| What | Now |
+|---|---|
+| The site (new, `site.ts`) | the shared Bonfire in a ring of grey regolith bricks at the builder's left; a square black site flag with the icon on a pole behind the builder; a black enamel badge with the icon in a truss bay at each top corner. Flag and badges are one mesh. No wordmark: no dark space here is big enough for it |
+| The fire's light | the game's one shared lamp at the lowest priority, with a short reach (`World.light`'s last argument), so that none arrives at the rig: with the part in or out, the well, the racks and the monitor are the same pixel for pixel. Check that after any change to it |
+| Lamps (`rig.ts`) | the rack's corner lamps and the monitor's power lamp are phosphor green, the calm guide strip phosphor deep. Danger red, the arrows and the blinking are as they were |
+| A four-line wipe (`fx.ts`) | each of the four bars takes one colour of the foil (pink, gold, mint, sky), sparks in gold. One to three lines as before. Same bars, places and time |
+| Sky | Moonshot's sky picture, galaxies and veils included, without the zodiac figures. The rig hides nearly all of it |
+| Bricks, walls, racks, monitor, arrows, the words on screen | unchanged |
+
+### One family
+
+The three games use the same pieces the same way: the icon is always the site's own picture on a black plate with light
+of its own of 0.6 (the flags are printed cloth: 0.55 in Moonshot, 0.35 in Brick by Brick, where the sun is on it); the
+lamps that are not warnings are the brand's phosphor green; the Bonfire has the brand's flame in all three; the sky has
+the same galaxies and veils, held under the same limits (a hair line 30 of 255 at most, a veil 26, a galaxy 40).
+Measured in the start pictures on Medium, the icon's brightest quarter is 209 to 236 of 255 in Moon Bounce and 213 to
+227 in Brick by Brick.
+
 ### What to make again
 
 - `moonshot3d/heroMaps.ts` or the icon changed: all three games' suit pictures (`prebake.mjs moonshot`, `prebake.mjs
@@ -214,6 +255,31 @@ In a browser without a graphics card (the processor drawing), on the build of th
 
 Not checked: everything in the list below, and how the theme looks on a real screen and to a person playing: the foil
 on a turning coin, the coils' glow, the sign and the sky were judged in still pictures only.
+
+### Checked on the three together, and not
+
+On the branch that holds all three games' themes, in a browser without a graphics card (the processor drawing; no
+timing here says anything about a real computer):
+
+- Gameplay unchanged in each game: the bot's runs replayed with 3D on are the same in every frame (different: 0) on
+  Medium seeds 1 and 2, with both ways of starting, and on Low seed 1. Moonshot 8,460 and 4,406 frames, Moon Bounce
+  9,854 and 5,235, Brick by Brick 7,200 and 3,600.
+- The pictures made beforehand are fresh: every map made again with `prebake.mjs` is the same file byte for byte as
+  the one kept (Moonshot 162, Moon Bounce 118, Brick by Brick 69), `crew-suits.mjs` writes the same six sheets, and
+  `brand-art.mjs --check` says the marks are the originals.
+- The busiest moving picture, triangles of the limit: Moonshot High 59,209 of 60,000, Medium 23,769 of 24,000, Low
+  13,811 of 14,000; Moon Bounce 59,829, 23,835 and 13,756; Brick by Brick in play 34,708, 17,416 and 11,650 (High
+  after a run: 55,066, measured before the three were joined).
+- Texture memory, of the 64 MB (High) and 32 MB (others) aimed at: Moon Bounce 72.9, 28.4 and 20.3 MB; Brick by Brick
+  60.6, 27.6 and 16.8 MB; Moonshot 72.2, 41.8 and 31.7 MB (measured before the three were joined). The theme adds 0.2 to
+  0.4 MB. Moonshot's High and Medium and Moon Bounce's High were over before the theme and still are.
+- `npm test` (the test that keeps `three` out of the page's first load among them), the wallet sign-in test, and the
+  browser tests `headers`, `site.browser` and `offline-arcade` pass.
+
+Not checked: a real graphics card, phones, Safari, Firefox, a person playing; the foil, the flames, the stomp rings and
+the rim light in motion (they were judged in still pictures); Moon Bounce's and Brick by Brick's 3D cabinets on the
+built site with every request listed (Moonshot's was); the replays on High and with reduced motion after the three
+were joined (each game's own were run before).
 
 ## What was checked, and what was not
 
