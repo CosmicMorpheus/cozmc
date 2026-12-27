@@ -3,7 +3,9 @@ import {
   OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RepeatWrapping, RGBAFormat, RGFormat, Scene, ShaderMaterial, type Texture, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type WebGLRenderer, ZeroFactor,
 } from 'three'
+import { BRAND, glsl } from '../../gfx/brand'
 import { LAYER, type Tier } from '../../gfx/contract'
+import { constellationMesh, COSMOS_GLSL, type SkyFigure, ZODIAC_ORDER } from '../../gfx/cosmos'
 import type { Premade } from '../../gfx/premade'
 import { FULLSCREEN_VERT } from '../../gfx/glsl'
 import type { CreatePart } from './contract'
@@ -251,8 +253,19 @@ void main() {
   gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), cloud);
 }`
 
+/** The sky is a loop 512 sky pixels round and 204 tall; its row 0 is the screen's top row while the camera is on the ground. */
+const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
+/* COZMC's sky (the brand guide: "starfields, faint galaxies, zodiac and nebula details"). Places are sky pixels: x, row. All of it is fainter than the
+   stars; no galaxy has a ring or a dark middle or is longer than 14, so none can be taken for the black hole. */
+/** x, row, length, which way it points, how round it looks, a number of its own */
+const GALAXIES = [[84, 24, 12, -0.5, 0.42, 1], [330, 42, 9, 0.7, 0.3, 2]] as const
+/** x, row, length, thickness, which way it points, a number of its own, 1: violet to cyan, -1: cyan to violet (the two arcs of the icon's own artwork) */
+const WISPS = [[44, 66, 72, 2.4, -0.30, 1, 1], [176, 28, 56, 2.2, 0.42, 2, -1], [262, 46, 84, 2.6, -0.16, 3, 1], [372, 20, 60, 2.2, 0.5, 4, -1], [452, 58, 74, 2.5, -0.4, 5, 1]] as const
 /** The nebula, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
-const SKY_MAP = /* glsl */`uniform sampler2D art; uniform float given;
+const SKY_MAP = /* glsl */`${COSMOS_GLSL}
+uniform sampler2D art; uniform float given;
+// p, as near to the place given as the loop allows
+vec2 round_(vec2 p, vec2 at) { return vec2(at.x + mod(p.x - at.x + ${SKY_WIDE / 2}.0, ${SKY_WIDE}.0) - ${SKY_WIDE / 2}.0, p.y); }
 void main() {
   vec2 p = vUv, q = p * vec2(5.0, 2.0);
   vec2 bend = vec2(fbm(q * 2.0, ivec2(10, 64), 5, 4), fbm(q * 2.0 + 0.5, ivec2(10, 64), 15, 4));
@@ -263,14 +276,22 @@ void main() {
   float glow = band * (0.55 + 1.3 * cloud) * (1.0 - 0.86 * lane);
   vec3 c = vec3(0.00035, 0.00038, 0.00062) + max(glow, 0.0) * mix(vec3(0.0030, 0.0033, 0.0050), vec3(0.0052, 0.0043, 0.0038), smoothstep(0.35, 0.95, band));
   c += vec3(0.00050, 0.00040, 0.00095) * smoothstep(-0.2, 0.5, fbm(q + 0.3, ivec2(5, 64), 35, 4));
+  // far galaxies and thin veils of gas, in sky pixels (row 0 is the top of the screen on the ground)
+  vec2 sky = vec2(p.x * ${SKY_WIDE}.0, (1.0 - p.y) * ${SKY_TALL}.0 - 52.0); const vec3 violet = ${glsl(BRAND.violet)}, cyan = ${glsl(BRAND.cyan)};
+${GALAXIES.map(g => `  c += cosmosGalaxy(round_(sky, vec2(${g[0]}.0, ${g[1]}.0)), vec2(${g[0]}.0, ${g[1]}.0), ${g[2].toFixed(1)}, ${g[3].toFixed(2)}, ${g[4].toFixed(2)}, ${g[5].toFixed(1)});`).join('\n')}
+${WISPS.map(w => `  c += cosmosWisp(round_(sky, vec2(${w[0]}.0, ${w[1]}.0)), vec2(${w[0]}.0, ${w[1]}.0), vec2(${w[2].toFixed(1)}, ${w[3].toFixed(1)}), ${w[4].toFixed(2)}, ${w[5].toFixed(1)}, ${w[6] > 0 ? 'violet, cyan' : 'cyan, violet'});`).join('\n')}
   if (given > 0.5) c = pow(texture2D(art, p).rgb, vec3(2.2)) * 0.05;
   gl_FragColor = vec4(sqrt(clamp(c / 0.05, 0.0, 1.0)), 1.0);
 }`
 
+/** The twelve signs in their order round the loop, one every 42.7 sky pixels, each as large as it is in the real sky beside the others (16 to 30).
+    The fourth stands low: the Earth hangs above it when a run begins. */
+const SIGN_SIZE = [16, 28, 18, 17, 25, 28, 16, 20, 16, 18, 26, 30], SIGN_ROW = [34, 50, 30, 54, 36, 50, 30, 46, 34, 50, 32, 46]
+const FIGURES: readonly SkyFigure[] = ZODIAC_ORDER.map((sign, i) => ({ sign, x: 22 + i * (SKY_WIDE / 12), y: SIGN_ROW[i], size: SIGN_SIZE[i] }))
+
 /* ---------- on screen ---------- */
 /** Classic pixels, y down, to the screen; `cam` is camX, camY and the shake. */
 const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += cam.zw; return vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }'
-const SKY_WIDE = 512, SKY_TALL = 204, SKY_PACE = 0.03
 
 /** Every shader this file draws its maps with, for handing to the graphics card before createBackdrop() needs them (`bare`: see handOver). Keep
     them until it has run. */
@@ -291,7 +312,8 @@ const sheetSizes = (tier: Tier) => {
 /** `coarse` (a whole number, Moonshot leaves it out): the hills worked out that many times coarser each way, for a game that shows them small and far off
     (Brick by Brick: 23 rows of them, behind its rig). Their making is most of the sky's cost on a computer without a graphics card. The pictures made
     beforehand are that game's own (premade.ts), drawn with the same number. */
-export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<CreatePart>[0], coarse = 1): ReturnType<CreatePart> => {
+/** `signs`: the zodiac's figures among the stars (Moonshot). The galaxies and veils are in the sky's picture, so they are there either way. */
+export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<CreatePart>[0], coarse = 1, signs = false): ReturnType<CreatePart> => {
   const { W, H, hash } = rules, fine = tier.layered, small = tier.textures < 512
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
 
@@ -414,6 +436,16 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
       }`,
   })))
   ;[deep, far, stars, earth].forEach((m, i) => { m.frustumCulled = false; m.renderOrder = -103 + i; m.layers.set(LAYER.sky); scene.add(m) })
+  if (signs) {
+    /* The zodiac: each figure's real stars as ordinary star points, joined by hair lines. They slide with the far stars (3% of the camera), a whole
+       figure at a time round the loop, and thin towards the ground as the stars do. Low shows every second sign. */
+    const zodiac = constellationMesh(small ? FIGURES.filter((_, i) => i % 2 === 0) : FIGURES, /* glsl */`${PLACE}
+      vec4 placeSky(vec2 p, vec2 home) {
+        vec2 at = vec2(mod(home.x - cam.x * ${SKY_PACE} + 24.0, ${SKY_WIDE}.0) - 24.0 + p.x - home.x, p.y - max(cam.y * ${SKY_PACE}, -50.0));
+        skyLight = 1.0 - 0.8 * smoothstep(62.0, 96.0, at.y); return place(at);
+      }`, view, { lines: true, dot })
+    keep(zodiac.geometry); keep(zodiac.material); zodiac.renderOrder = -100.5; scene.add(zodiac)      // after the stars, behind the Earth
+  }
 
   const pixels = new Vector2()
   return {

@@ -21,8 +21,13 @@ fs.mkdirSync(path.dirname(out), { recursive: true })
 fs.writeFileSync(entry, `import { DataUtils, WebGLRenderer } from ${JSON.stringify(fileURLToPath(import.meta.resolve('three')))}
 import { createMaps } from '${root}/src/arcade/games/moonshot3d/heroMaps.ts'
 import { LOOKS } from '${root}/src/arcade/games/brick3d/crewSuit.ts'
-;(window as any).SUITS = (s: number, q: number) => {
-  const gl = new WebGLRenderer({ canvas: document.createElement('canvas') }), maps = createMaps(gl, s), raw: Record<string, Float32Array[]> = {}
+import { loadBrandArt } from '${root}/src/arcade/gfx/brand.ts'
+import { TIERS } from '${root}/src/arcade/gfx/contract.ts'
+;(window as any).SUITS = async (s: number, q: number) => {
+  // the shoulder patch carries COZMC's pixel infinity, from the icon's own picture: it must be there before a suit is painted
+  const brand = loadBrandArt(TIERS.medium, ['icon']); await brand.ready
+  if (!brand.has('icon')) throw new Error('the icon did not load: the patches would be plain black')
+  const gl = new WebGLRenderer({ canvas: document.createElement('canvas') }), maps = createMaps(gl, s, undefined, 'classic', brand), raw: Record<string, Float32Array[]> = {}
   let most = 0
   for (const [name, look] of Object.entries(LOOKS)) {
     maps.paint(name, look); raw[name] = []

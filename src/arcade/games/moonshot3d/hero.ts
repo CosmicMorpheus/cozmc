@@ -99,10 +99,10 @@ void main() {
 
 const soft = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
-export const createHero: CreatePart = ({ scene, mats, tier, rules, gl, maps: premade, look, again }) => {
+export const createHero: CreatePart = ({ scene, mats, tier, rules, gl, maps: premade, brand, look, again }) => {
   const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   const first = look && LOOKS[look] ? look : 'classic'                      // the suit the game says the first picture wears
-  const maps = keep(createMaps(gl, fine ? 1024 : 512, premade, first)), pose = keep(createPose())
+  const maps = keep(createMaps(gl, fine ? 1024 : 512, premade, first, brand)), pose = keep(createPose())
   let painted = '', awaited = ''
 
   /* ---- materials: one set, dressed anew for each suit ---- */
