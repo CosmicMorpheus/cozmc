@@ -134,8 +134,13 @@ const WORDMARK_MOST = 0.86
     surface (the sun lights it); `glow` adds light of its own. Until the picture has come a plate is plain black; nothing waits for it.
     The mesh owns its geometry and its material: dispose of both. Call only while building. */
 export function brandPlates(art: BrandArt, mats: Materials, mark: MarkName, specs: readonly PlateSpec[]): Mesh<BufferGeometry, MeshStandardMaterial> {
+  return picturePlates(() => art.texture(mark), mats, MARK_ASPECT[mark], mark === 'wordmark' ? 0.6 : 0.9, { value: mark === 'wordmark' ? WORDMARK_MOST : 0 }, specs)
+}
+/** The plates themselves, for any picture that stands on black (brandPlates for COZMC's marks; gfx/billboard.ts for a sign): the same mesh, the same
+    shader. `picture` is asked before every drawing and may say null (plain black). `aspect` is the picture's width / height, `most` the most light
+    of its own a spec may ask for, and `cap` the brightest any part may be drawn (0: no cap): the caller keeps it and may change its value. */
+export function picturePlates(picture: () => Texture | null, mats: Materials, aspect: number, most: number, cap: { value: number }, specs: readonly PlateSpec[]): Mesh<BufferGeometry, MeshStandardMaterial> {
   const n = specs.length, at = new Float32Array(n * 12), normal = new Float32Array(n * 12), uv = new Float32Array(n * 8), plate = new Float32Array(n * 8), index: number[] = []
-  const aspect = MARK_ASPECT[mark], most = mark === 'wordmark' ? 0.6 : 0.9
   specs.forEach((s, i) => {
     const h = s.w / aspect, f = Math.max(0, s.field ?? 0.25) * h, fx = f + Math.max(0, s.around?.[0] ?? 0), fy = f + Math.max(0, s.around?.[1] ?? 0), hx = s.w / 2 + fx, hy = h / 2 + fy, ux = fx / s.w, uy = fy / h
     // top left, top right, bottom right, bottom left; the picture's first row is its top
@@ -148,7 +153,7 @@ export function brandPlates(art: BrandArt, mats: Materials, mark: MarkName, spec
   })
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('markUv', new BufferAttribute(uv, 2)); g.setAttribute('plate', new BufferAttribute(plate, 2)); g.setIndex(index)
-  const base = mats.surface({ color: '#ffffff', rough: 1 }), m = base.clone(), key = base.customProgramCacheKey(), none = noMark(), uMark = { value: art.texture(mark) ?? none as Texture }, uMost = { value: mark === 'wordmark' ? WORDMARK_MOST : 0 }
+  const base = mats.surface({ color: '#ffffff', rough: 1 }), m = base.clone(), key = base.customProgramCacheKey(), none = noMark(), uMark = { value: picture() ?? none as Texture }, uMost = cap
   m.envMapIntensity = 0.15                                                // a black field must stay black: little of the bright ground mirrored in it
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile.call(base, s, r)
@@ -166,7 +171,7 @@ export function brandPlates(art: BrandArt, mats: Materials, mark: MarkName, spec
   m.addEventListener('dispose', () => none.dispose())
   const mesh = new Mesh(g, m)
   mesh.layers.set(LAYER.subject); mesh.castShadow = false; mesh.receiveShadow = false
-  mesh.onBeforeRender = () => { uMark.value = art.texture(mark) ?? none }   // the picture may come later
+  mesh.onBeforeRender = () => { uMark.value = picture() ?? none }   // the picture may come later
   return mesh
 }
 

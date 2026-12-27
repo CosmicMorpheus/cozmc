@@ -11,6 +11,7 @@ import { quiet } from '../../gfx/quiet'
 import { cheapShadows, earlyShadows } from '../../gfx/shadow'
 import type { Rules } from '../moonshotArt'
 import { backdropShaders, createBackdrop } from './backdrop'
+import { createBillboards } from './billboards'
 import { createCannon } from './cannon'
 import { type CreatePart, DIST, EYE_ROW, FOV, type Kit, type MoonFrame, type Part, type Thing, type World } from './contract'
 import { createFx } from './fx'
@@ -31,7 +32,7 @@ import { createTerrain, terrainShaders } from './terrain'
 
 /** In the order they are updated. Terrain is last: it reads the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
-  ['backdrop', kit => createBackdrop(kit, 1, true)], ['cannon', createCannon], ['sign', createSign], ['helpers', createHelpers], ['hazards', createHazards],
+  ['backdrop', kit => createBackdrop(kit, 1, true)], ['cannon', createCannon], ['sign', createSign], ['billboards', createBillboards], ['helpers', createHelpers], ['hazards', createHazards],
   ['hero', createHero], ['fx', createFx], ['terrain', createTerrain],
 ]
 /** Never in the picture while the player aims, so (where the page asks for a lazy start) built after the first picture, by Renderer3D.rest: the

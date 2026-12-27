@@ -280,7 +280,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       pipeline.render(scene, camera, sun, { calm: f.calm, still: f.still, cut, gapMs })
       cut = false
     },
-    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true },
+    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true; for (const p of parts) p.resize?.(o.canvas) },
     setStep(s) { step = s; pipeline.setStep(s); cut = true },
     get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
     dispose() {

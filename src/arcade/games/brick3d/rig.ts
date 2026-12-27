@@ -1,8 +1,11 @@
 import { BufferAttribute, BufferGeometry, Mesh, type MeshPhysicalMaterial, type MeshStandardMaterial, PlaneGeometry } from 'three'
+import { advertFits, brickAdvertVisible } from '../../billboards'
+import { createAdvertFace } from '../../gfx/billboard'
 import { BRAND } from '../../gfx/brand'
 import { assemble, type Dress, dress, type StuffName } from '../../gfx/materials'
 import { bar } from '../moonshot3d/helpers'
 import { type CreatePart, FLOOR, PANEL, subject, WALLS, WELL } from './contract'
+import { monitor } from './monitor'
 
 /* ============================================================
    THE ASSEMBLY RIG: everything that stands round the well. Two steel
@@ -56,6 +59,9 @@ const GREEN: Dress = { color: '#4f7a40', wear: 0.2, dust: 0.14, size: 11 }, FRAM
 const CASE: Dress = { color: '#4a5044', rough: 0.6, wear: 0.3, dust: 0.14, size: 16 }
 /* The lamps are COZMC's phosphor green (the brand guide's own number); the danger arrows keep the colour and the shape they always had. */
 const GREEN_LAMP = BRAND.phosphor, ARROW = '#ff5a1f'
+
+/** The sign on the monitor: how wide (classic pixels; the glass is 48 by 31). Twice as wide as high, so it leaves a dark margin above and below. */
+const ADVERT_WIDE = 47
 
 export const createRig: CreatePart = ({ scene, mats, tier }) => {
   const hi = tier.layered, lo = !tier.shadows
@@ -216,10 +222,21 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
   glassM.specularIntensity = 0.3; glassM.envMapIntensity = 0.5
   const glass = subject(new Mesh(glassG, glassM), false); scene.add(glass)
 
+  /* the sign the monitor shows at times (billboards.ts): a plate just in front of the glass, the same kind as the marks' plates. The 2D canvas leaves its
+     dim meter out while it shows (brickByBrickArt.ts reads `monitor.advert`), so the two are never on the screen together. */
+  const advert = createAdvertFace(mats, tier, ADVERT_WIDE)
+  if (advert) { advert.mesh.position.set(v.x + v.w / 2, FLOOR - (v.y + v.h / 2), 0.4); advert.mesh.visible = false; scene.add(advert.mesh) }
+  let fitsAdvert = true
+
   const CALM = BRAND.phosphorDeep, RED = '#ff2d2d', DULL = '#c22424'
   return {
+    resize(canvas) { fitsAdvert = advertFits(canvas.clientWidth, ADVERT_WIDE) },
     update(f, w) {
       const s = f.s, over = s.overT > 0
+      // the sign: only in a run, in its windows of the lines count, and never with a message (shown or waiting), in danger, after the top-out or with reduced motion
+      const show = !!advert && fitsAdvert && !over && !f.samples && brickAdvertVisible(s.lines, s.pops.length > 0, f.danger, f.calm)
+      if (advert) advert.mesh.visible = show
+      monitor.advert = show
       // the classic's two reds, half a second apart; one steady red with reduced motion
       stripM.emissive.copy(w.tone(f.danger ? (f.calm || Math.sin(f.now / 240) > 0 ? RED : DULL) : CALM)); stripM.emissiveIntensity = f.danger ? 0.95 : 1         // red, not red hot: brighter, its glow lies over the well's outer columns and a ghost there fades
       dead.value = over ? FLOOR - (WELL.y + (f.grey - 2) * 7) : -1
@@ -227,7 +244,7 @@ export const createRig: CreatePart = ({ scene, mats, tier }) => {
       arrows.visible = alive > 0; arrows.geometry.setDrawRange(0, alive * 2 * perRow)
       w.contact(51, 2.5, -4, 5.5); w.contact(135.5, 3, -4, 5); w.contact(163, 9, -2.5, 15)
     },
-    showAll() { arrows.visible = true; arrows.geometry.setDrawRange(0, Infinity) },
-    dispose() { junk.forEach(o => o.dispose()) },
+    showAll() { arrows.visible = true; arrows.geometry.setDrawRange(0, Infinity); if (advert) advert.mesh.visible = true },
+    dispose() { monitor.advert = false; advert?.dispose(); junk.forEach(o => o.dispose()) },
   }
 }

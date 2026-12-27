@@ -11,6 +11,7 @@ import { quiet } from '../../gfx/quiet'
 import { cheapShadows, earlyShadows } from '../../gfx/shadow'
 import { mapShaders, suitPremade } from '../moonshot3d/heroMaps'
 import { createBackdrop } from './backdrop'
+import { createBillboard } from './billboard'
 import { createCamp } from './camp'
 import { type BounceFrame, type BounceRules, type CreatePart, DIST, EYE, FOV, type Kit, NET, type Part, TO_SUN, type World } from './contract'
 import { createFoes } from './foes'
@@ -30,7 +31,7 @@ import { createTrampoline } from './trampoline'
 
 /** In the order they are updated. The trampoline and the soil are last: they read the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
-  ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['camp', createCamp], ['trampoline', createTrampoline], ['terrain', createTerrain],
+  ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['camp', createCamp], ['billboard', createBillboard], ['trampoline', createTrampoline], ['terrain', createTerrain],
 ]
 /** What the picture before a run does not show: where the page asks for a lazy start (BuildOptions.lazy) these are built after it, by rest(), so
     that the player sees 3D sooner. A run begun before they are there has them built in its first picture. */
@@ -395,7 +396,7 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
       pipeline.render(scene, camera, sun, { calm: f.calm, still: f.still, cut, gapMs })
       cut = false
     },
-    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true },
+    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true; for (const p of new Set([...parts, ...unjoined])) p.resize?.(o.canvas) },
     setStep(s) { step = s; pipeline.setStep(s); cut = true },
     get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
     dispose() {

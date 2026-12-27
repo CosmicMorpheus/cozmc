@@ -12,6 +12,7 @@
    ============================================================ */
 import { stage, viewOf } from '../gfx/stage'
 import type { BrickFrame, Piece, Rules } from './brick3d/contract'
+import { monitor } from './brick3d/monitor'
 
 type Cell = [number, number]
 type Ctx = CanvasRenderingContext2D
@@ -380,11 +381,15 @@ function settle(ctx: Ctx, pops: Pop[]) {
     shown.push(q)
   }
 }
-function callouts(ctx: Ctx, pops: Pop[]) {
+let veiled = false
+/** `advert`: in 3D, the monitor is showing its sign (billboards.ts) in this picture. The meter then stays away, and stays away through the message that
+    ends the sign, so that it never flashes up between the two. */
+function callouts(ctx: Ctx, pops: Pop[], advert?: boolean) {
   settle(ctx, pops)
+  veiled = advert !== undefined && (advert || (veiled && pops.length > 0))   // the classic picture (no `advert`) is never veiled
   let lit = 0
   for (const q of pops) if (q.t >= 0 && spots.get(q)!.at >= 0) lit = Math.max(lit, Math.min(1, q.t / 0.12, (1.1 - q.t) / 0.3))
-  meter(ctx, 1 - lit)
+  if (!veiled) meter(ctx, 1 - lit)
   for (const q of pops) {
     const { rows, at } = spots.get(q)!
     if (q.t < 0 || at < 0) continue
@@ -426,7 +431,7 @@ export function brickArt<P extends string>(cellsOf: (p: P, r: number) => Cell[],
     label(ctx, 'LINES', 7, 62); bigNumber(ctx, s.lines, 7, 80)
     if (s.combo > 8) { label(ctx, 'COMBO', 7, 91, '#ff8ad8'); said(ctx, String(s.combo + 1), 7, 98, '#ff8ad8') }
     else if (s.combo > 0) words(ctx, ['COMBO', String(s.combo + 1)], 7, 98, '#ff8ad8')
-    if (f.samples) meter(ctx, 1); else callouts(ctx, s.pops)
+    if (f.samples) meter(ctx, 1); else callouts(ctx, s.pops, monitor.advert)
   }
   /** The same picture in 3D, where it can. False: draw it as before (the canvas is the game's own again). */
   function in3d(ctx: Ctx, s: BrickScene<P>, skin: string, now: number, samples: boolean) {

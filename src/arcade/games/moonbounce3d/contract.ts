@@ -107,6 +107,8 @@ export interface Part {
   /** Show one of everything this part can draw (all skins, all aliens alive and stomped, every effect) inside the picture, for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** The canvas has another size on the page. Called from the renderer's resize(), never each picture: here a part may ask the page how large it is. */
+  resize?(canvas: HTMLCanvasElement): void
   /** As in Moonshot (moonshot3d/contract.ts): what create() left of making its objects, and of drawing its maps, one piece to a slice. No part here has any yet. */
   readonly make?: readonly (() => void)[]
   readonly build?: readonly (() => void)[]

@@ -109,6 +109,8 @@ export interface Part {
   /** Show one of everything this part can draw (all skins, lit and unlit) for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** The canvas has another size on the page. Called from the renderer's resize(), never each picture: here a part may ask the page how large it is. */
+  resize?(canvas: HTMLCanvasElement): void
 }
 export type CreatePart = (kit: Kit) => Part
 
