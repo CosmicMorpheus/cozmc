@@ -13,7 +13,7 @@ import { useChainIf } from '../lib/data'
 /* ---------- the connected wallet's COZMC, shared app-wide ----------
    balance = spendable COZMC in the wallet (burns, max buttons)
    holding = balance + COZMC in ALGO/COZMC LP + COZMC staked in Pact farms (tiers, ranks, skins) */
-/** `openConnect('cozmling')` and `openConnect('starprints')` explain signing in there; anything else (a click event, nothing) the general picker. */
+/** `openConnect('cozmling')`, `openConnect('starprints')` and `openConnect('cards')` explain signing in there; anything else (a click event, nothing) the general picker. */
 interface Me { balance: number | null; holding: number | null; loading: boolean; balanceError: boolean; refresh: () => void; openConnect: (purpose?: unknown) => void }
 const MeCtx = createContext<Me>({ balance: null, holding: null, loading: false, balanceError: false, refresh: () => {}, openConnect: () => {} })
 export const useMe = () => useContext(MeCtx)
@@ -46,7 +46,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const row = activeAddress ? holders.data?.find(h => h.address === activeAddress) : undefined
   const holding = row ? row.amount : balance
   return (
-    <MeCtx.Provider value={{ balance, holding, loading, balanceError, refresh, openConnect: purpose => { setSignIn(purpose === 'cozmling' || purpose === 'starprints' ? purpose : null); setConnectOpen(true) } }}>
+    <MeCtx.Provider value={{ balance, holding, loading, balanceError, refresh, openConnect: purpose => { setSignIn(purpose === 'cozmling' || purpose === 'starprints' || purpose === 'cards' ? purpose : null); setConnectOpen(true) } }}>
       {children}
       <ConnectModal open={connectOpen} signIn={signIn} onClose={() => setConnectOpen(false)} />
     </MeCtx.Provider>
@@ -66,8 +66,8 @@ function walletPopupClosed(cancel: { done: boolean }) {
 }
 
 /* ---------- wallet picker ---------- */
-type SignInFor = 'cozmling' | 'starprints'
-const SIGN_IN: Record<SignInFor, string> = { cozmling: 'your Cozmlings', starprints: 'your Starprints' }
+type SignInFor = 'cozmling' | 'starprints' | 'cards'
+const SIGN_IN: Record<SignInFor, string> = { cozmling: 'your Cozmlings', starprints: 'your Starprints', cards: 'your player card' }
 function ConnectModal({ open, signIn, onClose }: { open: boolean; signIn: SignInFor | null; onClose: () => void }) {
   const { wallets, activeAddress } = useWallet()
   const [busy, setBusy] = useState<string | null>(null)

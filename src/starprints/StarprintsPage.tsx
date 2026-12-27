@@ -2,41 +2,52 @@
    wallet and minted as a one-of-one Algorand NFT. It took the Cozmlings' place in the header in Dec 2026; the two
    are separate (src/starprints/model.ts).
 
-   #/starprints               what a Starprint is, signing in, and your Starprints
-   #/starprints/new           make one
+   #/starprints               what a Starprint is, making one (anyone can choose a moment and see its sky; keeping it
+                              needs a verified wallet: the founder's call, 24 Dec 2026), and your Starprints
+   #/starprints/new           its address before making moved onto the front page: the front page
    #/starprints/<id>          its birth chart, and minting it
    #/starprints/<id>/week     its Weekly Star Chart (for the wallet that holds its NFT)
 
    Everything a Starprint is lives on the server, under the wallet that signed in (netlify/cozmling/starprints.mjs).
-   Nothing is kept in this browser but the sign-in. */
+   Nothing is kept in this browser but the sign-in; what's being chosen in the maker lasts only while the page is open. */
 import { useCallback, useEffect, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
 import { signInfo } from '../cozmling/domain/starprint'
 import { errorCode, listStarprints, problemText } from './api'
 import { dateText, timeText, type StarprintRecord } from './model'
-import { CreateStarprint } from './CreateStarprint'
+import { CreateStarprint, NEW_DRAFT, type Draft, type Keeper } from './CreateStarprint'
 import { StarprintView } from './StarprintView'
 import '../cozmling/cozmling.css'
 import '../cozmling/celestial/ui/celestial.css'
 import './starprints.css'
 
 const WORDS: AccessWords = {
-  purpose: 'starprints', title: 'Your wallet', connect: 'Connect your Algorand wallet to make Starprints and keep them in it.',
-  verify: 'Verify your wallet to make a Starprint. It signs a short message and costs nothing.', signOut: 'Sign out of Starprints',
+  purpose: 'starprints', title: 'Your wallet', connect: 'Connect your Algorand wallet to keep your Starprints in it.',
+  verify: 'Verify your wallet to keep a Starprint. It signs a short message and costs nothing.', signOut: 'Sign out of Starprints',
   signIn: 'Use Pera or Lute to sign in to Starprints.',
 }
 
 export function StarprintsPage({ sub, extra }: { sub: string | null; extra: string | null }) {
   const { activeAddress, activeWallet, isReady } = useWallet()
   const address = isReady && activeWallet ? activeAddress : null
+  // what's chosen in the maker stays when a wallet connects or changes; everything of a wallet's own is per wallet (below)
+  const [draft, setDraft] = useState<Draft>(NEW_DRAFT)
+  const onDraft = useCallback((change: Partial<Draft>) => setDraft(d => ({ ...d, ...change })), [])
+  const kept = useCallback(() => setDraft(NEW_DRAFT), [])
+  const page = sub === 'new' ? null : sub
+  useEffect(() => { scrollTo(0, 0) }, [page, extra])
   // a fresh page for each wallet, so nothing of one wallet's is ever shown under another
-  return <WalletStarprints key={address ? `${activeWallet?.walletKey}:${address}` : 'visitor'} address={address} sub={sub} extra={extra} />
+  return <WalletStarprints key={address ? `${activeWallet?.walletKey}:${address}` : 'visitor'} address={address} sub={page} extra={extra}
+    draft={draft} onDraft={onDraft} onKept={kept} />
 }
 
 type Loaded = { list: StarprintRecord[]; limit: number; open: boolean }
 
-function WalletStarprints({ address, sub, extra }: { address: string | null; sub: string | null; extra: string | null }) {
+function WalletStarprints({ address, sub, extra, draft, onDraft, onKept }: {
+  address: string | null; sub: string | null; extra: string | null
+  draft: Draft; onDraft: (change: Partial<Draft>) => void; onKept: () => void
+}) {
   const { activeWallet, activeAccount, signData } = useWallet()
   const canSign = !!activeWallet?.canSignData
   const session = useWalletVerification(address, canSign ? signData : undefined, signingScheme(activeAccount?.emptySignature))
@@ -46,7 +57,6 @@ function WalletStarprints({ address, sub, extra }: { address: string | null; sub
   const [tries, setTries] = useState(0)
   const wallet = session.verified ? address : null
 
-  useEffect(() => { scrollTo(0, 0) }, [sub, extra])
   useEffect(() => {
     if (!wallet) { setLoaded(null); return }
     const task = new AbortController()
@@ -65,33 +75,45 @@ function WalletStarprints({ address, sub, extra }: { address: string | null; sub
 
   const made = useCallback((s: StarprintRecord) => {
     setLoaded(l => l && ({ ...l, list: [...l.list.filter(x => x.starprintId !== s.starprintId), s] }))
+    onKept()
     location.hash = `#/starprints/${s.starprintId}`
-  }, [])
+  }, [onKept])
   const removed = useCallback((id: string) => {
     setLoaded(l => l && ({ ...l, list: l.list.filter(x => x.starprintId !== id) }))
     location.hash = '#/starprints'
   }, [])
+  const retry = () => setTries(t => t + 1)
 
   const access = <WalletAccess address={address} canSign={canSign} state={session} words={WORDS} />
-  if (closed) return <div className="sp-page"><Intro /><p className="panel sp-note" role="status">Starprints aren’t open on this copy of the site yet.</p></div>
+  const closedNote = 'Starprints aren’t open on this copy of the site yet.'
 
-  // a Starprint's own pages, and making one: they need the signed-in wallet's list
+  // a Starprint's own pages: they need the signed-in wallet's list
   if (sub) {
+    if (closed) return <div className="sp-page"><Back /><p className="panel sp-note" role="status">{closedNote}</p></div>
     if (!wallet) return <div className="sp-page"><Back />{access}</div>
-    if (!loaded) return <div className="sp-page"><Back />{problem ? <Retry problem={problem} retry={() => setTries(t => t + 1)} /> : <p className="state state--load" role="status">Loading your Starprints…</p>}</div>
-    if (sub === 'new') return <div className="sp-page"><Back /><CreateStarprint wallet={wallet} count={loaded.list.length} limit={loaded.limit} open={loaded.open} onMade={made} /></div>
+    if (!loaded) return <div className="sp-page"><Back />{problem ? <Retry problem={problem} retry={retry} /> : <p className="state state--load" role="status">Loading your Starprints…</p>}</div>
     const s = loaded.list.find(x => x.starprintId === sub)
     if (!s) return <div className="sp-page"><Back /><p className="panel sp-note" role="status">That Starprint isn’t in this wallet. <a className="link" href="#/starprints">See your Starprints</a></p></div>
     return <StarprintView starprint={s} wallet={wallet} week={extra === 'week'} onRemoved={removed} />
   }
 
+  // the front page: anyone can choose a moment and see its sky; keeping it needs the verified wallet's list
+  const keeper: Keeper | null = wallet && loaded && loaded.open && loaded.list.length < loaded.limit
+    ? { wallet, count: loaded.list.length, limit: loaded.limit, onMade: made } : null
+  const note = closed ? closedNote
+    : !address ? 'To keep it, connect your wallet just below. It’s free.'
+    : !wallet ? 'To keep it, verify your wallet just below. It’s free.'
+    : problem ? <>{problem} <button type="button" className="link" onClick={retry}>Try again</button></>
+    : !loaded ? 'Loading your Starprints…'
+    : loaded.list.length >= loaded.limit ? `This wallet keeps its full set of ${loaded.limit} Starprints.`
+    : 'Making new Starprints is paused for a moment. Your Starprints are safe.'
+
   return (
     <div className="sp-page">
       <Intro />
-      {access}
-      {wallet && (problem ? <Retry problem={problem} retry={() => setTries(t => t + 1)} />
-        : !loaded ? <p className="state state--load" role="status">Loading your Starprints…</p>
-        : <Collection loaded={loaded} />)}
+      <CreateStarprint draft={draft} onDraft={onDraft} keeper={keeper} note={note} />
+      {!closed && access}
+      {wallet && loaded && <Collection loaded={loaded} />}
       <p className="sl-fine sp-fine">Starprints use astrology as a storytelling framework. A chart offers symbols to play with, never predictions or facts about anyone.</p>
     </div>
   )
@@ -120,32 +142,29 @@ function Intro() {
   )
 }
 
-/** The wallet's Starprints, and the way to make another. */
+/** The wallet's Starprints. Making another is the maker above. */
 function Collection({ loaded }: { loaded: Loaded }) {
-  const { list, limit, open } = loaded
-  const full = list.length >= limit
+  const { list, limit } = loaded
   return (
     <section className="sp-collection" aria-labelledby="sp-mine">
       <header className="sp-collection__head">
         <h2 id="sp-mine">Your Starprints</h2>
         <span className="sl-fine sl-fine--flush">{list.length} of {limit}</span>
       </header>
-      {list.length === 0 && <p className="sp-empty">No Starprints yet. Make your first: it’s free, and it’s yours to keep.</p>}
-      <ul className="sp-cards">
-        {list.map(s => (
-          <li key={s.starprintId}>
-            <a className="sp-card" href={`#/starprints/${s.starprintId}`}>
-              <span className={`sp-card__glyph sp-el--${s.element}`} aria-hidden="true">{signInfo(s.sun).glyph}︎</span>
-              <span className="sp-card__name">{s.name}</span>
-              <span className="sp-card__three">{signInfo(s.sun).name} Sun · {signInfo(s.moon).name} Moon{s.rising ? ` · ${signInfo(s.rising).name} Rising` : ''}</span>
-              <span className="sp-card__when">{dateText(s.birthday)}, {timeText(s.birthTime)}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      {!open ? <p className="sl-fine">Making new Starprints is paused for a moment.</p>
-        : full ? <p className="sl-fine">This wallet keeps its full set of {limit} Starprints.</p>
-        : <p><a className="btn btn--phos" href="#/starprints/new">{list.length ? 'Make another Starprint' : 'Make your Starprint'}</a></p>}
+      {list.length === 0 ? <p className="sp-empty">No Starprints yet. Make your first above: it’s free, and it’s yours to keep.</p> : (
+        <ul className="sp-cards">
+          {list.map(s => (
+            <li key={s.starprintId}>
+              <a className="sp-card" href={`#/starprints/${s.starprintId}`}>
+                <span className={`sp-card__glyph sp-el--${s.element}`} aria-hidden="true">{signInfo(s.sun).glyph}︎</span>
+                <span className="sp-card__name">{s.name}</span>
+                <span className="sp-card__three">{signInfo(s.sun).name} Sun · {signInfo(s.moon).name} Moon{s.rising ? ` · ${signInfo(s.rising).name} Rising` : ''}</span>
+                <span className="sp-card__when">{dateText(s.birthday)}, {timeText(s.birthTime)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

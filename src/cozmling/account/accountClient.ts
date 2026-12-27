@@ -98,7 +98,8 @@ export type StarprintMint = {
   feeFound?: string
   delivery: { status: 'awaiting_optin' | 'sending' | 'delivered'; txid: string | null } | null
 }
-export type StarprintMintInfo = { network: 'testnet' | 'mainnet'; issuer: string; balanceAlgo: number | null; dailyCap: number; feeMicro?: number; paused?: boolean; mints: StarprintMint[] }
+/** nextMintAt: when this wallet may mint its next one (one a week), or null if it may now. */
+export type StarprintMintInfo = { network: 'testnet' | 'mainnet'; issuer: string; balanceAlgo: number | null; dailyCap: number; feeMicro?: number; paused?: boolean; nextMintAt?: string | null; mints: StarprintMint[] }
 
 export async function starprintMints(address: string, signal: AbortSignal): Promise<StarprintMintInfo> {
   const reply = object(await request(MINT_ENDPOINT, signal, undefined, address))
@@ -118,4 +119,35 @@ export async function deliverStarprint(address: string, companionId: string, sig
   const reply = object(await request(MINT_ENDPOINT, signal, { companionId, action: 'deliver' }, address))
   if (!object(reply?.mint)) throw new Error('The Starprint mint service did not answer.')
   return reply!.mint as StarprintMint
+}
+
+/* Player card NFTs (netlify/functions/card-mint.mts): the same mint states as a Starprint's, for snapshots of the card. */
+const CARD_MINT_ENDPOINT = '/api/card-mint'
+/** What the page sends: the card as it shows it (checked by the server, card-mint.mjs cardSnapshot). */
+export type CardSnapshotInput = {
+  name: string; tier: string; holding: number; rank: number; holders: number; burned: number; streak: number; bestStreak: number
+  games: { id: string; title: string; best: number; onChain: boolean }[]; badges: { earned: number; total: number }
+}
+/** A card mint: companionId is the snapshot's id, publicName the name on the card. */
+export type CardMint = StarprintMint
+
+/** signedIn: false once the wallet session has ended (the page asks to verify again). nextMintAt: when this wallet
+    may mint its next card (one a week), or null if it may now. */
+export type CardMintInfo = StarprintMintInfo & { signedIn?: boolean }
+export async function cardMints(address: string, signal: AbortSignal): Promise<CardMintInfo> {
+  const reply = object(await request(CARD_MINT_ENDPOINT, signal, undefined, address))
+  if (!reply || !Array.isArray(reply.mints)) throw new Error('The player card mint service did not answer.')
+  return reply as CardMintInfo
+}
+
+export async function mintCard(address: string, cardId: string, extra: { card?: CardSnapshotInput; feeTxid?: string }, signal: AbortSignal): Promise<CardMint> {
+  const reply = object(await request(CARD_MINT_ENDPOINT, signal, { cardId, ...extra }, address))
+  if (!object(reply?.mint)) throw new Error('The player card mint service did not answer.')
+  return reply!.mint as CardMint
+}
+
+export async function deliverCard(address: string, cardId: string, signal: AbortSignal): Promise<CardMint> {
+  const reply = object(await request(CARD_MINT_ENDPOINT, signal, { cardId, action: 'deliver' }, address))
+  if (!object(reply?.mint)) throw new Error('The player card mint service did not answer.')
+  return reply!.mint as CardMint
 }

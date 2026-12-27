@@ -54,22 +54,22 @@ const RELICS_START = '2026-12-21'
 const RELICS_ROTATION = ['reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run']
 const relicsDay = dayOf(RELICS_START)
 /** The schedule as it was before Reaper Relics was added, to prove no earlier day moves. */
-const before: PrizeRotationSchedule = { ...DAILY_PRIZES, rotationUpdates: DAILY_PRIZES.rotationUpdates.filter(u => u.start !== RELICS_START) }
+const before: PrizeRotationSchedule = { ...DAILY_PRIZES, rotationUpdates: DAILY_PRIZES.rotationUpdates.filter(u => u.start < RELICS_START) }
+/** When Nightshift Salvage joined, ending the five-game rotation (its own tests are below). */
+const NIGHTSHIFT_START = '2026-12-31'
+const nightshiftDay = dayOf(NIGHTSHIFT_START)
 
 test('Reaper Relics joins at 00:00 UTC on Monday 21 Dec 2026, after every earlier rotation', () => {
   assert.equal(new Date(relicsDay * 86_400_000).getUTCDay(), 1, 'a Monday')
-  assert.deepEqual(DAILY_PRIZES.rotationUpdates.map(u => u.start), ['2026-12-04', RELICS_START], 'the earlier entry stays, in date order')
-  assert.deepEqual([...DAILY_PRIZES.rotationUpdates.at(-1)!.rotation], RELICS_ROTATION)
+  assert.deepEqual(DAILY_PRIZES.rotationUpdates.map(u => u.start), ['2026-12-04', RELICS_START, NIGHTSHIFT_START], 'every entry stays, in date order')
+  assert.deepEqual([...DAILY_PRIZES.rotationUpdates[1].rotation], RELICS_ROTATION)
   assert.equal(before.rotationUpdates!.length, 1)
-})
-
-test('the five-game rotation holds every cabinet exactly once', () => {
-  assert.deepEqual([...RELICS_ROTATION].sort(), GAMES.map(g => g.id).sort())
 })
 
 test('adding Reaper Relics changes no earlier prize day, then cycles from Reaper Relics', () => {
   for (let day = originalStart - 365; day < relicsDay; day++) assert.equal(prizeGameId(day, DAILY_PRIZES), prizeGameId(day, before), `UTC day ${day}`)
-  for (let offset = 0; offset < 15; offset++) assert.equal(prizeGameId(relicsDay + offset, DAILY_PRIZES), RELICS_ROTATION[offset % 5], `three full cycles, day ${offset}`)
+  assert.equal(nightshiftDay - relicsDay, 10)
+  for (let offset = 0; offset < 10; offset++) assert.equal(prizeGameId(relicsDay + offset, DAILY_PRIZES), RELICS_ROTATION[offset % 5], `two full cycles, day ${offset}`)
   // the days around the change, as the Prizes page shows them
   const on = (date: string) => featuredGame(dayOf(date)).id
   assert.deepEqual(['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'].map(on),
@@ -88,7 +88,7 @@ test('across the change no game comes round again sooner than it did before', ()
 test('the Prizes page announces the change until it starts, then the rules list the new rotation', () => {
   assert.equal(nextRotationUpdate(dayOf('2026-12-19'), DAILY_PRIZES)?.start, RELICS_START)
   assert.equal(nextRotationUpdate(relicsDay - 1, DAILY_PRIZES)?.start, RELICS_START, 'still on Sunday')
-  assert.equal(nextRotationUpdate(relicsDay, DAILY_PRIZES), undefined, 'gone at 00:00 UTC on the day')
+  assert.equal(nextRotationUpdate(relicsDay, DAILY_PRIZES)?.start, NIGHTSHIFT_START, 'gone at 00:00 UTC on the day: the next change is the one announced')
   assert.equal(nextRotationUpdate(launch - 1, DAILY_PRIZES)?.start, '2026-12-04', 'the earliest change to come is the one announced')
   assert.deepEqual([...prizeRotationAt(relicsDay - 1, DAILY_PRIZES).rotation], ['stardust-run', 'moon-bounce', 'moonshot', 'brick-by-brick'])
   assert.deepEqual([...prizeRotationAt(relicsDay, DAILY_PRIZES).rotation], RELICS_ROTATION)
@@ -130,4 +130,53 @@ test('standings on a Reaper Relics prize day count only valid paid Daily runs on
   } finally {
     delete DAILY_PRIZES.voidScores[voided]
   }
+})
+
+/* ---------- Nightshift Salvage joins the prize games: Thursday 31 Dec 2026, 00:00 UTC ---------- */
+
+const NIGHTSHIFT_ROTATION = ['nightshift-salvage', 'reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run']
+const beforeNightshift: PrizeRotationSchedule = { ...DAILY_PRIZES, rotationUpdates: DAILY_PRIZES.rotationUpdates.filter(u => u.start < NIGHTSHIFT_START) }
+
+test('Nightshift Salvage joins on Thursday 31 Dec 2026, and the six-game rotation holds every cabinet exactly once', () => {
+  assert.equal(new Date(nightshiftDay * 86_400_000).getUTCDay(), 4, 'a Thursday')
+  assert.equal(DAILY_PRIZES.rotationUpdates.at(-1)!.start, NIGHTSHIFT_START)
+  assert.deepEqual([...DAILY_PRIZES.rotationUpdates.at(-1)!.rotation], NIGHTSHIFT_ROTATION)
+  assert.deepEqual([...NIGHTSHIFT_ROTATION].sort(), GAMES.map(g => g.id).sort())
+})
+
+test('adding Nightshift Salvage changes no earlier prize day, then cycles from Nightshift Salvage', () => {
+  for (let day = originalStart - 365; day < nightshiftDay; day++) assert.equal(prizeGameId(day, DAILY_PRIZES), prizeGameId(day, beforeNightshift), `UTC day ${day}`)
+  for (let offset = 0; offset < 18; offset++) assert.equal(prizeGameId(nightshiftDay + offset, DAILY_PRIZES), NIGHTSHIFT_ROTATION[offset % 6], `three full cycles, day ${offset}`)
+  assert.equal(prizeGameId(nightshiftDay, beforeNightshift), 'reapers-relics', 'it takes a day that was Reaper Relics\u2019 turn')
+  assert.deepEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-05', '2027-01-06'].map(d => featuredGame(dayOf(d)).id),
+    ['stardust-run', 'nightshift-salvage', 'reapers-relics', 'moon-bounce', 'stardust-run', 'nightshift-salvage'])
+  const last = new Map<string, number>()
+  for (let day = relicsDay; day < nightshiftDay + 30; day++) {
+    const id = prizeGameId(day, DAILY_PRIZES)
+    if (last.has(id)) assert.ok(day - last.get(id)! >= 5, `${id} again after ${day - last.get(id)!} days`)
+    last.set(id, day)
+  }
+})
+
+test('the Prizes page announces Nightshift Salvage until 00:00 UTC on the day', () => {
+  assert.equal(nextRotationUpdate(nightshiftDay - 1, DAILY_PRIZES)?.start, NIGHTSHIFT_START)
+  assert.equal(nextRotationUpdate(nightshiftDay, DAILY_PRIZES), undefined)
+  assert.deepEqual([...prizeRotationAt(nightshiftDay, DAILY_PRIZES).rotation], NIGHTSHIFT_ROTATION)
+})
+
+test('a Nightshift Salvage prize day counts Daily runs up to 1,850, and never a longer Free Play score', () => {
+  const day = nightshiftDay, t0 = day * 86_400
+  const W = (n: number) => `PILOT${n}`.padEnd(58, 'Q')
+  let n = 0
+  const run = (player: string, score: number, o: Partial<ScoreTx> = {}): ScoreTx =>
+    ({ txid: `N${++n}`, player, game: 'nightshift-salvage', score, ms: 240_000, round: 1000 + n, time: t0 + n * 60, day, group: `NG${n}`, legacy: false, ...o })
+  const raw = [
+    run(W(1), 1700), run(W(2), 1850), run(W(3), 1850),        // a tie at the top: the earlier post ranks first
+    run(W(4), 1851),                                          // more than one Daily run can be worth
+    run(W(5), 9000, { day: undefined }),                      // a Free Play climb
+    run(W(6), 1600),
+  ]
+  const burns = raw.map((r, i) => ({ txid: `NB${i}`, sender: r.player, amount: 10, round: r.round, time: r.time, wish: '', group: r.group } as Burn))
+  const { scores } = joinScoresAndBurns(raw, burns)
+  assert.deepEqual(winners(day, scores).map(s => [s.rank, s.player, s.score, s.prize]), [[1, W(2), 1850, 5000], [2, W(3), 1850, 3000], [3, W(1), 1700, 1000]])
 })

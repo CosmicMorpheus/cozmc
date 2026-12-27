@@ -6,9 +6,9 @@ There is no backend. Everything reads from and writes to Algorand directly, so t
 
 ## The tabs
 
-Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live the Cozmling tab is hidden while Cozmlings are reworked (from Dec 2026; see "Cozmlings hidden on the live site"); test sites and local work still have it. Arcade and Community each have a row of pages under the header. Old links (`#/leaderboard`, `#/holders`, `#/philosophy`, `#/giveaway`, `#/card`) redirect to their new places.
+Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live the Cozmling tab is hidden while Cozmlings are reworked (from Dec 2026; see "Cozmlings hidden on the live site"); test sites and local work still have it. Arcade and Community each have a row of pages under the header; a few of those pages also have their own tab in the header: Playtest Lab, The Bonfire, Gallery and My player card (next to Gallery since 24 Dec 2026). Old links (`#/leaderboard`, `#/holders`, `#/philosophy`, `#/giveaway`, `#/card`) redirect to their new places.
 
-**Cozmlings are hidden on cozmc.live** (since 21 Dec 2026, until live Starprint minting is ready): no Cozmling tab there, and `#/cozmling` shows a note that live minting is in the works and coming shortly. The previews and local work still have them. See [Cozmlings hidden on the live site](#cozmlings-hidden-on-the-live-site).
+**Cozmlings are hidden on cozmc.live** (since 21 Dec 2026, until live Starprint minting is ready): no Cozmling tab there, and every `#/cozmling` address goes on to the Starprints page (since 24 Dec 2026). The previews and local work still have them. See [Cozmlings hidden on the live site](#cozmlings-hidden-on-the-live-site).
 
 | Tab | Page | What it does |
 |---|---|---|
@@ -19,7 +19,7 @@ Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live
 | | Slingshot | The house game, **switched off until its contract is deployed**: stake COZMC on how close to skim a black hole (2×, 5×, 10× or 100×), decided by Algorand's randomness beacon, with a free launch a day from a faucet. See [SLINGSHOT.md](SLINGSHOT.md) |
 | | Leaderboards | One board per game (each wallet's best run), switchable between all-time and today's Daily, plus **Top Burners** |
 | | Giveaway | The weekly giveaway (see below) |
-| | Your card | Your holographic player card: tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Below it, all 30 badges (one is a secret) |
+| | My player card | Your holographic player card (also in the header, next to Gallery): tier art, name (NFD if you have one), holder rank, balance, burns, daily streak and best scores. Foil gets louder with each tier. Flip it for your badges; share it on X. Where card minting is switched on, **mint it as an NFT**: a snapshot of the card as it stands, mintable again for each new edition, once a week per wallet (see [Player card NFTs](STARPRINT-NFT-REVIEW.md#player-card-nfts-dec-24-2026)). Below it, all 30 badges (one is a secret) |
 | **Community** | Holders | Every holder ranked into six tiers, from Stardust to Black Hole, plus your own rank and progress when connected |
 | | Bonfire | Everything burned, the community goal, the latest wishes and the top burners |
 | | Wisdom | Daily wisdom: a CRT that types out a new quote every day (philosophers, poets, proverbs), tap for another, plus the six COZMC principles |
@@ -139,7 +139,7 @@ Names, thresholds and the pixel badges can all be edited there.
 ## Daily prizes (Arcade › Daily prizes)
 
 From **Monday 9 Nov 2026** the weekly giveaway is replaced by daily high-score prizes: **9,000 COZMC every day**.
-- Each UTC day has one **prize game**, rotating Moon Bounce → Moonshot → Brick by Brick.
+- Each UTC day has one **prize game**, rotating Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze (from 31 Dec 2026; the dated entries in `rotationUpdates` keep earlier days as they were).
 - That day's **Daily Challenge** board for it decides the winners. Each wallet's best paid run posted that day counts, and ties go to the earlier post.
 - The top three win **5,000 / 3,000 / 1,000 COZMC**.
 - The logic is in `src/lib/dailyPrize.ts`, and the site and the payout job both use it, so they always agree.
@@ -206,11 +206,11 @@ High scores (game over plus any leaderboard row), Daily Challenge runs ("COZMC D
 Since 21 Dec 2026 the live site leaves Cozmlings out, while live Starprint minting on Algorand MainNet is finished. Starprints go on minting on TestNet at the Starprints test site (cozmc-preview), which still shows everything.
 
 - **The switch.** `COZMLINGS_ON_LIVE` in `src/config.ts` (false). `vite.config.ts` knows a build is the live site's by the `SITE_ID` Netlify sets in its builds (the project c0zmc) and leaves Cozmlings out of it. `VITE_COZMLINGS_HIDDEN=1` builds the same way anywhere (the tests use it). Every other build, previews and local work included, keeps them.
-- **What is left out.** The Cozmling tab, its entries in the site menu and the footer, the Home button and band, the panel beside each cabinet and the arcade's cheer. None of their code is in the build, so none of it is downloaded or precached. The page's descriptions and the app manifest (its description and its "My Cozmling" shortcut) don't mention them either: the build fails if a mention is left there.
-- **What players see.** Every `#/cozmling` address shows a short note (`src/components/CozmlingsResting.tsx`): Cozmlings are resting, live Starprint minting is in the works and coming shortly, and nothing anyone saved has been removed.
+- **What is left out.** The Cozmling tab, its entries in the site menu and the footer, the Home button and band, the panel beside each cabinet and the arcade's cheer. None of their code is in the build, so none of it is downloaded or precached. The page's descriptions and the app manifest don't mention them either: the descriptions speak of Starprints in every build (since 24 Dec 2026), the manifest's "My Cozmling" shortcut is left out, and the build fails if a mention is left there.
+- **What players see.** Every `#/cozmling` address goes on to the Starprints page (`parse` in `src/App.tsx`), in place of itself in the history, so Back doesn't return to it. Until 24 Dec 2026 they showed a note that Cozmlings were resting; the founder chose to send old links to Starprints instead.
 - **Nothing is deleted.** Cozmlings saved in a browser stay there, untouched: the Cozmling store isn't even opened. Wallet accounts stay on the server. Visitors of cozmc.us still bring their Cozmlings along to cozmc.live.
 - **Bringing them back.** Set `COZMLINGS_ON_LIVE = true`, merge into `main` and deploy it. `npm run check:live` checks that the live site matches the switch, either way.
-- **Tests.** `npm test` (`tests/cozmlings-hidden.test.ts`: which builds hide them, and the reworded descriptions and manifest), and `npm run test:browser -- hidden offline` (`tests/cozmlings-hidden.browser.mjs`, and the offline test on a hidden build).
+- **Tests.** `npm test` (`tests/cozmlings-hidden.test.ts`: which builds hide them, and the descriptions and manifest), and `npm run test:browser -- hidden offline` (`tests/cozmlings-hidden.browser.mjs`, and the offline test on a hidden build).
 
 ## Guest Cozmlings
 
@@ -338,6 +338,26 @@ To join in on everything else:
 It automatically gets a cabinet, a leaderboard tab and on-chain score posting. Pick a permanent `id`, because it's written into every score.
 
 It also works offline once the site has loaded, as long as anything it loads on demand (`import()`) lives in `src/arcade/games/art/`: that folder is precached with the app (`PRECACHED_ON_DEMAND` in `vite.config.ts`). To check, `npm run test:browser -- offline` opens every cabinet offline in a real browser (`tests/offline-arcade.browser.mjs`).
+
+**Nightshift Salvage: The Scrap Belt** (`nightshift-salvage`) is the COZMC salvage run, live since 25 Dec 2026: you fly a salvage tug, seen from behind, latch three dead satellite modules and tow each through a recycler ring so the last ferry can cross. The plan and North Star AI's review are in `docs/asteroid-game/`.
+- `src/arcade/games/salvageEngine.ts`: the fixed-step, seeded rules, with no drawing. The towed module is one body on a tether. The score of one mission is bounded at 1,850 and pays each thing once. A Daily run is one mission. In Free Play each ferry across opens a harder level (`layout(seed, level)`, `levelTicks`, up to `LEVELS`), all in one recording, so a run can reach 37,000; `dailyLimits` keeps the Daily board at 1,850. Waylight, the tug's laser (`WAYLIGHT`, `LASER`), has three tiers that Free Play contracts unlock (`rigFor`); every Daily run is flown with the same (`DAILY_RIG`). `recorder`, `replay` and `verify` record a run's inputs and check its score by replaying them. A recording only replays under the rules it was made with: raise `RULES` with any change to them.
+- `src/arcade/games/salvageScene.ts`: the 3D scene (Three.js), loaded only when the cabinet opens. `salvageLook.ts` has the materials, sky and light, `salvagePipeline.ts` the steps that make a frame, `salvagePace.ts` the settings it moves down through on a slow device. `V` switches between the full picture and the classic 640 × 480 and 320 × 240 ones. `src/arcade/games/salvageArt.ts`: the chase camera's arithmetic, the instruments, and the flat 2D view that plays until the 3D code arrives or where it can't run.
+- `src/arcade/games/salvage.ts`: the cabinet (keys, the mouse, the touch stick and buttons, a controller). `salvageDemo.ts` is a recorded contract it plays before a run and replays unseen as a check that the device works the rules out like every other; `npx tsx tests/makeSalvageDemo.ts` writes it again after a change to the rules.
+- `src/arcade/games/salvageIntro.ts`: the introduction's words and the parts of the demo that act them out. `src/arcade/Intro.tsx` shows it for any game whose handle has `intro` and `showIntro`. If the demo is recorded again, move the clips to match; `tests/salvageIntro.test.ts` checks them.
+- Its cover (`public/assets/nightshift-salvage/cover.webp`) is a picture of the game's own 3D scene with the title set in Silkscreen.
+- **Prizes.** It joins the daily prizes at **00:00 UTC on Thursday 31 Dec 2026** (the 2026-12-31 entry in `DAILY_PRIZES.rotationUpdates`). From then the prize game rotates Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze, one a day. `RELEASE-NIGHTSHIFT-SALVAGE.md` has the Discord notice.
+- Tests: `tests/salvage.test.ts` (a test pilot, `tests/salvageBot.ts`, finishes the contract on several seeds).
+
+### A game still being built
+
+A game that isn't ready goes in `IN_THE_WORKS` in `src/arcade/games/index.ts`, not in the released list. It then shows only in local work (`npm run dev`) and in a build made with `VITE_GAMES_IN_THE_WORKS=1` for a test site. An ordinary build has none of its code, and the live site's builds never take it, whatever is set (`gamesInTheWorks` in `vite.config.ts`). To release it, move it into the released list. It joins the daily prizes only with a dated entry in `DAILY_PRIZES.rotationUpdates`, on a day the founder picks.
+
+**Belt Breaker** (a working title) is the first design for what became Nightshift Salvage, which North Star AI's review replaced; it is still listed until Markus says to remove it: an asteroid shooter with six zones named after the holder tiers, each three waves of rocks and then a warden. The plan, the stages and what is decided are in `docs/asteroid-game/PLAN.md`.
+- `src/arcade/games/beltBreakerEngine.ts`: the fixed-step, seeded rules (no DOM). What a wave holds comes from the run's seed and the wave's number alone, so a Daily Challenge is the same climb for everyone. Gameplay numbers use only + - * / and square roots, with directions from a rounded table, so a run replays the same on any device.
+- `src/arcade/games/beltBreakerArt.ts`: stand-in 2D drawing, to be replaced by the 3D look.
+- `src/arcade/games/beltBreaker.ts`: the cabinet. Its `maxPerSecond` comes from the engine's `MAX_RATE`.
+- Points come only from the player's shots and the drone's. A shield ram or a Nova scores nothing, and voidlings that arrive because a wave was left unfinished carry no bounty, so stalling never pays.
+- Tests: `tests/belt-breaker.test.ts` (a bot, `tests/beltBot.ts`, clears all six zones on several seeds).
 
 ## Files
 

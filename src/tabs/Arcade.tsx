@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { GAMES } from '../arcade/games'
-import type { ArcadeGame, GameHandle, GameHud, GameSize, TouchButton } from '../arcade/types'
+import type { ArcadeGame, GameHandle, GameHud, GameResult, GameSize, IntroPage, TouchButton } from '../arcade/types'
 import { plausible } from '../arcade/types'
 import { sfx } from '../arcade/sfx'
 import { useChain } from '../lib/data'
 import { LabInvitation } from '../six-paths/Guardian'
-import { gameBoard } from '../lib/boards'
+import { gameBoard, projectRank } from '../lib/boards'
 import { PostScore } from '../arcade/PostScore'
+import { Intro } from '../arcade/Intro'
 import { fmt, compact } from '../lib/format'
 import { countdown, dailyNo, msToReset, seedFor, utcDay } from '../lib/daily'
 import { gameEvent, liveStreak, recordRun, runBadges, setSkin as saveSkin, todaysDaily, useProfile } from '../lib/profile'
@@ -26,7 +27,7 @@ import { canWin, dailyLive, featuredGame } from '../lib/dailyPrize'
 import { prizeFor, weekOf } from '../lib/giveaway'
 import { SocialIcon, socialLinks } from '../components/Community'
 import type { RunOutcome } from '../companion/care'
-import { notForTheGame } from '../arcade/keys'
+import { FIRE_CANCEL_EVENT, STICK_EVENT, notForTheGame } from '../arcade/keys'
 import { COZMLING_V2, startCozmling } from '../cozmling'
 import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 import { RELICS_RULES, relicsMessage, relicsTools } from '../arcade/games/reapersRelics'
@@ -102,7 +103,7 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
                 <span className="cab__attract" aria-hidden="true">Press start</span>
               </button>
               <div className="cab__body">
-                <h2>{g.title}</h2>
+                <h2>{g.title}{g.playtest && <span className="cab__tag">In playtest</span>}</h2>
                 {g.subtitle && <p className="cab__subtitle">{g.subtitle}</p>}
                 <p>{g.tagline}</p>
                 <dl className="cab__stats">
@@ -139,20 +140,103 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
 }
 
 /* ---------- on-screen controls: they press the same keys a keyboard would ---------- */
-const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ' }
-const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP' }
-function TouchPad({ buttons }: { buttons: TouchButton[] }) {
-  const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
-  const directional = buttons.length === 4 && buttons.includes('up')
+const KEY: Record<TouchButton, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: ' ', rotate: 'ArrowUp', down: 'ArrowDown', drop: ' ', hold: 'c', tap: ' ', thrust: 'ArrowUp', fire: ' ', shield: 'ArrowDown', stick: '', laser: 'f', tow: ' ' }
+const LABEL: Record<TouchButton, string> = { left: '◀', right: '▶', up: '▲', jump: 'JUMP', rotate: '⟳', down: '▼', drop: 'DROP', hold: 'HOLD', tap: 'TAP', thrust: 'THRUST', fire: 'FIRE', shield: 'SHIELD', stick: '', laser: 'FIRE', tow: 'TOW' }
+const press = (k: string, down: boolean) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }))
+/** Each tug control belongs to the first thumb on it. Losing capture after a normal lift is a no-op. */
+function useThumb(active: boolean, start: (e: React.PointerEvent) => void, finish: (cancelled: boolean) => void, move?: (e: React.PointerEvent) => void) {
+  const owner = useRef<number | null>(null), resting = useRef<number | null>(null)   // resting: a thumb put down here, whether or not the game was listening
+  const end = (e: React.PointerEvent) => {
+    if (resting.current === e.pointerId) resting.current = null
+    if (owner.current !== e.pointerId) return
+    owner.current = null
+    finish(e.type !== 'pointerup')
+  }
+  useEffect(() => {
+    if (!active) return
+    const reset = () => {
+      if (owner.current === null) return
+      owner.current = null
+      finish(true)
+    }
+    addEventListener('blur', reset)
+    return () => { removeEventListener('blur', reset); reset() }
+    // Each control keeps the same action for its lifetime, including when TOW becomes DETACH.
+  }, [active])
+  return {
+    onPointerDown(e: React.PointerEvent) {
+      e.preventDefault()
+      if (resting.current === null) resting.current = e.pointerId
+      if (!active || owner.current !== null) return
+      owner.current = e.pointerId
+      try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* the edge of the control ends an uncaptured press */ }
+      start(e)
+    },
+    onPointerMove(e: React.PointerEvent) {
+      // the stick takes up a thumb that stayed on it through a pause; FIRE and TOW wait for a new press
+      if (active && move && owner.current === null && resting.current === e.pointerId) {
+        owner.current = e.pointerId
+        try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* as above */ }
+      }
+      if (owner.current === e.pointerId) move?.(e)
+    },
+    onPointerLeave(e: React.PointerEvent) { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) end(e) },
+    onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  }
+}
+/** A round pad for one thumb: the game is told how far it has slid from the middle, so a little tilt is a little turn. */
+function Stick({ active }: { active: boolean }) {
+  const [at, setAt] = useState<[number, number]>([0, 0])
+  const slide = (x: number, y: number) => { dispatchEvent(new CustomEvent(STICK_EVENT, { detail: { x, y } })); setAt([x, y]) }
+  const move = (e: React.PointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1
+    const far = Math.max(1, Math.hypot(x, y))   // past the rim still counts as the rim
+    slide(x / far, y / far)
+  }
+  const thumb = useThumb(active, move, () => slide(0, 0), move)
   return (
-    <div className={`pad${directional ? ' pad--directional' : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
-      {buttons.map(b => (
+    <div className="pad__stick" role="group" aria-label="Fly: slide your thumb" {...thumb}>
+      <span className="pad__nub" style={{ transform: `translate(${at[0] * 60}%, ${at[1] * 60}%)` }} />
+    </div>
+  )
+}
+function TugButton({ action, active, towing }: { action: 'laser' | 'tow'; active: boolean; towing: boolean }) {
+  const detach = action === 'tow' && towing
+  const thumb = useThumb(active, () => press(KEY[action], true), cancelled => {
+    if (action === 'laser' && cancelled) dispatchEvent(new Event(FIRE_CANCEL_EVENT))
+    else press(KEY[action], false)
+  })
+  return (
+    <button className={`pad__btn pad__btn--${action}${detach ? ' is-detach' : ''}`} disabled={!active}
+      aria-label={detach ? 'Detach load' : LABEL[action]} {...thumb}>
+      {detach ? 'DETACH' : LABEL[action]}
+    </button>
+  )
+}
+const SWAP_KEY = 'cozmc-pad-swap'
+function TouchPad({ buttons, towing, playing, paused }: { buttons: TouchButton[]; towing: boolean; playing: boolean; paused: boolean }) {
+  // one thumb flies, the other fires and tows: either way round. The tow button says what a press would do now
+  const tug = buttons.includes('stick')
+  const active = playing && !paused
+  const [swapped, setSwapped] = useState(() => { try { return localStorage.getItem(SWAP_KEY) === '1' } catch { return false } })
+  const swap = () => setSwapped(s => { try { localStorage.setItem(SWAP_KEY, s ? '0' : '1') } catch { /* private mode */ } return !s })
+  const directional = buttons.length === 4 && buttons.includes('up')
+  // a ship's controls: turn under the left thumb, thrust, shield and fire under the right
+  const flight = buttons.includes('thrust') && buttons.includes('fire')
+  return (
+    <div className={`pad${directional ? ' pad--directional' : ''}${flight ? ' pad--flight' : ''}${tug ? ` pad--tug${swapped ? ' pad--swap' : ''}` : ''}`} aria-label="Touch controls" style={{ ['--cols' as string]: buttons.length > 4 ? 3 : buttons.length }}>
+      {buttons.map(b => b === 'stick' ? <Stick key={b} active={active} />
+        : b === 'laser' || b === 'tow' ? <TugButton key={b} action={b} active={active} towing={towing} /> : (
         <button key={b} className={`pad__btn pad__btn--${b}`} aria-label={b}
           onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); press(KEY[b], true) }}
           onPointerUp={() => press(KEY[b], false)} onPointerCancel={() => press(KEY[b], false)} onContextMenu={e => e.preventDefault()}>
           {LABEL[b]}
         </button>
       ))}
+      {tug && <button className="pad__swap" disabled={active} onClick={swap}>Swap sides</button>}
+      {/* on its side a phone has no room for the bar the Pause button is on */}
+      {tug && <button className="pad__swap pad__pause" disabled={!playing} onClick={() => { press('p', true); press('p', false) }}>{paused ? 'Resume' : 'Pause'}</button>}
     </div>
   )
 }
@@ -191,10 +275,15 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const playArea = useRef<HTMLDivElement>(null)
   const handle = useRef<GameHandle | null>(null)
   const lives = game.maxLives ?? 3
-  const [hud, setHud] = useState<GameHud>({ score: 0, lives, level: 1 })
+  const [hud, setHud] = useState<GameHud>({ score: 0, lives, level: game.initialLevel ?? 1 })
+  const [controls, setControls] = useState(game.controls)
+  const [pages, setPages] = useState<IntroPage[]>([])   // the game's introduction, for the mode and device
+  const [introAt, setIntroAt] = useState<number | null>(() => { try { return localStorage.getItem(`cozmc-intro-${game.id}`) ? null : 0 } catch { return 0 } })
   const [powerSeconds, setPowerSeconds] = useState(0)
   const [gamePaused, setGamePaused] = useState(false)
+  const [towing, setTowing] = useState(false)   // Nightshift Salvage has something on its line
   const [powerMessage, setPowerMessage] = useState('Collect a gold infinity orb to turn the chase.')
+  const [announced, setAnnounced] = useState('')   // what a game without a message bar of its own last told screen readers
   const relics = game.id === 'reapers-relics'
   const [relicsStatus, setRelicsStatus] = useState(RELICS_RULES)
   const [relicsKit, setRelicsKit] = useState(RELICS_KIT)
@@ -207,10 +296,10 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const runDay = useRef<number | null>(null)            // set while/after a Daily run
   const [mode, setModeState] = useState<'free' | 'daily'>(startDaily ? 'daily' : 'free')
   const [phase, setPhase] = useState<'ready' | 'play' | 'over'>('ready')
-  const [result, setResult] = useState<{ score: number; ms: number; detail?: string; day: number | null } | null>(null)
+  const [result, setResult] = useState<(GameResult & { day: number | null }) | null>(null)
   const [newBest, setNewBest] = useState<'' | 'best' | 'daily'>('')
   const [muted, setMuted] = useState(sfx.muted)
-  const [postedFor, setPostedFor] = useState<typeof result>(null)   // the run whose post confirmed
+  const [postedFor, setPostedFor] = useState<{ result: GameResult; owner: string; txid: string } | null>(null)
   const [cheer, setCheer] = useState<RunOutcome | null>(null)
   const { scores, reload } = useChain('scores')
   const { activeAddress } = useWallet()
@@ -237,6 +326,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       onHud(next) { const now = performance.now(); if (now - last > 80) { last = now; setHud(next) } },
       onEvent(type, v) {
         if (type === 'pause') { setGamePaused(!!v); return }
+        if (type === 'towing') { setTowing(!!v); return }
         if (type === 'relics-status') { setRelicsStatus(relicsMessage(v)); return }
         if (type === 'relics-tools') { setRelicsKit(relicsTools(v)); return }
         if (type === 'relics-phase') { setRelicsPhase(v); return }
@@ -248,7 +338,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         if (type === 'supernova-end') { setPowerMessage('Supernova ended. Dodge the voidlings and find another orb.'); return }
         gameEvent(type, v)
       },
-      onStatus(message) { setPowerMessage(message) },
+      onStatus(message) { setPowerMessage(message); setAnnounced(message) },
       onOver(r) {
         setGamePaused(false); setPowerSeconds(0); setPowerMessage('Run complete. Your next orbit is waiting.')
         overAt.current = performance.now()
@@ -257,7 +347,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         runBadges(day != null, rec.streak)
         setNewBest(day != null ? (rec.newDailyBest ? 'daily' : '') : rec.newBest ? 'best' : '')
         if (!COZMLINGS_HIDDEN && r.score > 0 && r.ms >= 5000) cheerCozmling(owner.current, { daily: day != null, best: day != null ? rec.newDailyBest : rec.newBest }).then(setCheer, () => {})
-        setResult({ ...r, day }); setPhase('over'); setHud(h => ({ ...h, score: r.score, lives: 0 }))
+        setResult({ ...r, day }); setPhase('over'); setHud(h => r.finalHud ?? { ...h, score: r.score, lives: 0 })
       },
     }, { skin, size })
     handle.current = h
@@ -266,6 +356,15 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game])
   useEffect(() => { handle.current?.setSkin?.(skin) }, [skin])
+  useEffect(() => {
+    const h = handle.current
+    if (phase !== 'ready' || !h?.prepare) return
+    const pointer = matchMedia('(pointer: coarse)')
+    const prepare = () => { setControls(h.prepare!(mode === 'daily')); setPages(h.intro?.(mode === 'daily') ?? []) }
+    prepare()
+    pointer.addEventListener('change', prepare)
+    return () => pointer.removeEventListener('change', prepare)
+  }, [game, mode, phase])
   useEffect(() => {
     if (!game.sizeFor) return
     const fit = () => { const n = game.sizeFor!({ width: innerWidth, height: innerHeight }); setSize(s => s.width === n.width && s.height === n.height ? s : n) }
@@ -281,30 +380,53 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   }
 
   const setMode = (m: 'free' | 'daily') => {
+    setHud({ score: 0, lives, level: game.initialLevel ?? 1 })
+    setAnnounced(''); setPostedFor(null)
     setModeState(m); setResult(null); setPhase('ready')
     history.replaceState(null, '', `#/arcade/${game.id}${m === 'daily' ? '/daily' : ''}`)
   }
+  const introducing = phase === 'ready' && introAt !== null && pages.length > 0
+  const introAsked = useRef(false), startButton = useRef<HTMLButtonElement>(null)   // opened from "How to play", not by itself
+  useEffect(() => { if (introducing) showPlayArea() }, [introducing])
+  const skipIntro = () => { endIntro(); requestAnimationFrame(() => startButton.current?.focus({ preventScroll: true })) }
+  const endIntro = () => {
+    setIntroAt(null); handle.current?.showIntro?.(null, mode === 'daily', 0)
+    try { localStorage.setItem(`cozmc-intro-${game.id}`, '1') } catch { /* private mode: it shows again next time */ }
+  }
   const start = () => {
+    if (introducing) endIntro()
     const day = utcDay()
     runDay.current = mode === 'daily' ? day : null
     setPowerSeconds(0); setPowerMessage('Collect a gold infinity orb to turn the chase.')
     setGamePaused(false); setRelicsKit(RELICS_KIT)
     relicsScore.current = RELICS_SCORE; setRelicsSecret(false)
     setPhase('play'); setResult(null); setNewBest(''); canvas.current?.focus({ preventScroll: true }); showPlayArea()
-    handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day) } : undefined)
+    handle.current?.start(mode === 'daily' ? { seed: seedFor(game.id, day), day } : undefined)
   }
   useEffect(() => {
     // Enter/Space starts a run, but not in the first moment after dying (mashing jump shouldn't restart)
     // …and not when the key is meant for a button, link, field, menu or dialog
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
+      if (introducing && !notForTheGame(e)) {   // the introduction turns its pages with the arrows, Enter and Space, and Escape skips it
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return }   // a held key reads no pages
+        const button = tag === 'BUTTON' || tag === 'A', on = e.key === 'ArrowRight' || (!button && (e.key === 'Enter' || e.key === ' '))
+        if (!on && e.key !== 'ArrowLeft' && e.key !== 'Escape') return
+        e.preventDefault()
+        if (e.key === 'Escape') skipIntro()
+        else if (e.key === 'ArrowLeft') setIntroAt(Math.max(0, introAt - 1))
+        else if (introAt < pages.length - 1) setIntroAt(introAt + 1)
+        else if (e.key !== 'ArrowRight') start()
+        return
+      }
       if ((e.key === 'Enter' || e.key === ' ') && phase !== 'play' && performance.now() - overAt.current > 900 && tag !== 'BUTTON' && tag !== 'A' && !notForTheGame(e)) { e.preventDefault(); start() }
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
 
-  const rankIfPosted = result ? board.filter(r => r.score > result.score && r.player !== activeAddress).length + 1 : 0
-  const ok = result ? plausible(game, result.score, result.ms) : false
+  const projection = result && scores.data ? projectRank(board, result.score, activeAddress) : undefined
+  const receipt = postedFor?.result === result && postedFor.owner === activeAddress ? postedFor : null
+  const ok = result ? plausible(game, result.score, result.ms, undefined, result.day) : false
   const dayNo = dailyNo(boardDay ?? today)
   const where = result?.day != null ? 'today’s daily board' : 'the board'
   // the daily prizes: is this today's prize game, and does this run count for it?
@@ -315,6 +437,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const prizeNote = !dailyLive() ? `It also earns a ticket in this week’s ${compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway.`
     : !prizeRun ? `Not a prize entry: only today’s Daily run of ${featuredGame(today).title} counts for the daily prizes.`
     : activeAddress && !canWin(activeAddress) ? 'This account can’t win the daily prizes, so the post goes on the board only.'
+    : projection?.best ? 'Your earlier run is the one that counts for today’s prize.'
     : `Counts for today’s prize: the top three Daily scores at 00:00 UTC win ${prizeLine} COZMC.`
 
   return (
@@ -322,7 +445,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
       <div className="cabinet__bar">
         <button className="btn btn--sm btn--ghost" onClick={onExit}>← Arcade</button>
         <h1 className="cabinet__title">{game.title}{game.subtitle && <span className="cabinet__subtitle">{game.subtitle}</span>}</h1>
-        {game.id === 'stardust-run' && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused} onClick={() => handle.current?.setPaused?.(!gamePaused)}>{gamePaused ? 'Resume' : 'Pause'}</button>}
+        {game.pauseButton && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused}
+          onClick={() => { handle.current?.setPaused?.(!gamePaused); if (gamePaused) canvas.current?.focus({ preventScroll: true }) }}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
       </div>
 
@@ -352,32 +476,43 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
             <div><b>{powerSeconds > 0 ? 'Supernova active' : phase === 'play' ? `Level ${hud.level}` : 'Supernova'}</b><p role="status" aria-live="polite">{powerMessage}</p></div>
             {powerSeconds > 0 && <strong aria-label={`${powerSeconds} seconds remaining`}>{powerSeconds}s</strong>}
           </div>}
-          <div className="screen crt">
+          {game.id !== 'stardust-run' && announced && <p className="sr-only" role="status" aria-live="polite">{announced}</p>}
+          <div className={`screen crt${pages.length ? ' crt--clear' : ''}`}>
             <canvas ref={canvas} tabIndex={0} aria-label={`${game.title} game screen`} />
-            {phase === 'ready' && (
-              <div className="screen__overlay">
+            {introducing && <Intro pages={pages} page={introAt} focus={introAsked.current} onPage={setIntroAt} onSkip={skipIntro} onStart={start}
+              onShow={(page, covered) => handle.current?.showIntro?.(page, mode === 'daily', covered)} />}
+            {phase === 'ready' && !introducing && (
+              <div className={`screen__overlay${game.touch?.includes('laser') ? ' screen__overlay--long' : ''}`}>
                 {mode === 'daily' && <p className="screen__tag">Daily #{dailyNo()}</p>}
                 <p className="screen__big blink-slow">Press start</p>
-                <button className="btn btn--phos" onClick={start}>Start</button>
-                <ul className="screen__controls">{game.controls.map(c => <li key={c}>{c}</li>)}</ul>
+                <div className="row row--center">
+                  <button className="btn btn--phos" ref={startButton} onClick={start}>Start</button>
+                  {pages.length > 0 && <button className="btn btn--ghost" onClick={() => { introAsked.current = true; setIntroAt(0) }}>How to play</button>}
+                </div>
+                <ul className="screen__controls">{controls.map(c => <li key={c}>{c}</li>)}</ul>
               </div>
             )}
             {phase === 'over' && result && (
-              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}`}>
+              <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}${game.touch?.includes('laser') ? ' screen__overlay--long' : ''}`}
+                /* where the mouse fires, a shot meant for the run that just ended must not press what appears under it */
+                onClickCapture={e => { if (game.touch?.includes('laser') && e.detail > 0 && performance.now() - overAt.current < 900) { e.preventDefault(); e.stopPropagation() } }}>
                 {result.day != null && <p className="screen__tag">Daily #{dailyNo(result.day)}</p>}
-                <p className="screen__big">{relics ? (relicsScore.current.ending === 2 ? 'No moves left' : 'The tray is full') : 'Game over'}</p>
+                <p className={result.victory ? 'screen__big screen__big--won' : 'screen__big'}>{result.victory ?? (relics ? (relicsScore.current.ending === 2 ? 'No moves left' : 'The tray is full') : 'Game over')}</p>
                 <p className="screen__score">{fmt(result.score)}{newBest && <span className="screen__new">{newBest === 'daily' ? 'Today’s best' : 'New best'}</span>}</p>
                 {result.detail && <p className="screen__detail">{result.detail}</p>}
+                {result.breakdown && <dl className="screen__breakdown">
+                  {result.breakdown.map(({ label, points, max }) => <div key={label}><dt>{label}</dt><dd>{points} / {max}</dd></div>)}
+                </dl>}
                 {relics && <RelicsBreakdown {...relicsScore.current} total={result.score} />}
                 {!ok ? (
                   <p className="state state--err">That run is outside this game’s limits, so it can’t be posted.</p>
                 ) : !activeAddress ? (
                   <button className="btn btn--phos" onClick={openConnect}>Connect to post score</button>
                 ) : (
-                  <PostScore game={game} run={result} rank={rankIfPosted} where={where} prize={prizeNote}
-                    fine={dailyLive() ? (prizeRun ? <> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</> : '') : <> It also earns you a ticket in this week’s {compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway{weekOf() === GIVEAWAY.lastWeek ? ', the last weekly one (drawn Monday 00:00 UTC)' : ''}.</>}
+                  <PostScore game={game} run={result} rank={projection} where={where} prize={prizeNote}
+                    fine={dailyLive() ? (prizeRun && !projection?.best ? <> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</> : '') : <> It also earns you a ticket in this week’s {compact(prizeFor(Math.max(1, weekOf())))} COZMC giveaway{weekOf() === GIVEAWAY.lastWeek ? ', the last weekly one (drawn Monday 00:00 UTC)' : ''}.</>}
                     reward={dailyLive() ? (prizeRun ? <>, and you’re on <a href="#/arcade/prizes">today’s prize board</a></> : '') : <>, and you have +1 <a href="#/arcade/giveaway">giveaway ticket</a></>}
-                    onPosted={() => { setPostedFor(result); setTimeout(() => { reload('scores'); reload('burns') }, 2500) }} />
+                    onPosted={(owner, txid) => { setPostedFor({ result, owner, txid }); setTimeout(() => { reload('scores'); reload('burns') }, 2500) }} />
                 )}
                 <div className="row row--center">
                   <button className="btn btn--ghost" onClick={start}>Play again</button>
@@ -386,13 +521,14 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
                     const shot = document.createElement('canvas'), src = canvas.current!
                     const sh = Math.min(src.height, Math.round(src.width * 3 / 4)), sy = Math.round((src.height - sh) / 2)
                     shot.width = src.width; shot.height = sh; shot.getContext('2d')!.drawImage(src, 0, sy, src.width, sh, 0, 0, src.width, sh)
-                    return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank: ok ? rankIfPosted : undefined, verified: postedFor === result, shot, daily: result.day != null ? dailyNo(result.day) : undefined })
+                    const rank = ok && receipt && projection?.best?.txid === receipt.txid ? projection.rank : undefined
+                    return scoreShare({ game, score: result.score, player: activeAddress, mine: true, newBest: !!newBest, rank, verified: !!receipt, shot, daily: result.day != null ? dailyNo(result.day) : undefined })
                   }} />
                 </div>
               </div>
             )}
           </div>
-          {game.touch && <TouchPad buttons={game.touch} />}
+          {game.touch && <TouchPad buttons={game.touch} towing={towing} playing={phase === 'play'} paused={gamePaused} />}
           {relics && <div className="relics-bar">
             <p className="relics-bar__status" role="status" aria-live="polite">{phase === 'ready' ? RELICS_RULES : relicsStatus}</p>
             <div className="relics-bar__buttons">

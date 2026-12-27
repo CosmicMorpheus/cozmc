@@ -10,6 +10,10 @@
 [functions.starprint-image]
   included_files = ["node_modules/@resvg/resvg-wasm/index_bg.wasm", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf"]
 
+# A minted player card's picture (netlify/functions/card-image.mts) is drawn the same way.
+[functions.card-image]
+  included_files = ["node_modules/@resvg/resvg-wasm/index_bg.wasm", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf"]
+
 [[headers]]
   for = "/static/*"
   [headers.values]

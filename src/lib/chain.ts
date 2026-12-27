@@ -1,6 +1,6 @@
 import algosdk from 'algosdk'
 import {
-  ALGOD, INDEXER, ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, NOTE_BURN, NOTE_SCORE, NOTE_STARPRINT_FEE, STARPRINT_FEE_ALGO,
+  ALGOD, INDEXER, ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, NOTE_BURN, NOTE_SCORE, NOTE_STARPRINT_FEE, NOTE_CARD_FEE, CARD_FEE_ALGO, STARPRINT_FEE_ALGO,
   ARCADE_START_ROUND, TOKEN_START_ROUND, KNOWN_ACCOUNTS, CREATOR,
   SCORE_FEE_ALGO, PACT_POOL_APP, PACT_VAULT_APP, SCORE_SLIPPAGE, FREE_SCORES_BEFORE_ROUND,
   PACT_LP_ASSET, PACT_URL, PACT_FARMS,
@@ -314,6 +314,12 @@ export async function buildScoreGroup(algod: algosdk.Algodv2, sender: string, ga
 export async function buildStarprintFeeGroup(algod: algosdk.Algodv2, sender: string, feeNote: string) {
   if (!feeNote.startsWith(NOTE_STARPRINT_FEE)) throw new Error('Not a Starprint fee note.')
   return buildBuyAndBurnGroup(algod, sender, Math.round(STARPRINT_FEE_ALGO * 1e6), enc.encode(feeNote))
+}
+
+/** The player card mint fee on MainNet: the same buy-and-burn group as a Starprint's, with cozmc:card:v1:fee:<mintRef>. */
+export async function buildCardFeeGroup(algod: algosdk.Algodv2, sender: string, feeNote: string) {
+  if (!feeNote.startsWith(NOTE_CARD_FEE)) throw new Error('Not a player card fee note.')
+  return buildBuyAndBurnGroup(algod, sender, Math.round(CARD_FEE_ALGO * 1e6), enc.encode(feeNote))
 }
 
 /** Pay `feeMicro` to the Pact Vault (carrying `note`), swap it for COZMC and burn every unit in the Bonfire. */

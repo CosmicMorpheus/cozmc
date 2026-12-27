@@ -44,7 +44,7 @@ export function Unlocks() {
         <p className="unlock__name">{cur.name}</p>
         <p className="unlock__desc">{cur.desc}</p>
       </div>
-      <a className="unlock__link" href="#/arcade/card" onClick={() => setQueue([])}>Your card</a>
+      <a className="unlock__link" href="#/arcade/card" onClick={() => setQueue([])}>My player card</a>
     </div>
   )
 }

@@ -1,0 +1,340 @@
+/* Mint your player card (the My player card page): the card as it stands right now becomes a one-of-one Algorand asset in
+   the player's wallet (netlify/cozmling/card-mint.mjs). A snapshot: the player can mint again later, after a new tier
+   or a new best, and collect each edition.
+
+   Shown only where player card minting is switched on (COZMC_CARD_MINT=1, /api/card-mint answers); elsewhere, the page
+   is exactly as before. The flow is the Starprint panel's (src/cozmling/account/StarprintMint.tsx): verify the wallet,
+   pay the 0.01 ALGO fee (on MainNet it buys and burns COZMC, like posting a score), then accept the asset and receive it.
+   One card a week per wallet (the server's rule, card-mint.mjs): until then the button says when the next one can be minted. */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useWallet } from '@txnlab/use-wallet-react'
+import type algosdkType from 'algosdk'
+import {
+  AccountRequestError, cardMints, deliverCard, mintCard,
+  type CardMint, type CardSnapshotInput, type StarprintFee,
+} from '../cozmling/account/accountClient'
+import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
+import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../lib/pq'
+import { INDEXER } from '../config'
+
+const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
+const INDEXERS = { testnet: 'https://testnet-idx.algonode.cloud', mainnet: INDEXER }
+const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
+type Net = 'testnet' | 'mainnet'
+type Info = { net: Net; feeMicro: number; paused: boolean }
+
+const WORDS: AccessWords = {
+  purpose: 'cards', title: 'Mint your card', connect: 'Connect your Algorand wallet to mint your player card as an NFT.',
+  verify: 'Verify your wallet to mint your card. It signs a short message and costs nothing.', signOut: 'Sign out',
+  signIn: 'Use Pera or Lute to sign in and mint your card.',
+}
+
+/* A fee payment sent from this device, kept until the server takes it: its id and the last round it can confirm in,
+   so a payment that never landed (dropped, or its window closed) is let go instead of being waited on forever. */
+type Paid = { txid: string; lastValid: number }
+const paidKey = (id: string) => `cozmc-card-fee:${id}`
+const remember = (id: string, paid: Paid | null) => {
+  try { if (paid) localStorage.setItem(paidKey(id), JSON.stringify(paid)); else localStorage.removeItem(paidKey(id)) } catch { /* private window */ }
+}
+const remembered = (id: string): Paid | null => {
+  try {
+    const raw = localStorage.getItem(paidKey(id))
+    if (raw && /^[A-Z2-7]{52}$/.test(raw)) return { txid: raw, lastValid: Infinity }   // an earlier version's bare id: never let go
+    const v = JSON.parse(raw ?? 'null')
+    return v && typeof v.txid === 'string' && Number.isFinite(v.lastValid) ? v : null
+  } catch { return null }
+}
+
+const REASONS: Record<string, string> = {
+  daily_cap_reached: 'Today’s player card mints are used up. Try again tomorrow (UTC).',
+  monthly_budget_reached: 'This month’s player card mints are used up. Nothing was charged; try again next month.',
+  issuer_unfunded: 'The COZMC issuer needs topping up before it can mint or send. Nothing was charged twice; try again later.',
+  issuer_low: 'Card minting is waiting for a top-up. Nothing was charged; try again later.',
+  card_invalid: 'Your card couldn’t be read just now. Reload the page and try again.',
+  card_pending: 'You already have a card waiting to be paid for. Reload the page to finish it.',
+  companion_missing: 'This card isn’t saved to the verified wallet.',
+  disabled: 'Card minting is switched off right now.',
+  fee_invalid: 'That payment doesn’t match this card’s mint fee, so nothing was minted.',
+  not_opted_in: 'Your wallet hasn’t accepted the card yet. Press the button again to approve it.',
+  paused: 'Card minting is paused for a moment. Anything already paid for is kept and finishes when it resumes.',
+}
+const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
+/** A card_weekly refusal's nextMintAt: when this wallet may mint its next card. */
+const nextOf = (error: unknown) => {
+  const v = error instanceof AccountRequestError ? (error.payload as { nextMintAt?: unknown } | null)?.nextMintAt : undefined
+  return typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : undefined
+}
+function reason(error: unknown, net: Net) {
+  const c = code(error)
+  if (c === 'card_weekly') return weekly(nextOf(error))
+  if (c && REASONS[c]) return REASONS[c]
+  if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
+  const text = error instanceof Error ? error.message : ''
+  if (text.startsWith('Connect the verified wallet')) return text
+  if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
+    ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
+  if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
+  return 'That couldn’t be finished just now. Try again: you won’t be charged twice.'
+}
+/** "Thu 31 Dec, 18:50", in the player's own time. */
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const weekly = (iso?: string | null) => `You can mint one card a week. Your next card can be minted ${iso ? `from ${when(iso)}` : 'in a few days'}.`
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+/** card: what the card shows right now, or null while it's still loading. onNextMint: told when this wallet may mint
+    its next card (one a week) while it has to wait, and null when it needn't (or nothing is known: not verified, off). */
+export function CardMintPanel({ card, onNextMint }: { card: CardSnapshotInput | null; onNextMint?: (at: string | null) => void }) {
+  const { activeAddress, activeWallet, isReady } = useWallet()
+  const [info, setInfo] = useState<Info | null | undefined>(undefined)   // null: minting isn't on here
+
+  // is card minting switched on here? Until it is, the page shows nothing about it
+  useEffect(() => {
+    const task = new AbortController()
+    fetch('/api/card-mint', { signal: task.signal, credentials: 'same-origin', cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(r => { if (!task.signal.aborted) setInfo(r ? { net: r.network === 'mainnet' ? 'mainnet' : 'testnet', feeMicro: Number.isInteger(r.feeMicro) ? r.feeMicro : 10_000, paused: r.paused === true } : null) })
+      .catch(() => { if (!task.signal.aborted) setInfo(null) })
+    return () => task.abort()
+  }, [])
+
+  if (!info) return null
+  const address = isReady && activeWallet ? activeAddress : null
+  // a fresh panel for each wallet, so nothing of one wallet's is ever shown under another
+  return <WalletCardMint key={address ? `${activeWallet?.walletKey}:${address}` : 'visitor'} address={address} card={card} info={info} onNextMint={onNextMint} />
+}
+
+type NextMint = ((at: string | null) => void) | undefined
+function WalletCardMint({ address, card, info, onNextMint }: { address: string | null; card: CardSnapshotInput | null; info: Info; onNextMint: NextMint }) {
+  const { activeWallet, activeAccount, signData } = useWallet()
+  const canSign = !!activeWallet?.canSignData
+  const session = useWalletVerification(address, canSign ? signData : undefined, signingScheme(activeAccount?.emptySignature))
+  const wallet = session.verified ? address : null
+  const fee = (info.feeMicro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
+  const T = info.net === 'testnet' ? 'TestNet ' : ''
+
+  return (
+    <div className="panel pcard-mint">
+      <header className="panel__head"><h2>Mint your card</h2><span className="muted small">NFT{info.net === 'testnet' ? ' · TestNet' : ''}</span></header>
+      <p className="small">Freeze your card as it stands today, stats, tier and badges, into a one-of-one Algorand NFT in your wallet. It keeps
+        this moment for good: mint again after your next tier or best to collect another edition.</p>
+      <p className="muted small">{fee} {T}ALGO a card{info.net === 'mainnet' ? ', which buys COZMC and burns it in the Bonfire' : ''}, plus network fees. One card a week per wallet.</p>
+      {!wallet ? <WalletAccess address={address} canSign={canSign} state={session} words={WORDS} />
+        : <Minting wallet={wallet} card={card} info={info} onSignedOut={session.invalidate} onNextMint={onNextMint} />}
+    </div>
+  )
+}
+
+function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: string; card: CardSnapshotInput | null; info: Info; onSignedOut: () => void; onNextMint: NextMint }) {
+  const { activeAddress, signTransactions, algodClient } = useWallet()
+  // the sign-out callback is a new function on every render: kept in a ref so it doesn't restart the list's loading
+  const signedOut = useRef(onSignedOut)
+  signedOut.current = onSignedOut
+  const [mints, setMints] = useState<CardMint[] | null>(null)
+  const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
+  const [note, setNote] = useState('')
+  const [paused, setPaused] = useState(info.paused)
+  const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one card a week: when the next may be minted
+  const live = useRef<AbortController | null>(null)
+  const net = info.net
+  const T = net === 'testnet' ? 'TestNet ' : ''
+  const fee = (info.feeMicro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
+
+  const refresh = useCallback(async () => {
+    live.current?.abort()
+    const task = new AbortController(); live.current = task
+    try {
+      const r = await cardMints(wallet, task.signal)
+      if (r.signedIn === false) { signedOut.current(); return }    // the session has ended: verify again
+      setPaused(r.paused === true)
+      setNextMintAt(typeof r.nextMintAt === 'string' ? r.nextMintAt : null)
+      setMints(r.mints)
+    } catch (error) {
+      if (task.signal.aborted) return
+      if (error instanceof AccountRequestError && error.status === 401) signedOut.current()
+      else { setMints([]); setNote(reason(error, net)) }
+    }
+  }, [wallet, net])
+  useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
+
+  const put = (m: CardMint) => setMints(list => [...(list ?? []).filter(x => x.companionId !== m.companionId), m].sort((a, b) => a.serial - b.serial))
+  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it
+  const moving = (mints ?? []).some(m => m.status === 'submitted' || m.status === 'queued' || m.delivery?.status === 'sending')
+  useEffect(() => {
+    if (!moving || step) return
+    const timer = setTimeout(() => { void refresh() }, 4000)
+    return () => clearTimeout(timer)
+  }, [moving, step, mints, refresh])
+
+  async function chain() {
+    const algosdk = (await import('algosdk')).default
+    return { algosdk, algod: net === 'mainnet' ? algodClient : new algosdk.Algodv2('', TESTNET_ALGOD, '') }
+  }
+  function mustBeVerifiedWallet() { if (activeAddress !== wallet) throw new Error('Connect the verified wallet to continue.') }
+
+  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], onSent?: (txid: string) => void) {
+    setStep('sign')
+    const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
+    if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
+    checkQuantumSignatures(signed)
+    setStep('send')
+    await algod.sendRawTransaction(signed).do()
+    const first = txns[0].txID()
+    onSent?.(first)
+    await algosdk.waitForConfirmation(algod, txns[txns.length - 1].txID(), 8)
+    return first
+  }
+
+  async function payFee(id: string, f: StarprintFee) {
+    mustBeVerifiedWallet()
+    const { algosdk, algod } = await chain()
+    if (f.network === 'mainnet') {
+      // the same buy-and-burn group as posting a score, with this card's note on the 0.01 ALGO payment
+      const { buildCardFeeGroup } = await import('../lib/chain')
+      const g = await buildCardFeeGroup(algod, wallet, f.note)
+      const lastValid = Number(g.txns.find(t => t.txID() === g.payTxId)?.lastValid ?? g.txns[0].lastValid)
+      await signAndSend(algosdk, algod, g.txns, () => remember(id, { txid: g.payTxId, lastValid }))
+      return g.payTxId
+    }
+    const sp = feeParams(await algod.getTransactionParams().do(), wallet)
+    const txns = await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+      sender: wallet, receiver: f.receiver, amount: f.amountMicro, note: new TextEncoder().encode(f.note), suggestedParams: sp,
+    })], sp)
+    return signAndSend(algosdk, algod, txns, txid => remember(id, { txid, lastValid: Number(txns[0].lastValid) }))
+  }
+
+  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again)
+      only when it can never confirm: its window has closed AND the indexer answers that it has no such transaction.
+      Anything less (still in its window, the indexer down or erroring) keeps waiting: never charge twice. */
+  async function letGoIfDead(id: string, paid: Paid) {
+    const { algod } = await chain()
+    const round = Number((await algod.status().do()).lastRound)
+    if (!(round > paid.lastValid)) return false
+    let answer: Response
+    try { answer = await fetch(`${INDEXERS[net]}/v2/transactions/${paid.txid}`, { cache: 'no-store' }) } catch { return false }
+    if (answer.status !== 404) return false          // found (the server will take it once it sees it), or no clear answer
+    remember(id, null)
+    return true
+  }
+
+  /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
+  async function claim(id: string, feeTxid: string) {
+    setStep('check')
+    for (let tries = 0; ; tries++) {
+      try {
+        const done = await mintCard(wallet, id, { feeTxid }, new AbortController().signal)
+        remember(id, null); put(done); return done
+      } catch (error) {
+        if (code(error) !== 'fee_pending' || tries >= 10) throw error
+        await sleep(3000)
+      }
+    }
+  }
+
+  async function receive(m: CardMint) {
+    mustBeVerifiedWallet()
+    const { algosdk, algod } = await chain()
+    let optedIn = false
+    try { await algod.accountAssetInformation(wallet, m.assetId!).do(); optedIn = true } catch { /* not yet */ }
+    if (!optedIn) {
+      setStep('optin')
+      const sp = feeParams(await algod.getTransactionParams().do(), wallet)
+      await signAndSend(algosdk, algod, await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: m.assetId!, amount: 0, suggestedParams: sp })], sp))
+    }
+    setStep('deliver')
+    put(await deliverCard(wallet, m.companionId, new AbortController().signal))
+  }
+
+  async function run(task: () => Promise<unknown>, id?: string) {
+    setNote('')
+    try { await task() }
+    catch (error) {
+      const next = code(error) === 'card_weekly' ? nextOf(error) : undefined
+      if (next) setNextMintAt(next)
+      if (code(error) === 'fee_invalid' && id) remember(id, null)
+      if (error instanceof AccountRequestError && error.status === 401) { signedOut.current(); return }   // verify again
+      setNote(reason(error, net))
+    } finally { setStep('') }
+  }
+
+  const waiting = mints?.find(m => m.status === 'awaiting_fee')
+  const mintNow = () => {
+    // a card already waiting for its fee carries on, re-taken with today's stats; otherwise a new snapshot
+    const id = waiting?.companionId ?? crypto.randomUUID()
+    return run(async () => {
+      if (!card) throw new Error('Your card is still loading.')
+      setStep('start')
+      let current = await mintCard(wallet, id, { card }, new AbortController().signal)
+      put(current)
+      // already paid: found on chain by the server (perhaps from another device), or sent from this one
+      const mine = current.status === 'awaiting_fee' ? remembered(id) : null
+      if (current.status === 'awaiting_fee' && current.feeFound) current = await claim(id, current.feeFound)
+      else if (mine) {
+        try { current = await claim(id, mine.txid) } catch (error) {
+          // never landed and can't any more: pay again below; still in its window: wait for it, don't pay twice
+          if (code(error) !== 'fee_pending' || !(await letGoIfDead(id, mine))) throw error
+        }
+      }
+      if (current.status === 'awaiting_fee' && current.fee) current = await claim(id, await payFee(id, current.fee))
+      if (current.status === 'confirmed' && current.assetId) await receive(current)
+    }, id)
+  }
+
+  // a card whose fee is already found always finishes; otherwise, after a paid mint, wait out the week
+  const [, tick] = useState(0)
+  const resting = !!nextMintAt && new Date(nextMintAt).getTime() > Date.now() && !waiting?.feeFound
+  useEffect(() => {
+    if (!resting || !nextMintAt) return
+    const timer = setTimeout(() => tick(n => n + 1), Math.min(new Date(nextMintAt).getTime() - Date.now() + 1000, 2 ** 31 - 1))
+    return () => clearTimeout(timer)
+  }, [resting, nextMintAt])
+  // the card itself shows the date too (src/tabs/Card.tsx); nothing once this wallet's panel is gone
+  const tell = useRef(onNextMint)
+  tell.current = onNextMint
+  const shown = resting ? nextMintAt : null
+  useEffect(() => { tell.current?.(shown) }, [shown])
+  useEffect(() => () => tell.current?.(null), [])
+  const busy = step !== '' || paused
+  const labels = { start: 'Taking your card…', sign: 'Approve in your wallet…', send: 'Sending…', check: 'Minting…', optin: 'Approve receiving it in your wallet…', deliver: 'Sending it to your wallet…' }
+  const minted = (mints ?? []).filter(m => m.status !== 'awaiting_fee')
+
+  return (
+    <>
+      {mints === null && <p className="small muted" role="status">Checking your cards…</p>}
+      {minted.length > 0 && (
+        <ul className="pcard-mint__list">
+          {minted.map(m => {
+            const delivered = m.delivery?.status === 'delivered'
+            const asset = m.assetId ? (m.explorer ? <a className="link" href={m.explorer} target="_blank" rel="noreferrer">asset {m.assetId}</a> : `asset ${m.assetId}`) : null
+            return (
+              <li key={m.companionId}>
+                <span><b>Player Card #{m.serial}</b> {asset}</span>
+                {m.status !== 'confirmed' ? <em role="status">Minting…</em>
+                  : delivered ? <em>In your wallet</em>
+                  : m.delivery?.status === 'sending' ? <em role="status">On its way…</em>
+                  : <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => void run(() => receive(m))}>Receive in my wallet</button>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {minted.some(m => m.status === 'confirmed' && m.delivery?.status !== 'delivered' && m.delivery?.status !== 'sending') && (
+        <p className="muted small">Your wallet asks you to accept each card first. That holds back 0.1 {T}ALGO of your balance while you keep it, plus a {feeText(wallet)} network fee.</p>
+      )}
+      {net === 'testnet' && <p className="muted small">A TestNet rehearsal: TestNet assets have no value. Set your wallet to TestNet; TestNet ALGO is free from the <a className="link" href={TESTNET_FAUCET} target="_blank" rel="noreferrer">TestNet faucet</a>.</p>}
+      {waiting?.feeFound && <p className="small" role="status">Your mint fee is already paid, so you won’t be charged again.</p>}
+      <p className="small muted">On the NFT: everything this card shows. Tier, rank and burns come from the chain; badges, your streak and “this browser” bests from this browser.</p>
+      <div className="row">
+        <button type="button" className="btn btn--phos" disabled={busy || resting || !card || mints === null} onClick={() => void mintNow()}>
+          {step ? labels[step as keyof typeof labels]
+            : waiting?.feeFound ? 'Finish minting (already paid)'
+            : resting ? `Next card from ${when(nextMintAt!)}`
+            : `${minted.length ? 'Mint today’s card' : 'Mint my card'} for ${fee} ${T}ALGO`}
+        </button>
+      </div>
+      {resting && !note && <p className="small muted" role="status">{weekly(nextMintAt)}</p>}
+      {!card && mints !== null && <p className="small muted" role="status">Reading your card from the chain…</p>}
+      {paused && <p className="small" role="status">{REASONS.paused}</p>}
+      {note && <p className="small" role="alert">{note}</p>}
+    </>
+  )
+}

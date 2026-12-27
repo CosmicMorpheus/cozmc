@@ -1,9 +1,12 @@
 /* The Starprints page (src/starprints/) in real Chrome, with a stand-in wallet (tests/starprints-browser/fake-wallet.tsx)
    and a stand-in server that casts charts with the real code (src/starprints/cast.ts). Run from the COZMC checkout:
      node tests/starprints.browser.mjs            (PW_CHROMIUM may point at an installed Chrome/Chromium; SHOTS=dir saves pictures)
-   Covers: the front page before and after signing in; making a Starprint (the live preview, an unknown time, the
-   default birthplace, a postcode and a city found by its own name); its birth chart and the mint panel; removing; the limit; and the Weekly Star Chart, locked
-   until the wallet holds the Starprint's NFT and then the next seven days. Nothing reaches Algorand or a database. */
+   Covers: the front page for a visitor with no wallet (the maker and its sky are there for anyone, and keeping asks for a
+   wallet), for a connected wallet that hasn't verified, and signed in; a wallet connecting halfway keeps what's chosen;
+   making a Starprint on the front page (the live preview, an unknown time, the default birthplace, a postcode and a city
+   found by its own name), and from its old address #/starprints/new; its birth chart and the mint panel; removing; the
+   limit; making paused; and the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
+   seven days. Nothing reaches Algorand or a database. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -34,9 +37,9 @@ const page = await build({
 })
 const files = new Map(page.outputFiles.map(f => ['/' + f.path.split('/out/').pop(), f.contents]))
 const css = [...files.keys()].filter(f => f.endsWith('.css'))
-const html = `<!doctype html><html><head>${css.map(f => `<link rel="stylesheet" href="${f}">`).join('')}
+const htmlFor = connected => `<!doctype html><html><head>${css.map(f => `<link rel="stylesheet" href="${f}">`).join('')}
   <link rel="stylesheet" href="/site.css"></head><body><main class="wrap main"><div id="root"></div></main>
-  <script>window.__wallet=${JSON.stringify(wallet)};window.__signRequests=[]</script><script type="module" src="/stdin.js"></script></body></html>`
+  <script>window.__wallet=${JSON.stringify(connected)};window.__signRequests=[]</script><script type="module" src="/stdin.js"></script></body></html>`
 const siteCss = await build({ entryPoints: [`${root}/src/styles.css`], bundle: true, external: ['/assets/*', '/fonts/*'], write: false, loader: { '.woff2': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty' }, outdir: 'out' })
 
 // the server's casting, the real code
@@ -45,11 +48,15 @@ const { castStarprint } = await import(`data:text/javascript;base64,${Buffer.fro
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 let last = null
-const state = { starprints: [], limit: 10, mints: [], holds: false }
-async function open(hash) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false }
+/** A fresh page at `hash`: with this test's wallet connected (and signed in while state.session), or none (visitor). */
+async function open(hash, { visitor = false, width = 1280 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } })
+  const html = htmlFor(visitor ? null : wallet)
+  const api = []
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url())
+    if (url.pathname.startsWith('/api/')) api.push(`${req.method()} ${url.pathname}`)
     if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (url.origin === origin && url.pathname === '/site.css') return route.fulfill({ contentType: 'text/css', body: Buffer.from(siteCss.outputFiles.find(f => f.path.endsWith('.css')).contents) })
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
@@ -57,10 +64,10 @@ async function open(hash) {
       const file = `${root}/public${decodeURIComponent(url.pathname)}`
       return existsSync(file) ? route.fulfill({ contentType: 'application/json', body: readFileSync(file) }) : route.fulfill({ contentType: 'text/html', body: html })
     }
-    if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
+    if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: state.session ? wallet : null } })     // signed in already, or not
     if (url.pathname === '/api/starprints') {
       assert.equal(req.headers()['x-cozmc-wallet'], wallet)
-      if (req.method() === 'GET') return route.fulfill({ json: { starprints: state.starprints, limit: state.limit, open: true } })
+      if (req.method() === 'GET') return route.fulfill({ json: { starprints: state.starprints, limit: state.limit, open: state.open } })
       const body = req.postDataJSON()
       if (body.action === 'create') {
         if (state.starprints.length >= state.limit) return route.fulfill({ status: 409, json: { error: 'starprint_limit' } })
@@ -82,18 +89,62 @@ async function open(hash) {
   p.on('pageerror', e => errors.push(e.message))
   await p.goto(`${origin}/${hash}`)
   last = { p, errors }
-  return { p, errors, close: () => context.close() }
+  return { p, errors, api, close: () => context.close() }
 }
 const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png`, fullPage: true }) }
 
 try {
-  // 1. the front page, signed in, with no Starprints yet
-  let t = await open('#/starprints')
+  // 0. a visitor with no wallet: the maker and its sky are there for anyone (the founder's call, 24 Dec 2026);
+  //    keeping one asks for a wallet, and the page asks the server nothing
+  let t = await open('#/starprints', { visitor: true })
+  await t.p.getByRole('heading', { name: 'Starprints', level: 1 }).waitFor()
+  await t.p.getByRole('heading', { name: 'Make a Starprint' }).waitFor()
+  await t.p.getByLabel('Birthday').fill('1994-08-01')
+  await t.p.getByLabel('Time of birth').fill('14:05')
+  await t.p.locator('.sp-preview__three', { hasText: /^Sun in Leo, Moon in \w+, \w+ rising$/ }).waitFor()
+  assert.equal(await t.p.locator('.sp-preview .sk-wheel').count(), 1, 'a visitor sees the chart wheel of the moment chosen')
+  await t.p.getByText('To keep it, connect your wallet just below. It’s free.').waitFor()
+  await t.p.getByRole('button', { name: 'Connect wallet' }).waitFor()
+  assert.equal(await t.p.getByRole('button', { name: 'Make this Starprint' }).count(), 0, 'nothing is kept without a verified wallet')
+  assert.equal(await t.p.getByRole('heading', { name: 'Your Starprints' }).count(), 0, 'a visitor has no list')
+  assert.deepEqual(t.api, [], 'a visitor’s page asks the server nothing')
+  await shot(t.p, '0-visitor')
+  await t.p.getByRole('radio', { name: /Find a place/ }).check()                           // a place of their own, as a visitor
+  await t.p.getByLabel('Town, city or postal code').fill('Lisbon')
+  await t.p.getByRole('button', { name: /^Lisbon, .*Portugal/ }).first().click()
+  await t.p.locator('.sl-bp__facts', { hasText: 'Europe/Lisbon' }).waitFor()
+  await t.p.getByLabel('Name').fill('Wanderer')
+
+  //    the wallet connects halfway (and is already signed in): what was chosen stays, and now it can be kept
+  await t.p.evaluate(w => { window.__wallet = w; dispatchEvent(new Event('fake-wallet')) }, wallet)
+  await t.p.getByRole('button', { name: 'Sign out of Starprints' }).waitFor()
+  assert.equal(await t.p.getByLabel('Birthday').inputValue(), '1994-08-01', 'the birthday stays when the wallet connects')
+  assert.equal(await t.p.getByLabel('Time of birth').inputValue(), '14:05', 'so does the time')
+  assert.equal(await t.p.getByLabel('Name').inputValue(), 'Wanderer', 'and the name')
+  await t.p.locator('.sl-bp__facts', { hasText: 'Europe/Lisbon' }).waitFor()
+  await t.p.getByRole('button', { name: 'Make this Starprint' }).waitFor()
+  assert.ok(await t.p.getByRole('button', { name: 'Make this Starprint' }).isEnabled(), 'it can be kept now')
+  assert.deepEqual(t.errors, [])
+  await t.close()
+
+  // 0b. a connected wallet that hasn't verified: the maker works; keeping asks to verify
+  state.session = false
+  t = await open('#/starprints')
+  await t.p.getByRole('button', { name: 'Verify wallet' }).waitFor()
+  await t.p.getByText('Verify your wallet to keep a Starprint.').waitFor()
+  await t.p.getByText('To keep it, verify your wallet just below. It’s free.').waitFor()
+  await t.p.getByLabel('Birthday').fill('2001-03-09')
+  await t.p.locator('.sp-preview__three', { hasText: /^Sun in Pisces/ }).waitFor()
+  assert.ok(!t.api.some(c => c.endsWith('/api/starprints')), 'no Starprints are asked for before the wallet is verified')
+  await t.close()
+  state.session = true
+
+  // 1. the front page, signed in, with no Starprints yet: the maker, the wallet panel and the empty list
+  t = await open('#/starprints')
   await t.p.getByRole('heading', { name: 'Starprints', level: 1 }).waitFor()
   await t.p.getByText('No Starprints yet').waitFor()
   assert.ok(await t.p.getByRole('button', { name: 'Sign out of Starprints' }).isVisible(), 'the wallet panel speaks of Starprints')
   await shot(t.p, '1-front')
-  await t.p.getByRole('link', { name: 'Make your Starprint' }).click()
 
   // 2. making one: the preview appears once there's a birthday; nothing can be made without a name
   await t.p.getByRole('heading', { name: 'Make a Starprint' }).waitFor()
@@ -136,8 +187,9 @@ try {
   await shot(t.p, '4-week')
   await t.close()
 
-  // 5. an unknown time: no Rising sign; then removing it
+  // 5. from its old address (#/starprints/new): an unknown time, no Rising sign; then removing it
   t = await open('#/starprints/new')
+  await t.p.getByRole('heading', { name: 'Starprints', level: 1 }).waitFor()
   await t.p.getByLabel('Name').fill('Nova')
   await t.p.getByLabel('Birthday').fill('2001-03-09')
   await t.p.getByText('I don’t know the time').click()
@@ -159,14 +211,38 @@ try {
   await t.p.getByRole('heading', { name: 'Your Starprints' }).waitFor()
   assert.ok(!state.starprints.some(s => s.name === 'Nova'), 'removed')
   assert.equal(await t.p.locator('.sp-card').count(), 1)
+  assert.equal(await t.p.getByLabel('Name').inputValue(), '', 'the maker starts afresh after a Starprint is made')
+  assert.equal(await t.p.getByLabel('Birthday').inputValue(), '', 'its birthday too')
   await shot(t.p, '5-list')
   assert.deepEqual(t.errors, [])
   await t.close()
 
-  // 6. a full wallet can't make more
+  // 6. a full wallet can't make more, but can still look at any moment's sky
   state.limit = 1
-  t = await open('#/starprints/new')
+  t = await open('#/starprints')
   await t.p.getByText('This wallet keeps its full set of 1 Starprints.').waitFor()
+  await t.p.getByLabel('Birthday').fill('1969-07-20')
+  await t.p.locator('.sp-preview__three', { hasText: /^Sun in Cancer/ }).waitFor()
+  assert.equal(await t.p.getByRole('button', { name: 'Make this Starprint' }).count(), 0)
+  await t.close()
+
+  // 7. making paused on the server: the sky still shows; the page says so
+  state.limit = 10; state.open = false
+  t = await open('#/starprints')
+  await t.p.getByText('Making new Starprints is paused for a moment. Your Starprints are safe.').waitFor()
+  await t.p.getByLabel('Birthday').fill('1994-08-01')
+  await t.p.locator('.sp-preview__three', { hasText: /^Sun in Leo/ }).waitFor()
+  assert.equal(await t.p.getByRole('button', { name: 'Make this Starprint' }).count(), 0)
+  await t.close()
+  state.open = true
+
+  // 8. a phone: the visitor's page fits the screen
+  t = await open('#/starprints', { visitor: true, width: 360 })
+  await t.p.getByLabel('Birthday').fill('1994-08-01')
+  await t.p.locator('.sp-preview__three', { hasText: /^Sun in Leo/ }).waitFor()
+  assert.ok(await t.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the side of a 360 px screen')
+  await shot(t.p, '8-visitor-phone')
+  assert.deepEqual(t.errors, [])
   await t.close()
   console.log('Starprints page: all checks passed')
 } catch (e) {

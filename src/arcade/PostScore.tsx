@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import type { ArcadeGame } from './types'
+import type { RankProjection } from '../lib/boards'
 import { sfx } from './sfx'
 import { buildScoreGroup, signSendConfirm } from '../lib/chain'
 import { friendlyError, refusedByNetwork } from '../lib/errors'
@@ -32,7 +33,7 @@ type Flow =
 export function PostScore({ game, run, rank, where, fine, prize, reward, onPosted }: {
   game: Pick<ArcadeGame, 'id' | 'title'>
   run: Run
-  rank: number
+  rank: RankProjection | undefined
   /** "the board" or "today’s daily board" */
   where: string
   /** Said under the Post button: what the post enters. */
@@ -41,7 +42,7 @@ export function PostScore({ game, run, rank, where, fine, prize, reward, onPoste
   prize: string
   /** Added to the confirmation: the prize board or giveaway ticket. */
   reward: ReactNode
-  onPosted: () => void
+  onPosted: (owner: string, txid: string) => void
 }) {
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const [flow, setFlow] = useState<Flow>({ step: 'idle' })
@@ -128,9 +129,9 @@ export function PostScore({ game, run, rank, where, fine, prize, reward, onPoste
         sent = true
         setFlow({ step: 'send', review })
       })
-      // the post is on the board, even if this page moved on while it confirmed
+      // The transaction is confirmed. The board may take longer to update.
       unlock('posted'); unlock('burner')
-      posted.current()
+      posted.current(review.owner, g.scoreTxId)
       if (id !== request.current) return
       sfx.level()
       setFlow({ step: 'done', review })
@@ -159,9 +160,19 @@ export function PostScore({ game, run, rank, where, fine, prize, reward, onPoste
   const costs = review ? postCosts(review.group) : null
   const runName = `${game.title} · ${fmt(run.score)} · ${run.day != null ? `Daily #${dailyNo(run.day)}` : 'Free play'}`
 
+  const preview = !rank ? 'Rank unavailable.' : rank.best
+    ? `Your best, ${fmt(rank.best.score)}, stays #${rank.rank} on ${where}.`
+    : `Projected #${rank.rank} on ${where}.`
+  // A rank belongs to the posting wallet's best row, which could be an older run.
+  const standing = rank?.best && rank.best.player === review?.owner
+    ? rank.best.txid === review.group.scoreTxId
+      ? `You’re #${rank.rank} on ${where}.`
+      : `Your best of ${fmt(rank.best.score)} is #${rank.rank} on ${where}.`
+    : 'Check the board for your rank.'
+
   return <>
     {flow.step === 'done' ? (
-      <p className="state state--ok" ref={result} tabIndex={-1} role="status">Posted. You’re #{rank} on {where}, your post burned {flow.review.group.optIn ? 'at least ' : ''}{atLeast(flow.review.group.burn)} COZMC{reward}. <a href={EXPLORER_TX(flow.review.group.scoreTxId)} target="_blank" rel="noopener">View ↗</a></p>
+      <p className="state state--ok" ref={result} tabIndex={-1} role="status">Posted. {standing} Your post burned {flow.review.group.optIn ? 'at least ' : ''}{atLeast(flow.review.group.burn)} COZMC{reward}. <a href={EXPLORER_TX(flow.review.group.scoreTxId)} target="_blank" rel="noopener">View ↗</a></p>
     ) : flow.step === 'unknown' ? (
       <>
         <p className="state state--err" ref={result} tabIndex={-1} role="alert">Confirmation unavailable. Check <a href={EXPLORER_TX(flow.review.group.scoreTxId)} target="_blank" rel="noopener">the post on Algorand ↗</a> before you post this run again.</p>
@@ -174,7 +185,7 @@ export function PostScore({ game, run, rank, where, fine, prize, reward, onPoste
       : (
         <>
           <button ref={postButton} className="btn btn--fire" onClick={prepare}>Post score · {SCORE_FEE_ALGO} ALGO</button>
-          <p className="screen__fine">Would rank #{rank} on {where}. Your {SCORE_FEE_ALGO} ALGO buys COZMC on Pact and burns it in the Bonfire, in one signature you review first.{fine}</p>
+          <p className="screen__fine">{preview} Your {SCORE_FEE_ALGO} ALGO buys COZMC on Pact and burns it in the Bonfire, in one signature you review first.{fine}</p>
           {flow.step === 'idle' && flow.error && <p className="state state--err" role="alert">{flow.error}</p>}
         </>
       )}
@@ -197,7 +208,7 @@ export function PostScore({ game, run, rank, where, fine, prize, reward, onPoste
           ? 'This wallet doesn’t hold COZMC, so the post adds it, burns everything it buys and removes it again.'
           : `The swap is guaranteed to buy at least ${atLeast(review.group.burn)} COZMC, and exactly that is burned. If it buys more, the rest stays in your wallet.`}</p>
         <p className="small">Public on Algorand for good: this account, the game, the score, the run time{run.day != null ? ', the daily number' : ''} and the burn.</p>
-        <p className="small">{prize}</p>
+        <p className="small">{preview} {rank && !rank.best && 'Earlier posts win ties. '}{prize}</p>
         {flow.step === 'review' && flow.expired && <p className="state state--err" role="alert">This quote is more than a minute old. Get a new one before you approve.</p>}
         <div className="row post-review__actions">
           <button type="button" className="btn btn--ghost" onClick={close} disabled={flow.step === 'send'}>Cancel</button>

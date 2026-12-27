@@ -29,7 +29,7 @@ export function Ticker() {
     })
     for (const s of scores.data ?? []) {
       const g = GAMES.find(x => x.id === s.game)
-      if (!g || !plausible(g, s.score, s.ms, s.time)) continue
+      if (!g || !plausible(g, s.score, s.ms, s.time, s.day)) continue
       out.push({
         key: `s${s.txid}`, round: s.round, time: s.time,
         node: <><Icon name="arcade" size={11} /> <Addr address={s.player} link={false} /> scored <b className="phos">{fmt(s.score)}</b> in {g.title}{s.day != null && <em> · Daily #{dailyNo(s.day)}</em>}{s.burned ? <> · burned <b className="fire">{burnTotalLabel(s.burned)}</b></> : null}</>,

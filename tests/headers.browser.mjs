@@ -130,7 +130,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms))
 await check('every page and file has the headers, as Netlify will send them', async () => {
   assert.ok(POLICY, 'netlify.toml sets Content-Security-Policy-Report-Only for /*')
   const script = readdirSync(join(dist, 'static')).find(f => f.endsWith('.js'))
-  for (const path of ['/', '/sw.js', '/sw-manifest.js', '/manifest.webmanifest', '/robots.txt', `/static/${script}`, '/assets/cozmc-og-v4.jpg']) {
+  for (const path of ['/', '/sw.js', '/sw-manifest.js', '/manifest.webmanifest', '/robots.txt', `/static/${script}`, '/assets/cozmc-og-v5.jpg']) {
     const r = await fetch(`${SITE}${path}?as-sent`)
     await r.arrayBuffer()
     assert.equal(r.status, 200, `${path} is in the build`)
@@ -181,7 +181,7 @@ await check('another site can\'t show the pages in a frame', async () => {
 })
 
 // ---- the site under the policy
-const ROUTES = ['', 'cozmling', 'arcade', 'arcade/stardust-run', 'arcade/adrift', 'arcade/playtest-lab', 'arcade/boards', 'arcade/prizes',
+const ROUTES = ['', 'cozmling', 'arcade', 'arcade/stardust-run', 'arcade/nightshift-salvage', 'arcade/adrift', 'arcade/playtest-lab', 'arcade/boards', 'arcade/prizes',
   'arcade/giveaway', 'arcade/card', 'arcade/how-to-play', 'community/holders', 'community/bonfire', 'community/wisdom',
   'community/gallery', 'community/token', 'about']
 

@@ -58,6 +58,7 @@ const fixture = `
   import { createRoot } from 'react-dom/client'
   import { Context, signTransactions } from 'post-score-fixture'
   import { PostScore } from './src/arcade/PostScore'
+  import { projectRank } from './src/lib/boards'
   import { DAILY_PRIZES } from './src/config'
   Object.assign(window, { built: [], unlocked: [], signs: 0, sent: 0, posted: 0, sounds: 0 })
   const prizeLine = DAILY_PRIZES.prizes.map(n => n.toLocaleString('en-US')).join(' / ')
@@ -65,16 +66,18 @@ const fixture = `
     const [activeAddress, account] = useState('DEMOPLAYERWALLET234567ADDRESS')
     const [run, setRun] = useState({ score: 12345, ms: 61000, day: null })
     const [key, remount] = useState(0)
-    Object.assign(window, { account, setRun, remount })
+    const [board, setBoard] = useState([{ player: 'A', score: 20000 }, { player: 'B', score: 12345 }])
+    const rank = board && projectRank(board, run.score, activeAddress)
+    Object.assign(window, { account, setRun, remount, setBoard })
     return <Context.Provider value={{ activeAddress, algodClient: {}, signTransactions }}>
       <div className="screen crt" style={{ position: 'relative', aspectRatio: 'auto', minHeight: 320 }}>
         <div className="screen__overlay screen__overlay--over">
           <p className="screen__big">Game over</p>
-          <PostScore key={key} game={{ id: 'moon-bounce', title: 'Moon Bounce' }} run={run} rank={3} where="today’s daily board"
+          <PostScore key={key} game={{ id: 'moon-bounce', title: 'Moon Bounce' }} run={run} rank={rank} where="today’s daily board"
             fine={<> Top three on today’s board at 00:00 UTC win {prizeLine} COZMC.</>}
             prize={'Counts for today’s prize: the top three Daily scores at 00:00 UTC win ' + prizeLine + ' COZMC.'}
             reward={<>, and you’re on <a href="#/arcade/prizes">today’s prize board</a></>}
-            onPosted={() => window.posted++} />
+            onPosted={(player, txid) => { window.posted++; window.lastPost = { player, txid, score: run.score } }} />
         </div>
       </div>
     </Context.Provider>
@@ -140,7 +143,7 @@ try {
   // 1. A standard account that holds COZMC: the review comes first, the wallet only after one approval
   for (const [width, height] of [[320, 720], [390, 844], [1366, 900]]) {
     const p = await start({ width, height })
-    assert.match(await p.locator('.screen__fine').innerText(), /Would rank #3 on today’s daily board\. Your 0\.1 ALGO buys COZMC on Pact and burns it in the Bonfire, in one signature you review first\./)
+    assert.match(await p.locator('.screen__fine').innerText(), /Projected #3 on today’s daily board\. Your 0\.1 ALGO buys COZMC on Pact and burns it in the Bonfire, in one signature you review first\./)
     await review(p)
     assert.equal(await focused(p), 'post-review-title')
     assert.deepEqual((await counters(p)).signs, 0)
@@ -162,7 +165,11 @@ try {
     await p.evaluate(() => { const b = [...document.querySelectorAll('.modal button')].find(x => x.textContent.startsWith('Approve in wallet')); b.click(); b.click(); b.click() })
     await p.locator('.state--ok').waitFor()
     assert.deepEqual(await counters(p), { built: 1, signs: 1, sent: 1, posted: 1, sounds: 1, unlocked: ['posted', 'burner'] })
-    assert.match(await p.locator('.state--ok').innerText(), /^Posted\. You’re #3 on today’s daily board, your post burned 1,261\.11 COZMC, and you’re on today’s prize board\. View ↗$/)
+    assert.match(await p.locator('.state--ok').innerText(), /^Posted\. Check the board for your rank\. Your post burned 1,261\.11 COZMC, and you’re on today’s prize board\. View ↗$/)
+    assert.deepEqual(await p.evaluate(() => window.lastPost), { player: 'DEMOPLAYERWALLET234567ADDRESS', txid: 'SCORETX1', score: 12345 })
+    // A competing post arrived during the review. Only the refreshed position can be claimed.
+    await p.evaluate(() => window.setBoard(rows => [{ player: 'C', score: 30000 }, ...rows, window.lastPost]))
+    await p.locator('.state--ok').filter({ hasText: 'You’re #4 on today’s daily board.' }).waitFor()
     assert.equal(await p.locator('.state--ok a', { hasText: 'View' }).getAttribute('href'), 'https://allo.info/tx/SCORETX1')
     assert.equal(await p.evaluate(() => document.activeElement?.classList.contains('state--ok')), true)
     assert.equal(await dialog(p).count(), 0)
@@ -188,10 +195,31 @@ try {
     await scan(p, 'review-falcon-optin-' + width)
     await approveButton(p).click()
     await p.locator('.state--ok').waitFor()
-    assert.match(await p.locator('.state--ok').innerText(), /your post burned at least 1,261\.11 COZMC/)
+    assert.match(await p.locator('.state--ok').innerText(), /Your post burned at least 1,261\.11 COZMC/)
     await p.close()
   }
   check('quantum account with an opt-in: 0.015 ALGO fees, 0.115 total, 0.215 free ALGO needed, the hold out of the cost; a Daily run says so')
+
+  {
+    const p = await start()
+    await p.evaluate(() => window.setBoard(undefined))
+    await p.getByText('Rank unavailable.', { exact: false }).waitFor()
+    await p.evaluate(() => window.setBoard([{ player: 'DEMOPLAYERWALLET234567ADDRESS', score: 15000, txid: 'OLD' }]))
+    const message = 'Your best, 15,000, stays #1 on today’s daily board.'
+    await p.locator('.screen__fine').filter({ hasText: message }).waitFor()
+    await review(p)
+    assert.ok((await dialog(p).innerText()).includes(message))
+    await approveButton(p).click()
+    await p.locator('.state--ok').filter({ hasText: 'Your best of 15,000 is #1' }).waitFor()
+    await p.evaluate(() => {
+      window.account('OTHERWALLET7654321ADDRESS')
+      window.setBoard([{ player: 'OTHERWALLET7654321ADDRESS', score: 50000, txid: 'OTHER' }])
+    })
+    await p.locator('.state--ok').filter({ hasText: 'Check the board for your rank.' }).waitFor()
+    assert.doesNotMatch(await p.locator('.state--ok').innerText(), /#\d+/)
+    await p.close()
+  }
+  check('a missing board, an existing better score and a switched wallet never claim a rank for this run')
 
   // 3. Leaving the review before signing: Escape, the Cancel button, a changed account. Nothing reaches the wallet.
   {

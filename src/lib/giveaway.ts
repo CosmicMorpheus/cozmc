@@ -43,7 +43,7 @@ export function weekTickets(n: number, scores: ScoreTx[], free: FreeTicket[], pe
   const fromScores = scores.filter(s => {
     if (s.legacy || !inWeek(s.time, n)) return false
     const g = GAMES.find(x => x.id === s.game)
-    return !!g && plausible(g, s.score, s.ms, s.time)                 // same rule as the leaderboard
+    return !!g && plausible(g, s.score, s.ms, s.time, s.day)                 // same rule as the leaderboard
   }).map(s => ({ address: s.player, kind: 'score' as const, round: s.round, txid: s.txid, game: s.game, score: s.score }))
   const seen = new Set<string>()
   const fromFree = free

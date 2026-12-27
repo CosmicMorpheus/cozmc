@@ -27,7 +27,10 @@
 .sp-card__three { color: var(--text); font-size: .9rem }
 .sp-card__when { color: var(--mist); font-size: .82rem }
 
-.sp-create { max-width: 760px }
+.sp-create { max-width: 760px; display: grid; gap: 14px }
+.sp-create__head h2 { font: 800 1.6rem var(--sans); font-stretch: 75%; text-transform: uppercase }
+.sp-create__head p { color: var(--mist); margin-top: 6px; max-width: 40rem; text-wrap: pretty }
+.sp-keep { color: var(--text); padding: 12px 14px; border-left: 3px solid #00bffe; background: rgba(0, 191, 254, .06) }
 .sp-form { display: grid; gap: 18px }
 .sp-field label, .sp-field--row label { display: block; margin-bottom: 8px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
 .sp-field input { width: 100%; max-width: 360px; height: 46px; padding: 0 12px; background: var(--bg-2); border: 2px solid var(--line-3); color: var(--text); font: 600 1.05rem var(--sans); color-scheme: dark }

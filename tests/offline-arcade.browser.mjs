@@ -15,7 +15,7 @@
    - last, as for a browser still on an older worker that never stored the panels: each page goes on without its panel
      instead of going black.
    With Cozmlings hidden instead: the cabinets and Home have no Cozmling panel, none of the Cozmling code is precached,
-   and #/cozmling shows the note that they are resting.
+   and #/cozmling goes on to the Starprints page, whose maker draws a sky offline.
    Also: the precache holds no video but the motto's. Outside requests are blocked; nothing touches Algorand. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -62,7 +62,10 @@ try {
     await shows('.cabinet', `${game} opens ${how}`)
     if (panel) await shows('.cabinet__side .buddy', `${game} shows its Cozmling panel ${how}`)
     else if (hidden) assert.equal(await page.locator('.buddy').count(), 0, `${game} has no Cozmling panel ${how}`)
-    await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
+    const intro = page.locator('.intro__skip'), start = page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true })
+    await seen(intro.or(start), `${game} is ready to start ${how}`)
+    if (await intro.count()) await intro.click()   // a game with an introduction opens on it the first time
+    await start.click()
     await shows('.cabinet.is-playing', `Start begins a run of ${game} ${how}`)
   }
 
@@ -76,16 +79,23 @@ try {
     await cabinetWorks(game, 'from its own address')
   }
 
+  // Nightshift Salvage draws in 3D with code loaded when it opens: that too comes from the precache
+  await fresh('arcade/nightshift-salvage')
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /\/salvageScene-[\w-]+\.js$/.test(r.name) && r.decodedBodySize > 100_000), null, { timeout: 8000 })
+    .catch(() => assert.fail('offline, Nightshift Salvage gets its 3D scene'))
+
   await fresh('home')
   if (hidden) {
     await shows('.shelf__game', 'Home opens')
     assert.equal(await page.locator('section.spot, .spot--wait').count(), 0, 'with Cozmlings hidden, Home has no Cozmling band')
     await fresh('cozmling')
-    await seen(page.getByRole('heading', { name: 'Cozmlings are resting' }), 'the Cozmling address shows the note that they are resting')
+    await seen(page.getByRole('heading', { name: 'Starprints', level: 1 }), 'the Cozmling address opens the Starprints page')
     await fresh('cozmling/sky')
-    await seen(page.getByRole('heading', { name: 'Cozmlings are resting' }), 'the observatory’s address shows the note too')
+    await seen(page.getByRole('heading', { name: 'Starprints', level: 1 }), 'the observatory’s address opens it too')
+    await page.getByLabel('Birthday').fill('1994-08-01')                                   // the sky engine was precached
+    await seen(page.locator('.sp-preview__three', { hasText: /^Sun in Leo/ }), 'offline, the Starprints maker draws the sky of a birthday')
     assert.deepEqual(errors, [])
-    console.log(`Offline checks passed: ${games} cabinets, Home and the Cozmling note, with Cozmlings hidden (as on the live site).`)
+    console.log(`Offline checks passed: ${games} cabinets, Home, and Cozmling addresses opening Starprints, with Cozmlings hidden (as on the live site).`)
   } else {
     await shows('section.spot', 'Home shows its Cozmling band')
 
