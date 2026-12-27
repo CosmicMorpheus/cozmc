@@ -215,7 +215,7 @@ export const brickByBrick: ArcadeGame = {
         hooks.onEvent?.('clear', n)
         if (combo > 0) hooks.onEvent?.('combo', combo + 1)
         const notes = n === 4 ? [523, 659, 784, 1046] : [523, 659, 784].slice(0, n)
-        notes.forEach((f, i) => setTimeout(() => sfx.tone(f, 0.09, 'square', 0.05), i * 70))
+        sfx.sequence(notes, 70, 0.09, 'square', 0.05)
       } else { combo = -1; spawn() }
       hud()
     }
@@ -389,7 +389,7 @@ export const brickByBrick: ArcadeGame = {
         sfx.start(); hud()
       },
       destroy() {
-        view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
+        sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
         removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove)
         canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)

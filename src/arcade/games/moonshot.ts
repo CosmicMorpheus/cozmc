@@ -257,7 +257,7 @@ export const moonshot: ArcadeGame = {
             o.used = true
             p.vx *= 1.32; p.vy *= 1.32; bonus += 100
             pop(p.x, p.y - 12, 'SLINGSHOT! +100', '#ff8ad8'); hooks.onEvent?.('slingshot', 1)
-            ;[523, 659, 784, 1046].forEach((f, i) => setTimeout(() => sfx.tone(f, 0.07, 'square', 0.04), i * 50))
+            sfx.sequence([523, 659, 784, 1046], 50, 0.07, 'square', 0.04)
           }
         }
       }
@@ -505,7 +505,7 @@ export const moonshot: ArcadeGame = {
         t0 = last = performance.now(); running = true
         sfx.start(); hud()
       },
-      destroy() { view.destroy(); unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
+      destroy() { sfx.leave(); view.destroy(); unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
       command(name) { view.command(name); fx.command(name) },   // the view first: it gives the canvas back

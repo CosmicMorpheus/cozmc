@@ -307,7 +307,7 @@ export const moonBounce: ArcadeGame = {
         t0 = last = performance.now(); running = true
         sfx.start(); hud()
       },
-      destroy() { view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
+      destroy() { sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
       command(name) { view.command(name); const on = fxCommand(name); if (on !== null) { fx = on; if (!running) idle() } },
