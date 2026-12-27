@@ -54,6 +54,7 @@ const TESTS = {
   'first-visit.browser.mjs': ['dist'],
   'headers.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
+  'cosmic-pool.browser.mjs': ['preview'],
   'offline-arcade.browser.mjs': ['preview', 'hidden'],
   'offline-gallery.browser.mjs': ['preview', 'hidden'],
   'cozmlings-hidden.browser.mjs': ['hidden'],

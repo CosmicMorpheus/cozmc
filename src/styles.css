@@ -414,6 +414,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @media (max-width: 720px) { .pad--directional { display: grid } }
 .screen canvas { touch-action: none }
 
+/* Cosmic Pool draws its own high-DPI table with its controls on it: the screen's dark edges would cover them,
+   and an upright phone gets a tall table that must fit on one screen. */
+.screen:has(> canvas[data-pool])::after { opacity: .14 }
+.cabinet__play .screen:has(> canvas[data-pool][data-orientation="portrait"]) {
+  width: min(100%, calc((100svh - 88px) * 768 / 1570));
+  margin-inline: auto;
+}
+
 /* posting a score: the review before the wallet opens */
 .modal__box--post .modal__title { font-size: clamp(1.6rem, 6vw, 2rem) }
 .modal__box--post .post-receipt { margin: 14px 0 12px }   /* scoped: .receipt, later in this file, sets its own margin */
