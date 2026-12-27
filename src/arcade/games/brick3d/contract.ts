@@ -89,8 +89,9 @@ export interface World {
   /** Contact shadow on the soil, in world units (Y up); past the tier's limit the first asked for are kept. */
   contact(x: number, y: number, z: number, r: number): void
   readonly contacts: { readonly count: number; readonly data: Float32Array }   // x, y, z, r for each; the ground reads it, and is updated last
-  /** Ask for the one shared point light, in world units; the highest priority wins. strength is three's intensity (candela). Not on Low. */
-  light(priority: number, x: number, y: number, z: number, color: string, strength: number): void
+  /** Ask for the one shared point light, in world units; the highest priority wins. strength is three's intensity (candela). Not on Low.
+      `reach`: nothing farther away than this gets any of it (90 if left out). The Bonfire asks with a short one, so that none arrives at the rig. */
+  light(priority: number, x: number, y: number, z: number, color: string, strength: number, reach?: number): void
   /** The colour as numbers, cached: never make a Color in update(). */
   tone(color: string): THREE.Color
 }
@@ -98,6 +99,8 @@ export interface Kit {
   scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer
   /** maps made beforehand (gfx/premade.ts): ask it before drawing one, and tell it when one was drawn */
   maps: import('../../gfx/premade').Premade
+  /** COZMC's marks (gfx/brand.ts): here the pixel infinity icon only, as a picture that may still be on its way */
+  brand: import('../../gfx/brand').BrandArt
 }
 export interface Part {
   /** Resolves when what this part unpacks (ready-made maps) is there. index.ts waits for it before the first picture; never touch three after it. */

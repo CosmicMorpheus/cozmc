@@ -1,4 +1,5 @@
 import { BufferAttribute, type Color, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from 'three'
+import { BRAND, FOIL_STOPS } from '../../gfx/brand'
 import { type BrickFrame, type CreatePart, cellX, cellY, FLOOR, subject, WELL, type World } from './contract'
 
 /* ============================================================
@@ -6,6 +7,10 @@ import { type BrickFrame, type CreatePart, cellX, cellY, FLOOR, subject, WELL, t
    only and none of it is in the game: the classic has no particles.
    - The wipe: a hard bar of light at each edge of the wipe, exactly where
      the classic draws its bar, and a few sparks inside the rows being wiped.
+     One to three lines: pale phosphor green. Four lines ("BRICK BY BRICK!"):
+     each of the four bars takes one colour of COZMC's holographic foil
+     (pink, gold, mint, sky, from the top line down) and the sparks are the
+     brand's gold. Same bars, same places, same time: only the tint differs.
    - The one shared lamp: red in danger, a flash on finished lines.
    Nothing else is ever drawn over the well: a speck in an empty cell reads
    as a stray pixel, or as something the game has put there (so no dust
@@ -40,6 +45,8 @@ void main() {
 }`
 
 /** The same "chance" every time for piece i of moment k. */
+/** Phosphor green (the brand's), let down with white: the light of one to three finished lines. */
+const PALE = '#d4ffc4'
 const pick = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v) }
 
 export const createFx: CreatePart = ({ scene, rules }) => {
@@ -60,13 +67,13 @@ export const createFx: CreatePart = ({ scene, rules }) => {
 
   const mid = WELL.x + WELL.w / 2
   function draw(f: BrickFrame, w: World) {
-    const s = f.s, GREEN = w.tone('#d4ffc4'), GOLD = w.tone('#ffe27a'), HOT = w.tone('#fff3d6')
+    const s = f.s, GREEN = w.tone(PALE), GOLD = w.tone(BRAND.gold), HOT = w.tone('#fff3d6')
     // the wipe: the classic's bar at each edge, with sparks in the gap behind it
     if (s.clearing.length && f.wipe > 0) {
-      const four = s.clearing.length >= 4, c = four ? GOLD : GREEN, half = f.wipe * WELL.w / 2, edge = Math.min(3, WELL.w / 2 - half), on = Math.min(1, edge / 1.5)
+      const four = s.clearing.length >= 4, half = f.wipe * WELL.w / 2, edge = Math.min(3, WELL.w / 2 - half), on = Math.min(1, edge / 1.5)
       for (let j = 0; j < s.clearing.length; j++) {
         const r = s.clearing[j]; if (r < HIDDEN) continue
-        const y = cellY(r)
+        const y = cellY(r), c = four ? w.tone(FOIL_STOPS[j % 4]) : GREEN
         for (let d = 0; d < 2; d++) {
           const dir = d ? 1 : -1
           if (edge > 0.05) put(BAR, mid + dir * (half + edge / 2), y, 0.4, edge / 2, 0, C / 2, c, on)
