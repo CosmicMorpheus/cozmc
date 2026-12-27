@@ -51,6 +51,8 @@ export interface Part {
   /** Show one of everything this part can draw (all skins, used and unused) for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** The canvas has another size on the page. Called from the renderer's resize(), never each picture: here a part may ask the page how large it is. */
+  resize?(canvas: HTMLCanvasElement): void
   /** What create() left of making its objects, where that takes long enough to hold the page: index.ts runs these first, one to a slice, in order.
       They draw nothing. update(), showAll() and `build` are not asked for before the last has run; dispose() may be. */
   readonly make?: readonly (() => void)[]

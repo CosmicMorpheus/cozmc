@@ -18,6 +18,7 @@ import { createHazards } from './hazards'
 import { createHelpers } from './helpers'
 import { createHero } from './hero'
 import { mapShaders, suitPremade } from './heroMaps'
+import { createSign } from './sign'
 import list from './premade/maps.json'
 import { createTerrain, terrainShaders } from './terrain'
 
@@ -30,7 +31,7 @@ import { createTerrain, terrainShaders } from './terrain'
 
 /** In the order they are updated. Terrain is last: it reads the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
-  ['backdrop', kit => createBackdrop(kit, 1, true)], ['cannon', createCannon], ['helpers', createHelpers], ['hazards', createHazards],
+  ['backdrop', kit => createBackdrop(kit, 1, true)], ['cannon', createCannon], ['sign', createSign], ['helpers', createHelpers], ['hazards', createHazards],
   ['hero', createHero], ['fx', createFx], ['terrain', createTerrain],
 ]
 /** Never in the picture while the player aims, so (where the page asks for a lazy start) built after the first picture, by Renderer3D.rest: the
@@ -413,7 +414,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       cut = false
       if (todo.length && !f.still) more(false)                            // while the player aims in a run: one turn after each picture
     },
-    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true },
+    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true; for (const p of new Set([...parts, ...unjoined])) p.resize?.(o.canvas) },
     setStep(s) { step = s; pipeline.setStep(s); cut = true },
     get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
     dispose() {

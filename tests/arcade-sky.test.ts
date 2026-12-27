@@ -1,8 +1,8 @@
-/* The zodiac figures of the 3D arcade's sky (src/arcade/gfx/cosmos.ts): all twelve, every line between two of the figure's own stars, each laid
+/* The zodiac figures of the 3D arcade's sky (src/arcade/gfx/zodiac.ts, drawn by cosmos.ts): all twelve, every line between two of the figure's own stars, each laid
    flat inside a square of side 1, and a few well-known shapes where they should be. `npm test`. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ZODIAC, ZODIAC_ORDER } from '../src/arcade/gfx/cosmos'
+import { ZODIAC, ZODIAC_ORDER } from '../src/arcade/gfx/zodiac'
 
 test('twelve figures, in the zodiac’s order, each whole', () => {
   assert.deepEqual(ZODIAC_ORDER, ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'])

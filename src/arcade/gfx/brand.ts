@@ -122,6 +122,8 @@ export interface PlateSpec {
   glow?: number
   /** how it takes the light: enamel 0.35, cloth 0.85, board 0.7 (roughness) */
   finish?: 'enamel' | 'cloth' | 'board'
+  /** more black field to the sides and above and below, in world units, on top of `field`: for a plate that is the whole face of a board */
+  around?: readonly [number, number]
 }
 const ROUGH = { enamel: 0.35, cloth: 0.85, board: 0.7 } as const
 /** Never brighter than this, so that no part of a wordmark reaches the glow pass (which keeps what is brighter than 0.9): glow would smear its edge. */
@@ -135,7 +137,7 @@ export function brandPlates(art: BrandArt, mats: Materials, mark: MarkName, spec
   const n = specs.length, at = new Float32Array(n * 12), normal = new Float32Array(n * 12), uv = new Float32Array(n * 8), plate = new Float32Array(n * 8), index: number[] = []
   const aspect = MARK_ASPECT[mark], most = mark === 'wordmark' ? 0.6 : 0.9
   specs.forEach((s, i) => {
-    const h = s.w / aspect, f = Math.max(0, s.field ?? 0.25) * h, hx = s.w / 2 + f, hy = h / 2 + f, ux = f / s.w, uy = f / h
+    const h = s.w / aspect, f = Math.max(0, s.field ?? 0.25) * h, fx = f + Math.max(0, s.around?.[0] ?? 0), fy = f + Math.max(0, s.around?.[1] ?? 0), hx = s.w / 2 + fx, hy = h / 2 + fy, ux = fx / s.w, uy = fy / h
     // top left, top right, bottom right, bottom left; the picture's first row is its top
     ;[[-1, 1], [1, 1], [1, -1], [-1, -1]].forEach(([a, b], k) => {
       const o = i * 4 + k
@@ -147,7 +149,7 @@ export function brandPlates(art: BrandArt, mats: Materials, mark: MarkName, spec
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('markUv', new BufferAttribute(uv, 2)); g.setAttribute('plate', new BufferAttribute(plate, 2)); g.setIndex(index)
   const base = mats.surface({ color: '#ffffff', rough: 1 }), m = base.clone(), key = base.customProgramCacheKey(), none = noMark(), uMark = { value: art.texture(mark) ?? none as Texture }, uMost = { value: mark === 'wordmark' ? WORDMARK_MOST : 0 }
-  m.envMapIntensity = 0.3                                                 // a black field must stay black: little of the bright ground mirrored in it
+  m.envMapIntensity = 0.15                                                // a black field must stay black: little of the bright ground mirrored in it
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile.call(base, s, r)
     s.uniforms.uMark = uMark; s.uniforms.uMost = uMost

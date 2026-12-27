@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, type IUniform, Mesh, OneFactor, ShaderMaterial, ZeroFactor } from 'three'
 import { LAYER } from './contract'
+import { ZODIAC, ZODIAC_ORDER, type ZodiacName } from './zodiac'
 
 /* ============================================================
    COSMIC SKY DETAILS, for every 3D game that shows sky: faint
@@ -37,89 +38,14 @@ vec3 cosmosWisp(vec2 p, vec2 at, vec2 size, float turn, float seed, vec3 from, v
 }`
 
 /* ---------------- the zodiac ---------------- */
-export type ZodiacName = 'aries' | 'taurus' | 'gemini' | 'cancer' | 'leo' | 'virgo' | 'libra' | 'scorpio' | 'sagittarius' | 'capricorn' | 'aquarius' | 'pisces'
-
-/* Each figure's main stars: right ascension (hours), declination (degrees), both J2000, and how bright (magnitude: smaller is brighter).
-   Positions and magnitudes are published ones (the Extended Hipparcos Compilation, XHIP, as given in the star list of d3-celestial 0.7.35), entered
-   here to a hundredth of a degree; the lines are the customary stick figures. `tests/arcade-sky.test.ts` keeps the list whole. */
-type Raw = { stars: readonly (readonly [name: string, ra: number, dec: number, mag: number])[]; lines: readonly (readonly [string, string])[] }
-const CHART: Record<ZodiacName, Raw> = {
-  aries: {
-    stars: [['α', 2.120, 23.46, 2.01], ['β', 1.911, 20.81, 2.64], ['γ', 1.892, 19.29, 3.88], ['41', 2.833, 27.26, 3.61]],
-    lines: [['γ', 'β'], ['β', 'α'], ['α', '41']],
-  },
-  taurus: {
-    stars: [['α', 4.599, 16.51, 0.87], ['β', 5.438, 28.61, 1.65], ['ζ', 5.627, 21.14, 2.97], ['ε', 4.477, 19.18, 3.53], ['δ', 4.382, 17.54, 3.77], ['γ', 4.330, 15.63, 3.65], ['θ', 4.478, 15.87, 3.40], ['λ', 4.011, 12.49, 3.41], ['ο', 3.414, 9.03, 3.61]],
-    lines: [['β', 'ε'], ['ε', 'δ'], ['δ', 'γ'], ['γ', 'θ'], ['θ', 'α'], ['α', 'ζ'], ['γ', 'λ'], ['λ', 'ο']],
-  },
-  gemini: {
-    stars: [['α', 7.577, 31.89, 1.58], ['β', 7.755, 28.03, 1.16], ['γ', 6.629, 16.40, 1.93], ['δ', 7.335, 21.98, 3.50], ['ε', 6.732, 25.13, 3.06], ['ζ', 7.068, 20.57, 4.01], ['η', 6.248, 22.51, 3.31], ['μ', 6.383, 22.51, 2.87]],
-    lines: [['α', 'β'], ['α', 'ε'], ['ε', 'μ'], ['μ', 'η'], ['β', 'δ'], ['δ', 'ζ'], ['ζ', 'γ']],
-  },
-  cancer: {
-    stars: [['α', 8.975, 11.86, 4.26], ['β', 8.275, 9.19, 3.53], ['γ', 8.721, 21.47, 4.66], ['δ', 8.745, 18.15, 3.94], ['ι', 8.778, 28.76, 4.03]],
-    lines: [['ι', 'γ'], ['γ', 'δ'], ['δ', 'α'], ['δ', 'β']],
-  },
-  leo: {
-    stars: [['α', 10.140, 11.97, 1.36], ['η', 10.122, 16.76, 3.48], ['γ', 10.333, 19.84, 2.01], ['ζ', 10.278, 23.42, 3.43], ['μ', 9.879, 26.01, 3.88], ['ε', 9.764, 23.77, 2.97], ['δ', 11.235, 20.52, 2.56], ['β', 11.818, 14.57, 2.14], ['θ', 11.237, 15.43, 3.33]],
-    lines: [['α', 'η'], ['η', 'γ'], ['γ', 'ζ'], ['ζ', 'μ'], ['μ', 'ε'], ['γ', 'δ'], ['δ', 'β'], ['β', 'θ'], ['θ', 'α'], ['δ', 'θ']],
-  },
-  virgo: {
-    stars: [['α', 13.420, -11.16, 0.98], ['β', 11.845, 1.76, 3.59], ['γ', 12.694, -1.45, 2.74], ['δ', 12.927, 3.40, 3.39], ['ε', 13.036, 10.96, 2.85], ['ζ', 13.578, -0.60, 3.38], ['η', 12.332, -0.67, 3.89], ['θ', 13.166, -5.54, 4.38], ['τ', 14.027, 1.54, 4.23]],
-    lines: [['β', 'η'], ['η', 'γ'], ['γ', 'δ'], ['δ', 'ε'], ['γ', 'θ'], ['θ', 'α'], ['δ', 'ζ'], ['α', 'ζ'], ['ζ', 'τ']],
-  },
-  libra: {
-    stars: [['α', 14.848, -16.04, 2.75], ['β', 15.283, -9.38, 2.61], ['γ', 15.592, -14.79, 3.91], ['σ', 15.068, -25.28, 3.25], ['υ', 15.617, -28.14, 3.60]],
-    lines: [['α', 'β'], ['β', 'γ'], ['γ', 'α'], ['α', 'σ'], ['γ', 'υ']],
-  },
-  scorpio: {
-    stars: [['β', 16.091, -19.81, 2.56], ['δ', 16.006, -22.62, 2.29], ['π', 15.981, -26.11, 2.89], ['σ', 16.353, -25.59, 2.90], ['α', 16.490, -26.43, 1.06], ['τ', 16.598, -28.22, 2.82], ['ε', 16.836, -34.29, 2.29], ['μ', 16.865, -38.05, 3.00],
-      ['ζ', 16.910, -42.36, 3.62], ['η', 17.203, -43.24, 3.32], ['θ', 17.622, -43.00, 1.86], ['ι', 17.793, -40.13, 2.99], ['κ', 17.708, -39.03, 2.39], ['λ', 17.560, -37.10, 1.62]],
-    lines: [['β', 'δ'], ['δ', 'π'], ['δ', 'σ'], ['σ', 'α'], ['α', 'τ'], ['τ', 'ε'], ['ε', 'μ'], ['μ', 'ζ'], ['ζ', 'η'], ['η', 'θ'], ['θ', 'ι'], ['ι', 'κ'], ['κ', 'λ']],
-  },
-  sagittarius: {
-    stars: [['γ', 18.097, -30.42, 2.98], ['δ', 18.350, -29.83, 2.72], ['ε', 18.403, -34.38, 1.79], ['λ', 18.466, -25.42, 2.82], ['φ', 18.761, -26.99, 3.17], ['σ', 18.921, -26.30, 2.05], ['τ', 19.116, -27.67, 3.32], ['ζ', 19.044, -29.88, 2.60]],
-    lines: [['γ', 'δ'], ['γ', 'ε'], ['δ', 'ε'], ['δ', 'λ'], ['λ', 'φ'], ['φ', 'δ'], ['φ', 'ζ'], ['ζ', 'ε'], ['φ', 'σ'], ['σ', 'τ'], ['τ', 'ζ']],
-  },
-  capricorn: {
-    stars: [['α', 20.301, -12.54, 3.58], ['β', 20.350, -14.78, 3.05], ['ψ', 20.768, -25.27, 4.13], ['ω', 20.864, -26.92, 4.12], ['ζ', 21.444, -22.41, 3.77], ['δ', 21.784, -16.13, 2.85], ['γ', 21.668, -16.66, 3.69], ['ι', 21.371, -16.83, 4.28], ['θ', 21.099, -17.23, 4.08]],
-    lines: [['α', 'β'], ['β', 'ψ'], ['ψ', 'ω'], ['ω', 'ζ'], ['ζ', 'δ'], ['δ', 'γ'], ['γ', 'ι'], ['ι', 'θ'], ['θ', 'α']],
-  },
-  aquarius: {
-    stars: [['α', 22.096, -0.32, 2.95], ['β', 21.526, -5.57, 2.90], ['γ', 22.361, -1.39, 3.86], ['δ', 22.911, -15.82, 3.27], ['ε', 20.795, -9.50, 3.78], ['ζ', 22.481, -0.02, 3.65], ['η', 22.589, -0.12, 4.04], ['θ', 22.281, -7.78, 4.17], ['λ', 22.877, -7.58, 3.73], ['π', 22.421, 1.38, 4.80]],
-    lines: [['ε', 'β'], ['β', 'α'], ['α', 'γ'], ['γ', 'ζ'], ['ζ', 'η'], ['ζ', 'π'], ['π', 'α'], ['α', 'θ'], ['θ', 'λ'], ['λ', 'δ']],
-  },
-  pisces: {
-    stars: [['γ', 23.286, 3.28, 3.70], ['θ', 23.466, 6.38, 4.27], ['ι', 23.666, 5.63, 4.13], ['λ', 23.701, 1.78, 4.49], ['κ', 23.449, 1.26, 4.95], ['ω', 23.989, 6.86, 4.03], ['δ', 0.811, 7.59, 4.44], ['ε', 1.049, 7.89, 4.27],
-      ['ν', 1.691, 5.49, 4.45], ['α', 2.034, 2.76, 3.82], ['ο', 1.757, 9.16, 4.26], ['η', 1.525, 15.35, 3.62], ['φ', 1.229, 24.58, 4.67], ['τ', 1.194, 30.09, 4.51], ['υ', 1.324, 27.26, 4.74]],
-    lines: [['γ', 'θ'], ['θ', 'ι'], ['ι', 'λ'], ['λ', 'κ'], ['κ', 'γ'], ['ι', 'ω'], ['ω', 'δ'], ['δ', 'ε'], ['ε', 'ν'], ['ν', 'α'], ['α', 'ο'], ['ο', 'η'], ['η', 'φ'], ['φ', 'υ'], ['υ', 'τ'], ['τ', 'φ']],
-  },
-}
-export const ZODIAC_ORDER = Object.keys(CHART) as ZodiacName[]
-
-/** A figure laid flat: the sky as it is seen from the ground (north up, east to the left), about the figure's own middle, scaled so that its larger
-    side is 1 (so x and y lie between -0.5 and 0.5, y up). bright: 1 for the brightest stars of the sky (magnitude 1 and under) down to 0.2. */
-function flatten(raw: Raw) {
-  const rad = Math.PI / 180, dirs = raw.stars.map(([, ra, dec]) => { const a = ra * 15 * rad, d = dec * rad; return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)] })
-  const mid = [0, 1, 2].map(k => dirs.reduce((s, v) => s + v[k], 0)), l = Math.hypot(mid[0], mid[1], mid[2]), c = mid.map(v => v / l)
-  const east = [-c[1], c[0], 0], el = Math.hypot(east[0], east[1]), e = east.map(v => v / el), north = [c[1] * e[2] - c[2] * e[1], c[2] * e[0] - c[0] * e[2], c[0] * e[1] - c[1] * e[0]]
-  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-  const flat = dirs.map(v => { const k = dot(v, c); return [-dot(v, e) / k, dot(v, north) / k] })      // looked at from inside the sphere: east is to the left
-  const xs = flat.map(p => p[0]), ys = flat.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), size = Math.max(x1 - x0, y1 - y0)
-  const names = raw.stars.map(s => s[0])
-  return {
-    stars: flat.map(([x, y], i) => [(x - (x0 + x1) / 2) / size, (y - (y0 + y1) / 2) / size, Math.max(0.2, Math.min(1, 1 - (raw.stars[i][3] - 1) * 0.21))] as const),
-    lines: raw.lines.map(([a, b]) => [names.indexOf(a), names.indexOf(b)] as const),
-  }
-}
-export const ZODIAC = Object.fromEntries(ZODIAC_ORDER.map(k => [k, flatten(CHART[k])])) as unknown as Record<ZodiacName, { stars: readonly (readonly [x: number, y: number, bright: number])[]; lines: readonly (readonly [number, number])[] }>
+export { ZODIAC, ZODIAC_ORDER, type ZodiacName }
 
 /** One figure in a sky: its middle, in sky-picture pixels (y down, as the screen), how many pixels its larger side takes, and how far it is turned (radians). */
 export interface SkyFigure { sign: ZodiacName; x: number; y: number; size: number; turn?: number }
 
 /** The brightest a figure's star is (the light added in its middle, before the screen's tone curve): under the game's own bright stars. */
 const STAR_MOST = 0.40
-const LINE: readonly [number, number, number] = [0.0084, 0.0074, 0.0120]      // dim violet-grey: a hair line stays under 30 of 255 on a black sky
+const LINE: readonly [number, number, number] = [0.0064, 0.0057, 0.0092]      // dim violet-grey: a hair line stays under 30 of 255 on a black sky
 
 /** One mesh, one draw call, sky layer: the figures' stars as ordinary star points (white to blue-white) joined by hair lines. Two triangles a star and
     two a line. `head` is GLSL that declares `vec4 placeSky(vec2 p, vec2 home)`: where sky pixel p of the figure whose middle is `home` lands on screen

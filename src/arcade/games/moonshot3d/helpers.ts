@@ -1,8 +1,9 @@
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Data3DTexture, DataTexture, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh,
-  MeshDepthMaterial, type MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, ShapeUtils, SphereGeometry, TubeGeometry, Vector2, Vector3,
+  MeshDepthMaterial, type MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, ShapeUtils, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3,
 } from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { type BrandArt, BRAND, FOIL_GLSL, glsl, markPixels, noMark } from '../../gfx/brand'
 import type { Detail, Materials } from '../../gfx/contract'
 import { type CreatePart, pin, pool, subject, X, Y } from './contract'
 
@@ -149,11 +150,14 @@ export function morphing(g: BufferGeometry, m: MeshStandardMaterial, shadow: Mes
    from a small cloud of noise, in the object's own space: nothing needs
    its texture laid out, and nothing repeats or shimmers.
    ============================================================ */
-/** c colour, r roughness, m metal, g light of its own, bump: relief of the surface, chip: paint worn through to steel (0 to 1), dust: moon dust that has settled, ember: glowing cracks. */
-export interface Dress { c: string; r: number; m?: number; g?: number; bump?: number; chip?: number; dust?: number; ember?: number }
-/** What else is on it. relief: pressed shape from the marks picture; gold, white: paint through its stencil; stripes: hazard stripes; ribs: windings along y; reeds: a coin's edge; weave: open webbing. */
-export type Mark = 'relief' | 'gold' | 'white' | 'stripes' | 'ribs' | 'reeds' | 'weave'
-const MARKS: Mark[] = ['relief', 'gold', 'white', 'stripes', 'ribs', 'reeds', 'weave']
+/** c colour, r roughness, m metal, g light of its own, bump: relief of the surface, chip: paint worn through to steel (0 to 1), dust: moon dust that has settled, ember: glowing cracks,
+    foil: a holographic film over it, 0 to 1 (not together with ember). */
+export interface Dress { c: string; r: number; m?: number; g?: number; bump?: number; chip?: number; dust?: number; ember?: number; foil?: number }
+/** What else is on it. relief: pressed shape from the marks picture; gold, white: paint through its stencil; stripes: hazard stripes; ribs: windings along y (the gun's coils: they
+    glow with its charge); reeds: a coin's edge; weave: open webbing; brand: COZMC's icon printed on it, as its picture has it (`at` gives the place in the picture, 0 to 1, top row first;
+    `relief` is how much light of its own the print has: 0 plain ink, up to 0.9). */
+export type Mark = 'relief' | 'gold' | 'white' | 'stripes' | 'ribs' | 'reeds' | 'weave' | 'brand'
+const MARKS: Mark[] = ['relief', 'gold', 'white', 'stripes', 'ribs', 'reeds', 'weave', 'brand']
 export const BLACK: Dress = { c: '#010101', r: 1, g: -1 }
 
 /** Dress a shape. `shade`: a factor on the colour, corner by corner. `mark`: what is on it, how strong (relief), and where a corner lies in the picture. */
@@ -161,12 +165,14 @@ export function dress(g: BufferGeometry, d: Dress, shade?: (x: number, y: number
   const p = g.attributes.position, colour = new Color(d.c), n = p.count, c = new Float32Array(n * 3), f = new Float32Array(n * 4), w = new Float32Array(n * 3), k = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = shade ? Math.max(0, shade(x, y, z)) : 1
-    c.set([colour.r * s, colour.g * s, colour.b * s], i * 3); f.set([d.r, d.m ?? 0, d.g ?? 0, d.bump ?? 0.5], i * 4); w.set([d.chip ?? 0, d.dust ?? 0.5, d.ember ?? 0], i * 3)
+    c.set([colour.r * s, colour.g * s, colour.b * s], i * 3); f.set([d.r, d.m ?? 0, d.g ?? 0, d.bump ?? 0.5], i * 4); w.set([d.chip ?? 0, d.dust ?? 0.5, d.foil ? -d.foil : d.ember ?? 0], i * 3)
     if (mark) { const [u, v] = mark.at?.(x, y, z) ?? [0, 0]; k.set([u, v, mark.relief ?? 1, MARKS.indexOf(mark.kind) + 1], i * 4) }
   }
   g.setAttribute('color', new BufferAttribute(c, 3)); g.setAttribute('finish', new BufferAttribute(f, 4)); g.setAttribute('wear', new BufferAttribute(w, 3)); g.setAttribute('mark', new BufferAttribute(k, 4))
   return g
 }
+/** Where COZMC's icon is printed, for Mark 'brand': the whole square picture `w` wide, upright, its middle at (x, y). Outside it the surface keeps its own colour, which should be black. */
+export const iconAt = (w: number, x = 0, y = 0) => (px: number, py: number): [number, number] => [(px - x) / w + 0.5, 0.5 - (py - y) / w]
 /** One of the four tiles of the marks picture, for a face `w` by `h` about (x, y): 0 coin, 1 can, 2 stencil, 3 hatch. */
 export const tileAt = (tile: number, w: number, h = w, x = 0, y = 0) => (px: number, py: number): [number, number] => [((tile & 1) + 0.5 + Math.max(-0.49, Math.min(0.49, (px - x) / w))) / 2, ((tile >> 1) + 0.5 + Math.max(-0.49, Math.min(0.49, (py - y) / h))) / 2]
 
@@ -266,7 +272,7 @@ export function weld(list: BufferGeometry[], cell = 0.7, depth = 0.8, floor = -1
 /** 32 cubed of tiling noise: how high (red) and which way is uphill (the rest). Used by every worn surface and by fire, smoke and dust. */
 /* The numbers in both pictures are worked out by the page itself (a quarter of a second on a slow computer) and are the same every time, so they
    are worked out once a visit: a second 3D built in the same visit (another tier) makes its own textures from the same numbers. */
-let grainBytes: Uint8Array<ArrayBuffer> | undefined, marksBytes: Uint8Array<ArrayBuffer> | undefined
+let grainBytes: Uint8Array<ArrayBuffer> | undefined, marksBytes: Uint8Array<ArrayBuffer> | undefined, marksBytesIcon: Uint8Array<ArrayBuffer> | undefined
 function grainCloud(): Data3DTexture {
   const N = 32, t = new Data3DTexture(grainBytes ??= grainNumbers(N), N, N, N)
   t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.needsUpdate = true
@@ -290,14 +296,36 @@ function grainNumbers(N: number) {
   return data
 }
 
-/** Four pictures of 256: a coin's face, a can's front, the gun's stencil, a hatch. Red: where paint goes; green: soft shade; blue and alpha: the slope of the relief. */
-function marksPicture(): DataTexture {
-  const T = 256, N = T * 2, t = new DataTexture(marksBytes ??= marksNumbers(T), N, N)
+/** Four pictures of 256: a coin's face, a can's front, a stencil, a hatch. Red: where paint goes; green: soft shade; blue and alpha: the slope of the relief.
+    `icon`: the pixels of COZMC's icon: the coin's mark is then struck from them (the chunky pixel infinity), not from a smooth curve. */
+function marksPicture(icon: ReturnType<typeof markPixels>): DataTexture {
+  const T = 256, N = T * 2, t = new DataTexture(icon ? marksBytesIcon ??= marksNumbers(T, icon) : marksBytes ??= marksNumbers(T, null), N, N)
   t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true
   return t
 }
-function marksNumbers(T: number) {
+/** The mark in the icon's picture (192 square): its middle, and how many of the picture's pixels wide it is. */
+const GLYPH = { x: 95.5, y: 92.5, wide: 134 }
+function marksNumbers(T: number, icon: ReturnType<typeof markPixels>) {
   const N = T * 2, data = new Uint8Array(N * N * 4), clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
+  /* The coin's mark from the icon's own pixels: where the picture is bright green there is mark. Three pictures of that, each softer than the last: the mark's
+     flat top and crisp steps, its bevel, and the shade that gathers round it. 1.42 of the face's half width across: its strokes are thinner than the curve's it replaces,
+     so it is a little larger, and still clear of the beads. */
+  let struck: { hard: Float32Array; bevel: Float32Array; round: Float32Array } | null = null
+  if (icon) {
+    const k = GLYPH.wide * (192 / icon.w) / 1.42, hard = new Float32Array(T * T), green = (x: number, y: number) => x < 0 || y < 0 || x >= icon.w || y >= icon.h ? 0 : icon.data[(x + icon.w * y) * 4 + 1] / 255
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const x = GLYPH.x * (icon.w / 192) + ((i + 0.5) / T * 2 - 1) * k * (icon.w / 192) - 0.5, y = GLYPH.y * (icon.h / 192) - ((j + 0.5) / T * 2 - 1) * k * (icon.h / 192) - 0.5, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b
+      hard[i + T * j] = smooth(0.42, 0.62, (green(a, b) * (1 - u) + green(a + 1, b) * u) * (1 - v) + (green(a, b + 1) * (1 - u) + green(a + 1, b + 1) * u) * v)
+    }
+    const blur = (from: Float32Array, r: number) => {
+      const mid = new Float32Array(T * T), out = new Float32Array(T * T)
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { let sum = 0; for (let q = -r; q <= r; q++) sum += from[Math.max(0, Math.min(T - 1, i + q)) + T * j]; mid[i + T * j] = sum / (2 * r + 1) }
+      for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { let sum = 0; for (let q = -r; q <= r; q++) sum += mid[i + T * Math.max(0, Math.min(T - 1, j + q))]; out[i + T * j] = sum / (2 * r + 1) }
+      return out
+    }
+    struck = { hard, bevel: blur(hard, 2), round: blur(blur(hard, 5), 5) }
+  }
+  const cell = (x: number, y: number) => Math.max(0, Math.min(T - 1, Math.floor((x + 1) / 2 * T))) + T * Math.max(0, Math.min(T - 1, Math.floor((y + 1) / 2 * T)))
   const loop = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, k = 1 / (1 + Math.sin(a) ** 2); return [Math.cos(a) * k, Math.sin(a) * Math.cos(a) * k * 1.25] })
   const seg = (x: number, y: number, a: number, b: number, c: number, d: number) => { const ux = c - a, uy = d - b, t = clamp(((x - a) * ux + (y - b) * uy) / (ux * ux + uy * uy)); return Math.hypot(x - a - ux * t, y - b - uy * t) }
   const infinity = (x: number, y: number, k: number) => { let d = 9; x /= k; y /= k; if (Math.abs(x) < 1.4 && Math.abs(y) < 0.8) for (let i = 0; i < 72; i++) { const q = loop[(i + 1) % 72]; d = Math.min(d, seg(x, y, loop[i][0], loop[i][1], q[0], q[1])) } return d * k }
@@ -308,7 +336,13 @@ function marksNumbers(T: number) {
   const e = 2.2 / T
   const DRAW: ((x: number, y: number) => Spot)[] = [
     (x, y) => {                                                            // the coin: the mark stands proud of a dished field, beads inside the rim
-      const r = Math.hypot(x, y), d = infinity(x, y, 0.56), up = Math.sqrt(clamp(1 - (d / 0.125) ** 2)), a = Math.atan2(y, x), bead = Math.hypot((((a / Math.PI) * 24 + 48) % 1 - 0.5) * r * 0.1309, r - 0.835)
+      const r = Math.hypot(x, y), a = Math.atan2(y, x), bead = Math.hypot((((a / Math.PI) * 24 + 48) % 1 - 0.5) * r * 0.1309, r - 0.835)
+      if (struck) {                                                        // COZMC's pixel infinity, struck from the icon's picture
+        const i = cell(x, y), up = smooth(0.18, 0.82, struck.bevel[i]), near = smooth(0.04, 0.45, struck.round[i])
+        const rays = 0.002 * Math.sin(a * 60) * smooth(0.45, 0.7, r) * smooth(0.79, 0.74, r) * (1 - near)
+        return [0.100 * up + 0.022 * Math.sqrt(clamp(1 - (bead / 0.042) ** 2)) + rays - 0.03 * r * r, smooth(0.45, 0.8, struck.bevel[i]), (1 - 0.62 * near * (1 - up) * smooth(0.95, 0.88, r)) * (1 - 0.30 * up * (1 - struck.hard[i]))]
+      }
+      const d = infinity(x, y, 0.56), up = Math.sqrt(clamp(1 - (d / 0.125) ** 2))
       const rays = 0.002 * Math.sin(a * 60) * smooth(0.45, 0.7, r) * smooth(0.79, 0.74, r) * smooth(0.10, 0.2, d)
       return [0.105 * up ** 0.7 + 0.022 * Math.sqrt(clamp(1 - (bead / 0.042) ** 2)) + rays - 0.03 * r * r, smooth(0.125, 0.085, d), (1 - 0.66 * smooth(0.10, 0.135, d) * smooth(0.95, 0.88, r)) * (1 - 0.45 * smooth(0.24, 0.12, d) * smooth(0.09, 0.13, d))]
     },
@@ -356,16 +390,17 @@ vUpH.x = normalize(inWorld * normal).y;
   vUpH.y = (modelMatrix * vec4(position, 1.0)).y;
 #endif`
 const WORN_FRAG = /* glsl */`
-uniform highp sampler3D uGrain; uniform sampler2D uMarks;
+uniform highp sampler3D uGrain; uniform sampler2D uMarks, uBrand; uniform float uCharge;
 varying vec4 vFinish, vMark; varying vec3 vWear, vAt, vFace; varying vec2 vUpH; flat varying mat3 vTurn;
-float wRough, wMetal; vec3 wGlow, wSlope;`
+float wRough, wMetal; vec3 wGlow, wSlope;
+${FOIL_GLSL}`
 const WORN_COLOR = /* glsl */`
 #include <color_fragment>
 {
   vec4 far = texture(uGrain, vAt * 0.043 + 0.17), mid = texture(uGrain, vAt * 0.151 + 0.31), near = texture(uGrain, vAt * 0.47), small = texture(uGrain, vAt * 1.13), fine = texture(uGrain, vAt * 2.9), cut = texture(uGrain, vAt.yzx * vec3(0.05, 1.3, 0.21));
   vec3 face = normalize(vFace); float px = max(length(fwidth(vAt)), 1e-4), bend = min(length(fwidth(face)) / px, 9.0);      // how sharply the surface turns here: a bevel, a rim
   vec3 paint = diffuseColor.rgb, slope = ((far.yzw - 0.5) * 0.5 + (mid.yzw - 0.5) * 0.9 + (near.yzw - 0.5) * 0.7) * vFinish.w;
-  float kind = vMark.w; wMetal = vFinish.y;
+  float kind = vMark.w, charged = 0.0; vec3 printed = vec3(0.0); wMetal = vFinish.y; vec2 markDx = dFdx(vMark.xy), markDy = dFdy(vMark.xy);      // asked here, where every pixel comes by
   paint *= 0.74 + 0.52 * mix(far.x, mid.x, 0.45);                          // no large area of one flat colour
   if (kind > 0.5 && kind < 3.5) {
     vec4 m = texture(uMarks, vMark.xy); vec2 s = (m.zw - 0.5) * 4.0 * vMark.z;
@@ -376,9 +411,10 @@ const WORN_COLOR = /* glsl */`
     float u = vMark.x, w = fwidth(u) + 0.02, k = smoothstep(0.25 - w, 0.25 + w, abs(fract(u) - 0.5)); paint = mix(vec3(0.62, 0.34, 0.02), vec3(0.014), k) * (0.75 + 0.5 * mid.x);
   } else if (kind > 4.5 && kind < 5.5) {
     float u = vAt.y * vMark.z, clear_ = 1.0 - smoothstep(0.25, 0.6, fwidth(u)); slope.y += cos(u * 6.2831853) * 0.9 * clear_; paint *= 1.0 - 0.45 * clear_ * (0.5 - 0.5 * sin(u * 6.2831853));
+    charged = mix(0.5, 0.5 - 0.5 * sin(u * 6.2831853), clear_);                     // between the windings, where a coil's charge shows
   } else if (kind > 5.5 && kind < 6.5) {
     float u = atan(vAt.y, vAt.x) / 6.2831853 * vMark.z, clear_ = 1.0 - smoothstep(0.25, 0.7, vMark.z / 19.0 * px); slope += vec3(-vAt.y, vAt.x, 0.0) * 0.33 * cos(u * 6.2831853) * clear_; paint *= 1.0 - 0.35 * clear_ * (0.5 + 0.5 * sin(u * 6.2831853));
-  } else if (kind > 6.5) {
+  } else if (kind > 6.5 && kind < 7.5) {
     vec2 u = vMark.xy, w = fwidth(u), g = abs(fract(u) - 0.5) * 2.0; float clear_ = 1.0 - smoothstep(0.35, 0.9, max(w.x, w.y)); g = smoothstep(vec2(0.35), vec2(0.65), g);
     float web = max(g.x, g.y); paint *= mix(0.72, 0.10 + 1.0 * web, clear_); wGlow = vec3(0.0);
   }
@@ -394,20 +430,39 @@ const WORN_COLOR = /* glsl */`
   paint = mix(paint, vec3(0.215, 0.205, 0.195) * (0.75 + 0.5 * near.x), lies * 0.88); wMetal *= 1.0 - lies; rough = mix(rough, 0.97, lies); slope *= 1.0 - 0.4 * lies;
   // cracks that glow, hotter inside
   float crack = vWear.z > 0.0 ? smoothstep(0.045, 0.0, abs(mid.x - 0.5) * (0.5 + 1.2 * near.x)) * smoothstep(0.42, 0.80, far.x * 0.7 + 0.4 * small.x + 0.12 * vWear.z) : 0.0;
-  wGlow = max(vFinish.z, 0.0) * paint * (1.0 + 3.5 * shiny) + crack * vWear.z * mix(vec3(0.75, 0.05, 0.002), vec3(1.5, 0.42, 0.03), crack * crack);
+  if (kind > 7.5) {                                                         // COZMC's icon, printed: the picture's own colours where it has any, the black surface elsewhere. Dust lies on it; nothing chips it
+    vec2 q = vMark.xy, e = max(abs(markDx) + abs(markDy), 1e-5), in_ = clamp((0.5 - abs(q - 0.5)) / e + 0.5, 0.0, 1.0); vec3 ink = textureGrad(uBrand, q, markDx, markDy).rgb * in_.x * in_.y;
+    paint = mix(paint, ink, smoothstep(0.004, 0.05, max(ink.r, max(ink.g, ink.b))) * (1.0 - 0.6 * lies)); printed = ink * vMark.z * (1.0 - 0.6 * lies);
+  }
+  // embers: the brand's fire deep in a crack, its ember where it is hottest
+  wGlow = max(vFinish.z, 0.0) * paint * (1.0 + 3.5 * shiny) + crack * vWear.z * mix(${glsl(BRAND.fire, 0.75)}, ${glsl(BRAND.ember, 1.5)}, crack * crack) + uCharge * charged * ${glsl(BRAND.phosphor, 0.8)} + printed;
   wRough = clamp(rough, 0.16, 1.0); wSlope = slope - face * dot(slope, face); diffuseColor.rgb = paint;
+  if (vWear.z < 0.0) {                                                      // holographic foil: a thin film over the metal. Its colour comes from the angle to the eye, so it runs through the foil as the thing turns
+    vec3 n_ = normalize(normalize(vNormal) - vTurn * wSlope); float facing = abs(dot(n_, normalize(vViewPosition))), much = -vWear.z * (kind > 0.5 && kind < 1.5 ? 0.30 + 0.70 * shiny : 1.0);
+    vec3 film = cozmcFoil(1.25 * n_.x + 0.45 * n_.y + 0.8 * (1.0 - facing) + 0.05 * (vAt.x - vAt.y));
+    diffuseColor.rgb = mix(paint, film * (0.84 + 0.50 * shiny), much); wGlow = max(vFinish.z, 0.0) * diffuseColor.rgb * (1.0 + 3.5 * shiny); wRough *= 1.0 - 0.2 * much;
+  }
 }`
-interface Shop { solid: MeshStandardMaterial; many: MeshStandardMaterial; bendy: MeshStandardMaterial; grain: Data3DTexture; marks: DataTexture; dispose(): void }
+interface Shop {
+  solid: MeshStandardMaterial; many: MeshStandardMaterial; bendy: MeshStandardMaterial; grain: Data3DTexture; marks: DataTexture
+  /** 0 to 1: how far the gun is charged. The coils' windings glow with it. */
+  charge: { value: number }
+  /** Once a picture: the icon may have come since. */
+  refresh(): void
+  dispose(): void
+}
 const shops = new WeakMap<Materials, Shop>()
-/** The worn material and its two pictures, made once and shared by the cannon, the helpers and the debris. `many` is for instanced meshes, `bendy` for morphing ones: one material for all would make three look its shader up again every picture. */
-export function workshop(mats: Materials): Shop {
+/** The worn material and its two pictures, made once and shared by the cannon, the helpers and the debris. `many` is for instanced meshes, `bendy` for morphing ones: one material for all would make three look its shader up again every picture.
+    `brand`: COZMC's marks. The icon is printed where a shape asks for Mark 'brand', and the coin's mark is struck from its pixels if they are there when the first part asks for the workshop. */
+export function workshop(mats: Materials, brand?: BrandArt): Shop {
   const had = shops.get(mats); if (had) return had
-  const grain = grainCloud(), marks = marksPicture(), base = mats.surface({ color: '#ffffff', rough: 1, metal: 1, vertexColors: true }), key = base.customProgramCacheKey(), uGrain = { value: grain }, uMarks = { value: marks }
+  const grain = grainCloud(), marks = marksPicture(brand ? markPixels(brand, 'icon') : null), base = mats.surface({ color: '#ffffff', rough: 1, metal: 1, vertexColors: true }), key = base.customProgramCacheKey(), uGrain = { value: grain }, uMarks = { value: marks }
+  const none = noMark(), uBrand = { value: brand?.texture('icon') ?? none as Texture }, uCharge = { value: 0 }
   const make = () => {
     const m = base.clone(); m.envMapIntensity = base.envMapIntensity
     m.onBeforeCompile = (s, r) => {
       base.onBeforeCompile.call(base, s, r)
-      s.uniforms.uGrain = uGrain; s.uniforms.uMarks = uMarks
+      s.uniforms.uGrain = uGrain; s.uniforms.uMarks = uMarks; s.uniforms.uBrand = uBrand; s.uniforms.uCharge = uCharge
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + WORN_VERT).replace('#include <begin_vertex>', WORN_BEGIN)
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + WORN_FRAG).replace('#include <color_fragment>', WORN_COLOR)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = wMetal;')
@@ -418,7 +473,11 @@ export function workshop(mats: Materials): Shop {
     m.customProgramCacheKey = () => key + '|worn'
     return m
   }
-  const shop: Shop = { solid: make(), many: make(), bendy: make(), grain, marks, dispose() { for (const o of [shop.solid, shop.many, shop.bendy, grain, marks]) o.dispose(); shops.delete(mats) } }
+  const shop: Shop = {
+    solid: make(), many: make(), bendy: make(), grain, marks, charge: uCharge,
+    refresh() { uBrand.value = brand?.texture('icon') ?? none },
+    dispose() { for (const o of [shop.solid, shop.many, shop.bendy, grain, marks, none]) o.dispose(); shops.delete(mats) },
+  }
   shops.set(mats, shop)
   return shop
 }
@@ -440,7 +499,7 @@ function canModel(hi: boolean) {
     dress(plate(rounded(0.55, 1.9, 0.2, 1), 0.22, 0.05).rotateX(-1.35).translate(0, 1.55, 1.05), ZINC), dress(block(0.5, 1.1, 0.25, 0.06).translate(0, 0.75, 1.42), ZINC), dress(block(2.1, 0.3, 0.3, 0.08).translate(0, 0.35, 1.3), ZINC),
   ]
   list.push(...neck.map(g => g.rotateZ(-0.32).translate(3, 8.35, 0)))
-  list.push(dress(block(0.95, 0.5, 0.5, 0.1).translate(-3.35, 7.72, 2.95), DARK), dress(block(0.62, 0.24, 0.2, 0.05).translate(-3.35, 7.74, 3.2), { c: '#ffbe3c', r: 0.4, g: 2.6, dust: 0 }))      // its small light
+  list.push(dress(block(0.95, 0.5, 0.5, 0.1).translate(-3.35, 7.72, 2.95), DARK), dress(block(0.62, 0.24, 0.2, 0.05).translate(-3.35, 7.74, 3.2), { c: BRAND.ember, r: 0.4, g: 2.6, dust: 0 }))      // its small light: the brand's ember
   return weld(list, 0.45, 0.75, 0)
 }
 /** A torn, bent piece of sheet about `s` across. */
@@ -474,7 +533,7 @@ function wreckModel(hi: boolean) {
   return weld(list, 0.5, 0.8, 0)
 }
 
-const CARBON: Dress = { c: '#1d1f24', r: 0.34, m: 0.2, bump: 0.12, chip: 0.1, dust: 0.3 }, SPRING: Dress = { c: '#a4aab0', r: 0.3, m: 0.9, bump: 0.1, dust: 0.2 }, CYAN: Dress = { c: '#35d6ff', r: 0.4, g: 1.5, dust: 0 }
+const CARBON: Dress = { c: '#1d1f24', r: 0.34, m: 0.2, bump: 0.12, chip: 0.1, dust: 0.3 }, SPRING: Dress = { c: '#a4aab0', r: 0.3, m: 0.9, bump: 0.1, dust: 0.2 }, CYAN: Dress = { c: BRAND.cyan, r: 0.4, g: 1.5, dust: 0 }
 /** A bounce rig: a carbon frame on steel coils, webbing stretched across it and lit from below. `down` 0 to 1: how far the landing has pushed it. The same corners either way, so one can morph into the other. */
 function padShape(hi: boolean, down: number) {
   const top = 4.05 - down * 2.5, foot = 0.75, tilt = 0.06, list: BufferGeometry[] = []
@@ -543,26 +602,38 @@ function fireModel(hi: boolean, lit: boolean) {
   return weld(list, 0.6, 0.85, 0)
 }
 
-/** Struck gold: only the face and the edge, since a coin's back is its face again (see coinTurn). */
+/** Holographic foil on struck gold: the brand's gold under a thin film that runs through the foil's colours as the coin turns, strongest on the rim and on the raised mark.
+    Only the face and the edge, since a coin's back is its face again (see coinTurn). The shape is the coin it always was. */
 function coinModel(hi: boolean, lo: boolean) {
-  const n = hi ? 48 : lo ? 14 : 22, G: Dress = { c: '#ffce74', r: 0.32, m: 1, g: 0.11, bump: 0.16, dust: 0 }
+  const n = hi ? 48 : lo ? 14 : 22, G: Dress = { c: BRAND.gold, r: 0.32, m: 1, g: 0.15, bump: 0.16, dust: 0, foil: 0.9 }
   const face = spin([[2.66, 0.10], [0, 0.10]], n, 0.01), rim = spin([[2.98, 0.24], [2.94, 0.34], [2.72, 0.34], [2.62, 0.10]], n, 0.05), edge = spin([[2.9, -0.30], [3, -0.22], [3, 0.24], [2.94, 0.34]], n, 0.03)
   const flat = [face, rim, edge].map(g => g.rotateX(Math.PI / 2))
-  return weld([dress(flat[0], G, undefined, { kind: 'relief', relief: 1.9, at: tileAt(0, 5.9) }), dress(flat[1], { ...G, r: 0.24, g: 0.42 }, (x, y) => 0.78 + 0.42 * Math.max(-0.6, (y - x) * 0.24)), dress(flat[2], { ...G, r: 0.36 }, undefined, { kind: 'reeds', relief: 72 })], 0.5, 0)
+  return weld([dress(flat[0], G, undefined, { kind: 'relief', relief: 1.9, at: tileAt(0, 5.9) }), dress(flat[1], { ...G, r: 0.24, g: 0.42, foil: 0.8 }, (x, y) => 0.78 + 0.42 * Math.max(-0.6, (y - x) * 0.24)), dress(flat[2], { ...G, r: 0.36, foil: 0.45 }, undefined, { kind: 'reeds', relief: 72 })], 0.5, 0)
 }
 
-/** As they are planted on the Moon: a thin jointed pole, a rod along the top to hold the cloth out, and nylon still creased from its folds. */
+/** As they are planted on the Moon: a thin jointed pole, a rod along the top to hold the cloth out, and nylon still creased from its folds. The cloth is black, with COZMC's icon
+    printed where the rod holds it flat; the flag of every 1000 m has a gold hem. Pole, size and place are the flags' own. */
 function flagModel(hi: boolean, big: boolean, lo: boolean) {
-  const w = 5.6, h = 3.5, nx = hi ? 22 : lo ? 8 : 12, ny = hi ? 12 : lo ? 5 : 6, front = new PlaneGeometry(w, h, nx, ny), p = front.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i) / w + 0.5, v = 0.5 - p.getY(i) / h, fold = (q: number, at: number, s: number) => s * Math.exp(-(((q - at) / 0.045) ** 2)), slack = v * (0.35 + 0.65 * u)
-    p.setXYZ(i, 0.24 + u * w * (1 - 0.03 * v), 11.55 - v * h - 0.25 * v * u + 0.06 * Math.sin(u * 9) * v, 0.55 * slack * Math.sin(u * 7.5 + v * 1.5 + 0.6) + 0.20 * slack * Math.sin(u * 19 - v * 6) + 0.16 * v * Math.sin(u * 4 + v * 11) + fold(u, 0.34, 0.12) - fold(u, 0.67, 0.12) + fold(v, 0.5, 0.10))
+  const w = 5.6, h = 3.5, nx = hi ? 22 : lo ? 8 : 12, ny = hi ? 12 : lo ? 5 : 6, hem = big ? 0.42 : 0
+  /** A piece of the cloth, u0 to u1 across and v0 to v1 down (0 to 1), `a` by `b` squares, with the folds the whole cloth has. */
+  const piece = (u0: number, u1: number, v0: number, v1: number, a: number, b: number, back: boolean) => {
+    const g = new PlaneGeometry(1, 1, a, b), p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const u = u0 + (p.getX(i) + 0.5) * (u1 - u0), v = v0 + (0.5 - p.getY(i)) * (v1 - v0), fold = (q: number, at: number, s: number) => s * Math.exp(-(((q - at) / 0.045) ** 2)), slack = v * (0.35 + 0.65 * u)
+      p.setXYZ(i, 0.24 + u * w * (1 - 0.03 * v), 11.55 - v * h - 0.25 * v * u + 0.06 * Math.sin(u * 9) * v, 0.55 * slack * Math.sin(u * 7.5 + v * 1.5 + 0.6) + 0.20 * slack * Math.sin(u * 19 - v * 6) + 0.16 * v * Math.sin(u * 4 + v * 11) + fold(u, 0.34, 0.12) - fold(u, 0.67, 0.12) + fold(v, 0.5, 0.10))
+    }
+    if (back) g.index!.array.forEach((_, i, x) => { if (i % 3 === 0) { const q = x[i + 1]; x[i + 1] = x[i + 2]; x[i + 2] = q } })
+    g.computeVertexNormals()
+    return g
   }
-  front.computeVertexNormals()
-  const back = front.clone(); back.index!.array.forEach((_, i, a) => { if (i % 3 === 0) { const q = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = q } }); back.computeVertexNormals()
-  const cloth: Dress = big ? { c: '#b9852a', r: 0.62, m: 0.2, bump: 0.7, dust: 0.12 } : { c: '#2c7029', r: 0.78, bump: 0.7, dust: 0.12 }, tile = tileAt(2, 4.5, 4.5, 3.05, 8.95)
+  const hu = hem / w, hv = hem / h, NYLON: Dress = { c: '#060606', r: 0.8, bump: 0.7, dust: 0.1 }, HEM: Dress = { c: BRAND.gold, r: 0.62, m: 0.15, bump: 0.7, dust: 0.1, g: 0.14 }
+  const cloth: BufferGeometry[] = []
+  for (const back of [false, true]) {
+    cloth.push(dress(piece(0, 1 - hu, 0, 1 - hv, nx, ny, back), NYLON, undefined, back ? undefined : { kind: 'brand', relief: 0.55, at: iconAt(3.0, 3.0, 9.95) }))      // a luminous print: the flags mark the distance, and must be found against dark hills
+    if (big) cloth.push(dress(piece(0, 1, 1 - hv, 1, nx, 1, back), HEM), dress(piece(1 - hu, 1, 0, 1 - hv, 1, ny, back), HEM))
+  }
   return weld([
-    dress(front, { ...cloth, g: 0.10 }, undefined, { kind: 'white', relief: 0, at: (x, y) => tile(x, Math.max(y, 8.78)) }), dress(back, { ...cloth, g: 0.05 }),
+    ...cloth,
     dress(spin([[0.2, 0], [0.2, 5.6], [0.24, 5.6], [0.24, 6.1], [0.17, 6.1], [0.17, 11.8], [0, 11.85]], hi ? 10 : 6, 0.03), ZINC), dress(spin([[0.09, 0], [0.09, w + 0.1], [0, w + 0.12]], hi ? 7 : 5, 0.02).rotateZ(-Math.PI / 2).translate(0.1, 11.62, 0), ZINC),
     dress(moonStone(1.25, hi ? 2 : 1, 5).scale(1.3, 0.36, 1).translate(0.2, 0.12, 0), { c: '#5b5855', r: 1, bump: 1.4, dust: 1 }),
   ], 0.5, 0.45, 0)
@@ -571,8 +642,8 @@ function flagModel(hi: boolean, big: boolean, lo: boolean) {
 const coinTurn = (a: number) => { const h = a - Math.PI * Math.round(a / Math.PI); return Math.max(-1.37, Math.min(1.37, h)) }
 
 /* Everything here is solid. Flames, smoke, sparks, scorch marks and halos are fx.ts's, which looks for the same objects. */
-export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
-  const hi = tier.triangles > 30_000, lo = !tier.shadows, shop = workshop(mats), { solid, many, bendy } = shop, shade = new MeshDepthMaterial()
+export const createHelpers: CreatePart = ({ scene, mats, rules, tier, brand }) => {
+  const hi = tier.triangles > 30_000, lo = !tier.shadows, shop = workshop(mats, brand), { solid, many, bendy } = shop, shade = new MeshDepthMaterial()
   const can = canModel(hi), wreck = wreckModel(hi), pad = padModel(hi), fire = fireModel(hi, true), ash = fireModel(hi, false), coin = coinModel(hi, lo), flag = flagModel(hi, false, lo), gold = flagModel(hi, true, lo)
 
   const fuels = pool(16, () => subject(new Mesh(can, solid)), scene), spent = pool(16, () => subject(new Mesh(wreck, solid)), scene), pads = pool(16, () => subject(morphing(pad, bendy, shade)), scene)
@@ -585,6 +656,7 @@ export const createHelpers: CreatePart = ({ scene, mats, rules, tier }) => {
     update(f, w) {
       const calm = f.s.calm
       let n = 0
+      shop.refresh()
       for (const p of pools) p.start()
       for (const o of w.visible) {
         if (o.kind === 'fuel') {
