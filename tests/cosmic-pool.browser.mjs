@@ -30,8 +30,8 @@ async function open(options) {
   const start = async (route = 'arcade/cosmic-pool') => {
     await page.goto('about:blank'); await page.goto(`${SITE}/#/${route}`)
     await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
-    if (!route.endsWith('daily')) { await says('Choose a game.'); await shot(`${options.isMobile ? 'touch' : 'mouse'}-menu`); await page.keyboard.press('1') }   // the Daily goes straight to its five shots
-    await says('Shot 1 of 5'); await says('Shoot.')
+    await says('Shot 1 of 5'); await says('Shoot.')               // Start starts: no menu to get past
+    assert.equal(/play the computer/.test(await status()), !route.endsWith('daily'), 'only Free Play offers the computer on the table')
   }
   const best = () => page.evaluate(() => Object.values(localStorage).map(v => { try { return JSON.parse(v)?.best?.['cosmic-pool'] } catch { return null } }).find(v => v != null) ?? 0)
   return { context, page, shot, says, status, scoreIs, start, best }
@@ -76,6 +76,9 @@ try {
       await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at))
     }
     const action = () => touch ? tap(634, 1470) : tap(1055, 820)
+    // the button on the table opens the menu, and closing it goes back to the same shot
+    await (touch ? tap(384, 344) : tap(908, 594)); await says('Choose a game.'); await says('Regular selected'); await shot(`${who}-menu`)
+    await (touch ? tap(690, 420) : tap(960, 157)); await says('Shot 1 of 5')
     const spin = (side, top) => touch ? tap(91 + side * 56.8, 1468 - top * 56.8) : tap(86 + side * 44, 824 - top * 44)
     const power = v => touch ? tap(200 + v * 2.71, 1451) : tap(292 + v * 3.57, 844)
     for (let i = 0; i < 5; i++) {
@@ -88,6 +91,7 @@ try {
       await action()
       if (i === 3) { await page.waitForTimeout(500); await shot(`${who}-rolling`) }
       await says(i === 4 ? 'Results.' : 'Next shot.')
+      assert.doesNotMatch(await status(), /play the computer/, 'the offer goes with the first stroke')
       await scoreIs(1000 * (i + 1), `${who}: shot ${i + 1} scores 1,000`)
       if (i === 0) {
         await shot(`${who}-made`)
@@ -168,7 +172,7 @@ try {
     await page.locator('.cab__screen').last().waitFor()
     await page.getByRole('button', { name: 'Play Cosmic Pool' }).click()
     await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
-    await says('Choose a game.'); await key('Escape'); await says('Shot 1 of 5')
+    await says('Shot 1 of 5'); await key('f'); await says('Choose a game.'); await key('Escape'); await says('Shot 1 of 5')
     await context.close()
   }
 
@@ -180,7 +184,7 @@ try {
       await page.clock.setFixedTime(new Date('2027-01-05T12:00:00Z')); await start(route)
       const seen = []
       for (let i = 0; i < 5; i++) {
-        await says(`Shot ${i + 1} of 5`); seen.push(await status())
+        await says(`Shot ${i + 1} of 5`); seen.push((await status()).replace(' Press F to play the computer instead.', ''))
         if (i < 4) { await page.keyboard.press('ArrowLeft'); for (let k = 0; k < 12; k++) await page.keyboard.press('Shift+ArrowDown')
           for (let k = 0; k < 3; k++) { await page.keyboard.press('Space'); await page.keyboard.press('Space'); await page.keyboard.press('Space') } }
       }

@@ -49,7 +49,6 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     ui.record = readRecord(); ui.record[level][won ? 0 : 1]++
     try { localStorage.setItem(RECORD, JSON.stringify(ui.record)) } catch { /* private mode: kept for this visit */ }
   }
-  let asked = false   // the menu opens by itself once, on the first Free Play start
   let seed: number | undefined, settled: ReturnType<typeof setTimeout> | undefined
   sound.setMuted(sfx.muted)
   let active = false, destroyed = false, animation = 0, then = 0, accumulator = 0
@@ -79,6 +78,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
       const heading = ((angle * 180 / Math.PI + (ui.portrait ? 90 : 0)) % 360 + 360) % 360
       description += ' Angle ' + heading.toFixed(2) + ' degrees. Power ' + power + ' percent. Vertical spin ' + Math.round(top * 100) + '. Side spin ' + Math.round(side * 100) + '.'
     }
+    if (ui.offered(game)) description += ' Press F to play the computer instead.'
     if (ui.help) description = 'Help. Arrows aim and set power. WASD changes spin. Space shoots. R replays. ' + (game.practice ? '' : 'Replays never score. ') + 'F changes the game. Escape closes.'
     if (ui.menu) description = 'Choose a game. 1, Five shots, ranked. 2, 3 and 4, eight-ball against the computer: Rookie, Regular or Pro. 5, Free rack. ' + ['Five shots', 'Rookie', 'Regular', 'Pro', 'Free rack'][ui.pick] + ' selected. Enter starts it. Escape closes.'
     if (live.textContent !== description) {
@@ -155,7 +155,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     begin(next === 'five' ? 'challenges' : next === 'rack' ? 'rack' : 'match', seed, next.startsWith('match') ? Number(next[5]) as Level : 1)
   }
   function activate(control: Control) {
-    if (control === 'mode') { ui.help = false; ui.menu = true; ui.pick = Math.max(0, CHOICES.indexOf(playing)); refresh(); return }
+    if (control === 'mode') { ui.help = false; ui.menu = true; ui.pick = ui.offered(game) ? 2 : CHOICES.indexOf(playing); refresh(); return }
     if (CHOICES.includes(control as Choice)) { choose(control as Choice); return }
     if (ui.menu) { ui.menu = false; then = accumulator = 0; refresh(); return }
     if (control === 'close' || control === 'help') ui.help = !ui.help
@@ -214,10 +214,11 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
       return
     }
     if (!['f', '?', 'h', 'escape', 'r', ' ', 'enter', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd', '0', 'c'].includes(k)) return
-    if (k === 'f' && !ui.help) return
+    if (k === 'f' && !ui.help && !ui.offered(game)) return
     e.preventDefault()
     if (e.repeat && ['f', '?', 'h', 'r', ' ', 'enter', 'escape'].includes(k)) return
     sound.unlock()
+    if (k === 'f' && !ui.help) { activate('mode'); return }
     if (ui.help) { activate(k === 'f' ? 'mode' : 'close'); return }
     if (k === '?' || k === 'h') activate('help')
     else if (k === ' ' || k === 'enter') activate('action')
@@ -246,7 +247,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
   void document.fonts?.ready.then(() => { if (!destroyed) resize() })
   function begin(mode: Mode, next?: number, level: Level = 1) {
     if (destroyed) return
-    seed = next
+    seed = next; ui.offer = next === undefined
     cancel(); ui.help = ui.menu = false; active = true
     then = accumulator = 0
     if (mode === 'match') game.startMatch(level); else game.start(mode, seed)
@@ -256,7 +257,6 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     start(options) {
       playing = 'five'
       begin('challenges', options?.seed)
-      if (options?.seed === undefined && !asked) { asked = true; ui.pick = 0; ui.menu = true; refresh() }
     },
     startRack() { begin('rack', seed) },
     get summary() { return { cleared: game.results.filter(Boolean).length, strokes: game.totalShots, points: game.results.slice() } },

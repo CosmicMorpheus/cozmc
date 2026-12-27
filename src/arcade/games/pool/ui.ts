@@ -28,6 +28,11 @@ export class Display {
   pick = 0
   /** the player's wins and losses against each strength, for the menu */
   record: [number, number][] = [[0, 0], [0, 0], [0, 0]]
+  /** Free Play: the ranked five start at once, and until the first stroke a button on the empty cloth leads to the
+      computer and the free rack. */
+  offer = false
+  offered(s: Session) { return this.offer && s.mode === 'challenges' && s.phase === 'aim' && s.totalShots === 0 }
+  private get offerButton() { return this.portrait ? { x: 194, y: 300, w: 380, h: 88 } : { x: 748, y: 560, w: 320, h: 68 } }
   get covered() { return this.help || this.menu }
   hover: Control = 'none'
   down: Control = 'none'
@@ -61,6 +66,8 @@ export class Display {
       return x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h ? 'mode' : 'close'
     }
     if (y < (p ? 88 : 99) && x > w - 97) return 'help'
+    const o = this.offerButton
+    if (this.offered(s) && x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) return 'mode'
     if (y < (p ? 88 : 99) && x > w - 207 && s.canReplay) return 'replay'
     if (x >= btn - 12 && x <= btn + bw + 12 && y >= by - 22 && y <= by + bh + 22) return 'action'
     if (s.phase === 'aim') {
@@ -73,7 +80,7 @@ export class Display {
     return 'none'
   }
   render(c: Ctx, s: Session) {
-    const { w, h } = this.l
+    const { w, h } = this.l, p = this.portrait
     c.setTransform(c.canvas.width / w, 0, 0, c.canvas.height / h, 0, 0)
     c.imageSmoothingEnabled = true
     const back = c.createLinearGradient(0, 0, 0, h)
@@ -85,6 +92,11 @@ export class Display {
     c.restore()
     this.top(c, s)
     this.controls(c, s)
+    if (this.offered(s)) {
+      const o = this.offerButton
+      round(c, o.x, o.y, o.w, o.h, 17, this.hover === 'mode' ? '#243c51' : '#0b1d2ce6', sky, 1.8)
+      label(c, 'Play the computer', o.x + o.w / 2, o.y + o.h / 2 + 1, p ? 34 : 28, 750, sky, 'center', o.w - 24)
+    }
     if (this.menu) this.menuPanel(c)
     else if (this.help) this.helpPanel(c, s)
   }
