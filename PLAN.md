@@ -52,6 +52,10 @@ before trusting this page.
 5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
    RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
+6. **Cosmic Pool.** A seventh cabinet, merged into `main` on 27 Dec (pull request 18) but not deployed: the next deploy
+   of `main` puts it on cozmc.live. Mark to say when it goes live, and decide later whether it ever becomes a prize game (its scores
+   are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first). It also needs a try
+   on real phones.
 
 ## Next: Starprint NFTs on MainNet
 

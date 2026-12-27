@@ -348,6 +348,12 @@ It also works offline once the site has loaded, as long as anything it loads on 
 - **Prizes.** It joins the daily prizes at **00:00 UTC on Thursday 31 Dec 2026** (the 2026-12-31 entry in `DAILY_PRIZES.rotationUpdates`). From then the prize game rotates Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze, one a day. `RELEASE-NIGHTSHIFT-SALVAGE.md` has the Discord notice.
 - Tests: `tests/salvage.test.ts` (a test pilot, `tests/salvageBot.ts`, finishes the contract on several seeds).
 
+**Cosmic Pool** (`cosmic-pool`) is the pool table: a stop shot, follow, draw, a cut and a one-rail kick, three attempts each at 1,000, 800 and 600 points, 5,000 at most. Free Play is always the same five shots; the Daily's seed moves the last two. It is not a prize game.
+- `src/arcade/games/pool/`: `physics.ts` (real pool in SI units, 240 fixed steps a second, no DOM), `drills.ts` (the layouts and what clears them), `session.ts` (turns, scoring, replays), `table.ts`, `spheres.ts`, `ui.ts` and `sound.ts`. `cosmicPool.ts` is the cabinet. The space theme is only a look: it never changes how a ball moves.
+- **Free rack.** The `?` panel (or `?` then `F`) racks all 15 balls for practice inside the same cabinet. It ends the run, never reports a score and never calls `onOver`.
+- **Art.** `pool/art/celestial.webp` (the 16 balls) and `observatory.webp` (the start screen) are the supplied pictures, pixel for pixel (lossless WebP, 3.8 MB together). They load only when the cabinet opens and are not precached: offline before a first visit, the balls are drawn plainly instead. The cards show `public/assets/cosmic-pool/cover.webp`. Load a game's pictures with `import()` only: the daily payout job imports the games registry in Node, and a picture imported up front stops it.
+- Tests: `tests/cosmic-pool-*.test.ts` and `tests/cosmic-pool.browser.mjs`.
+
 ### A game still being built
 
 A game that isn't ready goes in `IN_THE_WORKS` in `src/arcade/games/index.ts`, not in the released list. It then shows only in local work (`npm run dev`) and in a build made with `VITE_GAMES_IN_THE_WORKS=1` for a test site. An ordinary build has none of its code, and the live site's builds never take it, whatever is set (`gamesInTheWorks` in `vite.config.ts`). To release it, move it into the released list. It joins the daily prizes only with a dated entry in `DAILY_PRIZES.rotationUpdates`, on a day the founder picks.
