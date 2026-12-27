@@ -110,11 +110,11 @@ These dates are in the code; nothing needs deploying.
 
 ## Work on branches, not in main
 
-On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`. No pull request is open.
+On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`. One pull request is open: the 3D arcade (`claude/sharp-shannon-cwuo7l`).
 
 | Branch | What | Last commit |
 |---|---|---|
-| `claude/sharp-shannon-cwuo7l` | a possible 3D-first direction for the arcade (`docs/arcade-next-direction.md`) | 25 Dec |
+| `claude/sharp-shannon-cwuo7l` | Moonshot, Moon Bounce and Brick by Brick in 3D with a switch to the upgraded pixel versions (`docs/arcade-3d.md`); pull request open for Mark's review, not live; untested on real phones and Safari | 27 Dec |
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
