@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Points, ShaderMaterial, Vector2, ZeroFactor } from 'three'
+import { BRAND, glsl } from '../../gfx/brand'
 import { LAYER } from '../../gfx/contract'
+import { constellationMesh, COSMOS_GLSL, type SkyFigure } from '../../gfx/cosmos'
 import { bake } from '../moonshot3d/backdrop'
 import { HILLS, ridge } from './backdrop-hills'
 import { type CreatePart, DIST, EYE, H, W } from './contract'
@@ -10,6 +12,13 @@ import { type CreatePart, DIST, EYE, H, W } from './contract'
    corner), a far field of faint stars with the game's own 45 as the
    brightest, a ringed violet gas giant where the classic picture has
    its planet, and one low range of hills behind the trampoline.
+   COZMC's sky is in it too (the brand guide: "starfields, faint
+   galaxies, zodiac and nebula details"): two far galaxies and three
+   thin veils of gas (two along the band, one low on the right), violet
+   running to cyan, in the sky's own picture; and three zodiac figures as plain star points
+   joined by hair lines (Leo upper left, Scorpius low on the band,
+   Gemini under the planet). All of it is fainter than the stars and
+   stands still.
    Everything is drawn once while loading; playing only looks the
    pictures up. Nothing here is brighter than what moves.
    ============================================================ */
@@ -21,9 +30,19 @@ const EDGE = 8
 /** Classic pixels, y down, to the screen; `shake` is the game's. */
 const PLACE = `uniform vec2 shake; vec4 place(vec2 p) { p += shake; return vec4(p.x / ${W}.0 * 2.0 - 1.0, 1.0 - p.y / ${H}.0 * 2.0, 1.0, 1.0); }`
 const band = (x: number) => 108 - x * 0.44 + Math.sin(x * 0.06) * 9
+/* Places are classic pixels (x, row). The chain counter's corner (x 52 to 140, above row 30) is left plain, and so is the planet's. */
+/** x, row, length, which way it points, how round it looks, a number of its own. No ring, no dark middle: a smudge. */
+const GALAXIES = [[24, 17, 12, 0.55, 0.42, 1], [121, 92, 9, -0.7, 0.34, 2]] as const
+/** x, row, length, thickness, which way it points, a number of its own, 1: violet to cyan, -1: cyan to violet. Two lie along the band, one low on the right. */
+const WISPS = [[66, 77, 50, 2.3, -0.42, 1, 1], [114, 58, 58, 2.5, -0.36, 2, -1], [152, 101, 44, 2.1, 0.22, 3, 1]] as const
+/** How much of the shared pieces' light this sky takes, for galaxies and for veils (measured in the finished picture: a galaxy's middle stays under 40
+    of 255 and a veil under 26). */
+const FAINT = { galaxy: 0.95, veil: 0.5 } as const
+/** The zodiac here: three figures, each where the sky is quiet. x, row of its middle, and the pixels its larger side takes. */
+const FIGURES: readonly SkyFigure[] = [{ sign: 'leo', x: 31, y: 47, size: 30 }, { sign: 'scorpio', x: 38, y: 95, size: 26 }, { sign: 'gemini', x: 166, y: 74, size: 26 }]
 
 /** The band, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
-const SKY_MAP = /* glsl */`
+const SKY_MAP = /* glsl */`${COSMOS_GLSL}
 void main() {
   vec2 q = vec2(vUv.x * ${W + 2 * EDGE}.0 - ${EDGE}.0, (1.0 - vUv.y) * ${H + 2 * EDGE}.0 - ${EDGE}.0), m = (q + 40.0) / 34.0;
   vec2 bend = vec2(fbm(m, ivec2(64, 64), 5, 4), fbm(m + 0.5, ivec2(64, 64), 15, 4));
@@ -34,6 +53,11 @@ void main() {
   light *= mix(0.10, 1.0, smoothstep(0.0, 16.0, max(max(56.0 - q.x, q.x - 136.0), q.y - 28.0)));          // the chain counter's corner stays plain
   vec3 c = vec3(0.00030, 0.00028, 0.00050) + 0.45 * max(light, 0.0) * mix(vec3(0.0030, 0.0019, 0.0058), vec3(0.0058, 0.0034, 0.0064), smoothstep(0.35, 0.95, glow * (0.6 + cloud)));
   c += vec3(0.00024, 0.00018, 0.00046) * smoothstep(-0.2, 0.5, fbm(m * 0.5 + 0.3, ivec2(64, 64), 35, 4));
+  // far galaxies and thin veils of gas
+  const vec3 violet = ${glsl(BRAND.violet)}, cyan = ${glsl(BRAND.cyan)}; vec3 galaxies = vec3(0.0), veils = vec3(0.0);
+${GALAXIES.map(g => `  galaxies += cosmosGalaxy(q, vec2(${g[0]}.0, ${g[1]}.0), ${g[2].toFixed(1)}, ${g[3].toFixed(2)}, ${g[4].toFixed(2)}, ${g[5].toFixed(1)});`).join('\n')}
+${WISPS.map(w => `  veils += cosmosWisp(q, vec2(${w[0]}.0, ${w[1]}.0), vec2(${w[2].toFixed(1)}, ${w[3].toFixed(1)}), ${w[4].toFixed(2)}, ${w[5].toFixed(1)}, ${w[6] > 0 ? 'violet, cyan' : 'cyan, violet'});`).join('\n')}
+  c += galaxies * ${FAINT.galaxy.toFixed(2)} + veils * ${FAINT.veil.toFixed(2)};
   gl_FragColor = vec4(sqrt(clamp(c / 0.05, 0.0, 1.0)), 1.0);
 }`
 
@@ -157,6 +181,10 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => 
       }`,
   })))
   ;[deep, far, stars, planet].forEach((m, i) => { m.frustumCulled = false; m.renderOrder = -103 + i; m.layers.set(LAYER.sky); scene.add(m) })
+  /* The zodiac: each figure's real stars as ordinary star points, joined by hair lines. They stand still, shake with the sky, and thin towards the
+     ground as the stars do. After the stars, behind the planet. */
+  const zodiac = constellationMesh(FIGURES, `${PLACE} vec4 placeSky(vec2 p, vec2 home) { skyLight = ${fade}; return place(p); }`, { shake }, { lines: true, dot })
+  keep(zodiac.geometry); keep(zodiac.material); zodiac.renderOrder = -100.5; scene.add(zodiac)
 
   const pixels = new Vector2()
   return {

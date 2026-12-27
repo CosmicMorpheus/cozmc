@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, type MeshStandardMaterial, Quaternion, Vector2, Vector3, Vector4 } from 'three'
+import { BRAND, glsl } from '../../gfx/brand'
 import { assemble, dress } from '../../gfx/materials'
 import { bake } from '../moonshot3d/backdrop'
 import { type CreatePart, DIST, EYE, NET, NET_BACK, NET_FRONT } from './contract'
@@ -26,7 +27,28 @@ const wave = (x: number, z: number, n: number, k: number, at: number) => Math.si
 const swell = (x: number, z: number) => smooth(9, 18, z) * 0.25 * (wave(x, z, 5, 0.11, 0) + 0.6 * wave(x, z, 13, -0.17, 1) + 0.4 * wave(x, z, 9, 0.3, 2))
 const SWELL = /* glsl */`float wave(vec2 p, float n, float k, float at) { return sin(p.x / ${LONG}.0 * 6.2831853 * n + p.y * k + at); }
 float swell(vec2 p) { return smoothstep(9.0, 18.0, p.y) * 0.25 * (wave(p, 5.0, 0.11, 0.0) + 0.6 * wave(p, 13.0, -0.17, 1.0) + 0.4 * wave(p, 9.0, 0.3, 2.0)); }`
-const land = (x: number, z: number) => profile(z) + swell(x, z)
+/** How high the soil is at (x, z). */
+export const land = (x: number, z: number) => profile(z) + swell(x, z)
+
+/* ---------- the Bonfire's light ---------- */
+/** Where the Bonfire stands (camp.ts builds it): on the slope in front of the deck, bottom left, between the rover's two tracks. `across`: its ring; `squat`: how much lower than the shared
+    Bonfire's it is made, so that its flame ends under the front rail (row 132). */
+export const FIRE = { x: 20, z: 20, across: 8, squat: 0.72 } as const
+/** How steep the soil is there (radians): what stands on it leans this much towards the eye. */
+export const SLOPE = (20 * Math.PI) / 180
+/** The firelight's middle: a little above the embers. */
+export const FIRE_AT = [FIRE.x, land(FIRE.x, FIRE.z) + 0.3 * FIRE.across * FIRE.squat, FIRE.z] as const
+/** How its strength breathes (1 with reduced motion and on a still picture). The flame itself moves with the same seconds. */
+export const breath = (seconds: number) => seconds ? 0.92 + 0.05 * Math.sin(seconds * 11) + 0.04 * Math.sin(seconds * 23) : 1
+/** vec3 firelight(here, n): what the fire sheds on a spot of the world (here: world place, n: its normal), to be multiplied by the spot's own colour.
+    Worked out in the shaders of the few things near it, so it is there on every tier and never waits for the one shared lamp. `fire`: its strength. */
+export const FIRELIGHT = /* glsl */`uniform float fire;
+vec3 firelight(vec3 here, vec3 n) {
+  vec3 to = vec3(${FIRE_AT.map(v => v.toFixed(2)).join(', ')}) - here; float d2 = dot(to, to);
+  return mix(${glsl(BRAND.fire)}, ${glsl(BRAND.ember)}, 0.3) * (fire * (0.25 + 0.75 * max(dot(n, to) * inversesqrt(d2), 0.0)) / (d2 + 5.0));
+}`
+/** `fire` at full strength, in the units of three's point lights (candela). */
+export const FIRE_MOST = 150
 
 /* One unit is about 7 cm here too. p.x: along, p.y: towards us (z). Prints run along the front of the deck; the rover came and went in front of them. */
 const MARKS = /* glsl */`
@@ -104,7 +126,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   heightMap?.dispose()
 
   /* ---- soil ---- */
-  const uniforms = { shape: { value: shape.texture }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 }, eye: { value: new Vector3() } }
+  const fire = { value: FIRE_MOST }, uniforms = { fire, shape: { value: shape.texture }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 }, eye: { value: new Vector3() } }
   const soilOf = () => {
     const m: MeshStandardMaterial = keep(mats.surface({ color: '#525459', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
     m.envMapIntensity = 0.12; if (!tier.shadows) m.defines = { ...m.defines, NO_SUN_SHADOWS: '' }
@@ -115,7 +137,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
         vShape = vec2(position.x / ${LONG}.0, (${NEAR}.0 - position.z) / ${DEEP}.0); transformed.y += swell(position.xz);`).replace('#include <project_vertex>', `#include <project_vertex>
         vRel = mvPosition.xyz;`)
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vRel; varying vec2 vShape; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; uniform vec3 eye; vec4 soil; float sunny;`)
+        varying vec3 vRel; varying vec2 vShape; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; uniform vec3 eye; vec4 soil; float sunny; ${FIRELIGHT}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
         soil = texture2D(shape, vShape); float dust = soil.a / 0.6; sunny = soil.b / 0.4;
         diffuseColor.rgb *= min(dust, 1.7) * vec3(0.965, 0.985, 1.05);`)
@@ -131,7 +153,8 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
             sunny *= 1.0 - 0.9 * step(0.0, t) * smoothstep(r1 + t * 0.06, r1 * 0.7 - t * 0.04, miss) * smoothstep(40.0, 10.0, t);
           }
         #endif
-        reflectedLight.directDiffuse *= sunny; reflectedLight.directSpecular *= sunny;`)
+        reflectedLight.directDiffuse *= sunny; reflectedLight.directSpecular *= sunny;
+        vec3 warmth = firelight(here, normal) * material.diffuseContribution * 0.3183;                            // the Bonfire's light on the soil round it`)
         .replace('#include <opaque_fragment>', `
         float toUs = here.z;
         outgoingLight *= mix(1.22, 0.50, pow(smoothstep(5.0, 30.0, toUs), 0.8));          // bright by the deck, falling away into the dark towards us
@@ -141,6 +164,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
           float reach1 = spots[i].w * 1.85; outgoingLight *= 1.0 - 0.92 * clamp(to.y * 1.4 / sqrt(d2), 0.0, 1.0) * min(1.0, reach1 * reach1 / d2);
         }
         outgoingLight += vec3(0.0009, 0.0011, 0.0022) * (1.0 - min(1.0, sunny));     // shade is lit by the planet alone
+        outgoingLight += warmth;
         outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.112, 5.0), 0.2);      // never brighter than what stands on it
         #include <opaque_fragment>`)
     }
@@ -179,8 +203,10 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
     return keep(assemble([dress(g, 'rock', { color: '#666c76', size: 2.6, dust: 0.45, grime: 0.6, wear: 0.5, normal: 1.3 })], { low: 0.55, floor: -0.4 }))
   }
   const real = mats.real({ world: true, own: 'bounce stones', patch: shader => {      // like the soil: darker towards us, never brighter than what stands on it
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.uniforms.fire = fire
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FIRELIGHT}`).replace('#include <opaque_fragment>', `
       outgoingLight *= mix(1.15, 0.72, smoothstep(5.0, 30.0, ${DIST.toFixed(2)} - vViewPosition.z));
+      outgoingLight += firelight(vec3(${EYE.x}.0, ${EYE.y}.0, ${DIST.toFixed(2)}) - vViewPosition, normal) * material.diffuseContribution * 0.3183;
       outgoingLight *= vec3(0.92, 0.98, 1.10) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.100, 5.0), 0.2);
       #include <opaque_fragment>`)
   } })
@@ -197,6 +223,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
       const eyeX = EYE.x - f.jx, eyeY = EYE.y + f.jy
       uniforms.eye.value.set(eyeX, eyeY, DIST)
       uniforms.spotCount.value = w.contacts.count
+      fire.value = FIRE_MOST * breath(f.calm || f.still ? 0 : f.now / 1000)
       const c = w.contacts.data
       for (let i = 0; i < w.contacts.count; i++) uniforms.spots.value[i].set(c[i * 4] - eyeX, c[i * 4 + 1] - eyeY, c[i * 4 + 2] - DIST, c[i * 4 + 3])
     },
