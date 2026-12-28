@@ -90,7 +90,7 @@ light all round) is the same on every visit. So each is drawn once, by a tool, a
 `src/arcade/gfx/premade.ts` copies each picture into the place the drawing would have filled. A picture that is
 missing, has another size or does not decode is simply drawn as before.
 
-- 346 files, 22.1 MB in the repository. Some are the same picture in two or three games' folders (the light, the
+- 345 files, 22.1 MB in the repository. Some are the same picture in two or three games' folders (the light, the
   surfaces, the soil and fabric, many of the suits): 4.8 MB. They are left in each game's folder, because
   each tool run writes a whole folder, git stores a repeated file once, and the build stores it once too (183 picture
   files, 17.2 MB, in `dist`; 39 tiny ones go inside the code).
@@ -201,8 +201,8 @@ drawn in the world layer with a material of this game's own, and the marks' plat
 ### Brick by Brick
 
 The theme is one part, `brick3d/site.ts`, and it is scenery in the builder's corner and the two top corners of the rig; the
-well, the racks and the monitor are untouched. (The monitor has since been given the "Advertise your token here" sign at times: see
-"Billboards".)
+well, the racks and the monitor are untouched. (The "Advertise your token here" plate that hangs between the hold rack and the
+lines board came later and is not part of the theme: see "Billboards".)
 
 | What | Now |
 |---|---|
@@ -242,8 +242,9 @@ In a browser without a graphics card (the processor drawing), on the build of th
   Medium 23,769 of 24,000 and 36; Low 13,811 of 14,000 and 27 (before the theme: 58,705, 23,263 and 13,545). Shaders
   alive: 40, 37 and 35, two more than before, and the same number all through a run.
 - Texture memory: the two marks add 0.4 MB (0.3 MB on Low). Counted as Brick by Brick's tool counts, with the site's
-  own start, Moonshot's maps are 72.2 MB on High, 41.8 MB on Medium and 31.7 MB on Low; they were 71.8, 41.4 and 31.4 MB
-  before the theme, so High and Medium were over the 64 and 32 MB aimed at before it, and still are.
+  own start, Moonshot's maps were 72.2 MB on High, 41.8 MB on Medium and 31.7 MB on Low; they were 71.8, 41.4 and 31.4 MB
+  before the theme, so High and Medium were over the 64 and 32 MB aimed at before it. (They have been brought down since:
+  see "Moonshot's texture memory".)
 - The sky's additions, measured in the start picture (numbers of 255): a hair line 30 at most (27 in the middle of
   the range), a galaxy's middle 34, a veil 23, a figure's brightest star 169 where the sky's own brightest was 201. With
   the glow pass on and off the sky is the same pixel for pixel, and so is the wordmark.
@@ -274,7 +275,8 @@ timing here says anything about a real computer):
   after a run: 55,066, measured before the three were joined).
 - Texture memory, of the 64 MB (High) and 32 MB (others) aimed at: Moon Bounce 72.9, 28.4 and 20.3 MB; Brick by Brick
   60.6, 27.6 and 16.8 MB; Moonshot 72.2, 41.8 and 31.7 MB (measured before the three were joined). The theme adds 0.2 to
-  0.4 MB. Moonshot's High and Medium and Moon Bounce's High were over before the theme and still are.
+  0.4 MB. Moonshot's High and Medium and Moon Bounce's High were over before the theme. Moonshot's Medium and Low are inside
+  now and its High is nearer (see "Moonshot's texture memory"); Moon Bounce's High is still over.
 - `npm test` (the test that keeps `three` out of the page's first load among them), the wallet sign-in test, and the
   browser tests `headers`, `site.browser` and `offline-arcade` pass.
 
@@ -291,60 +293,72 @@ it can be pressed. The classic pixel picture has no sign. The signs are scenery:
 (`tests/arcade-billboards.test.ts` fails if a rules file mentions them), nothing tests them for a hit, and where they stand uses none of
 a game's random numbers.
 
+The rule for all three (28 Dec 2026, the founder's): **a space for a billboard in every game, in the background, that takes nothing
+from the play.** So each sign stands behind everything the game draws, covers no word, number, lamp, pad or hazard, never flashes and
+never moves, and gives its light up when something of the game comes near.
+
 | File | What it gives |
 |---|---|
-| `src/arcade/billboards.ts` | the words, the switch `BILLBOARDS.enabled`, the drawing (`paintAdvert`, on a 2D canvas, once), and the plain rules: which board Moonshot's camera is nearest (`roadsideIndex`), when Brick by Brick's monitor shows the sign (`brickAdvertVisible`), when a sign is too small to read (`advertFits`). No three in it |
+| `src/arcade/billboards.ts` | the words, the switch `BILLBOARDS.enabled`, the two shapes of sign (`board`, twice as wide as high; `plate`, four and a half times), the drawing (`paintAdvert`, on a 2D canvas), the brand's colours and type, and the plain rules: which board Moonshot's camera is nearest (`roadsideIndex`), how much light a sign keeps with something near (`gapTo`, `powerAt`), how fast that changes (`easePower`), when a sign is too small to read (`advertFits`). No three in it |
 | `src/arcade/gfx/billboard.ts` | `createAdvertFace()`: the sign as one upright plate. It is the marks' own kind of plate (`picturePlates` in `brand.ts`) with the same shader, so a sign costs a game no new shader: lit by the sun, with light of its own of 0.6 as the marks have, and never drawn brighter than 0.68, which is under the glow pass and under the words the game writes. `setPower()` dims it; `dispose()` gives back the geometry, the material, the picture and the canvas |
 | `moonshot3d/billboards.ts`, `moonbounce3d/billboard.ts`, `brick3d/rig.ts` | where each game's sign stands |
 
-| Game | Where | Size on screen (of 192 across) | Not shown |
-|---|---|---|---|
-| Moonshot | a matt board on two short posts, 38 units behind the play plane, as the launch site's sign stands. Every 300 m from 250 m on (`firstRoadsideX` 520, `roadsideSpacing` 600), which is midway between two distance flags each time, so no flag or its number is ever in front of one. The boards stand further apart than the picture is wide, so one board is built and stood wherever the camera is nearest | 64 by 32 | under 100 px wide (a canvas under 300 px) |
-| Moon Bounce | a plain board on one mast, 43 units behind the court at its right, in front of the ridge (rows 97 to 123). It dims as the astronaut or a live alien comes within 18 pixels of it, down to a twentieth, and comes back when they have gone; with reduced motion it stays at one low light (0.2) and never changes | 52 by 26 | under 95 px wide (a canvas under 351 px, so most phones held upright) |
-| Brick by Brick | on the monitor at the rig's right foot, in place of the dim meter, while the lines cleared are 3 to 5, 12 to 14, 21 to 23 and so on: it changes with the player's progress, not with a clock. A message (shown or waiting), danger, the top-out, the picture before a run and reduced motion come first: then the monitor is what it always was | 47 by 23.5 | under 95 px wide (a canvas under 389 px) |
+| Game | Where | Size on screen (of 192 across) | Its light | Not shown |
+|---|---|---|---|---|
+| Moonshot | a matt black board on two tall posts, 38 units behind the play plane, as the launch site's sign stands. Its face is rows 79.5 to 102.5: above everything that lies on the ground (pads and their arrows, rocks, the flags' numbers). Every 300 m from 250 m on (`firstRoadsideX` 520, `roadsideSpacing` 600), midway between two distance flags each time. The boards stand further apart than the picture is wide, so one board is built and stood wherever the camera is nearest | 46 by 23 (it was 64 by 32) | 0.8 of the face's own; down to a twentieth of that as the astronaut or anything on the course (but a crater) comes within 7 pixels of its edge, all of it back from 26 pixels on (the astronaut counts 8 pixels larger). With reduced motion: one light, 0.3 | under 95 px wide (a canvas under 397 px) |
+| Moon Bounce | a plain black board on one mast, 43 units behind the court at its right edge, in front of the ridge (rows 101.4 to 123.4, x 139 to 183) | 44 by 22 (it was 52 by 26) | 0.7; down to 0.04 of that as the astronaut or a live alien comes within 8 pixels, all of it back from 26 pixels on. With reduced motion: one light, 0.2 | under 95 px wide (a canvas under 415 px, so phones held upright) |
+| Brick by Brick | a plate hung in the gap between the hold rack and the lines board (rows 45.6 to 53.2, x 11.9 to 46.1), between the two rods the lines board hangs on. **Always there.** It is the one place on the cabinet where nothing of the game is ever drawn and two lines can be read; it covers the little Earth that showed through that gap. The monitor at the right foot is what it was before the signs: its meter, and the messages | 34.2 by 7.6 | 0.8; 0.22 in danger and after the top-out, when the red lamps must be the brightest thing on the rig. With reduced motion: one light, 0.4 | under 95 px wide (a canvas under 534 px) |
 
-In Brick by Brick the meter is drawn by the 2D canvas, over the 3D picture. The rig says after each picture whether the sign is showing
-(`monitor.advert` in `brick3d/monitor.ts`), and `brickByBrickArt.ts` leaves the meter out then, and keeps it out through the message that ends the sign, so the two are
-never on the monitor together and the meter does not flash up between them.
+**No free space in Brick by Brick, honestly.** The cabinet is full: the well, HOLD, NEXT, LINES with COMBO under it, the monitor and the
+builder's corner take everything but two gaps eight and nine rows high and the picture's outer edge. The gap that was chosen is the larger
+(9 rows, 37 units between the rods); a board of a size like the other two games' does not fit anywhere without covering something
+of the game. Other places looked at: the empty lower rows of the NEXT rack (inside a game panel, under the queue: it would read as a
+fourth piece's place), behind the builder (the astronaut hides half of it), the gap over the monitor (8 rows, with the monitor's handle
+and leads in it, and right above the messages). So Brick by Brick's sign is small: its letters are about 9 px high on a picture 768 px
+wide, and it is not shown at all under 534 px.
+
+A sign's light never jumps. It is dark within a fifth of a second and back over a second and a half (`easePower`; Brick by Brick: half a
+second and under four seconds), so a sign does not blink, however often something passes. That is the only thing about a sign that changes;
+nothing on it moves.
 
 **To switch every sign off:** set `enabled: false` in `BILLBOARDS` (`src/arcade/billboards.ts`) and build. No canvas is drawn, no texture is
-made, no part is built, and the pictures are what they were before the signs: on High, Medium and Low, 26 pictures a tier (8 of Moonshot, 9 of Moon Bounce, 9 of
-Brick by Brick) from a build with the switch off were compared with the same pictures of the commit before the signs, and every one is the
-same number for number.
+made, no part is built, and the pictures are what they were before the signs: on High, Medium and Low, 21 pictures (6 of Moonshot, 6 of Moon
+Bounce, 9 of Brick by Brick) from a build of commit `18170205` with the switch off were compared with the same pictures of the commit before
+the signs (`27de93bb`), and every one is the same number for number. (Moonshot's memory work, below, came after that commit and changes
+Moonshot's pictures a little with the signs on or off; it does not touch the signs.)
 
-The drawing's layout comes from an outside review of 27 Dec 2026 (as do the signs themselves and the sound work below): 1024 by 512,
-scaled to a canvas of 384 by 192 (256 by 128 on Low) and drawn once when the game is built. The signs' code is fetched with the 3D code,
-not with the page. **Its type is the visitor's own system face
-(`system-ui`), not the brand guide's pixel type or Saira.** No font is fetched for it. To set it in the brand's type, the font must already
-be on the page before the sign is drawn.
+**Colours and type are the brand guide's.** Panel black `#070707`, the guide's line grey `#2c2c2c`, bone `#f1efe6` for the first line,
+phosphor `#8dff6a` for the second, phosphor deep `#2c6b1f` for the corner marks; the boards' frames and posts are the same panel black and
+line grey (a test fails on any other colour). The small "COZMC ARCADE" line is gone: at a sign's size it was a smudge, and no COZMC mark can
+take its place, because the guide wants the wordmark at least 120 px wide and a sign is 137 to 184 px wide in all. The two lines are larger
+for it. The type is **Saira, bold** (condensed on a board, as the guide sets headlines; semi-expanded on the plate, which is low and wide).
+**Saira is not in the repository**: the site's pages take it from Google Fonts, an address they already use (`index.html`), and the sign
+uses it only where the page has it. Nothing new is fetched and nothing was added to the content policy. If the type is on the page when the
+game is built (the usual case: the site's own text is Saira), the sign is drawn in it at once. If it is declared but still on its way, the
+sign is drawn in the visitor's system face and once more when the type has come (`whenSaira`: one small upload, no shader, no random
+number, and building never waits). A page that declares no Saira (the tools' bare page) keeps the system face.
 
 What it costs, measured (software drawing; the figures are counts, not speed):
 
 | | Moonshot | Moon Bounce | Brick by Brick |
 |---|---|---|---|
-| Triangles while the sign is in the picture | 38 (board, two posts, face) | 26 (board, mast, face) | 2 |
-| Draw calls | 2 | 2 | 1 |
+| Triangles while the sign is in the picture | 38 (board, two posts, face) | 26 (board, mast, face) | 12 (backing, face) |
+| Draw calls | 2 | 2 | 2 |
 | Shaders | none | none | none |
-| Picture memory | 0.38 MB (Low 0.17 MB) | 0.38 MB (Low 0.17 MB) | 0.38 MB (Low 0.17 MB) |
-| Busiest picture, High / Medium / Low | 59,209 / 23,769 / 13,811, as before: the bot's runs of seeds 17 and 22 pass every board up to 1750 m and are busiest elsewhere. A board on top of the busiest picture would be 59,247 / 23,807 / 13,849 | 59,855 / 23,861 / 13,782 (before: 59,829 / 23,835 / 13,756) | 34,708 / 17,416 / 11,650, as before: the busiest boards are in danger or topped out, when no sign shows |
-| Texture memory, High / Medium / Low | 72.58 / 42.22 / 31.89 MB (before: 72.21 / 41.84 / 31.72) | 73.4 / 28.9 / 20.5 MB as its own tool counts, which counts the smaller copies twice (before: 72.9 / 28.4 / 20.3) | 61.0 / 28.0 / 17.0 MB (before: 60.6 / 27.6 / 16.8) |
+| Picture memory | 0.38 MB (Low 0.17 MB) | 0.38 MB (Low 0.17 MB) | 0.21 MB (Low 0.09 MB) |
+| Busiest picture, High / Medium / Low | 59,209 / 23,769 / 13,811, as before (the limit is 60,000 / 24,000 / 14,000). The tool's canvas is too narrow for a board; one on top of the busiest picture adds 38 | 59,855 / 23,861 / 13,782, as before the move (before the signs: 59,829 / 23,835 / 13,756) | 34,720 / 17,428 / 11,662 (before the signs: 34,708 / 17,416 / 11,650), the sign in every one |
+| Texture memory, High / Medium / Low | 70.58 / 30.72 / 22.89 MB of maps (see "Moonshot's texture memory") | 73.4 / 28.9 / 20.5 MB as its own tool counts, which counts the smaller copies twice | 58.8 / 27.8 / 16.9 with the shadow map and the screen-sized targets (before the signs: 60.6 / 27.6 / 16.8; High lost its large Earth, 2.0 MB) |
 
-All of it is inside the triangle limits (60,000 / 24,000 / 14,000; Moon Bounce has 145 left on High). **The memory is not paid for.** Moonshot's High
-and Medium and Moon Bounce's High were over the 64 and 32 MB aimed at before the signs, and are now 0.4 MB further over. Nothing could be taken
-away for it without changing a picture that is not the signs' own, and then a build with the signs off would no longer be the picture it was.
-What would pay for it many times over, if the founder wants it: Moonshot's Earth is kept 1024 by 512 on High and Medium and drawn at most about
-125 px across, so half that size (2.0 MB less) would hardly show; it is another picture's quality, so it was left alone.
+All of it is inside the triangle limits (60,000 / 24,000 / 14,000).
 
-Repeated runs leave nothing behind: three's own count of geometries, textures and shaders is the same after every run, and the same each time a
-tier comes round again (Medium: Moonshot 46 / 55 / 37, Moon Bounce 34 / 33 / 31, Brick by Brick 29 / 37 / 26). Counted in WebGL itself, every
-rebuild of 3D (a change of tier, a lost graphics context) leaves 4 textures, 3 or 4 shader programs and 3 framebuffers behind (Brick by Brick
-also 5 buffers). The commit before the signs does exactly the same; the signs add one texture that is given back each time. That leftover is
-the engine's, was there before, and should be looked at on its own.
-
-Checked in pictures (Medium, High and Low; a phone's width; reduced motion): each sign can be read at the sizes it is shown at, stands behind
-everything the game draws, and is hidden where it would be too small. Not checked: a person playing with the signs in view (whether Moon
-Bounce's board distracts where the aliens land, whether its dimming is pleasant in motion, whether Moonshot's board is ever taken for
-something on the course), a real graphics card, phones, Safari and Firefox.
+Checked in pictures (Medium, 768 px, with Saira on the page): each sign can be read at that size and stands behind everything the game
+draws; Moonshot's board is clear of the pads, their arrows and the flags' numbers in the pictures taken, and dark with the astronaut or the
+octopus beside it; Moon Bounce's is dark with aliens in front of it; Brick by Brick's is beside no word and dim in danger and after the
+top-out. With 3D on at a width where the signs show, each game's replay against the pixel game is the same in every frame (see "What was
+checked"). Not checked: a person playing with the signs in view (whether Moon Bounce's board still draws the eye at the right edge, where
+aliens come in; whether the dimming is pleasant in motion; whether Brick by Brick's small plate is worth having), the late arrival of the
+type on a real connection (shown by the tests' stand-in and by a page with the font declared and not yet loaded), a real graphics card,
+phones, Safari and Firefox.
 
 ## Sound
 
@@ -354,10 +368,22 @@ sound files. The whole site shares it (the arcade, and the unlock and burn jingl
 - **wakes the audio context** when a sound is wanted. Browsers start it suspended until the visitor has pressed something, Safari
   "interrupts" it after a call or a change of tab, and a browser may close it: it is resumed, or made anew. A browser that refuses or has no
   audio leaves the page silent and working;
+- **hands a context that cannot play nothing** (28 Dec). A sound asked for while the context is suspended or interrupted used to be given
+  to it all the same; it waited there, and every sound asked for meanwhile rang at the same instant when the context woke. Now such a sound
+  is kept by the kit for 150 ms at most (8 at most): long enough for the first press of a visit, whose context wakes a moment after the
+  press, and no longer. What is older is dropped, so nothing bursts;
 - **owns the notes that come later and the sounds still ringing.** A melody is `sfx.sequence(notes, spacing, ...)`, not timers of the
-  game's own. Mute, a new run (`sfx.start()`), the game-over notes (`sfx.over()`), and leaving the game (`sfx.leave()`, called from each of
-  the three games' `destroy()`) silence at once what is ringing, and a note that was waiting never sounds afterwards;
+  game's own. Mute, and in the three 3D games a new run (`sfx.runStart()`), the game-over notes (`sfx.runOver()`) and leaving the game
+  (`sfx.leave()`, called from each game's `destroy()`) silence at once what is ringing, and a note that was waiting never sounds afterwards;
+- **leaves the other games as they were** (28 Dec). `sfx.start()` and `sfx.over()` are the plain rising and falling jingles again and
+  silence nothing. For a day they also silenced whatever was ringing, which cut sounds short in Belt Breaker (the extra life) and Nightshift
+  Salvage (a cleared lane, the ferry), where they are played in the middle of play. Only Moonshot, Moon Bounce and Brick by Brick call
+  `runStart()` and `runOver()`; a test fails if another game or the site's jingles call anything that silences;
 - **rings at most 24 sounds at a time**; the oldest gives way;
+- **passes every sound through one soft limiter** (28 Dec): a wave shaper that leaves a sum under 0.5 exactly as it is (ordinary play is a
+  few sounds of 0.06 to 0.12 each) and bends anything louder over so that it never passes 0.98. Twenty-four sounds at the loudest allowed
+  (6.0 together) used to clip; now they cannot. No delay and no pumping, as a compressor would have; a browser without a wave shaper plays
+  as before;
 - **gives every note a rise of a few milliseconds**, so a square wave no longer begins with a click, and bounds a note's length (4 s) and
   loudness (0.25);
 - **draws its noise from a random stream of its own.** Before, a crash sound drew over ten thousand numbers from `Math.random`,
@@ -368,20 +394,66 @@ sound files. The whole site shares it (the arcade, and the unlock and burn jingl
 Moon Bounce and Brick by Brick have no pause**, so nothing calls it yet; the three games that do pause (Belt Breaker, Reaper Relics,
 Nightshift Salvage) were not touched. The notes of each cue are the ones the site always had (`tests/arcade-sfx.test.ts` keeps them).
 
-Checked: `tests/arcade-sfx.test.ts` (17 tests, in `npm test`) runs the real file against a stand-in for Web Audio. In a real Chromium
-(headless, so nobody heard it): a context suspended by hand (as a browser does
-after a change of tab) was running again as soon as a sound was wanted; a closed one was replaced by a new one that played; pausing in the middle
-of a fanfare stopped the ringing note and dropped the three that were waiting, nothing sounded during the pause, and none of them came back
-after it; muting and unmuting twice in the middle of a four-note melody left no note to sound; 60 long tones and 30 noises asked for at once
-never had more than 24 sources alive (the page's own count, apart from the kit's); a bot's run of Brick by Brick with sound on never had more
-than 24, and leaving the game during the game-over notes left none ringing, none waiting and none started afterwards; no error on the page.
-With sound on, each game's replay against the pixel game is the same in every frame, the count of random numbers included (Medium, seeds 1 and
-2); with the sound code of the commit before, Moonshot's Free Play replay differs from the frame of the shot.
-This headless Chromium starts an audio context running without any press, also when told to wait for one, so "silent until the first press, then
-sounding" was shown only by the stand-in tests, not in the browser.
+What is still different for the other games, compared with the commit before the sound work (`27de93bb`): the few milliseconds of rise on
+every note, the limiter (nothing, in ordinary play), a jingle's later notes being dropped by mute at once, and a jingle's first note
+sounding at once and not a moment later. Nothing of theirs is cut short.
 
-Not checked: how any of it sounds. Loudness, the new rise at the start of each note, and whether the cues still feel right need a person
-with speakers or headphones; so do Safari and phones, where the "interrupted" state comes from.
+Checked: `tests/arcade-sfx.test.ts` (25 tests, in `npm test`) runs the real file against a stand-in for Web Audio with a clock the test
+turns: a hit and a long tone ring on through `start()` and `over()`, and waiting notes still come; three seconds of sounds asked of a
+context that is held back hand it nothing, and nothing sounds when it wakes five seconds later; a sound asked for 40 ms before the context
+wakes sounds once; 151 ms is too late, 150 ms is not; mute, pause, a new run and leaving forget what was held; the limiter's curve is
+exact up to 0.5, never bends back and stays under 0.98 for any sum. In a real Chromium (27 Dec, headless, so nobody heard it): a
+suspended context was running again as soon as a sound was wanted; a closed one was replaced; pause, mute and leaving left nothing ringing;
+never more than 24 sources alive.
+This headless Chromium starts an audio context running without any press, also when told to wait for one, so "held back, then woken"
+was shown only by the stand-in tests, not in the browser. The limiter and the held-back sounds of 28 Dec were not run in a browser at all.
+
+Not checked: how any of it sounds. Loudness, the rise at the start of each note, the limiter under a real pile of sounds, and whether the
+cues still feel right need a person with speakers or headphones; so do Safari and phones, where the "interrupted" state comes from.
+
+## Moonshot's texture memory
+
+Aimed at: 64 MB on High, 32 MB on Medium and Low, for the maps and the shadow map together (as Brick by Brick counts: `ground.ts`).
+Measured with `mem-theme.mjs` (the site's own start, after one whole run, a picture 768 px wide; software WebGL), in MB:
+
+| | Maps | Shadow map | Maps and shadow map | Screen-sized targets | All |
+|---|---|---|---|---|---|
+| High, before | 72.58 | 4.00 | 76.58 | 19.12 | 95.70 |
+| High, now | 70.58 | 4.00 | 74.58 | 19.12 | 93.70 |
+| Medium, before | 42.22 | 1.00 | 43.22 | 4.93 | 48.15 |
+| Medium, now | 30.72 | 1.00 | 31.72 | 4.93 | 36.65 |
+| Low, before | 31.89 | 1.00 | 32.89 | 3.33 | 36.22 |
+| Low, now | 22.89 | 0.00 | 22.89 | 3.33 | 26.22 |
+
+What was taken away (28 Dec 2026), none of it something a picture shows:
+
+- **The surfaces' two arrays are 128 a layer on Medium and Low** (they were 256 on every tier): 8.0 MB less. A tile of a surface is 8 to 16
+  units, which is 27 to 80 px of a Medium or Low picture, so the 256 level was never the one drawn (`layerSize` in `moonshot3d/index.ts`,
+  `bakeDetails(..., layer)` in `gfx/bakes.ts`). High keeps 256. Moon Bounce and Brick by Brick are unchanged.
+- **The Earth's map is 512 by 256 on every tier** (High and Medium had 1024 by 512): 2.0 MB less. The globe is 19 units across, 127 px of
+  the largest picture, and shows half the map. Brick by Brick's High, which borrows Moonshot's sky and shows the Earth at half that size,
+  shares it (2.0 MB less there too).
+- **The sky's nebula is 512 by 256 on Medium** (it was 1024 by 512): 1.5 MB less. It is a soft cloud with no stars in it; the stars are points.
+- **Low keeps a 16 by 16 shadow map**, not 512 by 512: 2.0 MB less. Low shows no shadows (their strength stays 0), so the map is never seen.
+
+The pictures made beforehand were made again with `prebake.mjs`: three new files (the arrays at 128), two gone (the large Earth), every
+other file the same byte for byte; Brick by Brick's list lost its large Earth too. With them, no map is drawn at start-up on any tier
+(148 of 148 copied from pictures; Brick by Brick's High 88 of 88).
+
+How much a picture changed, five moments a tier, the build before against the build after (numbers of 255): Medium, a mean of 0.19 and at
+most 163 of 442,368 pixels more than 4 apart (worst 28: the sky, by one step, and a few edge pixels); Low, at most 853 pixels different at
+all, at most 32 more than 4 apart (worst 16), and the picture with no ground in it the same in every pixel. High was not compared: only its
+Earth changed.
+
+**Where it stands.** Low is inside (22.89 of 32 MB), also with the screen-sized targets counted (26.22). Medium's maps and shadow map
+are inside (31.72 of 32 MB); with the screen-sized targets it is 36.65. **High is still over: 74.58 MB of 64, by 10.58 MB**
+(93.70 with its five screen-sized targets, which are 19 MB by themselves). What is left on High is what its pictures are made of: the
+astronaut's maps at 1024 (about 19 MB), the surfaces' arrays at 256 (10.7 MB), the ground at 2048 by 512 (5.3 MB), the hills (5.3 MB),
+the light all round (4.0 MB), the hazards' own maps. Halving the arrays there too would save 8 MB and still leave it over; on High's 1280 px
+picture a 16-unit tile is 107 px, and 128 texels a tile could begin to show, so it was not done. Meeting 64 MB on High needs a decision
+about what High may lose (the astronaut's maps at 512, say), and a real graphics card to look at it on.
+
+Moon Bounce's High (73.4 MB by its own tool, of 64) was not worked on.
 
 ## What was checked, and what was not
 
@@ -389,6 +461,11 @@ Checked, in a browser without a graphics card (the processor drawing):
 
 - Gameplay is unchanged: a bot's runs of the original game, replayed with 3D on, give the same state, score line,
   events and count of random numbers in every frame, on Medium and Low, with the site's own way of starting.
+  Again on 28 Dec 2026, after the signs were moved and Moonshot's maps made smaller (commit `c9fea2ff`): seeds 5 and 6 on
+  Medium and 7 and 8 on Low, all three games, 42,823 frames, none different. And with the picture wide enough for the signs
+  to be in it (the tools' own picture is too narrow for one): Moonshot 400 px wide on Medium (a board in 868 of 3,279
+  frames) and on Low (1,152 of 3,393), Moon Bounce 480 px wide (in all 4,140), Brick by Brick 640 px wide (in all 3,256):
+  none different.
 - Each game starts from the arcade in 3D and in classic, switches both ways, and asks for nothing from another
   address.
 - The home page and the Starprints page do not fetch `three`.
