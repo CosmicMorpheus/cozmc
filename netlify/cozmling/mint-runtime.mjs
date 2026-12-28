@@ -26,8 +26,11 @@ export function mintServiceFor(accountConfig, db, env = process.env) {
     the issuer's address, COZMC_CARD_ISSUER_ADDRESS (or COZMC_STARPRINT_ISSUER_ADDRESS); with a 25-word key it's optional
     and, when set, checked.
     Limits: COZMC_CARD_DAILY_CAP (default 50) and COZMC_CARD_MONTHLY_BUDGET_ALGO (none by default). */
+/** Which network player cards are minted on: MainNet only with both switches (Mark's). */
+export const cardNetwork = (env = process.env) => (env.COZMC_CARD_NETWORK === 'mainnet' && env.COZMC_CARD_MAINNET === '1' ? 'mainnet' : 'testnet')
+
 export function cardMintServiceFor(accountConfig, db, env = process.env) {
-  const mainnet = env.COZMC_CARD_NETWORK === 'mainnet' && env.COZMC_CARD_MAINNET === '1'
+  const mainnet = cardNetwork(env) === 'mainnet'
   const net = mainnet ? MAINNET : TESTNET
   return createMintService({
     db, origin: accountConfig.origin, kind: CARD_KIND,
