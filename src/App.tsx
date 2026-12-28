@@ -37,7 +37,6 @@ const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade
 const Leaderboard = lazy(() => import('./tabs/Leaderboard').then(m => ({ default: m.Leaderboard })))
 const Holders = lazy(() => import('./tabs/Holders').then(m => ({ default: m.Holders })))
 const Card = lazy(() => import('./tabs/Card').then(m => ({ default: m.Card })))
-const MintedCards = lazy(() => import('./cards/MintedCards').then(m => ({ default: m.MintedCards })))
 const Giveaway = lazy(() => import('./tabs/Giveaway').then(m => ({ default: m.Giveaway })))
 const Prizes = lazy(() => import('./tabs/Prizes').then(m => ({ default: m.Prizes })))
 const HowToPlay = lazy(() => import('./tabs/HowToPlay').then(m => ({ default: m.HowToPlay })))
@@ -92,7 +91,6 @@ const SECTIONS: Partial<Record<TabId, Section[]>> = {
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start
     { id: 'card', label: 'My player card', icon: 'card' },
-    { id: 'minted-cards', label: 'Minted cards', icon: 'gallery' },   // every player card minted as an NFT (src/cards/MintedCards.tsx)
     { id: 'how-to-play', label: 'How to play', icon: 'play' },
   ],
   // Event Horizon: games played for COZMC. Slingshot is in practice mode (pretend COZMC) until its house contract opens (SLINGSHOT_APP_ID).
@@ -115,6 +113,8 @@ function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   let [t, sub, extra] = location.hash.replace(/^#\/?/, '').split('/')
   if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
   const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
+  // the Minted cards page was taken off the site (the founder's call, 28 Dec 2026): its link opens My player card
+  if (tab === 'arcade' && sub === 'minted-cards') { history.replaceState(null, '', '#/arcade/card'); return { tab, sub: 'card', extra: null } }
   if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
   // with Cozmlings hidden (the live site), an old Cozmling link goes on to Starprints (the founder's call, 24 Dec 2026);
   // and making a Starprint moved from #/starprints/new onto the Starprints page itself
@@ -142,7 +142,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'My player card'], ['arcade/minted-cards', 'Minted cards'],
+  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'My player card'],
   ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
@@ -297,7 +297,6 @@ export function App() {
           : route.sub === 'how-to-play' ? <HowToPlay />
           : route.sub === 'adrift' ? <Adrift mode={route.extra === 'run' ? 'run' : 'daily'} />
           : route.sub === 'card' ? <Card go={go} />
-          : route.sub === 'minted-cards' ? <MintedCards />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />
         )}
         {route.tab === 'event-horizon' && <Slingshot />}

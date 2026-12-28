@@ -7,9 +7,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import algosdk from 'algosdk'
-import { assetFields, createMintService, findPublicRecord, listPublicRecords, STARPRINT_KIND } from '../netlify/cozmling/mint.mjs'
-import { CARD_KIND, CARD_MINT_INTERVAL_DAYS, cardMetadata, cardSnapshot, nextCardMintAt, publicCard } from '../netlify/cozmling/card-mint.mjs'
-import { cardNetwork } from '../netlify/cozmling/mint-runtime.mjs'
+import { assetFields, createMintService, findPublicRecord, STARPRINT_KIND } from '../netlify/cozmling/mint.mjs'
+import { CARD_KIND, CARD_MINT_INTERVAL_DAYS, cardMetadata, cardSnapshot, nextCardMintAt } from '../netlify/cozmling/card-mint.mjs'
 import { cardImageSvg } from '../src/cards/image'
 import { tierOf } from '../src/lib/tiers'
 import * as siteConfig from '../src/config'
@@ -187,20 +186,6 @@ test('one card a week: the next may be minted 7 days after the last paid one', (
   assert.equal(nextCardMintAt([at(0, 'awaiting_fee')], now), null, 'a card not yet paid for doesn’t count')
 })
 
-test('the Minted cards gallery shows what each NFT shows, and never the wallet', () => {
-  const owner = addr()
-  const row = { serial: '7', network: 'mainnet', public_name: 'cozmc.algo', wallet_address: owner, asset_id: '3800000001', status: 'confirmed',
-    traits: { name: 'cozmc.algo', tier: 'comet', tierName: 'Comet', takenAt: '2026-12-24T10:00:00.000Z' }, fee_txid: 'X'.repeat(52) }
-  const shown = publicCard(row)
-  assert.deepEqual(shown, { serial: 7, name: 'cozmc.algo', tier: 'comet', tierName: 'Comet', takenAt: '2026-12-24T10:00:00.000Z',
-    assetId: 3800000001, explorer: 'https://lora.algokit.io/mainnet/asset/3800000001', image: '/api/card-image/7.png' })
-  assert.ok(!JSON.stringify(shown).includes(owner), 'no wallet address')
-  assert.equal(publicCard({ ...row, network: 'testnet', asset_id: null, status: 'submitted' }).explorer, null, 'still minting: no asset yet')
-  assert.equal(cardNetwork({ COZMC_CARD_NETWORK: 'mainnet', COZMC_CARD_MAINNET: '1' }), 'mainnet')
-  assert.equal(cardNetwork({ COZMC_CARD_NETWORK: 'mainnet' }), 'testnet', 'both switches, or TestNet')
-  assert.equal(cardNetwork({}), 'testnet')
-})
-
 const testDb = process.env.COZMLING_TEST_DATABASE_URL
 test('real PostgreSQL: a new edition each time, one waiting card per wallet, its own serials, fee and delivery', { skip: !testDb }, async () => {
   const { default: pg } = await import('pg')
@@ -239,13 +224,6 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     await assert.rejects(free.mint(owner, 'not-a-uuid', { card: card() }), /invalid_companion/)
     await assert.rejects(free.mint(owner, randomUUID(), { card: card({ tier: 'stardust' }) }), /card_invalid/)
     assert.deepEqual((await free.list(owner)).mints.map((m: any) => m.serial), [1, 2])
-    // the public gallery: newest first, a page at a time, only this network, never the wallet
-    const page = await listPublicRecords(db, 'testnet', CARD_KIND, { limit: 1 })
-    assert.deepEqual(page.rows.map((r: any) => Number(r.serial)), [2]); assert.equal(page.more, true)
-    const older = await listPublicRecords(db, 'testnet', CARD_KIND, { before: 2, limit: 1 })
-    assert.deepEqual(older.rows.map((r: any) => Number(r.serial)), [1]); assert.equal(older.more, false)
-    assert.ok(page.rows.every((r: any) => !('wallet_address' in r)), 'the wallet is not even read')
-    assert.deepEqual((await listPublicRecords(db, 'mainnet', CARD_KIND)).rows, [], 'TestNet cards are not MainNet cards')
 
     // 2. with the 0.01 ALGO fee: one card waits per wallet, re-taken with the latest stats until it's paid
     const n2 = fakeNode()
@@ -260,7 +238,6 @@ test('real PostgreSQL: a new edition each time, one waiting card per wallet, its
     assert.equal(again.serial, ask.serial)
     const waiting = (await db.query('SELECT traits FROM playercard_mints WHERE companion_id = $1', [id])).rows[0].traits
     assert.equal(waiting.streak, 4, 're-taken with the latest stats')
-    assert.ok(!(await listPublicRecords(db, 'testnet', CARD_KIND)).rows.some((r: any) => Number(r.serial) === Number(ask.serial)), 'a card waiting for its fee is not in the gallery')
     const sp = await n2.getTransactionParams().do()
     const pay = algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender: payerAddr, receiver: ask.fee.receiver, amount: 10_000, note: new TextEncoder().encode(ask.fee.note), suggestedParams: sp })
     await n2.sendRawTransaction(pay.signTxn(payer.sk)).do(); n2.advance(3)

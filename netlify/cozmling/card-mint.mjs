@@ -16,7 +16,6 @@
    - Its own table (playercard_mints, the same columns as starprint_mints) and serials, unit COZCARD, notes
      cozmc:card:v1:..., its description at /api/card-meta/<serial> and picture at /api/card-image/<serial>.png. */
 import { CozmlingRequestError } from './http.mjs'
-import { MAINNET, TESTNET } from './mint.mjs'
 import { TIERS, tierOf } from '../../src/lib/tiers'
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
@@ -121,22 +120,5 @@ export function cardMetadata(row, origin) {
       bests: Object.fromEntries((c.games ?? []).map(g => [g.title, { score: g.best, source: g.best ? (g.onChain ? 'on-chain' : 'this browser') : null }])),
       taken_at: c.takenAt ?? null,
     },
-  }
-}
-
-/** A minted player card as the public gallery shows it (/api/cards, src/cards/MintedCards.tsx): what its NFT already
-    shows anyone, and never the wallet it was minted for (the explorer shows who holds it now). */
-export function publicCard(row) {
-  const c = row.traits ?? {}
-  const assetId = row.asset_id == null ? null : Number(row.asset_id)
-  return {
-    serial: Number(row.serial),
-    name: c.name ?? row.public_name ?? null,
-    tier: c.tier ?? null,
-    tierName: c.tierName ?? null,
-    takenAt: c.takenAt ?? null,
-    assetId,
-    explorer: assetId == null ? null : (row.network === 'mainnet' ? MAINNET : TESTNET).explorer(assetId),
-    image: `/api/card-image/${Number(row.serial)}.png`,
   }
 }

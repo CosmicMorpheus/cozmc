@@ -75,15 +75,6 @@ export async function findPublicRecord(db, serial, kind = STARPRINT_KIND) {
   return row ?? null
 }
 
-/** Minted (or minting) assets of one kind on one network, newest first, for a public gallery: `limit` of them from
-    below serial `before` (or from the newest), and whether there are older ones. Only what the assets show publicly. */
-export async function listPublicRecords(db, network, kind, { before = null, limit = 24 } = {}) {
-  const { rows } = await db.query(`SELECT serial, network, public_name, traits, asset_id, status FROM ${kind.table}
-    WHERE network = $1 AND status IN ('submitted', 'confirmed') AND ($2::bigint IS NULL OR serial < $2)
-    ORDER BY serial DESC LIMIT $3`, [network, before, limit + 1])
-  return { rows: rows.slice(0, limit), more: rows.length > limit }
-}
-
 /** The public description (ARC-3 JSON) of a minted Starprint: nothing private, nothing about the player. */
 export function publicMetadata(row, origin) {
   const traits = row.traits ?? {}

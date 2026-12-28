@@ -112,18 +112,21 @@ node scripts/starprint-report.mjs --issuer ZWLMZXAIIUMNMZ4YNRQBFCLL4FMJZMAF465IT
 4. Set `..._PAUSED=0`, redeploy, and mint one yourself to check it on the explorer.
 5. Run `npm run check:live` after every deploy.
 
-## 3. A public list of what's been minted
+## 3. A public list of what's been minted (built, then taken off)
 
-Built for player cards on 28 Dec (`/api/cards`, `netlify/functions/cards.mts`; the page `src/cards/MintedCards.tsx`
-at `#/arcade/minted-cards`). The same pattern works for any kind:
+A public Minted cards page was built and live on 28 Dec, then taken off the same day (Mark's call: the site doesn't
+need to show minted player cards). Its code is kept in git, for a Starprint or zodiac gallery if one is ever wanted:
+commits `822ce41e` and `cfecdda0` (`git show 822ce41e`). What it had:
 - `listPublicRecords(db, network, kind, { before, limit })` in `mint.mjs`: newest first, a page at a time, only
-  minted assets (status `submitted` or `confirmed`), one network.
-- Show only what the NFT already shows (`publicCard` in `card-mint.mjs`), **never the wallet it was minted for**:
-  the explorer shows who holds it now.
-- No sign-in, cached for 60 seconds, and it doesn't need the issuer's key, so it works while minting is paused.
+  minted assets (status `submitted` or `confirmed`), one network. Works for any kind.
+- A public, read-only `/api/cards` (`netlify/functions/cards.mts`) that showed only what each NFT already shows
+  (`publicCard`), **never the wallet it was minted for**: the explorer shows who holds it now. No sign-in, cached
+  for 60 seconds, and no need for the issuer's key, so it kept working while minting was paused.
+- A page, `src/cards/MintedCards.tsx`. Tier names must be readable text beside a dot of the tier's colour, because
+  the darker tiers' colours can't be read on the dark background. Phones need two cards a row.
 - **Pictures are heavy:** a full-size card picture is about 640 KB. A gallery should show smaller copies, for
   example a fixed 480-pixel-wide `/api/<kind>-image/<serial>-thumb.png` from the same drawing code, while the NFT
-  keeps pointing at the full-size picture. Not built yet.
+  keeps pointing at the full-size picture. Not built.
 
 ## 4. Deploying
 

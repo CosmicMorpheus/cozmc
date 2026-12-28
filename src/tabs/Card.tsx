@@ -154,7 +154,6 @@ export function Card({ go }: { go: (t: TabId, sub?: string) => void }) {
           </div>
 
           <CardMintPanel card={snapshot} onNextMint={setNextMintAt} />
-          <p className="muted small pcard__minted-link"><a className="link" href="#/arcade/minted-cards">See every minted card</a></p>
         </div>
       </section>
 
