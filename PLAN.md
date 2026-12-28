@@ -108,7 +108,7 @@ On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`. One p
 
 | Branch | What | Last commit |
 |---|---|---|
-| `claude/sharp-shannon-cwuo7l` | Moonshot, Moon Bounce and Brick by Brick in 3D with a switch to the upgraded pixel versions (`docs/arcade-3d.md`); pull request open for Mark's review, not live; untested on real phones and Safari | 27 Dec |
+| `claude/sharp-shannon-cwuo7l` | Moonshot, Moon Bounce and Brick by Brick in 3D with a switch to the upgraded pixel versions, a COZMC theme, background "Advertise your token here" signs and sound fixes (`docs/arcade-3d.md`); pull request open for Mark's review, not live; untested on real phones and Safari | 28 Dec |
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
