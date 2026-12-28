@@ -30,6 +30,9 @@ import { createTerrain, terrainShaders } from './terrain'
    ground line, play plane Z = 0 (contract.ts).
    ============================================================ */
 
+/** How large a layer of the surfaces' two arrays is (gfx/bakes.ts): High keeps 256; Medium and Low draw at most 960 px across, where 128 is still more
+    than the picture can show, and that is 8 MB less. */
+const layerSize = (tier: { layered: boolean }) => (tier.layered ? 256 : 128)
 /** In the order they are updated. Terrain is last: it reads the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
   ['backdrop', kit => createBackdrop(kit, 1, true)], ['cannon', createCannon], ['sign', createSign], ['billboards', createBillboards], ['helpers', createHelpers], ['hazards', createHazards],
@@ -69,7 +72,9 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
 
   /* ---- lights: all of them always there, so nothing ever recompiles ---- */
   const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 45, 2)
-  sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
+  // a tier without shadows (Low) never shows the map (its intensity stays 0), so it gets the smallest one: 2 MB less, and the picture is the same
+  const shadowTexels = tier.shadows ? tier.shadowMap : 16
+  sun.castShadow = true; sun.shadow.mapSize.set(shadowTexels, shadowTexels)
   sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
   sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()
   Object.assign(sun.shadow.camera, { left: -SHADOW_BOX / 2, right: SHADOW_BOX / 2, top: SHADOW_BOX / 2, bottom: -SHADOW_BOX / 2, near: 1, far: 600 })
@@ -229,14 +234,14 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       if (lazy) todo.push(hurry => hurry || hazardsHere)                  // not held up for them: a shot fired before they are here has them drawn instead
       await run(() => {
         const size = tier.layered ? 1024 : 512, { sheets, bare } = backdropShaders(maps, tier)
-        const all = [...maps.shaders(), ...(suitPremade(maps, size, wear) ? [] : mapShaders()), ...(detailsPremade(maps, tier.textures) ? [] : detailShaders()), ...sheets, ...terrainShaders(maps, tier)]
+        const all = [...maps.shaders(), ...(suitPremade(maps, size, wear) ? [] : mapShaders()), ...(detailsPremade(maps, tier.textures, layerSize(tier)) ? [] : detailShaders()), ...sheets, ...terrainShaders(maps, tier)]
         spare.push(...all, ...bare); handOver(renderer, all, bare); paintEnv = prepareEnvironment(renderer, maps)
       })
       await whenSettled(renderer, pause, 20_000, (left, of) => part((0.9 * (of - left)) / of, 'light'))
       await run(() => { env = paintEnv(); junk.push(() => env.dispose()) })
       await caughtUp(0.95, 'light')
       await say('surfaces')
-      await run(() => { details = bakeDetails(renderer, tier.textures, maps); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
+      await run(() => { details = bakeDetails(renderer, tier.textures, maps, layerSize(tier)); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
       await caughtUp(0.5, 'surfaces')
       await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()); debug.kit = kit })
       for (const [i, name, make] of first) {

@@ -299,14 +299,18 @@ const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += ca
 export const backdropShaders = (maps: Premade, tier: Tier) => {
   const [far, near, wide, tall] = sheetSizes(tier), country = !maps.has('backdrop/far', far[0], far[1]) || !maps.has('backdrop/near', near[0], near[1])
   return {
-    sheets: [...(country ? [COUNTRY, LIGHTS].map(brushOf) : []), ...(maps.has('backdrop/sky', wide, tall) ? [] : [brushOf(SKY_MAP)]), ...(maps.has('backdrop/earth', wide, tall) ? [] : [brushOf(EARTH_MAP)]), ...(country ? [copier()] : [])],
+    sheets: [...(country ? [COUNTRY, LIGHTS].map(brushOf) : []), ...(maps.has('backdrop/sky', wide, tall) ? [] : [brushOf(SKY_MAP)]), ...(maps.has('backdrop/earth', EARTH_SIZE[0], EARTH_SIZE[1]) ? [] : [brushOf(EARTH_MAP)]), ...(country ? [copier()] : [])],
     bare: country ? [perspective()] : [],
   }
 }
-/** How big the far and the near country's pictures are, and the sky's and the Earth's (both the same). */
+/** The Earth's map, on every tier. The globe is 19 units across (127 px of the largest picture) and shows half the map, so 512 across still gives every
+    pixel two texels; 1024 by 512, as High and Medium had, was 1.5 MB more for nothing that can be seen. */
+const EARTH_SIZE = [512, 256] as const
+/** How big the far and the near country's pictures are, and the sky's (a soft nebula with no stars in it: the stars are points of their own. Below High it is
+    512 by 256, which on Medium is 1.5 MB less than the 1024 by 512 it had). */
 const sheetSizes = (tier: Tier) => {
   const fine = tier.layered, small = tier.textures < 512
-  return [[fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256], [fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276], small ? 512 : 1024, small ? 256 : 512] as const
+  return [[fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256], [fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276], fine ? 1024 : 512, fine ? 512 : 256] as const
 }
 
 /** `coarse` (a whole number, Moonshot leaves it out): the hills worked out that many times coarser each way, for a game that shows them small and far off
@@ -343,7 +347,7 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
   const view = { cam: { value: new Vector4() }, size: { value: new Vector2(W, H) } }, plain = { depthTest: false, depthWrite: false }
   const none = keep(new CanvasTexture(document.createElement('canvas')))
   const given = (t: Texture | null) => ({ art: { value: t ?? none }, given: { value: t ? 1 : 0 } })
-  const nebula = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', SKY_MAP, given(SKY_ART.sky), false, false, SKY_ART.sky ? undefined : maps, 'backdrop/sky'))
+  const nebula = keep(bake(gl, fine ? 1024 : 512, fine ? 512 : 256, 'picture', SKY_MAP, given(SKY_ART.sky), false, false, SKY_ART.sky ? undefined : maps, 'backdrop/sky'))
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { ...view, map: { value: nebula.texture } }, blending: NoBlending,
     vertexShader: `uniform vec4 cam; varying vec2 at; void main() { at = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5) * vec2(${W}.0, ${H}.0) - cam.zw; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
@@ -409,7 +413,7 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
     fragmentShader: 'varying vec3 vLight; void main() { vec2 p = (gl_PointCoord - 0.5) * 5.0; gl_FragColor = vec4(vLight * exp(-dot(p, p) * 1.1), 0.0); }',
   })))
 
-  const land = coastlines(), globe = keep(bake(gl, small ? 512 : 1024, small ? 256 : 512, 'picture', EARTH_MAP, { land: { value: land }, ...given(SKY_ART.earth) }, false, true, SKY_ART.earth ? undefined : maps, 'backdrop/earth')); land.dispose()
+  const land = coastlines(), globe = keep(bake(gl, EARTH_SIZE[0], EARTH_SIZE[1], 'picture', EARTH_MAP, { land: { value: land }, ...given(SKY_ART.earth) }, false, true, SKY_ART.earth ? undefined : maps, 'backdrop/earth')); land.dispose()
   const turn = { value: 0 }
   const earth = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { ...view, map: { value: globe.texture }, turn }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,

@@ -271,11 +271,14 @@ const brush = (fragmentShader: string, uniforms: ShaderMaterial['uniforms'] = {}
     the last map has been drawn (Sheets.rest), then throw them away. */
 export const detailShaders = (): ShaderMaterial[] => [brush(FIELD), brush(FINISH)]
 /** True where the arrays come from pictures (premade.ts): then nothing needs detailShaders() unless a single old detail's picture is missing. */
-export const detailsPremade = (maps: Premade, size: number) => { const n = Math.min(size, LAYER_SIZE); return maps.has('surface/relief', n, n) && maps.has('surface/tint', n, n) }
+export const detailsPremade = (maps: Premade, size: number, layer = LAYER_SIZE) => { const n = Math.min(size, layer); return maps.has('surface/relief', n, n) && maps.has('surface/tint', n, n) }
 
 /** Draws every surface at once into the arrays. The separate textures of the old details are drawn when something first asks for one (while building, never
     in a run), so what no one uses takes no memory. */
-export const bakeDetails = (r: WebGLRenderer, size: 256 | 512, maps?: Premade): ReturnType<BakeDetails> => {
+/** `layer`: how large a layer of the two arrays is, where a game wants them smaller than LAYER_SIZE (Moonshot below High: 128). Two arrays of sixteen
+    layers are 10.7 MB at 256 and 2.7 MB at 128; a tile is eight to sixteen units, which is 27 to 80 px of the picture below High, so 128 still
+    gives every pixel more than one texel. */
+export const bakeDetails = (r: WebGLRenderer, size: 256 | 512, maps?: Premade, layer = LAYER_SIZE): ReturnType<BakeDetails> => {
   const uniforms = {
     id: { value: 0 }, page: { value: 0 }, given: { value: null as Texture | null }, use: { value: new Vector2() }, second: { value: null as Texture | null }, less: { value: 0 },
     field: { value: null as Texture | null }, want: { value: 0 }, relief: { value: 1 }, cavity: { value: 1 }, texel: { value: 1 / size }, hasColor: { value: 0 }, shade: { value: new Vector3() }, light: { value: new Vector3() },
@@ -309,7 +312,7 @@ export const bakeDetails = (r: WebGLRenderer, size: 256 | 512, maps?: Premade): 
   const meanOf = (name: SurfaceMap) => (SUPPLIED[name]?.color ? 0.66 : RECIPES[name].mean)
 
   /* ---- the arrays ---- */
-  const n = Math.min(size, LAYER_SIZE), relief = new WebGLArrayRenderTarget(n, n, NAMES.length, look(false)), tint = new WebGLArrayRenderTarget(n, n, NAMES.length, look(false))
+  const n = Math.min(size, layer), relief = new WebGLArrayRenderTarget(n, n, NAMES.length, look(false)), tint = new WebGLArrayRenderTarget(n, n, NAMES.length, look(false))
   relief.texture.mipmapsAutoUpdate = tint.texture.mipmapsAutoUpdate = false   // once, with the last layer, not after every one
   const last = () => { relief.texture.mipmapsAutoUpdate = tint.texture.mipmapsAutoUpdate = true }
   // made beforehand (premade.ts): copied in, and the two shaders are never made
