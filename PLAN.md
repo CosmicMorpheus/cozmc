@@ -19,6 +19,9 @@ deploy of `main`, once the work in progress is finished and Mark gives the go-ah
 recorded here: ask Mark. The last deploy before the hold is `6b31ed28` (`main` cfecdda0). Remove this note after
 that deploy.
 
+Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is still live, but `main` takes it off
+(Mark's call, 28 Dec). The next deploy removes it; its link then opens My player card.
+
 ## Live now
 
 | Part | State | Details |
@@ -28,7 +31,7 @@ that deploy.
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
 | Starprints | Anyone can choose a moment and see its sky. Since 27 Dec a verified wallet can keep up to 10 (`COZMC_STARPRINTS_ENABLED=1` on c0zmc). | STARPRINT-NFT-REVIEW.md |
 | Starprint NFTs | **Minting on MainNet since 27 Dec**, at most 1 a day to start (`COZMC_STARPRINT_DAILY_CAP=1`). Mark's calls on 27 Dec: the same issuer (`ZWLM…UJCS4`) and manager (`32QP…AAP56M`) as player cards, the birth chart picture as it is now, metadata at `cozmc.live/api/starprint-meta/N`, and no TestNet rehearsal. No Starprint minted yet. TestNet minting stays at cozmc-preview.netlify.app. | STARPRINT-NFT-REVIEW.md |
-| Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. Since 28 Dec every minted card is shown on a public Minted cards page (`#/arcade/minted-cards`; 2 so far, both from 24 Dec). Since 27 Dec its issuer also mints Starprints: 7.7 ALGO to spend on 27 Dec, enough for about 75 mints of either kind at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
+| Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. 2 minted so far, both on 24 Dec. A public Minted cards page went live on 28 Dec and was taken off `main` the same day (live until the next deploy); its code is kept in git (docs/minting-notes.md). Since 27 Dec its issuer also mints Starprints: 7.7 ALGO to spend on 27 Dec, enough for about 75 mints of either kind at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
