@@ -137,11 +137,12 @@ test('standings on a Reaper Relics prize day count only valid paid Daily runs on
 const NIGHTSHIFT_ROTATION = ['nightshift-salvage', 'reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run']
 const beforeNightshift: PrizeRotationSchedule = { ...DAILY_PRIZES, rotationUpdates: DAILY_PRIZES.rotationUpdates.filter(u => u.start < NIGHTSHIFT_START) }
 
-test('Nightshift Salvage joins on Thursday 31 Dec 2026, and the six-game rotation holds every cabinet exactly once', () => {
+test('Nightshift Salvage joins on Thursday 31 Dec 2026, and the six-game rotation holds every prize cabinet exactly once', () => {
   assert.equal(new Date(nightshiftDay * 86_400_000).getUTCDay(), 4, 'a Thursday')
   assert.equal(DAILY_PRIZES.rotationUpdates.at(-1)!.start, NIGHTSHIFT_START)
   assert.deepEqual([...DAILY_PRIZES.rotationUpdates.at(-1)!.rotation], NIGHTSHIFT_ROTATION)
-  assert.deepEqual([...NIGHTSHIFT_ROTATION].sort(), GAMES.map(g => g.id).sort())
+  // Cosmic Pool came later and is not a prize game (the founder's call, 27 Dec 2026)
+  assert.deepEqual([...NIGHTSHIFT_ROTATION].sort(), GAMES.map(g => g.id).filter(id => id !== 'cosmic-pool').sort())
 })
 
 test('adding Nightshift Salvage changes no earlier prize day, then cycles from Nightshift Salvage', () => {
