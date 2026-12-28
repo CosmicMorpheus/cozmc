@@ -65,9 +65,11 @@ Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is stil
 6. **Cosmic Pool.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
    its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
 7. **BEX's zodiac artwork.** Prepared for review on 28 Dec with the new artwork tool (`tools/artwork-prep/`); the
-   prepared package is with Mark, not in the repository. Mark's calls on 28 Dec: BEX is the artist, and her raven
-   mark and its place in the card footer are approved. Still open: BEX's word on a Holo card version of the
-   artwork; the gallery cover, order and wording; release.
+   prepared package is with Mark, not in the repository. Mark's calls on 28 Dec: BEX is the artist; her raven mark
+   and its place in the card footer are approved; and the Holo Studio is to add the Holo effect to a card for an
+   ALGO charge and a COZMC burn (nothing for that is built, and the amounts aren't set). Mark reports that BEX
+   gave permission to use her images for whatever COZMC decides on; keep her own message as the record. Still
+   open: the gallery cover, order and wording; the Holo charge's amounts and who may buy it; release.
 
 ## Next: Starprint NFTs on MainNet
 
