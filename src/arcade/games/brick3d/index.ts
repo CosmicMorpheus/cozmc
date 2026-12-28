@@ -148,7 +148,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
         if (roots) for (const m of roots) renderer.compile(m, camera, scene); else renderer.compile(scene, camera)
         renderer.setRenderTarget(null)
       }
-      const kit = { scene, tier, rules, gl: renderer, maps, brand } as { -readonly [K in keyof Kit]: Kit[K] }
+      const kit = { scene, tier, rules, gl: renderer, maps, brand, again: o.again } as { -readonly [K in keyof Kit]: Kit[K] }
       const unpacking: Promise<void>[] = []
       /* Let the graphics card finish the maps it was asked for before the next is asked of it: whatever comes next would otherwise wait for them with
          the page standing still. Asked without waiting; the page stays alive and its bar keeps moving. (As Moonshot does.) */

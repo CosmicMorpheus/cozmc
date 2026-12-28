@@ -101,6 +101,8 @@ export interface Kit {
   maps: import('../../gfx/premade').Premade
   /** COZMC's marks (gfx/brand.ts): here the pixel infinity icon only, as a picture that may still be on its way */
   brand: import('../../gfx/brand').BrandArt
+  /** call when something that was being fetched has come and the picture would now look different */
+  again?: () => void
 }
 export interface Part {
   /** Resolves when what this part unpacks (ready-made maps) is there. index.ts waits for it before the first picture; never touch three after it. */
