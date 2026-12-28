@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COZMC · artwork review</title>
+<link rel="stylesheet" href="/web/preview/preview.css">
+<!-- The three renderer scripts of the kit, in the order they need, then the page's module. All deferred, so the
+     page's text shows first; without them the page still works and shows the static images. -->
+<script src="/kit/galaxy.js" defer></script>
+<script src="/kit/nebula.js" defer></script>
+<script src="/kit/cozmc-card.js" defer></script>
+<script type="module" src="/web/preview/preview.mjs"></script>
+</head>
+<body>
+<main>
+  <p class="eyebrow">COZMC / local review</p>
+  <h1 id="heading">Artwork review</h1>
+  <p class="notice">Preview only. Not approved for release. Mint status unknown.</p>
+  <div class="layout">
+    <section class="stage" aria-label="Artwork preview">
+      <div id="mount"></div>
+    </section>
+    <section class="controls" aria-label="Preview controls">
+      <label for="artwork">Artwork</label>
+      <select id="artwork" disabled></select>
+
+      <label for="foil">Foil <output id="foilValue" for="foil">0</output>%</label>
+      <input id="foil" type="range" min="0" max="100" step="1" value="0" disabled>
+      <label for="stars">Shimmer <output id="starsValue" for="stars">0</output>%</label>
+      <input id="stars" type="range" min="0" max="100" step="1" value="0" disabled>
+      <label for="tilt">Tilt <output id="tiltValue" for="tilt">0</output>°</label>
+      <input id="tilt" type="range" min="0" max="18" step="1" value="0" disabled>
+
+      <div class="buttons">
+        <button id="pause" type="button" aria-pressed="false" disabled>Pause motion</button>
+        <button id="save" type="button" disabled>Save Studio preset</button>
+        <button id="retry" type="button" hidden>Retry</button>
+      </div>
+      <p id="status" role="status" data-state="starting">Loading the catalog…</p>
+      <p id="saveNote" class="small" role="status"></p>
+      <p class="small">A saved Studio preset carries the review image and the signature for local editing in Holo Studio. It is not final mint media.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

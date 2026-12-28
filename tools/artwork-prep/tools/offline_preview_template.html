@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title><!--TITLE--></title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark}
+body{margin:0;background:#0b1118;color:#eef1f2;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:.1em 0 .2em;text-wrap:balance}
+.kicker{margin:0;color:#9fb0bf;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+.notice{margin:12px 0 20px;padding:10px 14px;border:1px solid #5b6b78;border-radius:8px;background:#121b25;max-width:75ch}
+.layout{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:40px;align-items:start}
+figure{margin:0}
+#stage{max-width:440px}
+#still{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{margin-top:14px}
+#title{font-size:1.25rem;font-weight:600;margin:0}
+#credit,#meta{margin:0;color:#c5d0d9}
+#alt{margin:8px 0 0;color:#9fb0bf;font-size:.9rem;max-width:60ch}
+.picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 20px;padding:0;list-style:none}
+.picker button{width:100%;text-align:left;font:inherit;color:inherit;background:#141e29;border:1px solid #33424f;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
+.picker button small{display:block;color:#9fb0bf}
+.picker button[aria-pressed=true]{border-color:#9af9d5;background:#172b2c}
+.picker button:focus-visible,input:focus-visible,#pause:focus-visible{outline:2px solid #9af9d5;outline-offset:2px}
+label{display:block;margin-top:12px}
+input[type=range]{display:block;width:min(100%,320px)}
+#pause{margin-top:16px;font:inherit;color:inherit;background:#141e29;border:1px solid #33424f;border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+#status{min-height:1.5em;color:#c5d0d9;margin:16px 0 0}
+.sheet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.sheet figcaption{margin-top:10px;font-size:.85rem;text-align:center;color:#c5d0d9}
+@media(max-width:760px){.layout{grid-template-columns:1fr;gap:24px}#stage{margin:auto}.sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<p class="kicker">COZMC · local review preview</p>
+<h1 id="heading"></h1>
+<p class="notice"><strong>Preview only. Not approved for release.</strong> Mint status unknown. Viewing a card here is not ownership or eligibility. The pictures are web-size review copies; the approved 4096-pixel originals are separate and unchanged.</p>
+<div class="layout" id="single">
+  <figure id="stage">
+    <div id="mount"></div>
+    <img id="still" alt="" width="960" height="960">
+    <figcaption>
+      <p id="title"></p>
+      <p id="credit"></p>
+      <p id="meta"></p>
+      <p id="alt"></p>
+    </figcaption>
+  </figure>
+  <section aria-label="Controls">
+    <ul class="picker" id="picker"></ul>
+    <label for="foil">Foil <output id="foilOut"></output>%</label><input id="foil" type="range" min="0" max="100">
+    <label for="stars">Shimmer <output id="starsOut"></output>%</label><input id="stars" type="range" min="0" max="100">
+    <label for="tilt">Tilt <output id="tiltOut"></output>°</label><input id="tilt" type="range" min="0" max="18">
+    <button id="pause" type="button">Pause motion</button>
+    <p id="status" role="status"></p>
+  </section>
+</div>
+<div class="sheet" id="sheet" hidden></div>
+</main>
+<script>window.COZMC_ASSETS=/*ASSETS*/;</script>
+<script>/*KIT*/</script>
+<script>
+(() => {
+  'use strict'
+  const data = /*DATA*/
+  const $ = id => document.getElementById(id)
+  const sign = c => c.sign ? c.sign[0].toUpperCase() + c.sign.slice(1) : ''
+  const settings = (c, fx) => ({character: c.label, collection: data.collection, artist: data.artist, art: c.art,
+    signature: data.signature, foil: fx.foil, stars: fx.stars, tilt: fx.tilt, nebula: 0, twinkle: 0, energy: 0,
+    flow: 0, pulse: 0, seed: c.seed, paused: false, points: []})
+  const holo = !!customElements.get('cozmc-card') && !/[?&]holo=off/.test(location.search)
+  $('heading').textContent = data.collection + ' · ' + data.artist
+  if (/[?&]sheet/.test(location.search)) {
+    $('single').hidden = true; $('sheet').hidden = false
+    for (const c of data.cards) {
+      const f = document.createElement('figure'), cap = document.createElement('figcaption')
+      cap.textContent = sign(c) + ' · ' + c.title
+      if (holo) { const el = document.createElement('cozmc-card'); el.configure(settings(c, data.effects)); f.append(el) }
+      else { const im = new Image(); im.src = c.art; im.alt = c.alt; im.style.width = '100%'; f.append(im) }
+      f.append(cap); $('sheet').append(f)
+    }
+    return
+  }
+  const fx = {...data.effects}
+  let card = null, current = null, run = 0
+  for (const k of ['foil', 'stars', 'tilt']) {
+    $(k).value = fx[k]; $(k + 'Out').value = fx[k]
+    $(k).addEventListener('input', () => { fx[k] = +$(k).value; $(k + 'Out').value = fx[k]; if (card) card.configure({[k]: fx[k]}) })
+  }
+  $('pause').addEventListener('click', () => {
+    if (!card) return
+    const paused = !card.settings.paused
+    card.configure({paused}); $('pause').textContent = paused ? 'Resume motion' : 'Pause motion'
+  })
+  function show(c) {
+    const mine = ++run
+    current = c
+    for (const b of $('picker').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === c.id))
+    $('still').src = c.art; $('still').alt = c.alt; $('still').hidden = false
+    $('title').textContent = c.title
+    $('credit').textContent = 'Art by ' + data.artist
+    $('meta').textContent = [sign(c), data.series + ' ' + data.version, 'approved version ' + c.version].filter(Boolean).join(' · ')
+    $('alt').textContent = c.alt
+    if (card) { card.remove(); card = null }
+    $('pause').hidden = !holo; $('pause').textContent = 'Pause motion'
+    if (!holo) { $('status').textContent = 'Showing the plain artwork. The Holo effect is off or cannot run here.'; return }
+    $('status').textContent = 'Loading the Holo card…'
+    const el = document.createElement('cozmc-card')
+    el.configure(settings(c, fx)); card = el; $('mount').append(el)
+    el.addEventListener('carderror', () => { if (mine !== run) return; el.remove(); card = null
+      $('status').textContent = 'The Holo card could not load. Showing the plain artwork.' })
+    el.addEventListener('cardready', () => { if (mine !== run) return; $('still').hidden = true
+      $('status').textContent = 'Move over the card, or drag on a touch screen, to tilt it.' })
+  }
+  for (const c of data.cards) {
+    const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small')
+    b.type = 'button'; b.dataset.id = c.id; b.textContent = c.title; s.textContent = sign(c)
+    b.prepend(s); b.addEventListener('click', () => show(c)); li.append(b); $('picker').append(li)
+  }
+  show(data.cards[0])
+})()
+</script>
+</body>
+</html>

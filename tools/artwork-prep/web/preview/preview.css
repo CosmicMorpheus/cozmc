@@ -1,0 +1,67 @@
+/* Local review page. One column on a phone, two from 700px; nothing wider than the screen from 320px up. */
+
+/* The hidden attribute always wins, whatever display a rule below gives the element. */
+[hidden] { display: none !important; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { color-scheme: dark; }
+
+body {
+  margin: 0;
+  padding: 1rem;
+  font: 17px/1.5 system-ui, sans-serif;
+  background: #10171e;
+  color: #eef1f2;
+}
+
+main { max-width: 1080px; margin: 0 auto; }
+
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 0.2em 0 0.6em; overflow-wrap: anywhere; }
+
+p { max-width: 65ch; overflow-wrap: anywhere; }
+
+.eyebrow { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: #b7c2c9; }
+
+.notice { margin: 0; padding: 0.8rem; border: 1px solid #677580; border-radius: 0.5rem; font-weight: 600; }
+
+.small { font-size: 0.9rem; color: #b7c2c9; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
+
+.stage, .controls { min-width: 0; }
+
+#mount { max-width: 440px; margin: 0 auto; }
+
+/* What the adapter puts in the mount: figure.holo-preview > img, cozmc-card, figcaption. */
+.holo-preview { margin: 0; }
+.holo-preview-image { display: block; width: 100%; height: auto; border-radius: 0.5rem; }
+/* While the card loads, the image stands in a box of the card's shape (5:7), so nothing moves when the card takes over. */
+.holo-preview[data-holo-status='loading'] .holo-preview-image { aspect-ratio: 5 / 7; object-fit: contain; }
+/* Raised above the card: the card paints as a layer of its own, and its drop shadow would otherwise dim this text. */
+.holo-preview-caption { position: relative; z-index: 1; margin-top: 0.9rem; text-align: center; }
+.holo-preview-title { display: block; font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
+.holo-preview-credit { display: block; color: #b7c2c9; overflow-wrap: anywhere; }
+
+label { display: block; margin-top: 1em; }
+
+select, input, button { font: inherit; max-width: 100%; }
+
+select { width: 100%; margin-top: 0.4em; padding: 0.6em; border-radius: 0.3em; }
+
+input[type='range'] { display: block; width: 100%; margin: 0.4em 0 0; }
+
+.buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.4em; }
+
+button { padding: 0.6em 0.9em; border: 1px solid #8fa0ab; border-radius: 0.3em; background: #1d2a35; color: inherit; cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #98f6dc; outline-offset: 2px; }
+
+#status { min-height: 3em; }
+#saveNote { min-height: 1.5em; }
+
+@media (min-width: 700px) {
+  body { padding: 1.5rem; }
+  h1 { font-size: 2rem; }
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 0.8fr); gap: 3rem; }
+}
