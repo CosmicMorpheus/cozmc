@@ -355,7 +355,7 @@ export const moonshot: ArcadeGame = {
         p.x = hold.x + Math.cos(a) * r; p.y = hold.y + Math.sin(a) * r * 0.6; p.sx = p.sy = 1 - k * 0.9
       }
       if ((phase === 'stopped' || phase === 'grabbed' || phase === 'captured') && phaseT > 1.1) {
-        running = false; sfx.over(); hooks.onOver({ score: score(), ms: now - t0 })
+        running = false; sfx.runOver(); hooks.onOver({ score: score(), ms: now - t0 })
       }
 
       // camera: keep the astronaut a third of the way in, rise with it when it climbs
@@ -503,7 +503,7 @@ export const moonshot: ArcadeGame = {
         rand = o?.seed != null ? rng(o.seed) : Math.random
         reset()
         t0 = last = performance.now(); running = true
-        sfx.start(); hud()
+        sfx.runStart(); hud()
       },
       destroy() { sfx.leave(); view.destroy(); unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
       setMuted(m) { sfx.setMuted(m) },

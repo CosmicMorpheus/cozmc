@@ -291,7 +291,7 @@ export const brickByBrick: ArcadeGame = {
 
       if (overT) {                                  // top out: grey the well from the bottom up
         overT += dt
-        if (overT > 1.3) { running = false; sfx.over(); hooks.onOver({ score, ms: now - t0 }) }
+        if (overT > 1.3) { running = false; sfx.runOver(); hooks.onOver({ score, ms: now - t0 }) }
         draw(); return
       }
       if (clearT > 0) {
@@ -386,7 +386,7 @@ export const brickByBrick: ArcadeGame = {
         while (queue.length < 3) queue.push(nextFromBag())
         spawn()
         t0 = last = performance.now(); running = true
-        sfx.start(); hud()
+        sfx.runStart(); hud()
       },
       destroy() {
         sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
