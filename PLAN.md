@@ -14,6 +14,11 @@ Claude builds and tests on branches. It opens and merges pull requests when aske
 Mark's go-ahead (CLAUDE.md). Several sessions work at once and see each other's work only in `main`, so fetch `main`
 before trusting this page.
 
+**Deploys are on hold (Mark's call, 28 Dec).** Don't deploy piece by piece: everything goes live together, in one
+deploy of `main`, once the work in progress is finished and Mark gives the go-ahead. Which work that covers isn't
+recorded here: ask Mark. The last deploy before the hold is `6b31ed28` (`main` cfecdda0). Remove this note after
+that deploy.
+
 ## Live now
 
 | Part | State | Details |
