@@ -257,7 +257,7 @@ export const moonshot: ArcadeGame = {
             o.used = true
             p.vx *= 1.32; p.vy *= 1.32; bonus += 100
             pop(p.x, p.y - 12, 'SLINGSHOT! +100', '#ff8ad8'); hooks.onEvent?.('slingshot', 1)
-            ;[523, 659, 784, 1046].forEach((f, i) => setTimeout(() => sfx.tone(f, 0.07, 'square', 0.04), i * 50))
+            sfx.sequence([523, 659, 784, 1046], 50, 0.07, 'square', 0.04)
           }
         }
       }
@@ -355,7 +355,7 @@ export const moonshot: ArcadeGame = {
         p.x = hold.x + Math.cos(a) * r; p.y = hold.y + Math.sin(a) * r * 0.6; p.sx = p.sy = 1 - k * 0.9
       }
       if ((phase === 'stopped' || phase === 'grabbed' || phase === 'captured') && phaseT > 1.1) {
-        running = false; sfx.over(); hooks.onOver({ score: score(), ms: now - t0 })
+        running = false; sfx.runOver(); hooks.onOver({ score: score(), ms: now - t0 })
       }
 
       // camera: keep the astronaut a third of the way in, rise with it when it climbs
@@ -503,9 +503,9 @@ export const moonshot: ArcadeGame = {
         rand = o?.seed != null ? rng(o.seed) : Math.random
         reset()
         t0 = last = performance.now(); running = true
-        sfx.start(); hud()
+        sfx.runStart(); hud()
       },
-      destroy() { view.destroy(); unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
+      destroy() { sfx.leave(); view.destroy(); unload(); cancelAnimationFrame(raf); running = false; removeEventListener('keydown', onKey); canvas.removeEventListener('pointerdown', onPointer) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
       command(name) { view.command(name); fx.command(name) },   // the view first: it gives the canvas back

@@ -176,7 +176,7 @@ export const moonBounce: ArcadeGame = {
       shake = Math.max(0, shake - dt)
 
       if (dying) {
-        if (now - dying > 900) { running = false; sfx.over(); hooks.onOver({ score, ms: dying - t0 }) }
+        if (now - dying > 900) { running = false; sfx.runOver(); hooks.onOver({ score, ms: dying - t0 }) }
         draw(); return
       }
 
@@ -305,9 +305,9 @@ export const moonBounce: ArcadeGame = {
         foes = []; pops = []; bits = []; score = 0; combo = 0; best = 0; level = 1; spawnT = 1.2; dying = 0; freeze = 0; shake = 0
         p.x = W / 2; p.y = FLOOR - 30; p.vx = 0; p.vy = 0; p.sx = p.sy = 1; keys.clear()
         t0 = last = performance.now(); running = true
-        sfx.start(); hud()
+        sfx.runStart(); hud()
       },
-      destroy() { view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
+      destroy() { sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
       command(name) { view.command(name); const on = fxCommand(name); if (on !== null) { fx = on; if (!running) idle() } },

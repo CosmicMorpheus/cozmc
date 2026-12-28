@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { Cue, Face, FoeView, Player, View } from '../moonBounceArt'
 import type { Kind } from '../space'
 import { LAYER, type Materials, type Tier } from '../../gfx/contract'
+import type { BrandArt } from '../../gfx/brand'
 import type { Premade } from '../../gfx/premade'
 
 /* ============================================================
@@ -94,6 +95,8 @@ export interface Kit {
   scene: THREE.Scene; mats: Materials; tier: Tier; rules: BounceRules; gl: THREE.WebGLRenderer
   /** maps made beforehand (gfx/premade.ts): ask it before drawing one, and tell it when one was drawn */
   maps: Premade
+  /** COZMC's marks (gfx/brand.ts): the pixel infinity icon, for the plates and for the suit's shoulder patch */
+  brand: BrandArt
   /** the suit the first picture wears, where the game said */
   look?: string
   /** call when something that was being fetched has come and the picture would now look different */
@@ -104,6 +107,8 @@ export interface Part {
   /** Show one of everything this part can draw (all skins, all aliens alive and stomped, every effect) inside the picture, for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** The canvas has another size on the page. Called from the renderer's resize(), never each picture: here a part may ask the page how large it is. */
+  resize?(canvas: HTMLCanvasElement): void
   /** As in Moonshot (moonshot3d/contract.ts): what create() left of making its objects, and of drawing its maps, one piece to a slice. No part here has any yet. */
   readonly make?: readonly (() => void)[]
   readonly build?: readonly (() => void)[]

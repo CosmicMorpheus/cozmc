@@ -215,7 +215,7 @@ export const brickByBrick: ArcadeGame = {
         hooks.onEvent?.('clear', n)
         if (combo > 0) hooks.onEvent?.('combo', combo + 1)
         const notes = n === 4 ? [523, 659, 784, 1046] : [523, 659, 784].slice(0, n)
-        notes.forEach((f, i) => setTimeout(() => sfx.tone(f, 0.09, 'square', 0.05), i * 70))
+        sfx.sequence(notes, 70, 0.09, 'square', 0.05)
       } else { combo = -1; spawn() }
       hud()
     }
@@ -291,7 +291,7 @@ export const brickByBrick: ArcadeGame = {
 
       if (overT) {                                  // top out: grey the well from the bottom up
         overT += dt
-        if (overT > 1.3) { running = false; sfx.over(); hooks.onOver({ score, ms: now - t0 }) }
+        if (overT > 1.3) { running = false; sfx.runOver(); hooks.onOver({ score, ms: now - t0 }) }
         draw(); return
       }
       if (clearT > 0) {
@@ -386,10 +386,10 @@ export const brickByBrick: ArcadeGame = {
         while (queue.length < 3) queue.push(nextFromBag())
         spawn()
         t0 = last = performance.now(); running = true
-        sfx.start(); hud()
+        sfx.runStart(); hud()
       },
       destroy() {
-        view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
+        sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
         removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove)
         canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)

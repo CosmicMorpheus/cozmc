@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, NoToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
 import { bakeDetails, detailShaders, detailsPremade, sheetsOf } from '../../gfx/bakes'
+import { loadBrandArt } from '../../gfx/brand'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { handOver, mark, settled, whenSettled } from '../../gfx/compile'
 import { prepareEnvironment } from '../../gfx/env'
@@ -10,6 +11,7 @@ import { quiet } from '../../gfx/quiet'
 import { cheapShadows, earlyShadows } from '../../gfx/shadow'
 import type { Rules } from '../moonshotArt'
 import { backdropShaders, createBackdrop } from './backdrop'
+import { createBillboards } from './billboards'
 import { createCannon } from './cannon'
 import { type CreatePart, DIST, EYE_ROW, FOV, type Kit, type MoonFrame, type Part, type Thing, type World } from './contract'
 import { createFx } from './fx'
@@ -17,6 +19,7 @@ import { createHazards } from './hazards'
 import { createHelpers } from './helpers'
 import { createHero } from './hero'
 import { mapShaders, suitPremade } from './heroMaps'
+import { createSign } from './sign'
 import list from './premade/maps.json'
 import { createTerrain, terrainShaders } from './terrain'
 
@@ -27,9 +30,12 @@ import { createTerrain, terrainShaders } from './terrain'
    ground line, play plane Z = 0 (contract.ts).
    ============================================================ */
 
+/** How large a layer of the surfaces' two arrays is (gfx/bakes.ts): High keeps 256; Medium and Low draw at most 960 px across, where 128 is still more
+    than the picture can show, and that is 8 MB less. */
+const layerSize = (tier: { layered: boolean }) => (tier.layered ? 256 : 128)
 /** In the order they are updated. Terrain is last: it reads the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
-  ['backdrop', createBackdrop], ['cannon', createCannon], ['helpers', createHelpers], ['hazards', createHazards],
+  ['backdrop', kit => createBackdrop(kit, 1, true)], ['cannon', createCannon], ['sign', createSign], ['billboards', createBillboards], ['helpers', createHelpers], ['hazards', createHazards],
   ['hero', createHero], ['fx', createFx], ['terrain', createTerrain],
 ]
 /** Never in the picture while the player aims, so (where the page asks for a lazy start) built after the first picture, by Renderer3D.rest: the
@@ -48,7 +54,7 @@ const FETCH = 2000
 const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
 
 /** What the picture tools use to look at one part up close. The game never touches it. */
-export interface Debug { camera: PerspectiveCamera; scene: Scene; renderer: WebGLRenderer; owned: Record<string, readonly { visible: boolean }[]>; before: (() => void) | null }
+export interface Debug { camera: PerspectiveCamera; scene: Scene; renderer: WebGLRenderer; owned: Record<string, readonly { visible: boolean }[]>; before: (() => void) | null; kit?: Kit }
 
 export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & { debug: Debug } {
   const tier = TIERS[o.tier]
@@ -66,7 +72,9 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
 
   /* ---- lights: all of them always there, so nothing ever recompiles ---- */
   const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 45, 2)
-  sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
+  // a tier without shadows (Low) never shows the map (its intensity stays 0), so it gets the smallest one: 2 MB less, and the picture is the same
+  const shadowTexels = tier.shadows ? tier.shadowMap : 16
+  sun.castShadow = true; sun.shadow.mapSize.set(shadowTexels, shadowTexels)
   sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
   sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()
   Object.assign(sun.shadow.camera, { left: -SHADOW_BOX / 2, right: SHADOW_BOX / 2, top: SHADOW_BOX / 2, bottom: -SHADOW_BOX / 2, near: 1, far: 600 })
@@ -78,7 +86,9 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
   const maps = createPremade(list as unknown as MapList, URLS, o.tier, o.maps)
-  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose()]                     // parts: those that are built, in the order of PARTS
+  /* COZMC's marks: fetched beside the maps, and like them never waited for longer than the maps are. What shows a mark shows black until it has come. */
+  const brand = loadBrandArt(tier, ['icon', 'wordmark'], () => o.again?.())
+  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose(), () => brand.dispose()]                     // parts: those that are built, in the order of PARTS
   const slots: (Part | undefined)[] = PARTS.map(() => undefined), unjoined: Part[] = []      // unjoined: made after the first picture, and not in it yet
   const join = (i: number, p: Part) => { slots[i] = p; parts.length = 0; for (const q of slots) if (q) parts.push(q) }
   /* What is left to build after the first picture, a slice at a time. A slice answers false while it waits for the graphics card's shaders (asked,
@@ -199,7 +209,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
         const error = o.gl.getError()
         if (broken || (error && error !== o.gl.CONTEXT_LOST_WEBGL)) throw new Error(broken || `WebGL error ${error}`)
       }
-      const kit = { scene, tier, rules, gl: renderer, maps, look: o.look, again: o.again } as { -readonly [K in keyof Kit]: Kit[K] }
+      const kit = { scene, tier, rules, gl: renderer, maps, brand, look: o.look, again: o.again } as { -readonly [K in keyof Kit]: Kit[K] }
       let env!: ReturnType<ReturnType<typeof prepareEnvironment>>, details!: ReturnType<typeof bakeDetails>, paintEnv!: ReturnType<typeof prepareEnvironment>
       /* Every shader that draws a map for the first picture is known before anything exists: the environment and its blurs, the surfaces, the
          astronaut's suit, the mountains, the sky, the Earth and the soil. All of them go to the graphics card in one batch, and nothing is drawn
@@ -219,21 +229,21 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       let hazardsHere = false
       void within(hazardMaps, FETCH * 2).then(() => { hazardsHere = true })
       // the tools also change suits and draw at once: every suit is kept at hand for them
-      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(name => !forLater(name) && (!name.startsWith('hero/') || name.startsWith(`hero/${wear}/`))), lazy ? undefined : hazardMaps]), FETCH)
+      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(name => !forLater(name) && (!name.startsWith('hero/') || name.startsWith(`hero/${wear}/`))), lazy ? undefined : hazardMaps, brand.ready]), FETCH)
       await pause()
       if (lazy) todo.push(hurry => hurry || hazardsHere)                  // not held up for them: a shot fired before they are here has them drawn instead
       await run(() => {
         const size = tier.layered ? 1024 : 512, { sheets, bare } = backdropShaders(maps, tier)
-        const all = [...maps.shaders(), ...(suitPremade(maps, size, wear) ? [] : mapShaders()), ...(detailsPremade(maps, tier.textures) ? [] : detailShaders()), ...sheets, ...terrainShaders(maps, tier)]
+        const all = [...maps.shaders(), ...(suitPremade(maps, size, wear) ? [] : mapShaders()), ...(detailsPremade(maps, tier.textures, layerSize(tier)) ? [] : detailShaders()), ...sheets, ...terrainShaders(maps, tier)]
         spare.push(...all, ...bare); handOver(renderer, all, bare); paintEnv = prepareEnvironment(renderer, maps)
       })
       await whenSettled(renderer, pause, 20_000, (left, of) => part((0.9 * (of - left)) / of, 'light'))
       await run(() => { env = paintEnv(); junk.push(() => env.dispose()) })
       await caughtUp(0.95, 'light')
       await say('surfaces')
-      await run(() => { details = bakeDetails(renderer, tier.textures, maps); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
+      await run(() => { details = bakeDetails(renderer, tier.textures, maps, layerSize(tier)); junk.push(() => Object.values(details).forEach(d => { d.normal.dispose(); d.orm.dispose() })) })
       await caughtUp(0.5, 'surfaces')
-      await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()) })
+      await run(() => { const mats = kit.mats = createMaterials(env, details); junk.push(() => mats.dispose()); debug.kit = kit })
       for (const [i, name, make] of first) {
         await say(name)
         let made!: Part
@@ -410,7 +420,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       cut = false
       if (todo.length && !f.still) more(false)                            // while the player aims in a run: one turn after each picture
     },
-    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true },
+    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true; for (const p of new Set([...parts, ...unjoined])) p.resize?.(o.canvas) },
     setStep(s) { step = s; pipeline.setStep(s); cut = true },
     get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
     dispose() {

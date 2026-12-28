@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, NoToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PointLight, Scene, Vector3, WebGLRenderer } from 'three'
 import { bakeDetails, detailShaders, detailsPremade, sheetsOf } from '../../gfx/bakes'
+import { loadBrandArt } from '../../gfx/brand'
 import { handOver, mark, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { prepareEnvironment } from '../../gfx/env'
@@ -19,6 +20,7 @@ import { createGround } from './ground'
 import { createMinis } from './minis'
 import list from './premade/maps.json'
 import { createRig } from './rig'
+import { createSite } from './site'
 
 /* ============================================================
    BRICK BY BRICK IN 3D: the scene, the camera and the lights, and one
@@ -31,7 +33,7 @@ import { createRig } from './rig'
 /** In the order they are updated. The ground is last: it reads the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
   ['backdrop', createBackdrop], ['rig', createRig], ['bricks', createBricks], ['ghost', createGhost], ['minis', createMinis],
-  ['crew', createCrew], ['fx', createFx], ['ground', createGround],
+  ['crew', createCrew], ['site', createSite], ['fx', createFx], ['ground', createGround],
 ]
 /* Every map made beforehand (scripts/arcade-3d/prebake.mjs wrote the list and the pictures): the light all round, the surfaces, the hills, the sky, the Earth
    and the ground. For the site each picture is a file of its own beside this code; a page built as one file carries them inside itself. A map
@@ -40,6 +42,8 @@ const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', i
 const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
 /** How long (ms) the site waits for the pictures before those still on their way are drawn instead. */
 const FETCH = 2000
+/** How far the one shared lamp's light goes, unless who asks says otherwise. */
+const REACH = 90
 const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
 
 /** What the picture tools use to look at one part up close. The game never touches it. */
@@ -61,7 +65,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
   camera.position.set(rules.W / 2, FLOOR - EYE_ROW, DIST); camera.updateMatrixWorld()
 
   /* ---- lights: all of them always there, so nothing ever recompiles ---- */
-  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 90, 2)
+  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, REACH, 2)
   sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
   sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
   sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()
@@ -75,7 +79,10 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
   const maps = createPremade(list as unknown as MapList, URLS, o.tier, o.maps)
-  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose()]
+  /* COZMC's pixel infinity icon, for the flag and the truss badges: one small picture, fetched from the site itself beside the maps. Until it has
+     come (or if it never does) those are plain black plates. */
+  const brand = loadBrandArt(tier, ['icon'], () => o.again?.())
+  const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose(), () => brand.dispose()]
   const debug: Debug = { camera, scene, renderer, owned: {}, before: null }
 
   /* ---- what is worked out once per picture for every part ---- */
@@ -89,9 +96,9 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       if (i >= tier.contacts) return
       contacts.count++; data[i * 4] = x; data[i * 4 + 1] = y; data[i * 4 + 2] = z; data[i * 4 + 3] = r
     },
-    light(priority, x, y, z, color, strength) {
+    light(priority, x, y, z, color, strength, reach = REACH) {
       if (priority <= best || strength <= 0 || o.tier === 'low') return
-      best = priority; lamp.position.set(x, y, z); lamp.color.copy(world.tone(color)); lamp.intensity = strength
+      best = priority; lamp.position.set(x, y, z); lamp.color.copy(world.tone(color)); lamp.intensity = strength; lamp.distance = reach
     },
     tone(c) { let v = tones.get(c); if (!v) tones.set(c, v = new Color(c)); return v },
   }
@@ -141,7 +148,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
         if (roots) for (const m of roots) renderer.compile(m, camera, scene); else renderer.compile(scene, camera)
         renderer.setRenderTarget(null)
       }
-      const kit = { scene, tier, rules, gl: renderer, maps } as { -readonly [K in keyof Kit]: Kit[K] }
+      const kit = { scene, tier, rules, gl: renderer, maps, brand, again: o.again } as { -readonly [K in keyof Kit]: Kit[K] }
       const unpacking: Promise<void>[] = []
       /* Let the graphics card finish the maps it was asked for before the next is asked of it: whatever comes next would otherwise wait for them with
          the page standing still. Asked without waiting; the page stays alive and its bar keeps moving. (As Moonshot does.) */
@@ -158,7 +165,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       /* The maps made beforehand are fetched and decoded now, off the page's own thread and all at once. On a slow connection drawing a map is quicker
          than fetching it, and the stage gives 3D up after a few seconds of waiting: so the site (a lazy start) waits only so long, and goes on with
          what has come. A page that wants everything built first (the tools, the one-file preview) waits for all of it. */
-      const fetched = maps.load(() => true)
+      const fetched = Promise.all([maps.load(() => true), brand.ready])
       await (o.lazy === true ? Promise.race([fetched, new Promise<void>(go => setTimeout(go, FETCH))]) : fetched)
       await pause()
       await run(() => {
@@ -273,7 +280,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       pipeline.render(scene, camera, sun, { calm: f.calm, still: f.still, cut, gapMs })
       cut = false
     },
-    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true },
+    resize(w, h) { renderer.setSize(w, h, false); pipeline.resize(w, h); cut = true; for (const p of parts) p.resize?.(o.canvas) },
     setStep(s) { step = s; pipeline.setStep(s); cut = true },
     get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
     dispose() {

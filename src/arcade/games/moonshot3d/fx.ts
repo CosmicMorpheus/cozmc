@@ -1,6 +1,7 @@
 import {
   BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector2, Vector3,
 } from 'three'
+import { BRAND, FLAME_STOPS, FOIL_STOPS, glsl } from '../../gfx/brand'
 import { DUST } from '../moonshotArt'
 import { type CreatePart, DIST, type MoonFrame, subject, type Thing, Y } from './contract'
 import { chance, debrisModel, workshop } from './helpers'
@@ -40,6 +41,8 @@ varying vec2 at; varying vec2 vSize; varying vec4 vTint; varying vec3 vKind; var
 float cloud(vec3 p) { return texture(uGrain, p).r; }
 /** The colour of something glowing, from 0 (dull red) to 1 (white hot). */
 vec3 heat(float t) { t = clamp(t, 0.0, 1.3); vec3 c = mix(vec3(0.0), vec3(0.36, 0.018, 0.0008), smoothstep(0.0, 0.22, t)); c = mix(c, vec3(0.90, 0.17, 0.004), smoothstep(0.18, 0.48, t)); c = mix(c, vec3(1.18, 0.56, 0.035), smoothstep(0.45, 0.78, t)); c = mix(c, vec3(1.60, 1.25, 0.42), smoothstep(0.76, 1.0, t)); return mix(c, vec3(2.8, 2.7, 2.3), smoothstep(1.0, 1.3, t)); }
+/** The same for a wood fire, through the brand's flame: red at its cool edge, orange, yellow where it is hottest. */
+vec3 flame(float t) { t = clamp(t, 0.0, 1.3); vec3 c = mix(vec3(0.0), ${glsl(FLAME_STOPS[2], 0.36)}, smoothstep(0.0, 0.22, t)); c = mix(c, ${glsl(FLAME_STOPS[2], 0.95)}, smoothstep(0.18, 0.46, t)); c = mix(c, ${glsl(FLAME_STOPS[1], 1.2)}, smoothstep(0.42, 0.74, t)); c = mix(c, ${glsl(FLAME_STOPS[0], 1.65)}, smoothstep(0.72, 1.0, t)); return mix(c, vec3(2.8, 2.6, 1.9), smoothstep(1.0, 1.3, t)); }
 vec3 seed;
 /** How thick (x) and how hot (y) it is at p, in the game's units from the middle of the square; s seconds old. */
 vec2 field(vec3 p, float s) {
@@ -89,7 +92,7 @@ void main() {
       vec2 f = field(p, s);
       if (f.x > 0.004) {
         float a = 1.0 - exp(-f.x * pace);
-        vec3 glow = vKind.x < 12.5 ? heat(f.y) * 1.1 : vec3(0.0); if (vKind.x > 11.5) glow *= smoothstep(0.22, 0.55, f.y);      // a shot's gas is white hot, then grey: it never smoulders
+        vec3 glow = vKind.x < 10.5 ? flame(f.y) * 1.1 : vKind.x < 12.5 ? heat(f.y) * 1.1 : vec3(0.0); if (vKind.x > 11.5) glow *= smoothstep(0.22, 0.55, f.y);      // a shot's gas is white hot, then grey: it never smoulders
         if (vKind.x > 10.5) {                                            // lit by the sun, through what lies between
           float shade = field(p + vec3(toSun * 3.0, 1.6), s).x; vec3 sun = mix(vec3(0.055, 0.060, 0.075), vec3(1.25, 1.17, 1.05), exp(-shade * 9.0));
           glow = glow * step(0.02, f.y) + vTint.rgb * sun * (1.0 - 0.85 * smoothstep(0.0, 0.3, f.y));      // what burns is soot, not smoke
@@ -126,9 +129,9 @@ void main() {
   gl_FragColor = vec4(light, solid);
 }`
 
-export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
+export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
   /* ---- one drawer of squares ---- */
-  const shop = workshop(mats), g = new InstancedBufferGeometry(), make = (n: number) => new InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(DynamicDrawUsage)
+  const shop = workshop(mats, brand), g = new InstancedBufferGeometry(), make = (n: number) => new InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(DynamicDrawUsage)
   const corners = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), spot = make(4), axis = make(4), tint = make(4), kind = make(3), all4 = [spot, axis, tint, kind] as const
   g.setAttribute('position', new BufferAttribute(corners, 3)); g.setIndex([0, 1, 2, 0, 2, 3])
   g.setAttribute('spot', spot); g.setAttribute('axis', axis); g.setAttribute('tint', tint); g.setAttribute('kind', kind)
@@ -140,7 +143,9 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
 
   const colours = new Map<string, Color>(), colour = (c: string) => { let v = colours.get(c); if (!v) colours.set(c, v = new Color(c)); return v }
   for (const c of ['#f1efe6', '#a3a199', '#59e6ff', '#ffd13a', '#ff5a1f', '#ff2d2d', '#ff6a1a', '#6e655c', '#3d3833', '#8c8a82', '#c9ccd6', ...Object.values(DUST)]) colour(c)
-  const SOOT = new Color(0.135, 0.125, 0.12), PALE = new Color(0.26, 0.255, 0.25), EARTHY = new Color(0.30, 0.285, 0.27), AIR = new Color(0.62, 0.86, 1), GOLD = colour('#ffd13a'), WARM = new Color(1, 0.46, 0.13), EMBER = new Color('#ff5a14'), FIRELIGHT = new Color(1, 0.30, 0.07), FAR = new Color('#8f9ad0'), CYAN = colour('#59e6ff'), BURN = new Color(0.006, 0.0055, 0.005)
+  /* The brand's own colours for what is COZMC's: gold for coins, cyan for the pad, ember and fire for the bonfire and the can's lamp, the foil for a coin taken and a wish going up. */
+  const SOOT = new Color(0.135, 0.125, 0.12), PALE = new Color(0.26, 0.255, 0.25), EARTHY = new Color(0.30, 0.285, 0.27), GOLD = colour(BRAND.gold), WARM = new Color(1, 0.46, 0.13), EMBER = new Color('#ff5a14'), FAR = new Color('#8f9ad0'), CYAN = colour(BRAND.cyan), BURN = new Color(0.006, 0.0055, 0.005)
+  const FIRE_ = colour(BRAND.fire), EMBER_ = colour(BRAND.ember), FIRELIGHT = new Color(BRAND.fire).lerp(new Color(BRAND.ember), 0.3), FOIL = FOIL_STOPS.map(c => new Color(c)), HEARTH = '#' + FIRELIGHT.getHexString()
 
   let n = 0, base = 0, chips = 0
   const put = (what: number, x: number, y: number, z: number, ax: number, ay: number, half: number, c: Color, alpha: number, age = 0, turn_ = 0, heat = 0, lean = 0) => {
@@ -233,6 +238,11 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
       put(BLAST, x, 17, DEEP, 20, 0, 19, SOOT, fade(t, 0.5), 0.10 + s, k * 0.37, 0.58)
       put(FLASH, x, y, DEEP, 24, 0, 24, WARM, 0.7 * Math.max(0, 1 - s * 8))
       for (let i = 0; i < 20; i++) fly(x, 4, 0.5 + pick(i, k) * 2.15, 25 + 60 * pick(i, k + 1), s, 0.4 + 0.5 * pick(i, k + 2), BEHIND, 10)
+      for (let i = 0; i < 10; i++) {                                      // a wish going up: a short column of sparks in the foil's colours, each a little later than the last
+        const u = t * 1.25 - i * 0.025; if (u <= 0 || u >= 1) continue
+        const px = x + (pick(i, k + 5) - 0.5) * 5 + Math.sin(i * 2.4 + u * 5) * 1.2 * u, l = 0.5 + 0.9 * (1 - u)
+        put(SPARK, px, 9 + (11 + 13 * pick(i, k + 6)) * out(u), FRONT, 0, l, 0.26, FOIL[i % 5], (1 - u) ** 0.8, 0, 0, 1)
+      }
     } else if (what === 'land' || what === 'crater') {
       const big = what === 'crater'
       put(SKIRT, x, big ? 9 : 6, BEHIND, big ? 32 : 22, 0, big ? 9 : 6, EARTHY, Math.min(1, s * 20) * fade(t, 0.4), s, k * 0.61, big ? 1.05 : 0.66, Math.max(-1, Math.min(1, a / 200)))
@@ -248,9 +258,9 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
     } else if (what === 'coin') {
       halo(x, y, FRONT, 4 + 5 * out(t), 4 + 5 * out(t), GOLD, 0.30 * (1 - t) ** 2)
       put(GLINT, x, y, FRONT, 7, 0, 7, GOLD, (1 - t) ** 2.5)
-      for (let i = 0; i < 14; i++) {                                      // a spray of gold dust, slowing as it goes
+      for (let i = 0; i < 14; i++) {                                      // a spray of foil dust, slowing as it goes
         const q = i * 0.449 + pick(i, k), v = 9 + 9 * pick(i, k + 1), d = 1.5 + v * out(t), l = 0.25 + 1.3 * (1 - t) ** 2
-        put(SPARK, x + Math.cos(q) * d, y + Math.sin(q) * d - 5 * t * t, FRONT, Math.cos(q) * l, Math.sin(q) * l, 0.26, GOLD, (1 - t) ** 0.8, 0, 0, 1)
+        put(SPARK, x + Math.cos(q) * d, y + Math.sin(q) * d - 5 * t * t, FRONT, Math.cos(q) * l, Math.sin(q) * l, 0.26, FOIL[i % 5], (1 - t) ** 0.8, 0, 0, 1)
       }
     } else if (what === 'boing') {
       halo(x, y - 1, BEHIND, 20, 7 + 6 * out(t), CYAN, 0.45 * (1 - t) ** 2)
@@ -263,18 +273,18 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier }) => {
     const calm = f.s.calm
     for (const o of w.visible) {
       const t = calm ? 0 : o.t, seed = chance(o.x)
-      if (o.kind === 'fuel') { if (o.used) put(SCORCH, o.x, 0.06, 1, 15, 0, 6, BURN, 0.93, 0, seed); else { halo(o.x - 4.1, 7.75, 5, 2.4, 2.4, GOLD, 0.32); halo(o.x, 5, -5, 12, 11, WARM, 0.045) } }
+      if (o.kind === 'fuel') { if (o.used) put(SCORCH, o.x, 0.06, 1, 15, 0, 6, BURN, 0.93, 0, seed); else { halo(o.x - 4.1, 7.75, 5, 2.4, 2.4, EMBER_, 0.32); halo(o.x, 5, -5, 12, 11, WARM, 0.045) } }
       else if (o.kind === 'fire') {
         put(SCORCH, o.x, 0.06, 0, 10, 0, 6, BURN, 0.9, 0, seed)
-        if (o.used) { halo(o.x, 1.5, -6, 8, 5, EMBER, 0.10); continue }
+        if (o.used) { halo(o.x, 1.5, -6, 8, 5, FIRE_, 0.10); continue }
         const beat = calm ? 1 : 0.92 + 0.05 * Math.sin(o.t * 11) + 0.04 * Math.sin(o.t * 23)
         halo(o.x, 8, -6, 20 * beat, 18 * beat, FIRELIGHT, 0.10)
         put(FIRE, o.x, 11.4, 2.5, 9.5, 0, 11.4, WARM, 1, t + 3 + seed * 9, seed * 50)
         if (!calm) for (let i = 0; i < 9; i++) {                          // embers, carried up and going out
           const u = (o.t * (0.34 + 0.22 * chance(i + 3)) + chance(i)) % 1, sway = Math.sin(i * 2.4 + u * 7), px = o.x + sway * (1.5 + u * 4) + (chance(i + 9) - 0.5) * 5, l = 0.32 + 0.4 * (1 - u)
-          put(SPARK, px, 5 + u * (14 + 9 * chance(i + 5)), 3, Math.cos(i + u * 7) * 0.4 * l, l, 0.2, EMBER, (1 - u) ** 0.7)
+          put(SPARK, px, 5 + u * (14 + 9 * chance(i + 5)), 3, Math.cos(i + u * 7) * 0.4 * l, l, 0.2, i % 2 ? EMBER_ : FIRE_, (1 - u) ** 0.7, 0, 0, 1)      // the brand's ember and fire, turn about
         }
-        w.light(1, o.x, 9, 7, '#ff7a2a', 420 * beat)
+        w.light(1, o.x, 9, 7, HEARTH, 420 * beat)
       } else if (o.kind === 'pad') { const down = Math.max(0, Math.min(1, o.squash ?? 0)); halo(o.x, 3.4 - 2 * down, -5, 17, 9, CYAN, 0.10 + 0.12 * down) }
       else if (o.kind === 'coin' && !o.used) {
         halo(o.x, Y(o.y), -3, 6, 6, GOLD, 0.09)

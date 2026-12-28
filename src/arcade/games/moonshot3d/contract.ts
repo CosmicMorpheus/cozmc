@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import type { Rules, Scene } from '../moonshotArt'
 import { LAYER, type Materials, type Tier } from '../../gfx/contract'
+import type { BrandArt } from '../../gfx/brand'
 import type { Premade } from '../../gfx/premade'
 
 /** One picture. Built by moonshotArt.ts; read-only for everyone else. */
@@ -38,6 +39,8 @@ export interface Kit {
   scene: THREE.Scene; mats: Materials; tier: Tier; rules: Rules; gl: THREE.WebGLRenderer
   /** maps made beforehand (gfx/premade.ts): ask it before drawing one, and tell it when one was drawn */
   maps: Premade
+  /** COZMC's marks (gfx/brand.ts): the pixel infinity icon and the wordmark, as pictures that may still be on their way */
+  brand: BrandArt
   /** the suit the first picture wears, where the game said */
   look?: string
   /** call when something that was being fetched has come and the picture would now look different */
@@ -48,6 +51,8 @@ export interface Part {
   /** Show one of everything this part can draw (all skins, used and unused) for the hidden warm-up picture. */
   showAll(): void
   dispose(): void                                     // its geometries and own materials; the kit's are not its own
+  /** The canvas has another size on the page. Called from the renderer's resize(), never each picture: here a part may ask the page how large it is. */
+  resize?(canvas: HTMLCanvasElement): void
   /** What create() left of making its objects, where that takes long enough to hold the page: index.ts runs these first, one to a slice, in order.
       They draw nothing. update(), showAll() and `build` are not asked for before the last has run; dispose() may be. */
   readonly make?: readonly (() => void)[]

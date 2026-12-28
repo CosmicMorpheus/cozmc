@@ -97,10 +97,10 @@ const soft = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 const TRAIL = 7, FINE = 4, POINTS = (TRAIL - 1) * FINE + 1               // the game keeps 6 trail points, and the astronaut is the seventh
 type Dot = { x: number; y: number }
 
-export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, look, again }) => {
+export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, brand, look, again }) => {
   const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   const first = look && LOOKS[look] ? look : 'classic'                      // the suit the game says the first picture wears
-  const maps = keep(createMaps(gl, fine ? 512 : 256, premade, first)), pose = keep(createPose())      // the figure is a few dozen pixels tall: a quarter of the picture Moonshot's needs
+  const maps = keep(createMaps(gl, fine ? 512 : 256, premade, first, brand)), pose = keep(createPose())      // the figure is a few dozen pixels tall: a quarter of the picture Moonshot's needs
   let painted = '', awaited = ''
 
   /* ---- materials: one set, dressed anew for each suit ---- */

@@ -1,6 +1,7 @@
 import {
-  type Camera, Color, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, ShaderMaterial, UnsignedByteType, WebGLRenderTarget, type WebGLRenderer,
+  type Camera, Color, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, ShaderMaterial, type Texture, UnsignedByteType, WebGLRenderTarget, type WebGLRenderer,
 } from 'three'
+import { type BrandArt, noMark } from '../../gfx/brand'
 import type { Premade } from '../../gfx/premade'
 import { ISLAND, type Rect, ROUND, SPAN, VISOR } from './heroBody'
 
@@ -11,6 +12,10 @@ import { ISLAND, type Rect, ROUND, SPAN, VISOR } from './heroBody'
    player picks another, which only happens between runs.
    Each picture: colour (square root) + how closed in, and slope x, y +
    roughness + metal.
+   The shoulder patch carries COZMC's pixel infinity, taken from the
+   icon's own picture (gfx/brand.ts): black cloth, the mark stitched on
+   it in its own green on every suit. Give createMaps() the game's
+   BrandArt, with the icon already there, or the patch stays plain black.
    ============================================================ */
 
 export interface Paint { kind: number; cloth: string; accent: string; trim: string; metal: string; shell: string; dust: number; wear: number }
@@ -18,8 +23,9 @@ export interface Paint { kind: number; cloth: string; accent: string; trim: stri
 const rect = (r: Rect) => `vec4(${r.map(v => v.toFixed(4)).join(', ')})`
 const COMMON = /* glsl */`
 varying vec2 vUv;
-uniform float kind, pass, dust, wear;
+uniform float kind, pass, dust, wear, markLod;
 uniform vec3 cloth, accent, trim, metalic, shellc;
+uniform sampler2D mark;
 const float PI = 3.14159265;
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 h3(vec3 p) { return vec3(h1(p), h1(p + 17.3), h1(p + 41.7)); }
@@ -91,6 +97,10 @@ void dusty(vec3 p, float low, inout Skin s) {
 }
 `
 
+/** The part of the icon's picture (192 square) that holds the mark: left, top, right, bottom. Its faint wisps lie outside, in the corners. */
+const CROP = [22, 56, 170, 132] as const
+/** How wide and tall the mark is on the patch, in the suit's units (the patch is 1.7 by 1.4). */
+const PATCH = [1.40, 1.40 * (132 - 56) / (170 - 22)] as const
 const SUIT = /* glsl */`${COMMON}${CLOTH}
 bool on(vec2 uv, vec4 r, out vec2 at) { at = (uv - r.xy) / (r.zw - r.xy); vec2 pad = vec2(0.0035) / (r.zw - r.xy); return all(greaterThan(at, -pad)) && all(lessThan(at, 1.0 + pad)); }
 void stripe(float y, float a, float b, inout Skin s) { float k = band(y, a, b, 0.03), e = groove(y - a, 0.06) + groove(y - b, 0.06); s.col = mix(s.col, accent * (0.82 + 0.3 * s.ao * s.ao), k * 0.95); s.metal *= 1.0 - k; s.rough = mix(s.rough, 0.7, k); s.h += k * 0.02 - e * 0.02; }
@@ -110,8 +120,12 @@ Skin suit(vec2 uv) {
     float pleat = abs(sin(y * 4.6 + 0.5 * sin(round * 2.0) + 1.2 * noise(p * 0.8))); s.h += bend * 0.20 * pleat; s.ao *= 1.0 - bend * 0.42 * (1.0 - smoothstep(0.0, 0.5, pleat));
     seam(abs(abs(round) - 1.9) * 1.6 - 0.02, y, s);
     stripe(y, -1.55, -0.85, s);
-    float d = plate(vec2(round * 1.9 - 2.6, y - 0.15), vec2(0.85, 0.7), 0.16);   // a patch on the shoulder with the infinity mark
-    float k = smoothstep(0.03, -0.03, d); s.h += k * 0.04; s.ao *= 1.0 - 0.4 * groove(d, 0.08); s.metal *= 1.0 - k; s.rough = mix(s.rough, 0.75, k); s.col = mix(s.col, mix(vec3(0.03, 0.035, 0.05), accent, max(smoothstep(0.13, 0.07, loop(vec2(round * 1.9 - 2.6, y - 0.15), 0.6)), smoothstep(0.10, 0.06, abs(d + 0.08)))), k);
+    vec2 q = vec2(round * 1.9 - 2.6, y - 0.15); float d = plate(q, vec2(0.85, 0.7), 0.16);   // a patch on the shoulder: black cloth, COZMC's pixel infinity stitched on it
+    float k = smoothstep(0.03, -0.03, d); s.h += k * 0.04; s.ao *= 1.0 - 0.4 * groove(d, 0.08); s.metal *= 1.0 - k; s.rough = mix(s.rough, 0.82, k);
+    // the middle of the icon's picture, where the mark is (${CROP.join(', ')} of 192), upright and as wide as the patch allows; its black field becomes the patch's own margin
+    vec2 m = vec2(q.x / ${PATCH[0].toFixed(2)}, q.y / ${PATCH[1].toFixed(2)}); float in_ = step(abs(m.x), 0.5) * step(abs(m.y), 0.5);
+    vec3 thread = textureLod(mark, (vec2(${CROP[0]}.0, ${CROP[1]}.0) + vec2(m.x + 0.5, 0.5 - m.y) * vec2(${CROP[2] - CROP[0]}.0, ${CROP[3] - CROP[1]}.0)) / 192.0, markLod).rgb * in_;
+    s.col = mix(s.col, vec3(0.012, 0.012, 0.014) * (1.0 - in_ * step(0.02, thread.g)) + thread, k); s.h += k * 0.03 * smoothstep(0.05, 0.4, thread.g) + k * 0.02 * smoothstep(0.10, 0.04, abs(d + 0.07));      // the thread stands a little proud; a rolled edge
     if (y < -7.9) webbing(abs(y + 8.35) - 0.22, round * 1.4, s);
     dusty(p, 0.35 + 0.45 * smoothstep(-6.0, -9.0, y), s);
   } else if (on(uv, ${rect(ISLAND.leg)}, at)) {
@@ -222,12 +236,17 @@ const sizes = (size: number) => [[size, size], [size, size], [size, size / 2], [
 /** True where all four maps of suit `id` are waiting as pictures: then mapShaders() is not needed for it. */
 export const suitPremade = (maps: Premade, size: number, id: string) => suitMaps(id).every((n, i) => maps.has(n, sizes(size)[i][0], sizes(size)[i][1]))
 
-/** `first`: the suit painted first. Where its maps are not waiting as pictures (premade.ts), the two shaders are handed to the graphics card at once. */
-export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, first = 'classic') {
+/** `first`: the suit painted first. Where its maps are not waiting as pictures (premade.ts), the two shaders are handed to the graphics card at once.
+    `brand`: the game's marks, for the shoulder patch. Whatever paints a suit must have the icon by then (await brand.ready first): the tools that
+    make the pictures beforehand do, and so does a game that finds a picture missing. Left out, or not there yet: a plain black patch. */
+export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, first = 'classic', brand?: BrandArt) {
   const target = (w: number, h: number, half: boolean) => new WebGLRenderTarget(w, h, { type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: half ? RepeatWrapping : undefined, anisotropy: 4 })
   const suit = [target(size, size, false), target(size, size, false)], shell = [target(size, size / 2, false), target(size, size / 2, true)]
   shell[0].texture.wrapS = RepeatWrapping
-  const uniforms = { kind: { value: 0 }, pass: { value: 0 }, dust: { value: 0 }, wear: { value: 0 }, cloth: { value: new Color() }, accent: { value: new Color() }, trim: { value: new Color() }, metalic: { value: new Color() }, shellc: { value: new Color() } }
+  let none: Texture | null = null
+  // how many of the icon's pixels fall on one of the map's, as a level of its smaller copies (a little finer: the loops must stay open on a small map)
+  const uniforms = { kind: { value: 0 }, pass: { value: 0 }, dust: { value: 0 }, wear: { value: 0 }, cloth: { value: new Color() }, accent: { value: new Color() }, trim: { value: new Color() }, metalic: { value: new Color() }, shellc: { value: new Color() },
+    mark: { value: null as Texture | null }, markLod: { value: Math.max(0, Math.log2((CROP[2] - CROP[0]) / (PATCH[0] * size * 0.492 / 10.5)) - 0.7) } }
   const brush = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
   const page = new Mesh(new PlaneGeometry(2, 2)), eye: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), all = [...suit, ...shell]
   page.frustumCulled = false
@@ -249,6 +268,7 @@ export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, firs
     paint(id: string, p: Paint, only = -1) {
       const names = suitMaps(id)
       uniforms.kind.value = p.kind; uniforms.dust.value = p.dust; uniforms.wear.value = p.wear; uniforms.cloth.value.set(p.cloth); uniforms.accent.value.set(p.accent); uniforms.trim.value.set(p.trim); uniforms.metalic.value.set(p.metal); uniforms.shellc.value.set(p.shell)
+      uniforms.mark.value = brand?.texture('icon') ?? (none ??= noMark())
       const was = gl.getRenderTarget(), log = gl.info.autoReset
       for (let n = 0; n < 4; n++) {
         if (only >= 0 && only !== n) continue
@@ -258,6 +278,6 @@ export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, firs
       }
       gl.setRenderTarget(was); gl.info.autoReset = log
     },
-    dispose() { for (const t of all) t.dispose(); for (const m of made ?? []) m.dispose(); page.geometry.dispose() },
+    dispose() { for (const t of all) t.dispose(); for (const m of made ?? []) m.dispose(); page.geometry.dispose(); none?.dispose() },
   }
 }
