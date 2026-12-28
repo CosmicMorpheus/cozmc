@@ -67,9 +67,10 @@ Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is stil
 7. **BEX's zodiac artwork.** Prepared for review on 28 Dec with the new artwork tool (`tools/artwork-prep/`); the
    prepared package is with Mark, not in the repository. Mark's calls on 28 Dec: BEX is the artist; her raven mark
    and its place in the card footer are approved; and the Holo Studio is to add the Holo effect to a card for an
-   ALGO charge and a COZMC burn (nothing for that is built, and the amounts aren't set). Mark reports that BEX
-   gave permission to use her images for whatever COZMC decides on; keep her own message as the record. Still
-   open: the gallery cover, order and wording; the Holo charge's amounts and who may buy it; release.
+   ALGO charge and a COZMC burn (nothing for that is built, and the amounts aren't set). BEX's signed note of
+   28 Dec approves COZMC using all her artwork for any purpose; Mark keeps the note, and a photo of it is in the
+   prepared package. Still open: the gallery cover, order and wording; the Holo charge's amounts and who may buy
+   it; release.
 
 ## Next: Starprint NFTs on MainNet
 
