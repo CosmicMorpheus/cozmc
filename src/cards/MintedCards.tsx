@@ -47,7 +47,6 @@ export function MintedCards() {
     )
   }, [])
   useEffect(() => { load(); return () => loads.current?.abort() }, [load])
-  useEffect(() => { document.title = 'Minted player cards | COZMC' }, [])
 
   const loadMore = () => {
     if (state.kind !== 'ready' || !state.next || state.more === 'loading') return
@@ -108,7 +107,7 @@ function Tile({ card }: { card: MintedCard }) {
           {taken && <span>{taken}</span>}
         </span>
         {card.explorer
-          ? <a className="link small" href={card.explorer} target="_blank" rel="noreferrer">View on Algorand (asset {card.assetId})</a>
+          ? <a className="link small" href={card.explorer} target="_blank" rel="noreferrer" title={`Algorand asset ${card.assetId}`} aria-label={`${title} on the Algorand explorer (asset ${card.assetId})`}>View on Algorand</a>
           : <span className="muted small">Minting…</span>}
       </div>
     </li>
