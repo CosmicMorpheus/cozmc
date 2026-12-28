@@ -4,8 +4,19 @@ import { notForTheGame } from '../keys'
 import { PoolSound } from './pool/sound'
 import { artwork, cover, observatory } from './pool/spheres'
 import { Session, limit, type Mode } from './pool/session'
+import { LEVELS, type Level } from './pool/rival'
 import { DT } from './pool/physics'
-import { Display, angleStep, oriented, type Control } from './pool/ui'
+import { CHOICES, Display, angleStep, oriented, type Choice, type Control } from './pool/ui'
+
+/** Wins and losses against the computer, kept in this browser: they are never a score. */
+const RECORD = 'cozmc-pool-matches'
+function readRecord(): [number, number][] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(RECORD) ?? '')
+    if (Array.isArray(kept) && kept.length === LEVELS.length && kept.every(r => Array.isArray(r) && r.length === 2 && r.every(Number.isSafeInteger))) return kept
+  } catch { /* none yet, or private mode */ }
+  return LEVELS.map(() => [0, 0])
+}
 
 export interface PoolHandle extends GameHandle {
   startRack(): void
@@ -33,6 +44,11 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
         detail: cleared + ' of 5 shots made · ' + game.totalShots + ' strokes' })
     },
   }, sound)
+  ui.record = readRecord()
+  game.onMatch = (level, won) => {
+    ui.record = readRecord(); ui.record[level][won ? 0 : 1]++
+    try { localStorage.setItem(RECORD, JSON.stringify(ui.record)) } catch { /* private mode: kept for this visit */ }
+  }
   let seed: number | undefined, settled: ReturnType<typeof setTimeout> | undefined
   sound.setMuted(sfx.muted)
   let active = false, destroyed = false, animation = 0, then = 0, accumulator = 0
@@ -54,7 +70,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     if (destroyed) return
     if (!active) { cover(c); return }
     ui.render(c, game)
-    let description = game.practice ? 'Free rack. ' + game.potted + ' of 15.' :
+    let description = game.versus ? 'Eight-ball against ' + game.rival + '. ' + (game.phase === 'think' ? game.rival + ' is thinking.' : game.phase === 'rolling' ? '' : game.turn ? '' : 'Your turn.') : game.practice ? 'Free rack. ' + game.potted + ' of 15.' :
       'Shot ' + (game.level + 1) + ' of 5. ' + game.card.title + '. ' + game.card.goal
     description = oriented(description, ui.portrait) + ' ' + oriented(game.feedback, ui.portrait) + ' ' + game.action + '.'
     if (game.phase === 'aim') {
@@ -62,17 +78,24 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
       const heading = ((angle * 180 / Math.PI + (ui.portrait ? 90 : 0)) % 360 + 360) % 360
       description += ' Angle ' + heading.toFixed(2) + ' degrees. Power ' + power + ' percent. Vertical spin ' + Math.round(top * 100) + '. Side spin ' + Math.round(side * 100) + '.'
     }
-    if (ui.help) description = 'Help. Arrows aim and set power. WASD changes spin. Space shoots. R replays. ' + (game.practice ? 'F returns to the five challenges.' : 'F racks 15 balls for unranked practice.') + ' Escape closes.'
+    if (ui.offered(game)) description += ' Press F to play the computer instead.'
+    if (ui.help) description = 'Help. Arrows aim and set power. WASD changes spin. Space shoots. R replays. ' + (game.practice ? '' : 'Replays never score. ') + 'F changes the game. Escape closes.'
+    if (ui.menu) description = 'Choose a game. 1, Five shots, ranked. 2, 3 and 4, eight-ball against the computer: Rookie, Regular or Pro. 5, Free rack. ' + ['Five shots', 'Rookie', 'Regular', 'Pro', 'Free rack'][ui.pick] + ' selected. Enter starts it. Escape closes.'
     if (live.textContent !== description) {
       live.textContent = description
       canvas.setAttribute('aria-label', 'Cosmic Pool. ' + description + ' Press ? for controls.')
     }
     dirty = false
   }
+  const running = () => (game.phase === 'rolling' || game.phase === 'think') && !ui.covered && !document.hidden
   function frame(time: number) {
     animation = 0
     if (!active || destroyed) return
-    if (game.phase === 'rolling' && !ui.help && !document.hidden) {
+    if (running() && game.phase === 'think') {
+      game.think(then ? Math.min(.25, Math.max(0, (time - then) / 1000)) : 0)
+      then = time; accumulator = 0
+      dirty = true
+    } else if (running()) {
       // Preserve fixed simulation time through frame drops. Background time
       // is paused entirely. One replay advances at half the normal rate.
       if (then) accumulator += Math.min(.25, Math.max(0, (time - then) / 1000)) * (game.replaying ? .5 : 1)
@@ -81,7 +104,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
       dirty = true
     }
     if (dirty) draw()
-    if (game.phase === 'rolling' && !ui.help && !document.hidden) animation = requestAnimationFrame(frame)
+    if (running()) animation = requestAnimationFrame(frame)
   }
   function refresh() {
     dirty = true
@@ -126,8 +149,15 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
       else game.setSpin(Math.abs(a) < .10 ? 0 : a, Math.abs(b) < .10 ? 0 : b)
     }
   }
+  let playing: Choice = 'five'
+  function choose(next: Choice) {
+    playing = next
+    begin(next === 'five' ? 'challenges' : next === 'rack' ? 'rack' : 'match', seed, next.startsWith('match') ? Number(next[5]) as Level : 1)
+  }
   function activate(control: Control) {
-    if (control === 'mode') { begin(game.practice ? 'challenges' : 'rack', seed); return }
+    if (control === 'mode') { ui.help = false; ui.menu = true; ui.pick = ui.offered(game) ? 2 : CHOICES.indexOf(playing); refresh(); return }
+    if (CHOICES.includes(control as Choice)) { choose(control as Choice); return }
+    if (ui.menu) { ui.menu = false; then = accumulator = 0; refresh(); return }
     if (control === 'close' || control === 'help') ui.help = !ui.help
     else if (control === 'replay') game.replay()
     else if (control === 'action') game.actionPress()
@@ -172,11 +202,23 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     if (!active || game.phase === 'over' || drag || notForTheGame(e)) return
     const k = e.key.toLowerCase()
     if ((k === ' ' || k === 'enter') && (e.target as Element | null)?.closest?.('button, a')) return
+    if (ui.menu) {
+      const move = { arrowleft: -1, arrowup: -1, arrowright: 1, arrowdown: 1 }[k], n = '12345'.indexOf(k)
+      if (!move && n < 0 && !['enter', ' ', 'escape'].includes(k)) return
+      e.preventDefault()
+      if (e.repeat && !move) return
+      sound.unlock()
+      if (move) { ui.pick = (ui.pick + move + CHOICES.length) % CHOICES.length; refresh() }
+      else if (k === 'escape') activate('close')
+      else choose(CHOICES[n < 0 ? ui.pick : n])
+      return
+    }
     if (!['f', '?', 'h', 'escape', 'r', ' ', 'enter', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd', '0', 'c'].includes(k)) return
-    if (k === 'f' && !ui.help) return
+    if (k === 'f' && !ui.help && !ui.offered(game)) return
     e.preventDefault()
     if (e.repeat && ['f', '?', 'h', 'r', ' ', 'enter', 'escape'].includes(k)) return
     sound.unlock()
+    if (k === 'f' && !ui.help) { activate('mode'); return }
     if (ui.help) { activate(k === 'f' ? 'mode' : 'close'); return }
     if (k === '?' || k === 'h') activate('help')
     else if (k === ' ' || k === 'enter') activate('action')
@@ -203,16 +245,19 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
   void artwork().then(refresh)
   void observatory().then(() => { if (!active) draw() })
   void document.fonts?.ready.then(() => { if (!destroyed) resize() })
-  function begin(mode: Mode, next?: number) {
+  function begin(mode: Mode, next?: number, level: Level = 1) {
     if (destroyed) return
-    seed = next
-    cancel(); ui.help = false; active = true
+    seed = next; ui.offer = next === undefined
+    cancel(); ui.help = ui.menu = false; active = true
     then = accumulator = 0
-    game.start(mode, seed)
+    if (mode === 'match') game.startMatch(level); else game.start(mode, seed)
     resize(); draw()
   }
   return {
-    start(options) { begin('challenges', options?.seed) },
+    start(options) {
+      playing = 'five'
+      begin('challenges', options?.seed)
+    },
     startRack() { begin('rack', seed) },
     get summary() { return { cleared: game.results.filter(Boolean).length, strokes: game.totalShots, points: game.results.slice() } },
     showHelp() { if (active) { activate(ui.help ? 'close' : 'help'); canvas.focus({ preventScroll: true }) } },
@@ -234,9 +279,9 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
 
 export const cosmicPool: ArcadeGame = {
   id: 'cosmic-pool', title: 'Cosmic Pool',
-  tagline: 'Five shots. Call the pocket and land the Moon.',
+  tagline: 'Five ranked shots, or a whole game of eight-ball against the computer.',
   coverArt: '/assets/cosmic-pool/cover.webp',
   width: 1200, height: 900, levelLabel: 'Shot', maxLives: 0, maxScore: 5000, maxPerSecond: 2500,
-  controls: ['Tap the cloth to aim. Arrows fine-tune.', 'Drag the Moon for spin and slide for power.', 'Space shoots. ? for help and practice.'],
+  controls: ['Tap the cloth to aim. Arrows fine-tune.', 'Drag the Moon for spin and slide for power.', 'Space shoots. ? for help and other games.'],
   drawCover: cover, create: createPool,
 }

@@ -2,7 +2,8 @@
      npm run test:browser -- cosmic-pool
    or by hand: SITE=http://localhost:5199 node tests/cosmic-pool.browser.mjs     (SHOTS=<folder> keeps pictures)
    With a mouse, then with touch on an upright phone: all five shots for 5,000 points, a replay that changes nothing,
-   the results and Play again. With the keyboard: a scratch, a retry worth 800, the free rack (never scored) and the way
+   the results and Play again. A game against the computer, which takes its own
+   turns and never scores. With the keyboard: a scratch, a retry worth 800, the free rack (never scored) and the way
    back, sound, and leaving while the balls roll. The Daily's layout is the same on every load. The arcade floor and Home
    never fetch the game's two big pictures. Outside requests are blocked; nothing touches Algorand. */
 import assert from 'node:assert/strict'
@@ -29,7 +30,8 @@ async function open(options) {
   const start = async (route = 'arcade/cosmic-pool') => {
     await page.goto('about:blank'); await page.goto(`${SITE}/#/${route}`)
     await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
-    await says('Shoot.')
+    await says('Shot 1 of 5'); await says('Shoot.')               // Start starts: no menu to get past
+    assert.equal(/play the computer/.test(await status()), !route.endsWith('daily'), 'only Free Play offers the computer on the table')
   }
   const best = () => page.evaluate(() => Object.values(localStorage).map(v => { try { return JSON.parse(v)?.best?.['cosmic-pool'] } catch { return null } }).find(v => v != null) ?? 0)
   return { context, page, shot, says, status, scoreIs, start, best }
@@ -61,7 +63,7 @@ try {
 
   /* all five shots, with a mouse and with a thumb */
   for (const touch of [false, true]) {
-    const who = touch ? 'touch' : 'mouse', { context, page, shot, says, scoreIs, start, best } = await open(touch
+    const who = touch ? 'touch' : 'mouse', { context, page, shot, says, status, scoreIs, start, best } = await open(touch
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 })
     await start()
     await page.waitForTimeout(600)
@@ -74,6 +76,9 @@ try {
       await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at))
     }
     const action = () => touch ? tap(634, 1470) : tap(1055, 820)
+    // the button on the table opens the menu, and closing it goes back to the same shot
+    await (touch ? tap(384, 344) : tap(908, 594)); await says('Choose a game.'); await says('Regular selected'); await shot(`${who}-menu`)
+    await (touch ? tap(690, 420) : tap(960, 157)); await says('Shot 1 of 5')
     const spin = (side, top) => touch ? tap(91 + side * 56.8, 1468 - top * 56.8) : tap(86 + side * 44, 824 - top * 44)
     const power = v => touch ? tap(200 + v * 2.71, 1451) : tap(292 + v * 3.57, 844)
     for (let i = 0; i < 5; i++) {
@@ -86,6 +91,7 @@ try {
       await action()
       if (i === 3) { await page.waitForTimeout(500); await shot(`${who}-rolling`) }
       await says(i === 4 ? 'Results.' : 'Next shot.')
+      assert.doesNotMatch(await status(), /play the computer/, 'the offer goes with the first stroke')
       await scoreIs(1000 * (i + 1), `${who}: shot ${i + 1} scores 1,000`)
       if (i === 0) {
         await shot(`${who}-made`)
@@ -105,9 +111,20 @@ try {
     await says('Shot 1 of 5')
     await scoreIs(0, `${who}: Play again starts at zero`)
     await tap(touch ? 713 : 1145, 50); await says('Help.'); await shot(`${who}-help`)
-    await (touch ? tap(384, 1100) : tap(400, 715)); await says('Free rack.')
+    await (touch ? tap(384, 1100) : tap(400, 715)); await says('Choose a game.')
+    await (touch ? tap(384, 1058) : tap(600, 670)); await says('Free rack.')
     await page.waitForTimeout(200); await shot(`${who}-rack`)
     await action(); await page.waitForTimeout(700); await shot(`${who}-break`)
+    // the computer: the player breaks, then it thinks, lines up and shoots by itself
+    await tap(touch ? 713 : 1145, 50); await says('Help.'); await (touch ? tap(384, 1100) : tap(400, 715)); await says('Choose a game.')
+    await (touch ? tap(384, 790) : tap(600, 470)); await says('Eight-ball against Regular. Your turn.')
+    await shot(`${who}-match`)
+    for (let i = 0; i < 12 && !/is thinking/.test(await status()); i++) { await action(); await page.waitForTimeout(150) }
+    await says('Regular is thinking.'); await page.waitForTimeout(900); await shot(`${who}-computer`)
+    for (let i = 0; i < 30 && !/Your turn|Rematch/.test(await status()); i++) { if (/Finish roll/.test(await status())) await action(); await page.waitForTimeout(300) }
+    await says('Regular'); await shot(`${who}-match-later`)
+    await scoreIs(0, `${who}: a match is not a score`)
+    assert.equal(await over.count(), 0); assert.equal(await best(), 5000, `${who}: nor a new best`)
     await context.close()
   }
 
@@ -126,14 +143,14 @@ try {
     await scoreIs(800, 'made at the second attempt: 800')
     // the free rack is never scored, and leads back to a fresh five
     await key('f'); assert.match(await status(), /Shot 1 of 5/, 'F alone does nothing')
-    await key('?'); await says('F racks 15 balls'); await key('f'); await says('Free rack. 0 of 15')
+    await key('?'); await says('F changes the game'); await key('f'); await says('Choose a game.'); await key('ArrowUp'); await says('Free rack selected'); await key('Enter'); await says('Free rack. 0 of 15')
     await scoreIs(0, 'the score')
     for (let i = 0; i < 6; i++) { await key('Space'); await key('Space'); if (/Place cue/.test(await status())) await key('Space') }
     assert.doesNotMatch(await status(), /Free rack\. 0 of 15/, 'balls drop in practice')
     await scoreIs(0, 'balls potted in practice are not a score')
     assert.equal(await page.locator('.screen__overlay--over').count(), 0, 'practice never ends in a result')
     assert.equal(await best(), 0, 'practice records nothing')
-    await key('h'); await says('F returns'); await key('f'); await says('Shot 1 of 5')
+    await key('h'); await says('F changes'); await key('f'); await key('1'); await says('Shot 1 of 5')
     await scoreIs(0, 'the score')
     // Space on a button presses the button; the choice is kept, shared with the other games
     const sound = page.locator('.cabinet__bar').getByRole('button', { name: /^Sound/ })
@@ -155,7 +172,7 @@ try {
     await page.locator('.cab__screen').last().waitFor()
     await page.getByRole('button', { name: 'Play Cosmic Pool' }).click()
     await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
-    await says('Shot 1 of 5')
+    await says('Shot 1 of 5'); await key('f'); await says('Choose a game.'); await key('Escape'); await says('Shot 1 of 5')
     await context.close()
   }
 
@@ -167,7 +184,7 @@ try {
       await page.clock.setFixedTime(new Date('2027-01-05T12:00:00Z')); await start(route)
       const seen = []
       for (let i = 0; i < 5; i++) {
-        await says(`Shot ${i + 1} of 5`); seen.push(await status())
+        await says(`Shot ${i + 1} of 5`); seen.push((await status()).replace(' Press F to play the computer instead.', ''))
         if (i < 4) { await page.keyboard.press('ArrowLeft'); for (let k = 0; k < 12; k++) await page.keyboard.press('Shift+ArrowDown')
           for (let k = 0; k < 3; k++) { await page.keyboard.press('Space'); await page.keyboard.press('Space'); await page.keyboard.press('Space') } }
       }

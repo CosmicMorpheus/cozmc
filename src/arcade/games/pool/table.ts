@@ -237,7 +237,7 @@ export class Table {
         }
       }
     }
-    if (s.phase === 'aim') {
+    if (s.phase === 'aim' || s.lining) {
       const key = Object.values(s.shot).join('|')
       if (this.frame !== s.frame || key !== this.stamp) {
         this.preview = guides(s); this.stamp = key; this.frame = s.frame
