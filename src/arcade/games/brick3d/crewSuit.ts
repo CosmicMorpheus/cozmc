@@ -1,6 +1,7 @@
-import { Color, Group, type Material, Matrix4, Mesh, ObjectSpaceNormalMap, Plane, ShaderChunk, ShaderMaterial, type Skeleton, SkinnedMesh, Vector3, Vector4 } from 'three'
+import { Color, Group, type Material, Matrix4, Mesh, ObjectSpaceNormalMap, Plane, ShaderMaterial, type Skeleton, SkinnedMesh, Vector3, Vector4 } from 'three'
 import type { Materials, Tier } from '../../gfx/contract'
-import { glassShape, shellShape, suitShape } from '../moonshot3d/heroBody'
+import { litBy } from '../../gfx/night'
+import { glassShape, LAMP, shellShape, suitShape } from '../moonshot3d/heroBody'
 import type { Paint } from '../moonshot3d/heroMaps'
 import { createSuitMaps } from './crewMaps'
 import { SHELL_SLOPE } from './crewMapsData'
@@ -26,6 +27,8 @@ export const LOOKS: Record<string, Look> = {
   star: { kind: 4, cloth: '#ffc05c', accent: '#c9421c', trim: '#4a3520', metal: '#f0c070', shell: '#f5b54c', dust: 0.05, wear: 0.4, light: '#ffb020', edge: '#ffc861', edgeGlow: 0.32, coat: '#ff9a52', coat2: '#b83a10', film: 0, trail: '#ffb020' },
   blackhole: { kind: 5, cloth: '#35333c', accent: '#5b2f9c', trim: '#17161b', metal: '#6a6872', shell: '#3a3843', dust: 0.10, wear: 0.6, light: '#b06bff', edge: '#8f62f0', edgeGlow: 0.85, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff' },
 }
+/** The suit keeps most of the light it had before the night (gfx/night.ts: KEPT_SUN), a little cooler. As Moonshot's. */
+const SUIT_SUN = 'vec3(1.5, 1.3, 1.0)'
 /** Change a material's shader, keeping whatever the factory had already done to it. */
 function patch<M extends Material>(m: M, from: M, key: string, uniforms: Record<string, { value: unknown }>, edits: { vert?: [string, string][]; frag: [string, string][] }) {
   const was = from.onBeforeCompile, wasKey = from.customProgramCacheKey()
@@ -73,7 +76,8 @@ vec3 world(vec3 d, float blur) {
   float keep_ = smoothstep(0.02, 0.16, -e), soil = mix(0.52, f2(q * 1.4 + uSeed), keep_), pit = smoothstep(0.62, 0.78, n2(q * 0.9 + 11.0)) * keep_; float near_ = smoothstep(0.05, 0.30, -e) * (1.0 - smoothstep(0.018, 0.060, length(fwidth(d))) * 0.85), grit = mix(0.5, n2(q * 9.0 + 3.0) * 0.55 + n2(q * 21.0) * 0.45, near_), rock = smoothstep(0.76, 0.80, n2(q * 3.4 + 7.0)) * near_, lee = smoothstep(0.73, 0.80, n2(q * 3.4 + vec2(6.78, 7.10))) * near_;
   vec3 ground = vec3(0.60, 0.59, 0.575) * (0.10 + 1.15 * soil * soil + 0.55 * grit * soil) * (1.0 - 0.60 * pit) * (1.0 - 0.80 * lee * (1.0 - rock)) * (1.0 + 0.7 * rock) * mix(1.15, 0.26, far);
   ground *= 1.0 - 0.75 * smoothstep(0.55, 0.15, length((q - vec2(0.55, -0.42) * 0.9) * mat2(0.6, 0.8, -0.8, 0.6) * vec2(2.4, 0.8)));                                                              // their own shadow
-  return mix(c, ground, smoothstep(0.004 + blur, -0.012 - blur, e));
+  ground *= vec3(0.40, 0.39, 0.64); c = mix(c, ground, smoothstep(0.004 + blur, -0.012 - blur, e));                      // the plain at night, and a violet line where it ends
+  float crest = (e - hills) / (0.012 + blur); return c + vec3(0.434, 0.147, 1.0) * 0.55 * exp(-crest * crest);
 }
 void main() {
   #include <clipping_planes_fragment>
@@ -102,7 +106,7 @@ export function createSuit(mats: Materials, tier: Tier, skeleton: Skeleton, caps
   const blink = { value: 1 }
   const plain = mats.surface({ color: '#ffffff', rough: 1, metal: 1 }), cloth = keep(plain.clone())
   cloth.map = maps.suit[0]; cloth.normalMap = maps.suit[1]; cloth.envMapIntensity = 0.42
-  const lights = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= suitSun;\n#endif')
+  const lights = litBy(`suitSun * ${SUIT_SUN}`)
   patch(cloth, plain, 'moonshot suit', { uA: { value: capsA }, uB: { value: capsB }, uBack: back, uEdge: edge, uPull: pulled, uKind: kind, uLight: light, uCut: cut, uWeave: { value: weave }, uBlink: blink }, {
     vert: [['#include <common>', '#include <common>\nattribute vec3 more; varying vec3 vMore, vHere; uniform float uKind;'],
       ['#include <begin_vertex>', '#include <begin_vertex>\nvMore = more; if (more.z > 0.5 && abs(more.z - uKind) > 0.5) transformed = vec3(0.0);'],
@@ -113,7 +117,7 @@ export function createSuit(mats: Materials, tier: Tier, skeleton: Skeleton, caps
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = max(slope.b, 0.12);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = slope.a;'],
       ['#include <normal_fragment_maps>', `vec2 lean = slope.xy * 2.0 - 1.0; if (slope.a < 0.5 && vNormalMapUv.y > 0.17) lean += (texture2D(uWeave, vNormalMapUv * 9.0).xy * 2.0 - 1.0) * 0.16;
         vec3 smoothN = normal; normal = normalize(tbn * vec3(lean, sqrt(max(0.05, 1.0 - dot(lean, lean)))));`],
-      ['#include <emissivemap_fragment>', `totalEmissiveRadiance += uLight * vMore.y * uBlink;`],
+      ['#include <emissivemap_fragment>', `totalEmissiveRadiance += uLight * vMore.y * (vMore.y < ${LAMP.toFixed(1)} ? 1.0 : uBlink);`],
       ['#include <lights_fragment_begin>', `shade(vHere, smoothN, directionalLights[0].direction, vMore.x, suitSun, suitSky); suitSun *= mix(0.55, 1.0, closed);\n${EDGE.replaceAll('EDGE_N', 'smoothN').replaceAll('OPEN', '(suitSky * suitSky * closed)')}\n${lights}`],
       ['#include <opaque_fragment>', FALL],
       ['#include <aomap_fragment>', `{ float o = closed * suitSky; reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= mix(o, 1.0, 0.15) ; }`]],
@@ -127,6 +131,7 @@ export function createSuit(mats: Materials, tier: Tier, skeleton: Skeleton, caps
       ['#include <map_fragment>', `vec4 paint = texture2D(map, vMapUv); diffuseColor.rgb = paint.rgb * paint.rgb; float closed = paint.a; vec4 slope = texture2D(normalMap, vNormalMapUv); slope.xy = (slope.xy * 2.0 - 1.0) * ${SHELL_SLOPE.toFixed(2)};`],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = max(0.12, slope.z);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = slope.w;'],
       ['#include <normal_fragment_maps>', '{ vec3 d_ = normalize(vBall), u_ = normalize(vec3(d_.z, 0.0, -d_.x)), v_ = cross(d_, u_); normal = normalize(normalMatrix * (d_ - u_ * slope.x - v_ * slope.y)); }'],
+      ['#include <lights_fragment_begin>', litBy(SUIT_SUN)],
       ['#include <emissivemap_fragment>', EDGE.replaceAll('EDGE_N', 'nonPerturbedNormal').replaceAll('OPEN', 'closed')], ['#include <opaque_fragment>', FALL],
       ['#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= closed; reflectedLight.indirectSpecular *= closed; reflectedLight.directDiffuse *= mix(1.0, closed, 0.5); reflectedLight.directSpecular *= closed;']],
   })
