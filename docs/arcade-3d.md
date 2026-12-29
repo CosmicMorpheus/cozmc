@@ -4,7 +4,8 @@ Three arcade games can draw their picture in 3D: Moonshot, Moon Bounce and Brick
 same game: the rules, the scores, the Daily seed and the keys are untouched, and only the picture changes. The classic
 pixel picture is always one press away, and it is what the game falls back to whenever 3D cannot run.
 
-Status: on the branch `feature/arcade-3d` for the founder's review. Not on cozmc.live.
+Status: on cozmc.live since 28 Dec 2026 with the first theme. The after-dark look (below) is on the branch
+`feature/arcade-3d-after-dark` for the founder's review and is not live.
 
 ## The switch
 
@@ -76,7 +77,7 @@ loads with the page imports `three`.
 |---|---|---|
 | The cabinet opens, 3D on and possible | `three` (shared with Nightshift Salvage, which precaches it) | 589 KB (149 KB compressed) |
 | | the shared 3D code and the game's own | 0.4 to 0.9 MB (0.2 to 0.6 MB compressed) |
-| | the pictures of the tier in use | Moonshot 2.2 to 4.8 MB, Moon Bounce 1.1 to 1.8 MB, Brick by Brick 1.3 to 2.6 MB |
+| | the pictures of the tier in use | Moonshot 1.8 to 4.3 MB, Moon Bounce 1.1 to 1.8 MB, Brick by Brick 1.3 to 2.5 MB |
 | | the COZMC marks (the icon; in Moonshot also the wordmark) | 22 KB and 35 KB (19 KB on Low) |
 | Another suit is chosen (Moonshot, Moon Bounce) | that suit's pictures | 0.1 to 0.9 MB |
 
@@ -90,10 +91,10 @@ light all round) is the same on every visit. So each is drawn once, by a tool, a
 `src/arcade/gfx/premade.ts` copies each picture into the place the drawing would have filled. A picture that is
 missing, has another size or does not decode is simply drawn as before.
 
-- 342 files, 21.2 MB in the repository. Some are the same picture in two or three games' folders (the light, the
-  surfaces, the soil and fabric, many of the suits): 4.8 MB. They are left in each game's folder, because
+- 342 files, 21.1 MB in the repository. Some are the same picture in two or three games' folders (the light, the
+  surfaces, the soil and fabric, many of the suits): 4.6 MB. They are left in each game's folder, because
   each tool run writes a whole folder, git stores a repeated file once, and the build stores it once too (183 picture
-  files, 17.2 MB, in `dist`; 39 tiny ones go inside the code).
+  files, 16.4 MB, in `dist`; 37 tiny ones go inside the code).
 - Brick by Brick's builder wears suits painted the same way, kept as six sheets inside
   `brick3d/crewMapsData.ts` (0.5 MB).
 
@@ -195,9 +196,64 @@ ridge line 170, a hair line 75. Where a word is hard to read, darken the sky the
 
 Not checked: a real graphics card, phones, Safari, Firefox, how the glow feels in motion, a person playing.
 
-### Moon Bounce and Brick by Brick
+### Moon Bounce
 
-They take the same shared pieces; what changes in each is written here when it is done.
+A neon court under the site's nebula.
+
+| What | Now |
+|---|---|
+| Sky | the nebula, its gold heart at about x 62, row 72, dark behind the chain counter. The cloud thins round the astronaut and every live alien, so what is in play stands on near-black. The planet's ring is foil |
+| Hills, ground | dark violet hills with one violet crest and a low fire glow behind them; a phosphor grid on black soil |
+| COZMC sign (new, `sign.ts`) | the infinity, 18.7 units wide (33 px on a canvas of 343) in a tube of fire on two lit legs, 43 units behind the court, at every width. The site marker and the leg badges are gone |
+| Deck | a phosphor tube under the front rail: it swells once at a landing, is gold from a chain of 5 and foil from 7; steady green with reduced motion |
+| Aliens, astronaut | more sunlight than before the night (the aliens `KEPT_SUN` times 1.25), a white upper rim (0.70, never over 0.75) and a redder belly on the aliens: the white top is safe, the red belly is not |
+| Giving way (new, `giveway.ts`) | the sign and the billboard lose their light for the astronaut, a live alien or a word, and hold 0.1 with reduced motion |
+| Billboard | a quiet phosphor tube, always at half the face's light |
+
+**Checked** (29 Dec 2026, no graphics card): replays Medium seeds 1 and 2 with both ways of starting, Low, High and reduced motion seed 1, and Medium
+seed 1 on a canvas 480 px wide with the billboard in view: different: 0. Aliens and astronaut the same corner for corner on Medium and Low; 108
+classic pictures, none different. The busiest made-up picture: High 59,851 triangles and 52 draw calls, Medium 23,857 and 45, Low 13,778 and 33; shaders
+alive 35, 32 and 29. Texture memory as before: 73.4 (**High is still over 64**), 28.9 and 20.5 MB. Contrast of the aliens and the astronaut against
+un-themed: no worse, but for the astronaut over the lit sign (2 less in the mean on Medium, 4 on Low), the UFO's brightest part over the sign or the board on
+Low (3 to 4 less) and, with reduced motion on Medium, 5 of 30 cases (the worst the astronaut over the sign, 55 where it was 67: with reduced motion
+the sign may not dim for it). The strip of hills measured has a mean of 30, over the 18 above: it has the lit crest in it.
+
+### Brick by Brick
+
+The rig is a neon cabinet.
+
+| What | Now |
+|---|---|
+| Tubes (new, `tubes.ts`; one draw call) | phosphor round HOLD and NEXT, violet round LINES, along the arms and down the rails, cyan round the monitor. All stand outside the well. **None near the well is of fire: it would look like the danger lamps** |
+| What they do | they swell once at one to three lines, run once through the foil at four, drop to 14 to 25% in danger so that red wins, and go out panel by panel at the top-out; steady with reduced motion |
+| COZMC sign (`site.ts`) | the infinity (33 px on a canvas of 343) in a tube of fire on two posts behind the builder, the Bonfire below it. The flag and the truss badges are gone; no stance of the builder covers the infinity |
+| World | the shared nebula, violet ridge and night lights; a phosphor grid that fades with distance |
+| Bricks | they keep their sunlight through `litBy()` |
+| The hanging plate | a short phosphor tube at each end, at half its light |
+
+**Checked** (29 Dec 2026, no graphics card): replays Medium seeds 1 and 2 with both ways of starting, Low, High and reduced motion seed 1, and Medium
+seed 2 drawn 576 px wide, where the plate shows: different: 0. 90 classic pictures, none different. No brick, ghost or small piece has less contrast than
+un-themed, on any tier, in any suit. The danger lamps have less margin against the HOLD tube, because a tube now stands there; the red strips and
+arrows are as clear as before. In play: High 34,752 triangles and 43 draw calls (55,110 and 82 in the still picture after a run), Medium 17,448
+and 36, Low 11,694 and 28; shaders alive 30, 27 and 25. Texture memory 37.2 MB (it was 39.7), 22.9 and 13.6.
+
+### One family, after dark
+
+- The COZMC sign's frame is the same tube of fire in all three (`TUBE.fire`, `TUBE.fireCore`, 0.6 wide, light 1.5). Its halo is narrower in Moonshot, because
+  the wordmark's clear space begins just inside the board.
+- A standing billboard has the same phosphor tube (0.42 wide, light 0.9, always at half the face's light) in Moonshot and Moon Bounce; Brick by
+  Brick's small plate has only its two ends.
+- One nebula, one violet crest, one pair of lights. The grid's strength is set by eye for each game's ground: 0.15, 0.17 and 0.22.
+- The word COZMC stands in one place only, Moonshot's launch sign on a canvas 591 px wide or more; the other
+  signs carry the infinity, about 18 units wide (33 px on a canvas of 343).
+
+`tests/arcade-after-dark.test.ts` holds the first two and the lights.
+
+**Checked on the three together** (29 Dec 2026): replays Medium seeds 1 and 2 with both ways of starting and Low seed 1, for each game, and Moonshot 400 px wide
+with its boards in view: different: 0. `prebake.mjs` run again for all three, and `crew-suits.mjs`, gave the same files byte for byte; the marks are the
+same as in `public/`. The browser tests `headers`, `site` and `offline-arcade` pass.
+
+Not checked for either: a real graphics card, phones, Safari, Firefox, how the glow, the deck's swell or the thinning cloud feel in motion, a person playing.
 
 ## The COZMC theme (the first one, 27 Dec 2026)
 
