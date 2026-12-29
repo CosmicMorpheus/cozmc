@@ -96,7 +96,7 @@ void main() {
 
 const COUNT = 104                                                         // boulders
 /** The two shaders the soil's map is drawn with, for handing to the graphics card before createTerrain() needs them. Keep them until it has run. */
-const shapeSize = (tier: Tier) => { const w = tier.layered ? 2048 : tier.textures < 512 ? 1280 : 1600; return [w, w / 4] as const }
+const shapeSize = (tier: Tier) => { const w = tier.textures < 512 ? 1280 : 1600; return [w, w / 4] as const }
 /** None where the soil's picture is waiting (premade.ts). */
 export const terrainShaders = (maps: Premade, tier: Tier) => (maps.has('terrain/shape', ...shapeSize(tier)) ? [] : [HEIGHT.replaceAll('STONES', String(COUNT)), SHADE].map(brushOf))
 

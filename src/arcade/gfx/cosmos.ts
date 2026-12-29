@@ -9,8 +9,8 @@ import { ZODIAC, ZODIAC_ORDER, type ZodiacName } from './zodiac'
    constellations (star points and hair lines: geometry, so they are
    sharp at every size and need no map).
 
-   All of it is dimmer than the stars that were there before, has no
-   glow, and moves only as the sky it lies in moves.
+   None of it is brighter than the stars that were there before, it has
+   no glow, and moves only as the sky it lies in moves.
    Shared by the 3D games: nothing in this file knows which one.
    ============================================================ */
 
@@ -26,7 +26,7 @@ vec3 cosmosGalaxy(vec2 p, vec2 at, float size, float turn, float lean, float see
   float r = length(d); if (r > 1.5) return vec3(0.0);
   float n = fbm(d * 2.3 + seed * 7.3 + 16.0, ivec2(64, 64), 71, 3), arm = 0.5 + 0.5 * sin(atan(d.y, d.x) * 2.0 - r * 5.0 + seed);      // mottled, with a hint of two arms too faint to trace
   float disc = exp(-r * r * 3.4) * (0.75 + 0.8 * n) * (0.78 + 0.22 * arm), core = exp(-r * r * 30.0);
-  return (vec3(0.0026, 0.0029, 0.0042) * max(disc, 0.0) + vec3(0.0046, 0.0041, 0.0033) * core) * smoothstep(1.5, 0.9, r);
+  return (vec3(0.0065, 0.0073, 0.0105) * max(disc, 0.0) + vec3(0.0115, 0.0103, 0.0083) * core) * smoothstep(1.5, 0.9, r);
 }
 vec3 cosmosWisp(vec2 p, vec2 at, vec2 size, float turn, float seed, vec3 from, vec3 to) {
   vec2 d = p - at; float c = cos(turn), s = sin(turn); d = vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
@@ -34,7 +34,7 @@ vec3 cosmosWisp(vec2 p, vec2 at, vec2 size, float turn, float seed, vec3 from, v
   float open = 1.0 - 4.0 * u * u, line = 0.085 * size.x * open, wide = size.y * (0.2 + 0.8 * sqrt(max(open, 0.0)));      // a long shallow bow, thickest in its middle
   float v = (d.y - line) / wide, n = fbm(vec2(u * 7.0 + seed * 3.1, v * 0.7 + seed), ivec2(64, 64), 83, 4);
   float veil = (v > 0.0 ? exp(-v * v * 6.0) : exp(-v * v * 1.3)) * (0.55 + 1.1 * n);
-  return mix(from, to, smoothstep(-0.38, 0.38, u + 0.2 * n)) * max(veil, 0.0) * open * smoothstep(0.0, 0.25, open) * 0.0042;
+  return mix(from, to, smoothstep(-0.38, 0.38, u + 0.2 * n)) * max(veil, 0.0) * open * smoothstep(0.0, 0.25, open) * 0.0105;
 }`
 
 /* ---------------- the zodiac ---------------- */
@@ -43,9 +43,9 @@ export { ZODIAC, ZODIAC_ORDER, type ZodiacName }
 /** One figure in a sky: its middle, in sky-picture pixels (y down, as the screen), how many pixels its larger side takes, and how far it is turned (radians). */
 export interface SkyFigure { sign: ZodiacName; x: number; y: number; size: number; turn?: number }
 
-/** The brightest a figure's star is (the light added in its middle, before the screen's tone curve): under the game's own bright stars. */
-const STAR_MOST = 0.40
-const LINE: readonly [number, number, number] = [0.0064, 0.0057, 0.0092]      // dim violet-grey: a hair line stays under 30 of 255 on a black sky
+/** The brightest a figure's star is (the light added in its middle, before the screen's tone curve): as bright as the game's own bright stars. */
+const STAR_MOST = 0.75
+const LINE: readonly [number, number, number] = [0.055, 0.045, 0.085]      // violet-grey: a hair line stays under 75 of 255
 
 /** One mesh, one draw call, sky layer: the figures' stars as ordinary star points (white to blue-white) joined by hair lines. Two triangles a star and
     two a line. `head` is GLSL that declares `vec4 placeSky(vec2 p, vec2 home)`: where sky pixel p of the figure whose middle is `home` lands on screen
