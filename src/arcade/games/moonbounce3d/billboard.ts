@@ -1,18 +1,23 @@
 import { BoxGeometry, type BufferGeometry, Group, Mesh } from 'three'
-import { ADVERT_COLOURS, advertFits, easePower, gapTo, powerAt } from '../../billboards'
+import { ADVERT_COLOURS, advertFits, easePower } from '../../billboards'
 import { createAdvertFace } from '../../gfx/billboard'
 import { assemble, dress } from '../../gfx/materials'
+import { createNeon, neonFrame } from '../../gfx/neon'
+import { TUBE } from '../../gfx/night'
 import { type CreatePart, DIST, EYE, Y, subject } from './contract'
+import { mayKeep } from './giveway'
 
 /* ============================================================
    THE FAR MAST: "Advertise your token here" (billboards.ts) on a
    plain board on one mast, standing 43 units behind the court at its
    right, in front of the ridge. Scenery only: it is far behind the
    plane the game is played on, nothing tests it, and everything of
-   the game is drawn in front of it.
+   the game is drawn in front of it. One quiet phosphor tube frames it,
+   always at half the face's own light: it goes out with the face.
 
    Whatever passes in front must stay easy to see, so the board loses
-   its light as the astronaut or a live alien comes near it: dark
+   its light as the astronaut, a live alien or a word the game writes
+   comes near it (giveway.ts): dark
    within a fifth of a second, and back over a second and a half when
    they have gone, so that it never blinks, however often something
    passes. With reduced motion it does not change: it stays at one
@@ -22,10 +27,10 @@ import { type CreatePart, DIST, EYE, Y, subject } from './contract'
 
 /** As it is seen (classic pixels): the middle of the face, how wide it is, and how deep it stands. */
 const AT = { x: 161, row: 112.4 }, FACE = 44, DEPTH = -43
-/** How near (classic pixels outside the face's edge) the board is at its dimmest, and from where on it is at its own light. */
-const NEAR = 8, CLEAR = 26
 /** Its light when nothing is near (of the face's own), its dimmest, and its light with reduced motion, where it may not change. */
-const OWN = 0.7, LEAST = 0.04, STEADY = 0.2
+const OWN = 0.7, LEAST = 0.04, STEADY = 0.1
+/** The tube round the board: its light is always this share of the face's. */
+const TUBE_SHARE = 0.5
 
 export const createBillboard: CreatePart = ({ scene, mats, tier, again }) => {
   const face = createAdvertFace(mats, tier, FACE, 'board', again)
@@ -40,22 +45,22 @@ export const createBillboard: CreatePart = ({ scene, mats, tier, again }) => {
   ]
   const frameG = assemble(parts, { shade: 0 }), frame = subject(new Mesh(frameG, mats.real()), false)
   face.mesh.position.set(AT.x, cy, 0)
-  base.add(frame, face.mesh); scene.add(base)
+  const nx = (FACE + 3) / 2 + 0.5, ny = (FACE / 2 + 3) / 2 + 0.5, neon = createNeon(neonFrame(AT.x - nx, cy - ny, AT.x + nx, cy + ny, 0.1, { color: TUBE.green, wide: 0.42, halo: 2.2, glow: 0.9 }))
+  base.add(frame, face.mesh, neon.mesh); scene.add(base)
+  const light = (v: number) => { face.setPower(v); neon.power(0, TUBE_SHARE * v) }
   let fits = true, power = OWN, last = 0
   return {
     update(f) {
       base.visible = fits
       if (!fits) { last = 0; return }
-      if (f.calm) { face.setPower(STEADY); return }
-      let gap = gapTo(f.hero.x, f.hero.y, AT.x, AT.row, FACE, FACE / 2)
-      for (const foe of f.v.foes) if (!foe.dead) gap = Math.min(gap, gapTo(foe.x, foe.y, AT.x, AT.row, FACE, FACE / 2))
-      const want = OWN * powerAt(gap, NEAR, CLEAR, LEAST)
+      if (f.calm) { light(STEADY); return }
+      const want = OWN * mayKeep(f, AT.x, AT.row, FACE, FACE / 2, LEAST)
       power = last === 0 || f.still ? want : easePower(power, want, f.now - last)
       last = f.now
-      face.setPower(power)
+      light(power)
     },
     resize(canvas) { fits = advertFits(canvas.clientWidth, FACE) },
-    showAll() { base.visible = true; face.setPower(OWN) },
-    dispose() { face.dispose(); scene.remove(base); frameG.dispose() },
+    showAll() { base.visible = true; light(OWN) },
+    dispose() { face.dispose(); neon.dispose(); scene.remove(base); frameG.dispose() },
   }
 }

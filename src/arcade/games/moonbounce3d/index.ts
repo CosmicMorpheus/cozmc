@@ -5,6 +5,7 @@ import { handOver, mark, settled, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { prepareEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
+import { NIGHT } from '../../gfx/night'
 import { createPipeline } from '../../gfx/pipeline'
 import { createPremade, type MapList } from '../../gfx/premade'
 import { quiet } from '../../gfx/quiet'
@@ -18,6 +19,7 @@ import { createFoes } from './foes'
 import { createFx } from './fx'
 import { createHero } from './hero'
 import list from './premade/maps.json'
+import { createSign } from './sign'
 import { createTerrain } from './terrain'
 import { createTrampoline } from './trampoline'
 
@@ -31,7 +33,7 @@ import { createTrampoline } from './trampoline'
 
 /** In the order they are updated. The trampoline and the soil are last: they read the contact shadows the others asked for. */
 const PARTS: readonly (readonly [string, CreatePart])[] = [
-  ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['camp', createCamp], ['billboard', createBillboard], ['trampoline', createTrampoline], ['terrain', createTerrain],
+  ['backdrop', createBackdrop], ['foes', createFoes], ['hero', createHero], ['fx', createFx], ['camp', createCamp], ['sign', createSign], ['billboard', createBillboard], ['trampoline', createTrampoline], ['terrain', createTerrain],
 ]
 /** What the picture before a run does not show: where the page asks for a lazy start (BuildOptions.lazy) these are built after it, by rest(), so
     that the player sees 3D sooner. A run begun before they are there has them built in its first picture. */
@@ -61,8 +63,8 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
   const scene = new Scene(), camera = new PerspectiveCamera(FOV, rules.W / rules.H, 300, 6000)
   camera.layers.enableAll()
 
-  /* ---- lights: all of them always there, so nothing ever recompiles. The same sun as Moonshot's. ---- */
-  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 45, 2)
+  /* ---- lights: all of them always there, so nothing ever recompiles. The same night as Moonshot's (gfx/night.ts). ---- */
+  const sun = new DirectionalLight(NIGHT.key, NIGHT.keyLight), earthshine = new DirectionalLight(NIGHT.back, NIGHT.backLight), lamp = new PointLight('#ffffff', 0, 45, 2)
   sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
   sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
   sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()
@@ -76,7 +78,7 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
   const maps = createPremade(list as unknown as MapList, URLS, o.tier, o.maps)
-  const brand = loadBrandArt(tier, ['icon'], () => o.again?.())             // no wordmark here: nothing below the net is large enough for it
+  const brand = loadBrandArt(tier, ['icon'], () => o.again?.())             // no wordmark here: no black field is large enough for it
   const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose(), () => brand.dispose()]                     // parts: those that are built, in the order of PARTS
   const slots: (Part | undefined)[] = PARTS.map(() => undefined), unjoined: Part[] = []      // unjoined: made after the first picture, and not in it yet
   const join = (i: number, p: Part) => { slots[i] = p; parts.length = 0; for (const q of slots) if (q) parts.push(q) }
