@@ -290,6 +290,12 @@ const SIGN_SIZE = [16, 28, 18, 17, 25, 28, 16, 20, 16, 18, 26, 30], SIGN_ROW = [
 const FIGURES: readonly SkyFigure[] = ZODIAC_ORDER.map((sign, i) => ({ sign, x: 22 + i * (SKY_WIDE / 12), y: SIGN_ROW[i], size: SIGN_SIZE[i] }))
 
 /* ---------- on screen ---------- */
+/** Where the game writes "TAP TO SET ANGLE" and "TAP TO FIRE!" (moonshotArt.ts), in classic pixels: its middle, half its size, and how far round it the
+    cloud comes back. The gold heart of the cloud stands right behind it at the start, and the words' dim beat was hard to read on it. */
+const WORDS = { x: 110, row: 45, wide: 50, high: 4, soft: [24, 11] } as const
+/** How much of the cloud's light is left behind those words, and how far the camera travels until all of it is back. */
+const HUSH = 0.19, HUSH_GONE = 70
+
 /** Classic pixels, y down, to the screen; `cam` is camX, camY and the shake. */
 const PLACE = 'uniform vec4 cam; uniform vec2 size; vec4 place(vec2 p) { p += cam.zw; return vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 1.0, 1.0); }'
 
@@ -351,10 +357,11 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
   const given = (t: Texture | null) => ({ art: { value: t ?? none }, given: { value: t ? 1 : 0 } })
   const nebula = keep(bake(gl, fine ? 1024 : 512, fine ? 512 : 256, 'picture', SKY_MAP, given(SKY_ART.sky), false, false, SKY_ART.sky ? undefined : maps, 'backdrop/sky'))
   const holes = [new Vector3(), new Vector3(), new Vector3()], holeCount = { value: 0 }      // the black holes in the picture
+  const hush = { value: 0 }                                                  // 1: the cloud is dark behind the words of the aiming picture
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
-    ...plain, uniforms: { ...view, map: { value: nebula.texture }, holes: { value: holes }, holeCount }, blending: NoBlending,
+    ...plain, uniforms: { ...view, map: { value: nebula.texture }, holes: { value: holes }, holeCount, hush }, blending: NoBlending,
     vertexShader: `uniform vec4 cam; varying vec2 at; void main() { at = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5) * vec2(${W}.0, ${H}.0) - cam.zw; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; uniform vec3 holes[3]; uniform int holeCount; varying vec2 at;
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; uniform vec3 holes[3]; uniform int holeCount; uniform float hush; varying vec2 at;
       void main() {
         vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
         vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
@@ -362,6 +369,8 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
         // a black hole swallows the cloud round it: it stands on black, as it did before there was a nebula
         float left = 1.0; for (int i = 0; i < 3; i++) { if (i >= holeCount) break; left = min(left, mix(0.02, 1.0, smoothstep(24.0, 62.0, distance(at, holes[i].xy)))); }
         c *= sqrt(left);
+        vec2 off = max(abs(at - vec2(${WORDS.x}.0, ${WORDS.row}.0)) - vec2(${WORDS.wide}.0, ${WORDS.high}.0), 0.0) / vec2(${WORDS.soft[0]}.0, ${WORDS.soft[1]}.0);
+        c *= sqrt(mix(1.0, ${HUSH}, hush * exp(-2.5 * dot(off, off))));                                // softly darker behind the words, no edge to be seen
         gl_FragColor = vec4(c * c * 0.120 + vec3(0.0600, 0.0120, 0.0030) * near * near, 1.0);
       }`,
   })))
@@ -465,6 +474,8 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
         r.mesh.position.x = middle; r.from.value = (((middle % r.tile) + r.tile) % r.tile) / r.tile; r.dim.value = 1 - 0.75 * up
       }
       view.cam.value.set(f.camX, f.camY, f.jx, f.jy)
+      // by how far the camera has gone, not by time: it cannot jump, and is the same with reduced motion
+      if (signs) { const t = Math.max(0, 1 - Math.max(Math.abs(f.camX), Math.abs(f.camY)) / HUSH_GONE); hush.value = t * t * (3 - 2 * t) }
       dot.value = Math.max(0.75, gl.getDrawingBufferSize(pixels).x / 1150) * (W / pixels.x)      // a star is about one and a half device pixels
       grain.value = Math.max(0.75, pixels.x / 1150) * 4.4
       turn.value = 25 / 360 + 0.5 - (f.now % 900_000) / 900_000
