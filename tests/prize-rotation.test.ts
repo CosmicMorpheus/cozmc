@@ -141,7 +141,7 @@ test('Nightshift Salvage joins on Thursday 31 Dec 2026, and the six-game rotatio
   assert.equal(new Date(nightshiftDay * 86_400_000).getUTCDay(), 4, 'a Thursday')
   assert.equal(DAILY_PRIZES.rotationUpdates.at(-1)!.start, NIGHTSHIFT_START)
   assert.deepEqual([...DAILY_PRIZES.rotationUpdates.at(-1)!.rotation], NIGHTSHIFT_ROTATION)
-  // Cosmic Pool came later and is not a prize game (the founder's call, 27 Dec 2026)
+  // COZMC Billiards came later and is not a prize game (the founder's call, 27 Dec 2026)
   assert.deepEqual([...NIGHTSHIFT_ROTATION].sort(), GAMES.map(g => g.id).filter(id => id !== 'cosmic-pool').sort())
 })
 

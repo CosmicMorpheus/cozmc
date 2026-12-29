@@ -83,7 +83,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     if (ui.menu) description = 'Choose a game. 1, Five shots, ranked. 2, 3 and 4, eight-ball against the computer: Rookie, Regular or Pro. 5, Free rack. ' + ['Five shots', 'Rookie', 'Regular', 'Pro', 'Free rack'][ui.pick] + ' selected. Enter starts it. Escape closes.'
     if (live.textContent !== description) {
       live.textContent = description
-      canvas.setAttribute('aria-label', 'Cosmic Pool. ' + description + ' Press ? for controls.')
+      canvas.setAttribute('aria-label', 'COZMC Billiards. ' + description + ' Press ? for controls.')
     }
     dirty = false
   }
@@ -278,7 +278,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
 }
 
 export const cosmicPool: ArcadeGame = {
-  id: 'cosmic-pool', title: 'Cosmic Pool',
+  id: 'cosmic-pool', title: 'COZMC Billiards',
   tagline: 'Five ranked shots, or a whole game of eight-ball against the computer.',
   coverArt: '/assets/cosmic-pool/cover.webp',
   width: 1200, height: 900, levelLabel: 'Shot', maxLives: 0, maxScore: 5000, maxPerSecond: 2500,

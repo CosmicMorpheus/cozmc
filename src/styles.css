@@ -414,7 +414,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @media (max-width: 720px) { .pad--directional { display: grid } }
 .screen canvas { touch-action: none }
 
-/* Cosmic Pool draws its own high-DPI table with its controls on it: the screen's dark edges would cover them,
+/* COZMC Billiards draws its own high-DPI table with its controls on it: the screen's dark edges would cover them,
    and an upright phone gets a tall table that must fit on one screen. */
 .screen:has(> canvas[data-pool])::after { opacity: .14 }
 .cabinet__play .screen:has(> canvas[data-pool][data-orientation="portrait"]) {

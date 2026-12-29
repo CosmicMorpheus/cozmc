@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 28 Dec 2026, 05:15 UTC**, against `main` cfecdda0, Netlify and the live site.
+**Last checked 29 Dec 2026**, against `main` 2ce80b67, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -16,30 +16,26 @@ before trusting this page.
 
 **Deploys are on hold (Mark's call, 28 Dec).** Don't deploy piece by piece: everything goes live together, in one
 deploy of `main`, once the work in progress is finished and Mark gives the go-ahead. Which work that covers isn't
-recorded here: ask Mark. The last deploy before the hold is `6b31ed28` (`main` cfecdda0). Remove this note after
-that deploy.
-
-Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is still live, but `main` takes it off
-(Mark's call, 28 Dec). The next deploy removes it; its link then opens My player card.
-
-Also waiting for it: 14 more songs in the music player, 27 in all (`MUSIC_IDS` in `src/config.ts`; Mark's picks, 29 Dec).
-After the deploy, skip through the new ones once on cozmc.live: YouTube can block a video on some sites.
+recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the rest (deploy `6b33f1ab`, which also
+took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`). The hold still covers any other items of
+his; remove this note once they are live.
 
 ## Live now
 
 | Part | State | Details |
 |---|---|---|
-| The site | cozmc.live runs `main` cfecdda0 (Netlify deploy `6b31ed28`, published 28 Dec about 05:05 UTC): the previous live code plus the Minted cards gallery. `npm run check:live` passes. | CLAUDE.md |
+| The site | cozmc.live runs `main` 2ce80b67 (Netlify deploy `6b33f3ae`, 29 Dec): the previous live code plus Cosmic Pool's new name and cover, COZMC Billiards. `npm run check:live` passes. | CLAUDE.md |
+| Music | 44 songs since 29 Dec (`MUSIC_IDS` in `src/config.ts`; 31 are Mark's picks that day). The new ones haven't been played through on the live site yet. Eleven look like fan uploads, which may be taken down; the player skips a missing video. | README.md |
 | Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
 | Starprints | Anyone can choose a moment and see its sky. Since 27 Dec a verified wallet can keep up to 10 (`COZMC_STARPRINTS_ENABLED=1` on c0zmc). | STARPRINT-NFT-REVIEW.md |
 | Starprint NFTs | **Minting on MainNet since 27 Dec**, at most 1 a day to start (`COZMC_STARPRINT_DAILY_CAP=1`). Mark's calls on 27 Dec: the same issuer (`ZWLM…UJCS4`) and manager (`32QP…AAP56M`) as player cards, the birth chart picture as it is now, metadata at `cozmc.live/api/starprint-meta/N`, and no TestNet rehearsal. No Starprint minted yet. TestNet minting stays at cozmc-preview.netlify.app. | STARPRINT-NFT-REVIEW.md |
-| Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. 2 minted so far, both on 24 Dec. A public Minted cards page went live on 28 Dec and was taken off `main` the same day (live until the next deploy); its code is kept in git (docs/minting-notes.md). Since 27 Dec its issuer also mints Starprints: 7.7 ALGO to spend on 27 Dec, enough for about 75 mints of either kind at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
+| Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. 2 minted so far, both on 24 Dec. A public Minted cards page went live on 28 Dec and was taken off again on 29 Dec; its code is kept in git (docs/minting-notes.md). Since 27 Dec its issuer also mints Starprints: 7.7 ALGO to spend on 27 Dec, enough for about 75 mints of either kind at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
 | 3D arcade | Since 28 Dec, Moonshot, Moon Bounce and Brick by Brick open in 3D, with a button to go back to the upgraded pixel versions; rules unchanged. They carry the first COZMC theme, background "Advertise your token here" signs (hidden on phone-width screens; `BILLBOARDS.enabled` in `src/arcade/billboards.ts` turns them off) and the sound fixes. A browser without a graphics card gets the pixel version. Untested on real phones, Safari and by players; the last round of sign and sound fixes had no independent check (Mark's call). Still to do: the "arcade after dark" look Mark chose on 27 Dec. | docs/arcade-3d.md |
-| Cosmic Pool | The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "Cosmic Pool" |
+| COZMC Billiards | Named Cosmic Pool until 29 Dec (Mark's call); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "COZMC Billiards" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
 | Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
@@ -65,7 +61,7 @@ After the deploy, skip through the new ones once on cozmc.live: YouTube can bloc
 5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
    RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
-6. **Cosmic Pool.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
+6. **COZMC Billiards.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
    its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
 
 ## Next: Starprint NFTs on MainNet
