@@ -4,6 +4,7 @@ import {
 } from 'three'
 import type { Tier } from '../../gfx/contract'
 import { assemble, dress } from '../../gfx/materials'
+import { BLOOD_LIGHT, GRID_GLSL, PHOSPHOR_LIGHT } from '../../gfx/night'
 import type { Premade } from '../../gfx/premade'
 import { bake, brushOf, HEIGHTS } from './backdrop'
 import { type CreatePart, DIST, subject } from './contract'
@@ -119,7 +120,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   /* ---- soil ---- */
   const uniforms = { shape: { value: shape.texture }, from: { value: 0 }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 }, holes: { value: Array.from({ length: HOLES }, () => new Vector3(1e6, 0, 0)) }, holeCount: { value: 0 } }
   const soilOf = (hole: boolean) => {
-    const m: MeshStandardMaterial = keep(mats.surface({ color: '#525459', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
+    const m: MeshStandardMaterial = keep(mats.surface({ color: '#2c2b3c', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
     m.envMapIntensity = 0.12; if (hole) m.defines = { ...m.defines, IN_HOLE: '' }; if (!tier.shadows) m.defines = { ...m.defines, NO_SUN_SHADOWS: '' }
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms)
@@ -137,6 +138,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
         #endif`).replace('#include <project_vertex>', `#include <project_vertex>
         vRel = mvPosition.xyz;                                           // measured from the eye, so it stays exact 70,000 units along`)
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        ${GRID_GLSL}
         varying vec3 vRel; varying vec2 vShape; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; uniform vec3 holes[${HOLES}]; uniform int holeCount; vec4 soil; float sunny;
         #ifdef IN_HOLE
           varying vec3 vPit;
@@ -187,7 +189,14 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
           outgoingLight *= mix(1.0, exp(-max(0.0, under - 2.5) * 0.30), inside); outgoingLight += vec3(0.0100, 0.0094, 0.0086) * dust * inside * exp(-under * 0.10) * smoothstep(1.0, 3.0, under);      // a little light comes back up off the floor
         #endif
         outgoingLight += vec3(0.0009, 0.0011, 0.0022) * (1.0 - min(1.0, sunny));     // shade is lit by the Earth alone
-        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.112, 5.0), 0.2);      // never brighter than what stands on it
+        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.022, 5.0), 0.2);      // the ground is the black canvas: far darker than what stands on it
+        #ifndef IN_HOLE
+          // a phosphor grid, 16 across and 8 towards us: it starts clear of the landing line, which stays the brightest thing on the ground, and fades towards us
+          outgoingLight += ${PHOSPHOR_LIGHT} * 0.15 * neonGrid(vec2(vShape.x * ${LONG}.0 / 16.0, toUs / 8.0)) * smoothstep(9.0, 16.0, toUs) * mix(1.0, 0.45, smoothstep(16.0, 60.0, toUs)) * (0.55 + 0.6 * dust);
+        #else
+          // a pit ends the run: its lip is a blood-red tube, as red as the lamps on the stakes behind it
+          { float lip = (r - 1.015) / 0.030; outgoingLight += ${BLOOD_LIGHT} * (1.4 * exp(-lip * lip) + 0.10 * exp(-abs(r - 1.0) * 9.0)); }
+        #endif
         #include <opaque_fragment>`)
     }
     return m
@@ -245,10 +254,10 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   const real = mats.real({ world: true, own: 'boulders', patch: shader => {      // like the soil: darker towards us, never brighter than what stands on it. Lamps stay as they are.
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       outgoingLight *= mix(1.15, 0.80, smoothstep(5.0, 50.0, ${DIST.toFixed(2)} - vViewPosition.z));
-      if (vShine.a == 0.0) outgoingLight *= vec3(0.92, 0.98, 1.10) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.100, 5.0), 0.2);
+      if (vShine.a == 0.0) outgoingLight *= vec3(0.62, 0.62, 0.88) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.060, 5.0), 0.2);
       #include <opaque_fragment>`)
   } })
-  const kinds = [[fine ? 5 : small ? 1 : 2, 0.35, 12], [fine ? 2 : small ? 0 : 1, 0.30, 44], [fine ? 1 : 0, 0.25, 90]].map(([detail, wear, most]) => {      // big, middling and small
+  const kinds = [[fine ? 3 : small ? 1 : 2, 0.35, 12], [small ? 0 : 1, 0.30, 44], [fine ? 1 : 0, 0.25, 90]].map(([detail, wear, most]) => {      // big, middling and small
     const o = keep(new InstancedMesh(boulder(detail, wear), real, most)); o.receiveShadow = true; o.renderOrder = -20; o.frustumCulled = false; o.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(o); return o
   })
   /** A short survey stake with a red lamp, one behind each end of a pit's opening. Red means danger everywhere in this game. */

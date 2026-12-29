@@ -350,14 +350,18 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
   const none = keep(new CanvasTexture(document.createElement('canvas')))
   const given = (t: Texture | null) => ({ art: { value: t ?? none }, given: { value: t ? 1 : 0 } })
   const nebula = keep(bake(gl, fine ? 1024 : 512, fine ? 512 : 256, 'picture', SKY_MAP, given(SKY_ART.sky), false, false, SKY_ART.sky ? undefined : maps, 'backdrop/sky'))
+  const holes = [new Vector3(), new Vector3(), new Vector3()], holeCount = { value: 0 }      // the black holes in the picture
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
-    ...plain, uniforms: { ...view, map: { value: nebula.texture } }, blending: NoBlending,
+    ...plain, uniforms: { ...view, map: { value: nebula.texture }, holes: { value: holes }, holeCount }, blending: NoBlending,
     vertexShader: `uniform vec4 cam; varying vec2 at; void main() { at = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5) * vec2(${W}.0, ${H}.0) - cam.zw; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; varying vec2 at;
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; uniform vec3 holes[3]; uniform int holeCount; varying vec2 at;
       void main() {
         vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
         vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
         float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 32.0);                                // a low fire glow behind the mountains
+        // a black hole swallows the cloud round it: it stands on black, as it did before there was a nebula
+        float left = 1.0; for (int i = 0; i < 3; i++) { if (i >= holeCount) break; left = min(left, mix(0.02, 1.0, smoothstep(24.0, 62.0, distance(at, holes[i].xy)))); }
+        c *= sqrt(left);
         gl_FragColor = vec4(c * c * 0.120 + vec3(0.0600, 0.0120, 0.0030) * near * near, 1.0);
       }`,
   })))
@@ -384,7 +388,7 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
   const dots = keep(new BufferGeometry()), put = (name: string, list: number[], n: number) => dots.setAttribute(name, new BufferAttribute(new Float32Array(list), n))
   put('position', corner, 3); put('star', star, 4); put('look', look, 4); dots.setIndex(index)
   const dust = keep(new BufferGeometry()); dust.setAttribute('position', new BufferAttribute(new Float32Array(specks), 3)); dust.setAttribute('color', new BufferAttribute(new Float32Array(glints), 3))
-  const holes = [new Vector3(), new Vector3(), new Vector3()], holeCount = { value: 0 }, dot = { value: 0.2 }
+  const dot = { value: 0.2 }
   const stars = new Mesh(dots, keep(new ShaderMaterial({
     ...plain, uniforms: { ...view, holes: { value: holes }, holeCount, dot }, side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     vertexShader: /* glsl */`attribute vec4 star, look; uniform vec3 holes[3]; uniform int holeCount; uniform float dot; varying vec2 vAt; varying vec3 vLight; ${PLACE}

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, type MeshDepthMaterial, type MeshStandardMaterial } from 'three'
 import { map, type Painter, patched, shadowOf } from './hazards-bake'
 import type { Kit } from './contract'
+import { litBy } from '../../gfx/night'
 
 /* ============================================================
    FLOATING ROCKS: small asteroids. Broken flat faces, worn craters
@@ -94,6 +95,9 @@ export function createRocks({ mats, tier, gl: _ }: Kit, p: Painter) {
         stone *= mix(vec3(1.0), vec3(1.12, 0.96, 0.84), stain.a); diffuseColor.rgb = mix(stone, vec3(0.31, 0.30, 0.295), stain.b * 0.42) * mix(0.55, 1.0, stain.g);`,
       roughnessmap_fragment: 'float roughnessFactor = mix(0.72, 0.98, stain.b);',
       normal_fragment_maps: 'normal = normalize(normalMatrix * (textureCube(uForm, vDir).xyz * 2.0 - 1.0));',
+      lights_fragment_begin: litBy(),
+      // a cool white edge all the way round: a grey stone would sink into the neon sky. White is what knocks you about; red is what ends a run
+      emissivemap_fragment: '@\n{ float edge_ = pow(1.0 - saturate(dot(normalize(mix(normal, normalize(normalMatrix * vDir), 0.6)), normalize(vViewPosition))), 2.4); totalEmissiveRadiance += vec3(0.80, 0.90, 1.0) * edge_ * 0.80; }',
       aomap_fragment: 'reflectedLight.indirectDiffuse *= stain.g * 0.42; reflectedLight.indirectSpecular *= stain.g * stain.g; reflectedLight.directDiffuse *= mix(0.45, 1.0, smoothstep(0.1, 0.8, stain.g)); reflectedLight.directSpecular *= stain.g;',
     }))
     shades.push(shadowOf('rock', u, { common, begin_vertex: `@\n${RAISE}` })); pictures.push(form, stain)
