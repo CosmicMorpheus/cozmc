@@ -5,6 +5,7 @@ import { handOver, mark, whenSettled } from '../../gfx/compile'
 import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../../gfx/contract'
 import { prepareEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
+import { NIGHT } from '../../gfx/night'
 import { createPipeline } from '../../gfx/pipeline'
 import { quiet } from '../../gfx/quiet'
 import { createPremade, type MapList } from '../../gfx/premade'
@@ -65,22 +66,22 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
   camera.position.set(rules.W / 2, FLOOR - EYE_ROW, DIST); camera.updateMatrixWorld()
 
   /* ---- lights: all of them always there, so nothing ever recompiles ---- */
-  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, REACH, 2)
+  const sun = new DirectionalLight(NIGHT.key, NIGHT.keyLight), backLight = new DirectionalLight(NIGHT.back, NIGHT.backLight), lamp = new PointLight('#ffffff', 0, REACH, 2)
   sun.castShadow = true; sun.shadow.mapSize.set(tier.shadowMap, tier.shadowMap)
   sun.shadow.normalBias = 0.15; sun.shadow.bias = -0.0006
   sun.shadow.autoUpdate = false                                           // asked for picture by picture in shade()
   Object.assign(sun.shadow.camera, { left: -SHADOW_BOX / 2, right: SHADOW_BOX / 2, top: SHADOW_BOX / 2, bottom: -SHADOW_BOX / 2, near: 1, far: 600 })
   sun.shadow.camera.updateProjectionMatrix(); sun.shadow.camera.layers.enable(1)
-  for (const l of [sun, earthshine, lamp]) { l.layers.enableAll(); scene.add(l) }
-  scene.add(sun.target, earthshine.target)
+  for (const l of [sun, backLight, lamp]) { l.layers.enableAll(); scene.add(l) }
+  scene.add(sun.target, backLight.target)
   const middle = new Vector3(rules.W / 2, FLOOR / 2, 0)                   // the picture never moves, so neither does the shadow's box
   sun.target.position.copy(middle); sun.position.copy(middle).addScaledVector(TO_SUN, 300)
-  earthshine.target.position.copy(middle); earthshine.position.set(middle.x + 200, middle.y + 160, -220)
+  backLight.target.position.copy(middle); backLight.position.set(middle.x + 200, middle.y + 160, -220)
 
   const pipeline = createPipeline(renderer, o.tier, { halfFloatOnly: o.halfFloatOnly })
   const maps = createPremade(list as unknown as MapList, URLS, o.tier, o.maps)
-  /* COZMC's pixel infinity icon, for the flag and the truss badges: one small picture, fetched from the site itself beside the maps. Until it has
-     come (or if it never does) those are plain black plates. */
+  /* COZMC's pixel infinity icon, for the sign at the builder's side: one small picture, fetched from the site itself beside the maps. Until it has
+     come (or if it never does) that is a plain black board. */
   const brand = loadBrandArt(tier, ['icon'], () => o.again?.())
   const parts: Part[] = [], junk: (() => void)[] = [() => maps.dispose(), () => brand.dispose()]
   const debug: Debug = { camera, scene, renderer, owned: {}, before: null }
@@ -284,7 +285,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
     setStep(s) { step = s; pipeline.setStep(s); cut = true },
     get stats() { const { programs, render } = renderer.info; return { programs: programs?.length ?? 0, calls: render.calls, triangles: render.triangles } },
     dispose() {
-      parts.forEach(p => p.dispose()); junk.forEach(f => f()); pipeline.dispose(); sun.dispose(); earthshine.dispose(); lamp.dispose()
+      parts.forEach(p => p.dispose()); junk.forEach(f => f()); pipeline.dispose(); sun.dispose(); backLight.dispose(); lamp.dispose()
       renderer.dispose(); renderer.forceContextLoss()
     },
   }
