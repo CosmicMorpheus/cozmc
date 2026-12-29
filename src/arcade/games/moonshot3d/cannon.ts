@@ -1,7 +1,9 @@
 import { BoxGeometry, type BufferGeometry, Group, Matrix4, Mesh } from 'three'
 import { type CreatePart, pin, subject } from './contract'
 import { BRAND } from '../../gfx/brand'
-import { bar, BLACK, block, circle, dress, type Dress, iconAt, plate, type Point, spin, weld, workshop } from './helpers'
+import { createNeon, type NeonLine } from '../../gfx/neon'
+import { TUBE } from '../../gfx/night'
+import { bar, BLACK, block, circle, dress, type Dress, plate, type Point, spin, weld, workshop } from './helpers'
 
 /* ============================================================
    THE LAUNCH GUN: a coil gun on a four-wheeled lunar carriage. It turns
@@ -10,10 +12,8 @@ import { bar, BLACK, block, circle, dress, type Dress, iconAt, plate, type Point
    carriage, the cradle that turns, and the barrel that slides back in the
    cradle when it fires. The mouth is wide enough for the helmet.
    ============================================================ */
-const PAINT: Dress = { c: '#567a45', r: 0.52, chip: 0.72, bump: 0.45, dust: 0.6 }, STEEL: Dress = { c: '#6d7177', r: 0.44, m: 0.85, bump: 0.45, dust: 0.55 }, GUN: Dress = { c: '#34363b', r: 0.46, m: 0.75, chip: 0.1, bump: 0.5, dust: 0.55 }
+const PAINT: Dress = { c: '#17191d', r: 0.52, chip: 0.72, bump: 0.45, dust: 0.6 }, STEEL: Dress = { c: '#6d7177', r: 0.44, m: 0.85, bump: 0.45, dust: 0.55 }, GUN: Dress = { c: '#34363b', r: 0.46, m: 0.75, chip: 0.1, bump: 0.5, dust: 0.55 }
 const COPPER: Dress = { c: '#9c5a32', r: 0.4, m: 0.9, bump: 0.2, dust: 0.25 }, CHROME: Dress = { c: '#c9ced4', r: 0.18, m: 1, bump: 0.05, dust: 0.1 }, HOSE: Dress = { c: '#121315', r: 0.7, bump: 0.3, dust: 0.6 }, LAMP: Dress = { c: BRAND.phosphor, r: 0.4, g: 1.7, dust: 0 }
-/** Black enamel, for a plate that carries COZMC's icon: the mark stands on black only. */
-const ENAMEL: Dress = { c: '#050505', r: 0.32, bump: 0.05, dust: 0.12 }
 
 const round = (g: BufferGeometry, a: number) => g.rotateY(a)
 /** A block with bevels where they can be seen, a plain box on Medium and Low: there the bevel would be under a pixel wide. */
@@ -41,11 +41,10 @@ function barrelModel(hi: boolean, lo: boolean): BufferGeometry {
     dress(spin([[5.55, y + 0.25], [5.75, y + 0.45], [5.75, y + 1.35], [5.55, y + 1.55]], n, 0), COPPER, undefined, { kind: 'ribs', relief: 3.4 }),
     dress(spin([[4.6, y - 0.12], [6.25, y - 0.12], [6.25, y + 0.25], [4.6, y + 0.25]], n, 0), STEEL), dress(spin([[4.6, y + 1.55], [6.25, y + 1.55], [6.25, y + 1.8], [4.6, y + 1.8]], n, 0), STEEL),
   )
-  // girders that tie jacket, coils and mouth together, each with a row of small lights
+  // girders that tie jacket, coils and mouth together
   for (const a of [0.62, -0.62, ...(hi ? [2.2, -2.2] : [])]) {
     list.push(round(dress(beam(hi, 0.75, 15, 0.8, 0.12).translate(0, 4.1, 6.35), PAINT), a))
     for (const y of [-2.9, 4.6, 11]) list.push(round(dress(beam(hi, 1.35, 0.9, 1.5, 0.12).translate(0, y, 5.75), GUN), a))
-    if (Math.abs(a) < 1) for (let i = 0; i < 3; i++) list.push(round(dress(beam(hi, 0.3, 0.72, 0.1, 0.03).translate(0, 6.1 + i * 1.9, 6.78), LAMP), a))
   }
   list.push(...bolts(hi ? 11 : lo ? 0 : 5, 4.85, -5.55, 0.26, STEEL, true), ...(hi ? bolts(9, 5.05, 4.62, 0.17, STEEL, true) : []))
   // power and coolant, looped from the breech to the first coil
@@ -97,12 +96,10 @@ function carriageModel(hi: boolean, lo: boolean): BufferGeometry {
     list.push(dress(plate([[5.4, 2], [5.4, 3], ...top, [-5.4, 3], [-5.4, 2]], 0.85, 0.12, near ? holes : [], near && hi), PAINT))
     list.push(dress(spin([[2, 0], [2, 0.35], [1.6, 0.5], [1.6, 0.42], [0, 0.42]], hi ? 20 : 12, near ? 0.06 : 0).rotateX((Math.sign(z) * Math.PI) / 2).translate(0, 9, z + Math.sign(z) * 0.4), GUN))
   }
-  // COZMC's icon on a black enamel disc, on the cap of the near trunnion. The carriage does not turn with the aim, so the mark stays upright
-  list.push(dress(plate(circle(1.08, hi ? 24 : 14, 0, 9), 0.05, 0.02, [], false).translate(0, 0, 8.4), ENAMEL, undefined, { kind: 'brand', relief: 0, at: iconAt(2.5, 0, 9) }))
   // the bed: a deep frame with a hatch in its side, a power box behind, tool rails
   list.push(dress(block(14.2, 1.5, 11.8, 0.18).translate(-0.4, 2.35, 0), GUN), dress(beam(hi, 12.6, 0.5, 13, 0.12).translate(-0.4, 3.2, 0), PAINT))
-  const box = block(4.4, 3.4, 8, 0.2).translate(-7.6, 4.8, 0), face = plate([[-9.6, 3.3], [-5.6, 3.3], [-5.6, 6.3], [-9.6, 6.3]], 0.06, 0.02, [], false).translate(0, 0, 4.05)
-  list.push(dress(box, PAINT), dress(face, ENAMEL, undefined, { kind: 'brand', relief: 0, at: iconAt(3, -7.6, 4.8) }), dress(block(0.5, 0.3, 0.12, 0.03, true).translate(-6.1, 6.6, 4.1), LAMP))      // the power box: a black plate with the icon, its lamp above it
+  const box = block(4.4, 3.4, 8, 0.2).translate(-7.6, 4.8, 0)
+  list.push(dress(box, PAINT), dress(block(0.5, 0.3, 0.12, 0.03, true).translate(-6.1, 6.6, 4.1), LAMP))      // the power box, with its lamp
   for (const x of [-5.9, 5.4]) for (const z of [8.6, -8.6]) list.push(...wheel(x, z, hi, lo))
   for (const x of [-5.9, 5.4]) list.push(dress(spin([[0.5, -8], [0.5, 8]], 8).rotateX(Math.PI / 2).translate(x, 3.1, 0), GUN))
   // stabilisers front and back: an arm, a jack with a bright rod, a wide foot pressed into the dust
@@ -115,10 +112,20 @@ function carriageModel(hi: boolean, lo: boolean): BufferGeometry {
   return weld(list, 0.8, 0.85, 0)
 }
 
+/** The neon on it, square to the eye: a phosphor tube along either side of the barrel, two rings of fire at the mouth (seen edge on), and one phosphor tube along the
+    carriage. Below the ground nothing of it shows, as with everything else. */
+const TUBES = { wide: 0.42, halo: 2.2, glow: 1.3 } as const
+const barrelTubes = () => createNeon([
+  ...[-4.4, 4.4].map((x): NeonLine => ({ ...TUBES, a: [x, -3, 7.6], b: [x, 11, 7.6], color: TUBE.green })),
+  ...[[12.0, 6.2], [13.9, 6.6]].map(([y, r]): NeonLine => ({ wide: 0.5, halo: 2.4, glow: 1.4, a: [-r, y, 7.8], b: [r, y, 7.8], color: TUBE.fire, core: TUBE.fireCore })),
+])
+const carriageTube = () => createNeon([{ ...TUBES, a: [-7.2, 3.4, 8.7], b: [6.6, 3.4, 8.7], color: TUBE.green }])
+
 export const createCannon: CreatePart = ({ scene, mats, rules, tier, brand }) => {
-  const hi = tier.triangles > 30_000, lo = !tier.shadows, shop = workshop(mats, brand), paint = shop.solid, tube = barrelModel(hi, lo), clamp = cradleModel(hi, lo), cart = carriageModel(hi, lo)
+  const hi = tier.triangles > 30_000, lo = !tier.shadows, shop = workshop(mats, brand), paint = shop.night, tube = barrelModel(hi, lo), clamp = cradleModel(hi, lo), cart = carriageModel(hi, lo)
   const all = new Group(), aim = new Group(), barrel = new Mesh(tube, paint), cradle = new Mesh(clamp, paint), carriage = new Mesh(cart, paint)
-  aim.add(barrel, cradle); all.add(aim, carriage); subject(all); scene.add(all)
+  aim.add(barrel, cradle); all.add(aim, carriage); subject(all)
+  const tubes = barrelTubes(), rail = carriageTube(); barrel.add(tubes.mesh); carriage.add(rail.mesh); scene.add(all)      // after subject(): light throws no shadow
   return {
     update(f, w) {
       all.visible = f.camX < 42 && f.camY > -52      // out of the picture, sideways or below it: it costs nothing
@@ -126,6 +133,7 @@ export const createCannon: CreatePart = ({ scene, mats, rules, tier, brand }) =>
          It follows the game's own number and has no movement of its own. */
       shop.charge.value = !all.visible ? 0 : f.s.phase === 'power' ? f.s.power : f.s.phase === 'fly' ? f.s.power * Math.max(0, 1 - f.s.phaseT / 0.6) : 0
       if (!all.visible) return
+      tubes.power(0, 0.6 + 0.8 * shop.charge.value)                       // the barrel's tubes brighten with the charge, and fall back with it
       const { s } = f, a = (s.angle * Math.PI) / 180, since = s.phase === 'fly' && !s.calm ? s.phaseT : 9
       // driven back at once, held by the cylinders, then run out again slowly; the carriage rocks on its wheels
       const back = since < 0.9 ? 3.6 * Math.min(1, since / 0.03) * Math.exp(-Math.max(0, since - 0.05) * 5) : 0, rock = since < 0.9 ? Math.min(1, since / 0.04) * Math.exp(-since * 7) * Math.cos(since * 19) : 0
@@ -135,6 +143,6 @@ export const createCannon: CreatePart = ({ scene, mats, rules, tier, brand }) =>
       w.contact(rules.PIVOT_X - 5, 2.5, -6, 6); w.contact(rules.PIVOT_X + 5, 2.5, -6, 6)
     },
     showAll() { all.visible = true },
-    dispose() { tube.dispose(); clamp.dispose(); cart.dispose(); shop.dispose() },
+    dispose() { tube.dispose(); clamp.dispose(); cart.dispose(); tubes.dispose(); rail.dispose(); shop.dispose() },
   }
 }

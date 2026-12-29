@@ -1,5 +1,6 @@
 import { BufferAttribute, type BufferGeometry, BufferGeometry as Geometry, Mesh, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three'
 import type { Kit } from './contract'
+import { KEPT_SUN, litBy } from '../../gfx/night'
 import { type Painter, patched } from './hazards-bake'
 import { bar, block, chance, join, type Look, type Point, settle, tint, turned } from './helpers'
 
@@ -135,7 +136,8 @@ export function createSatellites({ mats, tier }: Kit, p: Painter) {
   const hi = tier.triangles > 30_000, low = tier.textures < 512, k = hi ? 384 : low ? 256 : 208, sheets = PAINTS.map((t, i) => p.flat(`hazard/sat/sheet${i}`, k * 2, k, SHEET + t)), g = model(hi, low)
   const look = patched(mats.surface({ color: '#ffffff', rough: 1, metal: 1, vertexColors: true }), 'satellite', {}, { common: '@\nattribute vec4 finish; varying vec4 vFinish;', begin_vertex: '@\nvFinish = finish;' }, {
     common: '@\nvarying vec4 vFinish;',
-    roughnessmap_fragment: '@\nroughnessFactor = max(0.13, roughnessFactor * vFinish.x);', metalnessmap_fragment: '@\nmetalnessFactor *= vFinish.y;', emissivemap_fragment: '@\ntotalEmissiveRadiance += vColor.rgb * vFinish.z;',
+    roughnessmap_fragment: '@\nroughnessFactor = max(0.13, roughnessFactor * vFinish.x);', metalnessmap_fragment: '@\nmetalnessFactor *= vFinish.y;', lights_fragment_begin: litBy(`${KEPT_SUN} * 1.25`),
+    emissivemap_fragment: '@\ntotalEmissiveRadiance += vColor.rgb * vFinish.z + vec3(0.80, 0.90, 1.0) * (0.035 + 0.95 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0));',      // the rock's cool white edge, and a little more light than before the night: the sky behind it is no longer black
   })
   look.map = sheets[0].texture; look.normalMap = sheets[1].texture; look.normalScale = new Vector2(1.7, 1.7); look.aoMap = look.roughnessMap = look.metalnessMap = sheets[2].texture
   const bulb = tint(on(new SphereGeometry(0.42, 10, 8), BARE), { c: '#ff1408', r: 0.3, m: 0, g: 3 }), dark = tint(on(new SphereGeometry(0.42, 10, 8), BARE), { c: '#4a0d0a', r: 0.3, m: 0 })

@@ -6,6 +6,7 @@ import {
 import { BRAND, glsl } from '../../gfx/brand'
 import { LAYER, type Tier } from '../../gfx/contract'
 import { constellationMesh, COSMOS_GLSL, type SkyFigure, ZODIAC_ORDER } from '../../gfx/cosmos'
+import { NEBULA_GLSL, RIDGE_GLSL, TUBE } from '../../gfx/night'
 import type { Premade } from '../../gfx/premade'
 import { FULLSCREEN_VERT } from '../../gfx/glsl'
 import type { CreatePart } from './contract'
@@ -181,15 +182,15 @@ const copier = () => new ShaderMaterial({ depthTest: false, depthWrite: false, b
 
 /** The country drawn once in real perspective, from the far ridge to our feet. r: brightness (square root), g: how much of the pixel it fills.
     Playing shows this picture; no slope is ever stretched over a few triangles. */
-function panorama(r: WebGLRenderer, q: Country, w: number, h: number, fine: boolean, small: boolean, maps: Premade, name: string, coarse = 1) {
+function panorama(r: WebGLRenderer, q: Country, w: number, h: number, small: boolean, maps: Premade, name: string, coarse = 1) {
   const target = new WebGLRenderTarget(w, h, { depthBuffer: false, format: RGFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
   if (maps.put(r, name, target)) return target                             // made beforehand: no heights, no lights, no drawing in perspective, and none of their shaders
-  const mw = (fine ? 2560 : 2048) / coarse, mh = (fine ? 2560 : small ? 1024 : 1536) / coarse,      // as fine up a slope as across it, or a steep face is smeared downwards
+  const mw = 2048 / coarse, mh = (small ? 1024 : 1536) / coarse,      // as fine up a slope as across it, or a steep face is smeared downwards
      texel = { value: new Vector2(1 / mw, 1 / mh) }
   const map = bake(r, mw, mh, 'height', COUNTRY, { ...numbers(q), peaks: { value: q.peaks.map(p => new Vector4(...p)) } }), light = bake(r, mw, mh, 'picture', LIGHTS, { ...numbers(q), map: { value: map.texture }, texel })
   // drawn into a multisampled sheet, then copied: the samples and the depth would otherwise stay in memory for good
   const canvas = new WebGLRenderTarget(w, h, { samples: 4, format: RGFormat, magFilter: NearestFilter, minFilter: NearestFilter })
-  const columns = (fine ? 1024 : 768) / coarse, rows = (fine ? 560 : 420) / coarse, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
+  const columns = 768 / coarse, rows = 420 / coarse, strip = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
   for (let i = 0; i <= columns; i++) at.push(i / columns, 0, 0, i / columns, 1, 0)
   for (let i = 0; i < columns; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
   strip.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); strip.setIndex(index); strip.instanceCount = rows
@@ -262,20 +263,19 @@ const GALAXIES = [[84, 24, 12, -0.5, 0.42, 1], [330, 42, 9, 0.7, 0.3, 2]] as con
 /** x, row, length, thickness, which way it points, a number of its own, 1: violet to cyan, -1: cyan to violet (the two arcs of the icon's own artwork) */
 const WISPS = [[44, 66, 72, 2.4, -0.30, 1, 1], [176, 28, 56, 2.2, 0.42, 2, -1], [262, 46, 84, 2.6, -0.16, 3, 1], [372, 20, 60, 2.2, 0.5, 4, -1], [452, 58, 74, 2.5, -0.4, 5, 1]] as const
 /** The nebula, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
-const SKY_MAP = /* glsl */`${COSMOS_GLSL}
+const SKY_MAP = /* glsl */`${COSMOS_GLSL}${NEBULA_GLSL}
 uniform sampler2D art; uniform float given;
 // p, as near to the place given as the loop allows
 vec2 round_(vec2 p, vec2 at) { return vec2(at.x + mod(p.x - at.x + ${SKY_WIDE / 2}.0, ${SKY_WIDE}.0) - ${SKY_WIDE / 2}.0, p.y); }
 void main() {
   vec2 p = vUv, q = p * vec2(5.0, 2.0);
   vec2 bend = vec2(fbm(q * 2.0, ivec2(10, 64), 5, 4), fbm(q * 2.0 + 0.5, ivec2(10, 64), 15, 4));
-  // our own galaxy, edge on: millions of stars too faint to see one by one, with dust in front of them
-  float mid = 0.60 + 0.17 * sin(p.x * 6.2831853 + 0.6) + 0.05 * sin(p.x * 12.566371 + 2.0) + bend.y * 0.06, off = (p.y - mid) / 0.17;
-  float band = exp(-off * off) * (0.45 + 0.55 * smoothstep(-0.4, 0.9, sin(p.x * 6.2831853 + 2.2))), cloud = fbm(q * 6.0 + bend * 1.4, ivec2(30, 64), 25, 6);
-  float lane = smoothstep(-0.02, 0.30, fbm(q * 4.0 + bend * 1.8 + 0.2, ivec2(20, 64), 45, 6) + 0.16 * exp(-off * off * 9.0)) * exp(-off * off * 1.6);
-  float glow = band * (0.55 + 1.3 * cloud) * (1.0 - 0.86 * lane);
-  vec3 c = vec3(0.00035, 0.00038, 0.00062) + max(glow, 0.0) * mix(vec3(0.0030, 0.0033, 0.0050), vec3(0.0052, 0.0043, 0.0038), smoothstep(0.35, 0.95, band));
-  c += vec3(0.00050, 0.00040, 0.00095) * smoothstep(-0.2, 0.5, fbm(q + 0.3, ivec2(5, 64), 35, 4));
+  // the site's own nebula: emerald cloud above, a gold heart, violet smoke below, on black. The loop's first view (the camera at the start) has the
+  // gold heart at about x 105, row 31; round the rest of the loop the band thins and its gold is gone, so the sky is not the same all the way
+  float mid = 0.500 + 0.085 * sin(p.x * 6.2831853 - 0.9) + bend.y * 0.05, off = (p.y - mid) / 0.15, along = 0.5 + 0.5 * cos((p.x - 0.205) * 6.2831853);
+  float wool = fbm(q * 6.0 + bend * 1.4, ivec2(30, 64), 25, 6), smoke = fbm(q * 3.0 + bend * 2.2 + 0.7, ivec2(15, 64), 65, 5), thread = ridges(q * 5.0 + bend * 1.8, ivec2(25, 64), 75, 5);
+  float lane = smoothstep(-0.02, 0.30, fbm(q * 4.0 + bend * 1.8 + 0.2, ivec2(20, 64), 45, 6) + 0.10 * exp(-off * off * 9.0));
+  vec3 c = vec3(0.00020, 0.00022, 0.00045) + nebula(off, (0.35 + 1.1 * thread * thread + 0.8 * wool) * (0.45 + 0.55 * along), (0.42 + 1.9 * smoke) * (0.6 + 0.4 * along), pow(along, 14.0) * (0.75 + 0.8 * wool), lane);
   // far galaxies and thin veils of gas, in sky pixels (row 0 is the top of the screen on the ground)
   vec2 sky = vec2(p.x * ${SKY_WIDE}.0, (1.0 - p.y) * ${SKY_TALL}.0 - 52.0); const vec3 violet = ${glsl(BRAND.violet)}, cyan = ${glsl(BRAND.cyan)};
 ${GALAXIES.map(g => `  c += cosmosGalaxy(round_(sky, vec2(${g[0]}.0, ${g[1]}.0)), vec2(${g[0]}.0, ${g[1]}.0), ${g[2].toFixed(1)}, ${g[3].toFixed(2)}, ${g[4].toFixed(2)}, ${g[5].toFixed(1)});`).join('\n')}
@@ -306,11 +306,11 @@ export const backdropShaders = (maps: Premade, tier: Tier) => {
 /** The Earth's map, on every tier. The globe is 19 units across (127 px of the largest picture) and shows half the map, so 512 across still gives every
     pixel two texels; 1024 by 512, as High and Medium had, was 1.5 MB more for nothing that can be seen. */
 const EARTH_SIZE = [512, 256] as const
-/** How big the far and the near country's pictures are, and the sky's (a soft nebula with no stars in it: the stars are points of their own. Below High it is
+/** How big the far and the near country's pictures are (High has Medium's: the hills are nearly black now, and their finer pictures showed nothing more), and the sky's (a soft nebula with no stars in it: the stars are points of their own. Below High it is
     512 by 256, which on Medium is 1.5 MB less than the 1024 by 512 it had). */
 const sheetSizes = (tier: Tier) => {
   const fine = tier.layered, small = tier.textures < 512
-  return [[fine ? 2560 : small ? 1280 : 2048, fine ? 324 : small ? 162 : 256], [fine ? 3072 : small ? 1536 : 2048, fine ? 410 : small ? 205 : 276], fine ? 1024 : 512, fine ? 512 : 256] as const
+  return [[small ? 1280 : 2048, small ? 162 : 256], [small ? 1536 : 2048, small ? 205 : 276], fine ? 1024 : 512, fine ? 512 : 256] as const
 }
 
 /** `coarse` (a whole number, Moonshot leaves it out): the hills worked out that many times coarser each way, for a game that shows them small and far off
@@ -323,18 +323,20 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
 
   /* ---- mountains: each country is one picture on one upright sheet that follows the camera; the picture slides past ---- */
   const mountains = (q: Country, w: number, h: number, order: number) => {
-    const map = keep(panorama(gl, q, w, h, fine, small, maps, q === FAR ? 'backdrop/far' : 'backdrop/near', coarse)), seen = W * (1 - q.z / 586.41) * 1.06
+    const map = keep(panorama(gl, q, w, h, small, maps, q === FAR ? 'backdrop/far' : 'backdrop/near', coarse)), seen = W * (1 - q.z / 586.41) * 1.06
     const g = keep(new PlaneGeometry(seen, q.high - q.low)); g.translate(0, (q.high + q.low) / 2, 0)
     const m = keep(new ShaderMaterial({
-      uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 }, tile: { value: q.tile }, haze: { value: q.haze } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+      uniforms: { map: { value: map.texture }, from: { value: 0 }, dim: { value: 1 }, tile: { value: q.tile }, haze: { value: q.haze },
+        edge: { value: (q === FAR ? 4.2 : 1.7) / (q.high - q.low) }, line: { value: new Color(TUBE.violet).multiplyScalar(q === FAR ? 0.50 : 0.13) } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
       vertexShader: `uniform float from, tile; varying vec2 vAt; void main() { vAt = vec2(from + position.x / tile, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`uniform sampler2D map; uniform float dim, haze; varying vec2 vAt;
+      fragmentShader: /* glsl */`uniform sampler2D map; uniform float dim, haze, edge; uniform vec3 line; varying vec2 vAt; ${RIDGE_GLSL}
         void main() {
           vec2 t = texture2D(map, vAt, -0.4).rg; if (t.g < 0.03) discard;
           float l = t.r / t.g; l *= l;
-          vec3 c = mix(vec3(0.0016, 0.0020, 0.0036), vec3(0.1060, 0.1036, 0.1002), l);                    // sunlit dust is a little warm, shade a little blue
+          vec3 c = mix(vec3(0.0010, 0.0008, 0.0026), vec3(0.0330, 0.0250, 0.0620), l);                    // dark violet dust: the light is on the crest
           c = mix(c, vec3(0.0050, 0.0056, 0.0085), haze) * mix(0.42, 1.0, smoothstep(0.24, 0.62, vAt.y));      // the plain at our feet lies in the last of the light
           c /= pow(1.0 + pow(c.r / 0.0535, 3.0), 0.33333);                                                   // never bright enough to compete with play
+          c += ridgeLine(map, vAt, edge, line);                                                              // both ridges' lines are violet: a green one looks like the flight's trail
           gl_FragColor = vec4(c * dim, 1.0) * t.g;
         }`,
     }))
@@ -348,15 +350,19 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
   const none = keep(new CanvasTexture(document.createElement('canvas')))
   const given = (t: Texture | null) => ({ art: { value: t ?? none }, given: { value: t ? 1 : 0 } })
   const nebula = keep(bake(gl, fine ? 1024 : 512, fine ? 512 : 256, 'picture', SKY_MAP, given(SKY_ART.sky), false, false, SKY_ART.sky ? undefined : maps, 'backdrop/sky'))
+  const holes = [new Vector3(), new Vector3(), new Vector3()], holeCount = { value: 0 }      // the black holes in the picture
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
-    ...plain, uniforms: { ...view, map: { value: nebula.texture } }, blending: NoBlending,
+    ...plain, uniforms: { ...view, map: { value: nebula.texture }, holes: { value: holes }, holeCount }, blending: NoBlending,
     vertexShader: `uniform vec4 cam; varying vec2 at; void main() { at = vec2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5) * vec2(${W}.0, ${H}.0) - cam.zw; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; varying vec2 at;
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec4 cam; uniform vec3 holes[3]; uniform int holeCount; varying vec2 at;
       void main() {
         vec2 p = at + vec2(mod(cam.x * ${SKY_PACE}, ${SKY_WIDE}.0), max(cam.y * ${SKY_PACE}, -50.0));
         vec3 c = texture2D(map, vec2(p.x / ${SKY_WIDE}.0, 1.0 - (p.y + 52.0) / ${SKY_TALL}.0)).rgb;
-        float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 32.0);                                // a breath of light behind the mountains
-        gl_FragColor = vec4(c * c * 0.120 + vec3(0.0016, 0.0018, 0.0030) * near, 1.0);
+        float near = exp(-max(0.0, 112.0 - at.y - cam.y * 0.15) / 32.0);                                // a low fire glow behind the mountains
+        // a black hole swallows the cloud round it: it stands on black, as it did before there was a nebula
+        float left = 1.0; for (int i = 0; i < 3; i++) { if (i >= holeCount) break; left = min(left, mix(0.02, 1.0, smoothstep(24.0, 62.0, distance(at, holes[i].xy)))); }
+        c *= sqrt(left);
+        gl_FragColor = vec4(c * c * 0.120 + vec3(0.0600, 0.0120, 0.0030) * near * near, 1.0);
       }`,
   })))
 
@@ -382,7 +388,7 @@ export const createBackdrop = ({ scene, rules, tier, gl, maps }: Parameters<Crea
   const dots = keep(new BufferGeometry()), put = (name: string, list: number[], n: number) => dots.setAttribute(name, new BufferAttribute(new Float32Array(list), n))
   put('position', corner, 3); put('star', star, 4); put('look', look, 4); dots.setIndex(index)
   const dust = keep(new BufferGeometry()); dust.setAttribute('position', new BufferAttribute(new Float32Array(specks), 3)); dust.setAttribute('color', new BufferAttribute(new Float32Array(glints), 3))
-  const holes = [new Vector3(), new Vector3(), new Vector3()], holeCount = { value: 0 }, dot = { value: 0.2 }
+  const dot = { value: 0.2 }
   const stars = new Mesh(dots, keep(new ShaderMaterial({
     ...plain, uniforms: { ...view, holes: { value: holes }, holeCount, dot }, side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     vertexShader: /* glsl */`attribute vec4 star, look; uniform vec3 holes[3]; uniform int holeCount; uniform float dot; varying vec2 vAt; varying vec3 vLight; ${PLACE}
