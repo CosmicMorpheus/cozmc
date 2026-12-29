@@ -34,7 +34,7 @@ took the Minted cards page off). The hold still covers his other items; remove t
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
 | 3D arcade | Since 28 Dec, Moonshot, Moon Bounce and Brick by Brick open in 3D, with a button to go back to the upgraded pixel versions; rules unchanged. They carry the first COZMC theme, background "Advertise your token here" signs (hidden on phone-width screens; `BILLBOARDS.enabled` in `src/arcade/billboards.ts` turns them off) and the sound fixes. A browser without a graphics card gets the pixel version. Untested on real phones, Safari and by players; the last round of sign and sound fixes had no independent check (Mark's call). Still to do: the "arcade after dark" look Mark chose on 27 Dec. | docs/arcade-3d.md |
-| Cosmic Pool | The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "Cosmic Pool" |
+| COZMC Billiards | Named Cosmic Pool until the next deploy (Mark's call, 29 Dec); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "COZMC Billiards" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
 | Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
@@ -60,7 +60,7 @@ took the Minted cards page off). The hold still covers his other items; remove t
 5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
    RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
-6. **Cosmic Pool.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
+6. **COZMC Billiards.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
    its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
 
 ## Next: Starprint NFTs on MainNet
