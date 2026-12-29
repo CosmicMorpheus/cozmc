@@ -221,7 +221,9 @@ export const mapShaders = () => [brushOf(SUIT), brushOf(SHELL)]
 
 /** The four maps of suit `id`, as premade.ts knows them: cloth colour, cloth relief, helmet colour, helmet relief. */
 export const suitMaps = (id: string) => ['suit0', 'suit1', 'shell0', 'shell1'].map(n => `hero/${id}/${n}`)
-const sizes = (size: number) => [[size, size], [size, size], [size, size / 2], [size, size / 2]]
+/** The cloth's two maps have `size`, the helmet's two at most 512 by 256: the helmet is about 75 px across on High's 1280 px picture and shows half the
+    way round, so that is still three texels a pixel. At 1024 by 512 they took 6 MB more. */
+const sizes = (size: number) => { const ball = Math.min(size, 512); return [[size, size], [size, size], [ball, ball / 2], [ball, ball / 2]] }
 /** True where all four maps of suit `id` are waiting as pictures: then mapShaders() is not needed for it. */
 export const suitPremade = (maps: Premade, size: number, id: string) => suitMaps(id).every((n, i) => maps.has(n, sizes(size)[i][0], sizes(size)[i][1]))
 
@@ -229,7 +231,7 @@ export const suitPremade = (maps: Premade, size: number, id: string) => suitMaps
     The last word is no longer used (the suits carry no mark now); callers may leave it out. */
 export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, first = 'classic', _brand?: BrandArt) {
   const target = (w: number, h: number, half: boolean) => new WebGLRenderTarget(w, h, { type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: half ? RepeatWrapping : undefined, anisotropy: 4 })
-  const suit = [target(size, size, false), target(size, size, false)], shell = [target(size, size / 2, false), target(size, size / 2, true)]
+  const [s0, s1, b0, b1] = sizes(size), suit = [target(s0[0], s0[1], false), target(s1[0], s1[1], false)], shell = [target(b0[0], b0[1], false), target(b1[0], b1[1], true)]
   shell[0].texture.wrapS = RepeatWrapping
   const uniforms = { kind: { value: 0 }, pass: { value: 0 }, dust: { value: 0 }, wear: { value: 0 }, cloth: { value: new Color() }, accent: { value: new Color() }, trim: { value: new Color() }, metalic: { value: new Color() }, shellc: { value: new Color() } }
   const brush = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
