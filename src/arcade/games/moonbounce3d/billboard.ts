@@ -28,7 +28,7 @@ import { mayKeep } from './giveway'
 /** As it is seen (classic pixels): the middle of the face, how wide it is, and how deep it stands. */
 const AT = { x: 161, row: 112.4 }, FACE = 44, DEPTH = -43
 /** Its light when nothing is near (of the face's own), its dimmest, and its light with reduced motion, where it may not change. */
-const OWN = 0.7, LEAST = 0.04, STEADY = 0.1
+const OWN = 0.7, LEAST = 0.04, STEADY = 0.05
 /** The tube round the board: its light is always this share of the face's. */
 const TUBE_SHARE = 0.5
 

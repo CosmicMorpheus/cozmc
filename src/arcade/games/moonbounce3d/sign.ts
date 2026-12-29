@@ -28,7 +28,7 @@ import { mayKeep } from './giveway'
 /** As it is seen (classic pixels): the middle of the mark, how wide the picture is, how much of its height is shown, and how deep it stands. */
 const AT = { x: 20, row: 109.5 }, WIDE = 26, BAND = 0.5, HIGH = WIDE * BAND, DEPTH = -43
 /** Its least light with something in front of it, and its light with reduced motion, of what it has when nothing is near. */
-const LEAST = 0.02, STEADY = 0.1
+const LEAST = 0.02, STEADY = 0.02
 /** The mark's light of its own, and the brightest any part of it is drawn at full light. */
 const GLOW = 0.9, MOST = 1.2
 const FIRE = { color: TUBE.fire, core: TUBE.fireCore, wide: 0.6, halo: 3.4 }
