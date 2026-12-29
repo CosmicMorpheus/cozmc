@@ -22,7 +22,7 @@ that deploy.
 Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is still live, but `main` takes it off
 (Mark's call, 28 Dec). The next deploy removes it; its link then opens My player card.
 
-Also waiting for it: 26 more songs in the music player, 39 in all (`MUSIC_IDS` in `src/config.ts`; Mark's picks, 29 Dec).
+Also waiting for it: 27 more songs in the music player, 40 in all (`MUSIC_IDS` in `src/config.ts`; Mark's picks, 29 Dec).
 After the deploy, skip through the new ones once on cozmc.live: YouTube can block a video on some sites.
 
 ## Live now
