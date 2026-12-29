@@ -50,7 +50,7 @@ def make_png(text: dict | None = None, width: int = 4, height: int = 4) -> bytes
 
 
 def standin_images() -> types.ModuleType:
-    """The three functions scan_output uses, for PNG only: enough to test the scan without Pillow."""
+    """The functions scan_output uses, for PNG only: enough to test the scan without Pillow."""
     module = types.ModuleType("cozmc_prep.images")
 
     class Info:
@@ -63,18 +63,28 @@ def standin_images() -> types.ModuleType:
     def probe(data, *, max_pixels, decode=True):
         if sniff_media_type(data) is None:
             raise PrepError("image_unrecognized")
-        text, offset = 0, 8
+        text, icc, offset = 0, 0, 8
         while offset + 8 <= len(data):
             (size,), kind = struct.unpack(">I", data[offset:offset + 4]), data[offset + 4:offset + 8]
             if kind in (b"tEXt", b"zTXt", b"iTXt"):
                 text += size
+            if kind == b"iCCP":
+                icc += size
             offset += 12 + size
-        return Info({"text": text, "exif": 0})
+        return Info({"text": text, "exif": 0, "icc": icc})
 
     def bare(info):
         return all(size == 0 for size in info.metadata.values())
 
+    def color_profile_sha256(data):
+        start = data.find(b"iCCP")
+        size = struct.unpack(">I", data[start - 4:start])[0]
+        return hashlib.sha256(data[start + 4:start + 4 + size]).hexdigest()
+
     module.sniff_media_type, module.probe, module.bare = sniff_media_type, probe, bare
+    module.color_profile_sha256 = color_profile_sha256
+    module.without_color_profile = lambda data: data
+    module.extra_parts = lambda data, *, max_pixels: []      # judged with real images below
     return module
 
 
@@ -433,14 +443,14 @@ class OutputTree(unittest.TestCase):
         return make_png()
 
     def signature_image(self) -> bytes:
-        return make_png({"Software": "signature exporter"})
+        return make_png()
 
     def build_clean_tree(self):
         art, mark = self.public_image(), self.signature_image()
         art_uri = "data:image/png;base64," + base64.b64encode(art).decode()
         mark_uri = "data:image/png;base64," + base64.b64encode(mark).decode()
         self.write("PREPARATION.json", {
-            "schema": "cozmc-preparation/1", "tool": {"name": "cozmc-artwork-prep", "version": "0.3.0"},
+            "schema": "cozmc-preparation/1", "tool": {"name": "cozmc-artwork-prep", "version": "0.4.0"},
             "python": "3.13.18", "pillow": "13.0.0", "libwebp": "1.5.0", "status": "STARTED",
             "startedAtUtc": "2026-12-28T04:09:11Z", "finishedAtUtc": "2026-12-28T04:10:02.123456+00:00",
             "inputs": {"manifestSha256": sha("manifest"), "source": {"kind": "zip", "sha256": sha("zip"),
@@ -569,10 +579,11 @@ class ScanOutput(OutputTree):
             self.scan(canaries=[CANARY]))
 
     def test_canary_in_signature_metadata_is_still_caught(self):
-        # Signature files may carry metadata (they are copied unchanged), but never a canary.
+        # Independent review, R1: signature files used to be excused from the bare check.
         self.build_clean_tree()
         self.write("public/artists/tester/mark-gold.png", make_png({"Author": CANARY.lower()}))
-        self.assertEqual([{"path": "public/artists/tester/mark-gold.png", "kind": "bytes", "pattern": "canary"}],
+        self.assertEqual([{"path": "public/artists/tester/mark-gold.png", "kind": "bytes", "pattern": "canary"},
+                          {"path": "public/artists/tester/mark-gold.png", "kind": "image", "pattern": "not_bare"}],
                          self.scan(canaries=[CANARY]))
 
     def test_canary_as_utf16_in_a_binary_file(self):
@@ -586,7 +597,8 @@ class ScanOutput(OutputTree):
         uri = "data:image/png;base64," + base64.b64encode(make_png({"Author": CANARY})).decode()
         self.write("studio/presets/sample.json", {"card": {"art": uri}})
         self.assertNotIn(CANARY.encode(), uri.encode())         # invisible to a plain byte search
-        self.assertEqual([{"path": "studio/presets/sample.json", "kind": "embedded", "pattern": "canary"}],
+        self.assertEqual([{"path": "studio/presets/sample.json", "kind": "embedded", "pattern": "canary"},
+                          {"path": "studio/presets/sample.json", "kind": "embedded", "pattern": "not_bare"}],
                          self.scan(canaries=[CANARY]))
 
     def test_embedded_data_must_be_the_image_it_claims(self):
@@ -762,17 +774,18 @@ class ScanOutput(OutputTree):
         self.write("public/gallery/sample/a.png", make_png())
         self.assertEqual([], self.scan())
 
-    def test_bare_check_covers_all_of_public_except_signatures(self):
+    def test_bare_check_covers_all_of_public_signatures_included(self):
         marked = make_png({"Comment": "made with a tool"})
         for rel in ("public/a.png", "public/presets/a.png", "public/artistsx/a.png", "public/gallery/artists/a.png",
                     "PUBLIC/gallery/b.png"):
             self.write(rel, marked)
-        self.write("public/artists/tester/mark.png", marked)       # signature: exempt
+        self.write("public/artists/tester/mark.png", marked)       # a signature is published like the rest
         self.write("review/a.png", marked)                          # not public
         self.write("artists/a.png", marked)                         # not public
         flagged = sorted(f["path"] for f in self.scan() if f["pattern"] == "not_bare")
         self.assertEqual(sorted(["public/a.png", "public/presets/a.png", "public/artistsx/a.png",
-                                 "public/gallery/artists/a.png", "PUBLIC/gallery/b.png"]), flagged)
+                                 "public/gallery/artists/a.png", "PUBLIC/gallery/b.png",
+                                 "public/artists/tester/mark.png"]), flagged)
 
     def test_image_is_recognised_by_content_not_extension(self):
         # Rewritten for review-1 #9d: a .bin file under public/ is also reported for its type.
@@ -1073,7 +1086,7 @@ class PublicFolderRules(OutputTree):
         self.write("public/presets/a.JSON", {"format": "cozmc-galaxy-v1"})
         self.write("public/gallery/sample/a.png", make_png())
         self.write("public/gallery/sample/b.PNG", make_png())
-        self.write("public/artists/tester/mark.png", make_png({"Software": "signature exporter"}))
+        self.write("public/artists/tester/mark.png", make_png())
         self.assertEqual([], self.scan())
         # A .webp name does not excuse the content: it must be an image.
         self.write("public/gallery/sample/c.webp", b"nothing")
@@ -1256,10 +1269,7 @@ class ScanOutputWithRealImages(OutputTree):
         return self.encoded("PNG")
 
     def signature_image(self) -> bytes:
-        from PIL import PngImagePlugin
-        info = PngImagePlugin.PngInfo()
-        info.add_text("Software", "signature exporter")
-        return self.encoded("PNG", pnginfo=info)
+        return self.encoded("PNG")
 
     def test_clean_tree_has_no_findings(self):
         self.build_clean_tree()
@@ -1293,9 +1303,58 @@ class ScanOutputWithRealImages(OutputTree):
         self.write("public/gallery/sample/a.webp", self.encoded("WEBP", quality=80))
         self.assertEqual([], self.scan())
 
-    def test_signature_with_metadata_is_exempt_from_the_bare_check(self):
-        self.write("public/artists/tester/mark.png", self.signature_image())
-        self.assertEqual([], self.scan(canaries=[CANARY]))
+    def marked(self, **options) -> bytes:
+        return self.encoded("PNG", **options)
+
+    def test_signature_metadata_is_found_in_the_file_and_in_a_preset(self):
+        # Independent review, R1. No canary is given: the scan must find these by itself.
+        from PIL import Image, PngImagePlugin
+        info = PngImagePlugin.PngInfo()
+        info.add_text("Contact", "private-review@example.invalid")
+        exif = Image.Exif()
+        exif[0x010E] = "private-review@example.invalid"
+        for name, data, mime in (("mark.png", self.marked(pnginfo=info), "png"),
+                                 ("mark-2.webp", self.encoded("WEBP", quality=80, exif=exif.tobytes()), "webp")):
+            with self.subTest(name=name):
+                self.write("public/artists/tester/" + name, data)
+                self.write("studio/presets/a.json", {"card": {
+                    "signature": f"data:image/{mime};base64," + base64.b64encode(data).decode()}})
+                found = self.scan()
+                for path, kind in (("public/artists/tester/" + name, "image"), ("studio/presets/a.json", "embedded")):
+                    for pattern in ("not_bare", "email"):
+                        self.assertIn({"path": path, "kind": kind, "pattern": pattern}, found)
+
+    def test_text_hidden_in_picture_data_is_found(self):
+        # Not a metadata container at all: readable bytes after the compressed picture, inside IDAT.
+        plain = self.encoded("PNG")
+        at = plain.index(b"IDAT")
+        size = struct.unpack(">I", plain[at - 4:at])[0]
+        body = plain[at + 4:at + 4 + size] + b"write to private-review@example.invalid"
+        data = (plain[:at - 4] + struct.pack(">I", len(body)) + b"IDAT" + body
+                + struct.pack(">I", zlib.crc32(b"IDAT" + body)) + plain[at + 8 + size:])
+        self.write("public/artists/tester/mark.png", data)
+        self.assertIn({"path": "public/artists/tester/mark.png", "kind": "image", "pattern": "email"}, self.scan())
+
+    def test_colour_profile_is_allowed_only_when_its_exact_hash_is_approved(self):
+        from PIL import ImageCms
+        from cozmc_prep import images
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        data = self.marked(icc_profile=profile)
+        self.write("public/artists/tester/mark.png", data)
+        refused = [{"path": "public/artists/tester/mark.png", "kind": "image", "pattern": "color_profile_not_approved"}]
+        self.assertEqual(refused, self.scan())
+        self.assertEqual(refused, self.scan(approved_profiles=[sha("another profile")]))
+        self.assertEqual([], self.scan(approved_profiles=[images.color_profile_sha256(data)]))
+        # A maker's copyright line inside an approved profile is approved with it, also where it can be read (WebP).
+        spoken = bytearray(profile + b"Copyright (c) 1998 Hewlett-Packard Company, all rights reserved")
+        spoken[:4] = len(spoken).to_bytes(4, "big")
+        webp = self.encoded("WEBP", lossless=True, icc_profile=bytes(spoken))
+        os.remove(os.path.join(self.root, "public", "artists", "tester", "mark.png"))
+        self.write("public/artists/tester/mark.webp", webp)
+        self.assertEqual([], self.scan(approved_profiles=[images.color_profile_sha256(webp)]))
+        self.assertEqual({"color_profile_not_approved", "readable_text"}, {f["pattern"] for f in self.scan()})
+        self.assertEqual(["canary"], [f["pattern"] for f in self.scan(
+            approved_profiles=[images.color_profile_sha256(webp)], canaries=["hewlett-packard"])])
 
     def test_truncated_public_image(self):
         self.write("public/gallery/sample/a.png", self.encoded("PNG")[:60])
@@ -1334,7 +1393,7 @@ class ScanOutputWithRealImages(OutputTree):
                               ("with-exif.webp", "bytes", "canary"), ("with-exif.webp", "image", "not_bare"),
                               ("mark-ink.png", "bytes", "canary"), ("photo.jpg", "unexpected_file_type", "extension"),
                               ("a.json", "embedded", "canary"), ("a.json", "embedded", "type_mismatch")}, found)
-        self.assertNotIn(("mark-ink.png", "image", "not_bare"), found)
+        self.assertIn(("mark-ink.png", "image", "not_bare"), found)
         self.assertTrue(any(name == "cut-short.png" and kind == "image" for name, kind, _ in found))
 
     def test_embedded_real_images(self):

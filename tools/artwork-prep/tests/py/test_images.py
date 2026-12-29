@@ -5,6 +5,7 @@ and WebP structures built or altered by hand. No artwork and no file is read.
 """
 import base64
 import dataclasses
+import hashlib
 import io
 import json
 import random
@@ -1110,6 +1111,316 @@ class HostileInputTests(unittest.TestCase):
             images.probe(stuffed, max_pixels=CAP)
         self.assertLess(time.monotonic() - started, 5.0)
 
+
+
+class ColourProfileAndHiddenBytes(unittest.TestCase):
+    def saved(self, fmt, **options):
+        buffer = io.BytesIO()
+        Image.new("RGBA", (24, 24), (200, 30, 60, 120)).save(buffer, fmt, **options)
+        return buffer.getvalue()
+
+    def test_colour_profile_hash(self):
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        self.assertIsNone(images.color_profile_sha256(self.saved("PNG")))
+        self.assertIsNone(images.color_profile_sha256(self.saved("WEBP", lossless=True)))
+        webp = self.saved("WEBP", lossless=True, icc_profile=profile)
+        self.assertEqual(hashlib.sha256(profile).hexdigest(), images.color_profile_sha256(webp))   # the chunk is the profile
+        png = self.saved("PNG", icc_profile=profile)
+        self.assertNotIn(images.color_profile_sha256(png), (None, images.color_profile_sha256(webp)))
+        for data in (b"plain text", b"<svg xmlns='x'/>"):
+            with self.assertRaises(PrepError):
+                images.color_profile_sha256(data)
+
+    def test_bytes_after_the_picture_in_idat(self):
+        plain = self.saved("PNG")
+        self.assertEqual(0, images.bytes_after_pixels(plain))
+        self.assertEqual(0, images.bytes_after_pixels(self.saved("WEBP", lossless=True)))
+        at = plain.index(b"IDAT")
+        size = int.from_bytes(plain[at - 4:at], "big")
+
+        def chunk(body):
+            return len(body).to_bytes(4, "big") + b"IDAT" + body + zlib.crc32(b"IDAT" + body).to_bytes(4, "big")
+
+        head, picture, tail = plain[:at - 4], plain[at + 4:at + 4 + size], plain[at + 8 + size:]
+        self.assertEqual(7, images.bytes_after_pixels(head + chunk(picture + b"hidden!") + tail))
+        # in a chunk of its own, and with the picture split over several chunks
+        self.assertEqual(7, images.bytes_after_pixels(head + chunk(picture) + chunk(b"hidden!") + tail))
+        self.assertEqual(3, images.bytes_after_pixels(head + chunk(picture[:9]) + chunk(picture[9:] + b"abc") + tail))
+        self.assertEqual(0, images.bytes_after_pixels(head + chunk(picture[:9]) + chunk(picture[9:]) + tail))
+
+
+class LocalDifference(unittest.TestCase):
+    def setUp(self):
+        rng = random.Random(3)
+        self.picture = Image.new("RGBA", (400, 400), (90, 90, 90, 255))
+        draw = ImageDraw.Draw(self.picture)
+        for _ in range(500):
+            x, y, r = rng.randrange(400), rng.randrange(400), rng.randrange(3, 25)
+            draw.ellipse((x - r, y - r, x + r, y + r), fill=tuple(rng.randrange(256) for _ in range(3)) + (255,))
+        self.master = self.png(self.picture)
+        self.own = images.make_derivative(self.master, 400, quality=82, max_pixels=10**6)
+
+    @staticmethod
+    def png(image):
+        buffer = io.BytesIO()
+        image.save(buffer, "PNG")
+        return buffer.getvalue()
+
+    def measure(self, candidate):
+        return images.local_difference(self.master, candidate, self.own, max_pixels=10**6)
+
+    def test_our_own_is_exactly_one_and_the_master_is_no_worse(self):
+        self.assertEqual(1.0, self.measure(self.own))
+        self.assertLessEqual(self.measure(self.master), 1.0)
+
+    def test_a_small_change_anywhere_stands_out(self):
+        for x, y in ((8, 8), (200, 200), (392, 130), (57, 391)):
+            changed = self.picture.copy()
+            ImageDraw.Draw(changed).rectangle((x - 6, y - 6, x + 5, y + 5), fill=(255, 0, 255, 255))
+            with self.subTest(at=(x, y)):
+                self.assertGreater(self.measure(self.png(changed)), 5)
+
+    def test_a_change_of_transparency_alone_stands_out(self):
+        changed = self.picture.copy()
+        alpha = Image.new("L", changed.size, 255)
+        ImageDraw.Draw(alpha).rectangle((100, 100, 112, 112), fill=120)
+        changed.putalpha(alpha)
+        self.assertGreater(self.measure(self.png(changed)), 5)
+
+        # Black on black: only the transparency itself can show this one.
+        black = self.png(Image.new("RGBA", (200, 200), (0, 0, 0, 255)))
+        own = images.make_derivative(black, 200, quality=82, max_pixels=10**6)
+        hole = Image.new("RGBA", (200, 200), (0, 0, 0, 255))
+        ImageDraw.Draw(hole).rectangle((90, 90, 110, 110), fill=(0, 0, 0, 0))
+        self.assertGreater(images.local_difference(black, self.png(hole), own, max_pixels=10**6), 1000)
+
+    def test_the_grid_is_fine_enough(self):
+        # One changed spot of 8 x 8 pixels in 1920 x 1920. On a coarser grid it would drown.
+        flat = Image.effect_noise((1920, 1920), 12).convert("RGB")
+        master = self.png(flat)
+        own = images.make_derivative(master, 1920, quality=82, max_pixels=10**8)
+        ImageDraw.Draw(flat).rectangle((1000, 1000, 1007, 1007), fill=(255, 0, 0))
+        self.assertGreater(images.local_difference(master, self.png(flat), own, max_pixels=10**8), 3)
+
+    def test_heights_may_differ_by_one_pixel_only(self):
+        for height, fits in ((399, True), (401, True), (398, False), (402, False)):
+            candidate = self.png(self.picture.resize((400, height), Image.Resampling.LANCZOS))
+            with self.subTest(height=height):
+                if fits:
+                    self.assertLessEqual(self.measure(candidate), 1.0)
+                else:
+                    self.assertRaises(PrepError, self.measure, candidate)
+
+    def test_sizes_must_be_the_same(self):
+        with self.assertRaises(PrepError) as caught:
+            self.measure(images.make_derivative(self.master, 200, quality=82, max_pixels=10**6))
+        self.assertEqual("local_comparison_impossible", caught.exception.code)
+
+    def test_tiny_pictures(self):
+        dot = self.png(Image.new("RGBA", (1, 1), (5, 5, 5, 255)))
+        self.assertEqual(1.0, images.local_difference(dot, dot, dot, max_pixels=10))
+
+
+class KeptPicture(unittest.TestCase):
+    """The last large decoded picture is kept, for the very same bytes object only."""
+
+    def setUp(self):
+        images.forget_large()
+        self.addCleanup(images.forget_large)
+
+    @staticmethod
+    def large(colour) -> bytes:
+        buffer = io.BytesIO()
+        Image.new("RGB", (2100, 2000), colour).save(buffer, "PNG")
+        return buffer.getvalue()
+
+    def test_reuse_and_release(self):
+        red, blue = self.large((255, 0, 0)), self.large((0, 0, 255))
+        self.assertEqual((2100, 2000), images._decode(red, 10**7, True)[1].size)
+        kept = images._last_large
+        self.assertIs(red, kept[0])
+        self.assertIs(kept[2], images._decode(red, 10**7, True)[1])
+        self.assertEqual((0, 0, 255), images._decode(blue, 10**7, True)[1].getpixel((0, 0)))
+        self.assertIs(blue, images._last_large[0])
+        images.forget_large()
+        self.assertIsNone(images._last_large)
+
+    def test_the_pixel_limit_holds_for_a_kept_picture(self):
+        red = self.large((255, 0, 0))
+        images._decode(red, 10**7, True)
+        with self.assertRaises(PrepError) as caught:
+            images._decode(red, 10**6, True)
+        self.assertEqual("image_too_many_pixels", caught.exception.code)
+
+    def test_using_a_kept_picture_does_not_change_it(self):
+        red = self.large((200, 10, 10))
+        before = images._decode(red, 10**7, True)[1].tobytes()
+        own = images.make_derivative(red, 100, max_pixels=10**7)
+        images.consistency(red, own, max_pixels=10**7)
+        images.local_difference(red, own, own, max_pixels=10**7)
+        self.assertEqual(before, images._last_large[2].tobytes())
+
+
+class ExtraParts(unittest.TestCase):
+    """Only what a picture needs may be in a published file. The cases are those an adversarial review of 0.4.0
+    got past the metadata check: each decodes as a normal picture and most count as bare."""
+
+    PROSE = b"Jane Q Private lives in Springfield, pet name Rex, account holder"
+
+    @classmethod
+    def setUpClass(cls):
+        rng = random.Random(11)
+        cls.picture = Image.new("RGBA", (96, 60), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(cls.picture)
+        for _ in range(40):
+            x, y, r = rng.randrange(96), rng.randrange(60), rng.randrange(2, 14)
+            draw.ellipse((x - r, y - r, x + r, y + r), fill=tuple(rng.randrange(256) for _ in range(4)))
+        cls.png = cls.saved("PNG")
+        cls.chunks = [(tag, cls.png[at:at + size]) for tag, at, size in images._png_parts(cls.png)]
+        cls.raw = zlib.decompress(b"".join(data for tag, data in cls.chunks if tag == b"IDAT"))
+        cls.lossless = cls.webp_chunks(cls.saved("WEBP", lossless=True))
+        cls.lossy = cls.webp_chunks(cls.saved("WEBP", quality=80))
+
+    @classmethod
+    def saved(cls, fmt, picture=None, **options):
+        buffer = io.BytesIO()
+        (picture or cls.picture).save(buffer, fmt, **options)
+        return buffer.getvalue()
+
+    @staticmethod
+    def webp_chunks(data):
+        return [(tag, data[at:at + size]) for tag, at, size in images._webp_parts(data)]
+
+    @staticmethod
+    def png_file(chunks):
+        return b"\x89PNG\r\n\x1a\n" + b"".join(
+            struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data)) for tag, data in chunks)
+
+    def extra(self, data):
+        images.probe(data, max_pixels=10**6)            # every case is a picture that decodes
+        return images.extra_parts(data, max_pixels=10**6)
+
+    def with_picture_data(self, data):
+        rest = [chunk for chunk in self.chunks if chunk[0] != b"IDAT"]
+        return self.png_file(rest[:-1] + [(b"IDAT", data)] + rest[-1:])
+
+    def test_real_encoders_write_nothing_extra(self):
+        for mode in ("RGBA", "RGB", "L", "LA", "1", "I;16"):
+            picture = self.picture.convert("L").convert("I").convert("I;16") if mode == "I;16" else self.picture.convert(mode)
+            self.assertEqual([], self.extra(self.saved("PNG", picture)), mode)
+        for options in ({"lossless": True}, {"quality": 1}, {"quality": 80}, {"quality": 100, "method": 6},
+                        {"quality": 80, "alpha_quality": 40}, {"lossless": True, "exact": True}):
+            for mode in ("RGBA", "RGB"):
+                self.assertEqual([], self.extra(self.saved("WEBP", self.picture.convert(mode), **options)), (options, mode))
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        for fmt, options in (("PNG", {}), ("WEBP", {"lossless": True}), ("WEBP", {"quality": 80})):
+            self.assertEqual([], self.extra(self.saved(fmt, icc_profile=profile, **options)))   # judged by its hash
+
+    def test_interlaced_png_size(self):
+        # A 5 x 5 grey picture in seven passes, by hand: Pillow does not write interlaced files.
+        rows = b"".join(b"\0" + b"\x40" * columns for columns, count in ((1, 1), (1, 1), (2, 1), (1, 2), (3, 1), (2, 3), (5, 2))
+                        for _ in range(count))
+        head = struct.pack(">IIBBBBB", 5, 5, 8, 0, 0, 0, 1)
+        for data, expected in ((rows, []), (rows + b"x", ["picture_data_too_long"])):
+            file = self.png_file([(b"IHDR", head), (b"IDAT", zlib.compress(data)), (b"IEND", b"")])
+            self.assertEqual(expected, self.extra(file))
+
+    def test_png_carriers(self):
+        first, last = self.chunks[:1], self.chunks[-1:]
+        after = lambda *new: self.png_file(first + list(new) + self.chunks[1:])
+        unfinished = zlib.compressobj()
+        unfinished = unfinished.compress(self.raw) + unfinished.flush(zlib.Z_SYNC_FLUSH)
+        cases = {
+            "surplus inside the compressed picture": (self.with_picture_data(zlib.compress(self.raw + self.PROSE)), "picture_data_too_long"),
+            "a stream without its end": (self.with_picture_data(unfinished), "picture_data_unfinished"),
+            "bytes after the stream": (self.with_picture_data(zlib.compress(self.raw) + self.PROSE), "bytes_after_the_picture_data"),
+            "empty chunks whose names are the text": (after((b"jane", b""), (b"priv", b"")), "chunk_unknown"),
+            "empty chunk after the picture": (self.png_file(self.chunks[:-1] + [(b"jane", b"")] + last), "chunk_order"),
+            "empty known metadata chunk": (after((b"tEXt", b"")), "chunk_tEXt"),
+            "histogram": (after((b"hIST", self.PROSE)), "chunk_hIST"),
+            "palette nobody uses": (after((b"PLTE", self.PROSE + b"x")), "chunk_PLTE"),
+            "transparency nobody uses": (after((b"tRNS", self.PROSE)), "chunk_tRNS"),
+            "display hints": (after((b"mDCV", self.PROSE[:24])), "chunk_mDCV"),
+            "checksums that are the text": (self.png[:-12 - 4] + b"Jane" + self.png[-12:], "chunk_checksum"),
+            "the end chunk's checksum": (self.png[:-4] + b"Jane", "chunk_checksum"),
+            "empty picture chunks": (self.png_file(self.chunks[:-1] + [(b"IDAT", b"")] + last), "chunk_empty"),
+            "an impossible colour hint": (after((b"sRGB", b"J")), "chunk_sRGB"),
+            "an impossible gamma": (after((b"gAMA", b"Jane")), "chunk_gAMA"),
+            "a repeated chunk": (after((b"gAMA", b"\0\0\xb1\x8f"), (b"gAMA", b"Jane")), "chunk_gAMA"),
+        }
+        for name, (data, word) in cases.items():
+            with self.subTest(carrier=name):
+                self.assertIn(word, self.extra(data))
+
+    def test_webp_carriers(self):
+        build = images._webp_file
+
+        def longer(chunks, tag):
+            return build([(name, data + self.PROSE if name == tag else data) for name, data in chunks])
+
+        def reserved(chunks):
+            return build([(name, data[:1] + b"abc" + data[4:] if name == b"VP8X" else data) for name, data in chunks])
+
+        data = dict(self.lossy)[b"VP8 "]
+        head = int.from_bytes(data[:3], "little")
+        size = head >> 5
+        grown = (head & 31 | (size + len(self.PROSE)) << 5).to_bytes(3, "little") + data[3:10 + size] + self.PROSE + data[10 + size:]
+        cases = {
+            "lossless data": (longer(self.lossless, b"VP8L"), "bytes_after_the_picture_data"),
+            "lossy data": (longer(self.lossy, b"VP8 "), "bytes_after_the_picture_data"),
+            "first part of lossy data": (build([(n, grown if n == b"VP8 " else d) for n, d in self.lossy]), "bytes_after_the_picture_data"),
+            "transparency data": (longer(self.lossy, b"ALPH"), "bytes_after_the_picture_data"),
+            "a second picture chunk": (build(self.lossless + [(b"VP8 ", self.PROSE)]), "chunk_order"),
+            "empty chunks whose names are the text": (build(self.lossy + [(b"jane", b""), (b"priv", b"")]), "chunk_unknown"),
+            "empty known metadata chunk": (build(self.lossy + [(b"EXIF", b"")]), "chunk_EXIF"),
+            "reserved header bytes": (reserved(self.lossy), "chunk_VP8X"),
+        }
+        for name, (file, word) in cases.items():
+            with self.subTest(carrier=name):
+                self.assertIn(word, self.extra(file))
+
+    def test_a_picture_in_channels_nobody_sees(self):
+        secret = Image.new("L", self.picture.size, 0)
+        ImageDraw.Draw(secret).text((4, 4), "Jane 1990", fill=255)
+        for hidden, expected in ((Image.new("L", secret.size, 0), []), (secret, ["hidden_channels"])):
+            planes = Image.merge("RGBA", (hidden, self.picture.getchannel("A"), Image.new("L", secret.size, 0),
+                                          Image.new("L", secret.size, 255)))
+            lossless = dict(self.webp_chunks(self.saved("WEBP", planes, lossless=True, exact=True)))[b"VP8L"]
+            file = images._webp_file([(n, b"\x01" + lossless[5:] if n == b"ALPH" else d) for n, d in self.lossy])
+            self.assertEqual(expected, self.extra(file))
+
+    def test_a_picture_beyond_the_edge(self):
+        plain = Image.new("RGB", (160, 64), (200, 180, 90))
+        written = plain.copy()
+        ImageDraw.Draw(written).text((4, 51), "Jane Q Private 1990-04-17", fill=(0, 0, 0))
+        for picture, expected in ((plain, []), (written, ["picture_outside_the_frame"])):
+            data = dict(self.webp_chunks(self.saved("WEBP", picture, quality=90)))[b"VP8 "]
+            file = images._webp_file([(b"VP8 ", data[:8] + (49).to_bytes(2, "little") + data[10:])])
+            self.assertEqual((160, 49), images.header_dimensions(file))
+            self.assertEqual(expected, self.extra(file))
+
+    def test_a_file_of_very_many_odd_chunks_is_quick(self):
+        odd = [(b"a%03x" % n, b"") for n in range(4096)] * 10 + [(b"iCCP", b"xx")] * 40960
+        started = time.monotonic()
+        self.assertEqual(["chunk_unknown"], images.extra_parts(self.png_file(self.chunks[:1] + odd + self.chunks[1:]), max_pixels=10**6))
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_smallest_lossless_file(self):
+        file = self.saved("WEBP", Image.new("RGBA", (1, 1), (0, 0, 0, 0)), lossless=True, quality=100, method=6)
+        self.assertEqual((1, 1), images.header_dimensions(file))
+        self.assertEqual([], self.extra(file))
+
+    def test_padding_byte(self):
+        tag, data = self.lossless[0]
+        odd = data if len(data) & 1 else data + b"\0"
+        good = images._webp_file([(tag, odd)])
+        self.assertNotIn("padding", self.extra(good))
+        self.assertIn("padding", images.extra_parts(good[:-1] + b"J", max_pixels=10**6))
+
+    def test_other_types(self):
+        self.assertEqual(["format"], images.extra_parts(self.saved("JPEG", self.picture.convert("RGB")), max_pixels=10**6))
+        with self.assertRaises(PrepError):
+            images.extra_parts(b"<svg xmlns='x'/>", max_pixels=10**6)
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ Rules kept here:
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -18,6 +19,7 @@ import re
 import stat
 
 from .codes import PrepError, digest, safe_label
+from .privacy import screen_public_text
 
 RECORD = "PREPARATION.json"
 HASH_RECORD = "review/output-hashes.json"
@@ -28,6 +30,11 @@ KNOWN_STATUSES = ("STARTED", "FAILED", *COMPLETE_STATUSES)
 # The two hashed review files a record's status is checked against.
 ISSUES_FILE = "review/issues.json"
 SOURCE_HASHES_FILE = "review/source-hashes.json"
+# The outcome of the run, scan of the written folder included, in a file the hash list covers: the
+# final record must agree with it, so changing the record alone cannot turn a failure into a success.
+RUN_RESULT_FILE = "review/run-result.json"
+FAILED_MARK = "review/run-failed.json"
+RUN_RESULT_SCHEMA = "cozmc-run-result/1"
 
 _COMPONENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}")
 _SHA256 = re.compile(r"[a-f0-9]{64}")
@@ -163,12 +170,36 @@ class OutputFolder:
     def finish(self, record: dict) -> None:
         """Replace the STARTED record with the final one in a single rename."""
         partial = os.path.join(self.root, PARTIAL_RECORD)
+        data = json_bytes(record)
         with open(partial, "xb") as handle:
-            handle.write(json_bytes(record))
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(partial, os.path.join(self.root, RECORD))
+            made = True
+            try:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            except OSError:
+                made = False
+        try:
+            if not made:
+                raise PrepError("record_write_failed")
+            os.replace(partial, os.path.join(self.root, RECORD))
+        except OSError:
+            made = False
+            raise PrepError("record_write_failed") from None     # the system's own message quotes the path
+        finally:
+            if not made:
+                with contextlib.suppress(OSError):
+                    os.remove(partial)                            # this call made it
         _sync_folder(self.root)
+
+    def abandon(self, record: dict) -> None:
+        """Mark a run that went wrong inside. The hash list may already be written and complete by then, so a
+        file it does not know is added: whatever is later typed into the record, the folder does not verify.
+        Never raises for a full or failing disk; the record then still says STARTED, which does not verify."""
+        with contextlib.suppress(OSError, PrepError, ValueError):
+            self.write(FAILED_MARK, json_bytes({"schema": "cozmc-run-failed/1", "status": "FAILED"}))
+        with contextlib.suppress(OSError, PrepError):
+            self.finish(record)
 
     def _reserve(self, rel: str) -> None:
         if rel in self._reserved:
@@ -195,7 +226,8 @@ def _sync_folder(path: str) -> None:
 
 def _label(rel: str) -> str:
     """A path found in the folder, printable only when it is plainly harmless."""
-    return rel if rel.isprintable() and safe_label(rel) is not None else "item_" + digest(rel)
+    harmless = rel.isprintable() and safe_label(rel) is not None and not screen_public_text(rel)
+    return rel if harmless else "item_" + digest(rel)
 
 
 def _read_regular(path: str, limit: int) -> bytes | None:
@@ -297,6 +329,28 @@ def _walk(root: str):
                 pending.append(rel)
 
 
+def run_result(status: str, issue_counts: dict, release_blockers: list, scan_findings: list) -> dict:
+    """The content of review/run-result.json."""
+    return {"schema": RUN_RESULT_SCHEMA, "status": status,
+            "issues": {name: issue_counts[name] for name in ("block", "warn", "info")},
+            "releaseBlockers": release_blockers,
+            "privacyScanOfOutput": {"findings": len(scan_findings), "items": list(scan_findings)}}
+
+
+def _severity_counts(entries) -> dict:
+    return {name: sum(entry.get("severity") == name for entry in entries) for name in ("block", "warn", "info")}
+
+
+def _record_is_clean(record: dict) -> bool:
+    """Whether nothing in the record itself speaks against a complete status."""
+    counts, scan = record.get("issues"), record.get("privacyScan")
+    return ("internalError" not in record
+            and isinstance(counts, dict) and set(counts) == {"block", "warn", "info"}
+            and all(type(count) is int and count >= 0 for count in counts.values()) and counts["block"] == 0
+            and isinstance(scan, dict) and type(scan.get("findings")) is int and scan["findings"] == 0
+            and scan.get("items") == [])
+
+
 def verify_output(path) -> dict:
     """Check a finished output folder against its own records. Read-only.
 
@@ -306,10 +360,17 @@ def verify_output(path) -> dict:
     record's status does not contradict the hashed review files.
     PREPARATION.json itself is covered by no hash: it is the record that holds the hash of the list.
     So ``status`` is given only when it is one of the statuses this tool writes (anything else found
-    there is never repeated), and a complete status is checked against review/issues.json (a blocking
-    issue there means FAILED) and review/source-hashes.json (a master not verified there rules out
-    PREPARED_FOR_REVIEW): ``record_contradicts_issues``, ``record_contradicts_source_hashes``, or
-    ``review_file_unreadable`` when one of the two cannot be read for the comparison.
+    there is never repeated), and a complete status must agree with everything else on record:
+    the record itself (no privacy finding, no blocking issue, no internal error:
+    ``record_contradicts_itself``), review/run-result.json (the hashed outcome of the run, its final
+    privacy scan included: ``record_contradicts_run_result``), review/issues.json
+    (``record_contradicts_issues``) and review/source-hashes.json (a master not verified there rules
+    out PREPARED_FOR_REVIEW: ``record_contradicts_source_hashes``). ``review_file_unreadable`` when
+    one of the three cannot be read for the comparison.
+
+    This finds a folder whose parts disagree. It is no proof of who made the folder: someone who can
+    rewrite every file and every hash in it can make a consistent one. Only a hash kept elsewhere
+    (the SHA-256 of the delivered archive) answers that.
     """
     result = {"ok": False, "status": None, "filesListed": 0, "problems": []}
 
@@ -334,6 +395,8 @@ def verify_output(path) -> dict:
         result["status"] = status
     if not isinstance(status, str) or status not in COMPLETE_STATUSES:
         problem("run_not_complete", RECORD)
+    elif not _record_is_clean(record):
+        problem("record_contradicts_itself", RECORD)
 
     hash_bytes = _read_regular(os.path.join(root, *HASH_RECORD.split("/")), _MAX_HASH_RECORD_BYTES)
     hash_record = _load_object(hash_bytes)
@@ -377,15 +440,23 @@ def verify_output(path) -> dict:
             elif actual[1] != sha256:
                 problem("file_hash_mismatch", rel)
 
-    if not result["problems"]:
+    if all(seen["code"] == "record_contradicts_itself" for seen in result["problems"]):
         # Every listed file is intact, so the review files can be read as what the run wrote. The
         # record's own status is the one thing no hash covers: it must agree with them.
         issues = _load_object(_read_regular(os.path.join(root, *ISSUES_FILE.split("/")), _MAX_HASH_RECORD_BYTES))
         entries = issues.get("issues") if ISSUES_FILE in listed and issues is not None else None
-        if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        usable = isinstance(entries, list) and all(isinstance(entry, dict) for entry in entries)
+        if not usable:
             problem("review_file_unreadable", ISSUES_FILE)
         elif any(entry.get("severity") == "block" for entry in entries):
             problem("record_contradicts_issues", ISSUES_FILE)       # a complete status, and a blocking issue
+        elif record.get("issues") != _severity_counts(entries):
+            problem("record_contradicts_issues", ISSUES_FILE)       # the counts are not those of the list
+        outcome = _load_object(_read_regular(os.path.join(root, *RUN_RESULT_FILE.split("/")), _MAX_HASH_RECORD_BYTES))
+        if RUN_RESULT_FILE not in listed or outcome is None:
+            problem("review_file_unreadable", RUN_RESULT_FILE)
+        elif usable and outcome != run_result(status, _severity_counts(entries), record.get("releaseBlockers"), []):
+            problem("record_contradicts_run_result", RUN_RESULT_FILE)
         hashes = _load_object(_read_regular(os.path.join(root, *SOURCE_HASHES_FILE.split("/")), _MAX_HASH_RECORD_BYTES))
         artworks = hashes.get("artworks") if SOURCE_HASHES_FILE in listed and hashes is not None else None
         if not isinstance(artworks, list) or not all(isinstance(entry, dict) for entry in artworks):

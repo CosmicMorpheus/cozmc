@@ -753,6 +753,33 @@ class DeclaredLimits(ArchiveCase):
         self.assertEqual(opened, [0, 1])
 
 
+class CappedReader(unittest.TestCase):
+    def test_the_cap_holds_with_and_without_a_size(self):
+        # Python 3.11's zipfile calls read() with no size, which used to make every ZIP "unreadable" there.
+        reader = archive._CappedReader(io.BytesIO(b"0123456789"), 10)
+        self.assertEqual(b"0123456789", reader.read())
+        for size in (None, -1):
+            reader.seek(4)
+            self.assertEqual(b"456789", reader.read(size))
+        reader.seek(0)
+        self.assertEqual(b"0123", reader.read(4))
+        # Without a size it asks for what is left, not for a buffer as large as the cap.
+        asked = []
+
+        class Handle(io.BytesIO):
+            def read(self, size=-1):
+                asked.append(size)
+                return super().read(size)
+
+        self.assertEqual(b"89", (lambda r: (r.seek(8), r.read())[1])(archive._CappedReader(Handle(b"0123456789"), 1 << 30)))
+        self.assertEqual([2], asked)
+        small = archive._CappedReader(io.BytesIO(b"0123456789"), 9)
+        for size in ((), (None,), (-1,), (10,)):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                small.seek(0)
+                small.read(*size)
+
+
 class LyingHeaders(ArchiveCase):
     def test_member_that_inflates_past_its_declared_size_is_stopped_at_once(self):
         content = blob("large", 300_000)
@@ -889,8 +916,9 @@ class LyingHeaders(ArchiveCase):
         other = f"../../{CANARY}.png".encode()
         content = blob("a")
         central = raw_zip([e(header_name, content, extra=unicode_path_extra(header_name, other))])
-        # zipfile itself would hand out the second name
-        self.assertEqual(zipfile.ZipFile(io.BytesIO(central)).infolist()[0].filename, other.decode())
+        # zipfile itself hands out the second name (3.12 and later; 3.11 does not know the field)
+        self.assertIn(zipfile.ZipFile(io.BytesIO(central)).infolist()[0].filename,
+                      (other.decode(), header_name.decode()))
         _, log = self.rejected(central, "member_header_mismatch")
         self.assertEqual(log.issues[0].detail["reason"], "unicode_path_extra")
         local_only = raw_zip([e(header_name, content, local={"extra": unicode_path_extra(header_name, other)})])
@@ -973,6 +1001,7 @@ class Unreadable(ArchiveCase):
         self.assertEqual(reader.read(10), b"x" * 10)
         self.assertEqual((reader.seek(0, 2), reader.tell()), (100, 100))
         for size in (11, -1, 10**12):
+            reader.seek(0)
             with self.assertRaises(ValueError):
                 reader.read(size)
 
@@ -983,7 +1012,7 @@ class Unreadable(ArchiveCase):
         refused = []
         real = archive._CappedReader.read
 
-        def spy(reader, size):
+        def spy(reader, size=-1):
             try:
                 return real(reader, size)
             except ValueError:
@@ -1613,7 +1642,11 @@ class UnreferencedBytes(ArchiveCase):
             struct.pack_into("<Q", padded, at + 4, 44 + 10)
             end = len(padded) - 22
             struct.pack_into("<I", padded, end + 16, 0xFFFFFFFF)      # offsets now come from the ZIP64 record
-            self.rejected(bytes(padded), "source_unreferenced_bytes")
+            # Which part refuses it depends on Python: older zipfile releases (3.13.5) cannot read such a
+            # directory at all, newer ones (3.13.18) read it and this module's own check refuses it.
+            report, log = self.rejected(bytes(padded))
+            self.assertEqual([], report.members)
+            self.assertEqual(1, len({"source_unreferenced_bytes", "source_unreadable"} & set(log.codes())), log.codes())
 
     def test_archives_written_by_zipfile_are_accepted(self):
         members = [("art/a.png", blob("a", 5000)), ("art/b.webp", blob("b", 4000)), ("notes/readme.txt", b"notes\n" * 50)]

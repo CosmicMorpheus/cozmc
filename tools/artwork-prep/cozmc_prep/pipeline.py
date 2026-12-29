@@ -28,7 +28,7 @@ from PIL import features
 from . import TOOL_NAME, __version__, archive, images, privacy, project, studio
 from .codes import IssueLog, PrepError, digest, safe_label
 from .manifest import load_manifest, utf16_units as manifest_units
-from .output import OutputFolder, json_bytes, resolve_new_output, sha256_hex
+from .output import RUN_RESULT_FILE, OutputFolder, json_bytes, resolve_new_output, run_result, sha256_hex
 
 RECORD_SCHEMA = "cozmc-preparation/1"
 ISSUES_SCHEMA = "cozmc-issues/1"
@@ -46,10 +46,15 @@ DEFAULT_KIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 # Thresholds for a prior derivative compared with its master (spec section 4).
 MIN_PSNR = 28.0
 MIN_EDGE_PSNR = 26.0
-# A prior derivative below those floors still passes when it is within this many decibels of the
-# derivative this tool makes from the same master at the same width. Detailed 4096 px artwork at
-# 480 px scores 27.4 to 28.6 dB at quality 82 whoever encodes it; a different picture scores 9 to 16.
-PRIOR_TOLERANCE_DB = 3.0
+# A prior derivative passes the averages when it meets BOTH floors, or is at least as good, on BOTH
+# measures, as the derivative this tool makes from the same master at the same width (no slack).
+# Detailed 4096 px artwork at 480 px scores 27.4 to 28.6 dB at quality 82 whoever encodes it.
+#
+# Averages miss a small change, so it must also stay within this factor of the tool's own derivative
+# in its worst small area (images.local_difference). Chosen on one collection, twelve real
+# artworks at four widths: the 48 genuine images score 1.0 to 1.5, the same with one eye or forehead
+# mark painted out 5.9 or more, weaker encodings up to 4.4. Not a universal figure; docs/SPEC.md, A9.
+MAX_LOCAL_DIFFERENCE = 3.0
 PRIMARY_SIZE_ADVICE = 500_000
 MAX_CHECKSUM_LIST_BYTES = 2**20
 MAX_RUN_LABEL = 120
@@ -219,6 +224,7 @@ class _Run:
         self.source_usable = False          # given and ACCEPTED
         self.states: list[_ArtworkState] = []
         self.references: list[dict] = []
+        self.approved_profiles: set = set()     # colour profiles the manifest approves, seen in a signature
         self.signatures: dict = {}          # signature id -> (project.SignatureFile, bytes, facts dict)
         self.kit: list[dict] = []
         self.approval = {"supplied": False, "origin": None, "sha256": None, "hashesListed": 0,
@@ -481,17 +487,37 @@ class _Run:
         if info.fully_opaque:
             self.log.block("signature_opaque", subject)
             return None
-        # The file is published byte for byte, so what rides along with the picture matters: bytes
-        # after its end stop the run, any container but a colour profile needs a person to look.
+        # The file is published byte for byte, so nothing may ride along with the picture. The one
+        # exception is a colour profile the manifest approves by its exact hash. An approved mark is
+        # never cleaned here: a cleaned copy is a different file, with its own hash and approval.
         trailing = _bytes_after_image(data, info.media_type)
         if trailing:
             self.log.block("signature_trailing_bytes", subject, bytes=trailing)
             return None
+        try:
+            hidden = images.bytes_after_pixels(data)
+        except PrepError as error:
+            self.log.block("signature_not_raster", subject, reason=error.code)
+            return None
+        if hidden:
+            self.log.block("signature_bytes_after_picture_data", subject, bytes=hidden)
+            return None
         carried = _containers(info.metadata)
         private = {name: size for name, size in carried.items() if name != "icc"}
         if private:
-            self.log.warn("signature_carries_private_metadata", subject, containers=private)
+            self.log.block("signature_carries_private_metadata", subject, containers=private)
+            return None
+        extra = images.extra_parts(data, max_pixels=self.limits.max_pixels)
+        if extra:
+            self.log.block("signature_not_only_picture", subject, parts=extra)
+            return None
         if "icc" in carried:
+            profile = images.color_profile_sha256(data)
+            if profile != signature.color_profile_sha256:
+                self.log.block("signature_color_profile_not_approved", subject, bytes=carried["icc"],
+                               actual_sha256=profile, declared=signature.color_profile_sha256 is not None)
+                return None
+            self.approved_profiles.add(profile)
             self.log.info("signature_carries_metadata", subject, containers={"icc": carried["icc"]})
         return project.SignatureFile(signature.id, signature.file, info.media_type, info.width, info.height,
                                      len(data), signature.sha256), info
@@ -507,6 +533,7 @@ class _Run:
                 return              # nothing can be said about the artworks not reached
             if state.verified:
                 compared_without_files += self._generate(state)
+                images.forget_large()           # this master is done with
             elif state.member is None:
                 self._take_prior_derivatives(state)
             # else: the master was found and already refused (decode or expectations).
@@ -516,9 +543,9 @@ class _Run:
             self.log.info("prior_derivatives_not_compared", "prior-derivatives", artworks=compared_without_files)
         copied = sum(len(state.variants) for state in self.states if state.origin == project.COPIED)
         if copied:
-            # A copied file was checked by hash, size and metadata containers. What its picture
-            # data holds besides the picture was not looked at, and cannot be without the master.
-            self.log.warn("copied_derivative_pixel_data_not_examined", "prior-derivatives", count=copied)
+            # A copied file was checked by hash, size and what the file is made of. Whether it shows
+            # the approved picture was not looked at, and cannot be without the master.
+            self.log.warn("copied_derivative_picture_not_compared", "prior-derivatives", count=copied)
 
         seen = {}
         for state in self.states:
@@ -583,29 +610,41 @@ class _Run:
             measured = {"sizeMatch": result["sizeMatch"], "psnr": round(result["psnr"], 2),
                         "edgePsnr": round(result["edgePsnr"], 2)}
             # The yardstick is this tool's own derivative of the same master at the same width.
-            floors = {"psnr": MIN_PSNR, "edgePsnr": MIN_EDGE_PSNR}
+            fixed_ok = result["psnr"] >= MIN_PSNR and result["edgePsnr"] >= MIN_EDGE_PSNR
+            relative_ok, local_ok, impossible = False, False, None
             own = state.images.get(prior.width)
-            if own is not None:
+            if own is None:
+                impossible = "own_derivative_missing"
+            else:
                 try:
                     reference = images.consistency(master, own, max_pixels=self.limits.max_pixels)
-                except PrepError:
-                    reference = None
-                if reference is not None:
+                    local = images.local_difference(master, loaded[0], own, max_pixels=self.limits.max_pixels)
+                except PrepError as error:
+                    impossible = error.code  # nothing to measure against: the prior derivative is refused
+                else:
                     measured["ownPsnr"] = round(reference["psnr"], 2)
                     measured["ownEdgePsnr"] = round(reference["edgePsnr"], 2)
-                    floors = {"psnr": min(MIN_PSNR, reference["psnr"] - PRIOR_TOLERANCE_DB),
-                              "edgePsnr": min(MIN_EDGE_PSNR, reference["edgePsnr"] - PRIOR_TOLERANCE_DB)}
+                    measured["localDifference"] = round(local, 2)
+                    relative_ok = (result["psnr"] >= reference["psnr"]
+                                   and result["edgePsnr"] >= reference["edgePsnr"])
+                    local_ok = local <= MAX_LOCAL_DIFFERENCE
             state.priors.append({"width": prior.width, "sha256": prior.sha256, "bytes": prior.bytes,
                                  "use": "compared", **measured})
-            if not (result["sizeMatch"] and result["psnr"] >= floors["psnr"]
-                    and result["edgePsnr"] >= floors["edgePsnr"]):
+            if impossible is not None and result["sizeMatch"]:
+                self.log.block("prior_derivative_not_comparable", subject, width=prior.width, reason=impossible,
+                               **measured)
+            elif not (result["sizeMatch"] and (fixed_ok or relative_ok)) or "localDifference" not in measured:
                 self.log.block("derivative_inconsistent_with_master", subject, width=prior.width, **measured)
-            elif result["psnr"] < MIN_PSNR or result["edgePsnr"] < MIN_EDGE_PSNR:
-                # Below a fixed floor of spec section 4, and let through only by PRIOR_TOLERANCE_DB:
-                # said every time it happens, with the numbers.
-                self.log.info("prior_derivative_passed_relative_floor", subject, width=prior.width,
-                              psnr=measured["psnr"], edgePsnr=measured["edgePsnr"],
-                              ownPsnr=measured["ownPsnr"], ownEdgePsnr=measured["ownEdgePsnr"])
+            elif not local_ok:
+                # Right overall, much worse somewhere: a small part was changed, or the picture was
+                # saved at a clearly lower quality. The numbers cannot tell which, so a person looks.
+                self.log.block("prior_derivative_differs_locally", subject, width=prior.width,
+                               limit=MAX_LOCAL_DIFFERENCE, **measured)
+            elif not fixed_ok:
+                # Below a fixed floor and let through only by the comparison with the tool's own
+                # derivative: a person looks at it, and the run says so every time.
+                self.log.warn("prior_derivative_passed_relative_floor", subject, width=prior.width,
+                              **{name: value for name, value in measured.items() if name != "sizeMatch"})
         return 0
 
     def _load_prior(self, state: _ArtworkState, prior):
@@ -777,7 +816,8 @@ class _Run:
         the issue lists as they stand (the run record and the hash list do not exist yet). Each
         finding is a blocking issue, so it is in the issue lists and the status is FAILED, and
         none of the built files is written: the same as for any other blocking issue."""
-        findings = privacy.scan_files({**self.files, **self.issue_files()}, canaries=self.canaries())
+        findings = privacy.scan_files({**self.files, **self.issue_files()}, canaries=self.canaries(),
+                                      approved_profiles=self.approved_profiles)
         self.scan_findings = len(findings)
         for finding in findings:
             # A finding names its file by a path that is safe to print, or by a digest of the path.
@@ -1066,13 +1106,17 @@ def run_prepare(inputs: Inputs, out, *, clock=_utc_now) -> Result:
         issues = run.log.issues
         for rel, data in run.issue_files().items():
             folder.write(rel, data)
-        hashes_sha256 = folder.write_hash_record()
-        # The second check: the folder as it now is on disk, the STARTED record and the hash list included.
-        findings = privacy.scan_output(folder.root, canaries=run.canaries())
+        # The second check: the folder as it now is on disk, the STARTED record included.
+        findings = privacy.scan_output(folder.root, canaries=run.canaries(), approved_profiles=run.approved_profiles)
         if findings:
             status = FAILED
-        record = _full_record(run, status, started, clock(), scan_findings=findings,
-                              output_hashes_sha256=hashes_sha256)
+        # Its outcome goes into a file of its own BEFORE the hash list is made, so the list covers it
+        # and the final record can be held against it. After this only the list and the record are
+        # written: they hold the paths, codes, counts and hashes already scanned or made here.
+        record = _full_record(run, status, started, clock(), scan_findings=findings, output_hashes_sha256=None)
+        folder.write(RUN_RESULT_FILE, json_bytes(
+            run_result(status, record["issues"], record["releaseBlockers"], findings)))
+        record["outputHashesSha256"] = folder.write_hash_record()
         folder.finish(record)
     except Exception:
         # Whatever went wrong, the folder must not be left looking usable. No message or traceback
@@ -1081,7 +1125,7 @@ def run_prepare(inputs: Inputs, out, *, clock=_utc_now) -> Result:
         record["finishedAtUtc"] = clock()
         record["internalError"] = {"code": "internal_error"}
         record["notes"] = [project.NOTES[0], project.NOTE_FAILED]
-        folder.finish(record)
+        folder.abandon(record)
         if _debug():
             raise
         return Result("prepare", FAILED, EXIT_CODES[FAILED], run.log.issues, record, internal_error=True)

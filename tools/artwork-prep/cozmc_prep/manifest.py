@@ -72,7 +72,7 @@ _COLLECTION_KEYS = ("id", "name", "series", "version", "kind", "artist", "descri
 _ARTIST_KEYS = ("id", "name")
 _MASTERS_KEYS = ("mediaType", "width", "height", "alpha")
 _DERIVATIVES_KEYS = ("widths", "quality")
-_SIGNATURE_KEYS = ("id", "file", "sha256", "tone", "useOn", "vectorFile", "vectorSha256")
+_SIGNATURE_KEYS = ("id", "file", "sha256", "tone", "useOn", "vectorFile", "vectorSha256", "colorProfileSha256")
 _STATUS_KEYS = ("state", "evidence", "assetId")
 _ARTWORK_KEYS = ("id", "sign", "title", "cardLabel", "approvedVersion", "alt", "faces", "master",
                  "priorDerivatives", "glow", "symbolism", "status")
@@ -107,6 +107,7 @@ class Signature:
     use_on: str
     vector_file: str | None
     vector_sha256: str | None
+    color_profile_sha256: str | None = None      # the one colour profile this file may carry
 
 
 @dataclass(frozen=True)
@@ -529,6 +530,7 @@ class _Validator:
                 use_on=self.field(entry, "useOn", at, self.choice, SIGNATURE_USES),
                 vector_file=self.field(entry, "vectorFile", at, self.file_name, (".svg",)),
                 vector_sha256=self.field(entry, "vectorSha256", at, self.sha256),
+                color_profile_sha256=self.field(entry, "colorProfileSha256", at, self.sha256),
             )
             if signature.file is not None and self.artist_id is not None:
                 self.joined([f"artists/{self.artist_id}/{signature.file}"], _join(at, "file"), "artist_id")

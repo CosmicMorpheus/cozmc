@@ -1,4 +1,4 @@
-# cozmc-artwork-prep 0.3.0: build specification
+# cozmc-artwork-prep 0.4.0: build specification
 
 Local, review-first tool that takes approved artwork masters and a collection manifest and prepares
 public web images, gallery additions, a source-hash record, review issues and `cozmc-galaxy-v1` Holo
@@ -473,7 +473,8 @@ Changes:
 - a real-browser test opens the built Studio, loads each prepared Studio preset through its "Open preset" file input,
   and checks the notice, the card's settings, Save preset (download equals the input card), and Export Interactive HTML.
 
-A8. Changes after the independent review of 28 Dec 2026 (the reports are kept with the first collection's package). Where this section
+A8. Changes after the first review of 28 Dec 2026, made by other Claude sessions in the same build, not an independent
+one (the reports are kept with the first collection's package). Where this section
 disagrees with sections 2 to 9, this section is what the code does.
 
 Rules that changed
@@ -508,8 +509,9 @@ Rules that changed
   overrun it.
 - **Signature files:** metadata other than an ICC profile is warn `signature_carries_private_metadata`; bytes after
   the end of the image are block `signature_trailing_bytes`.
-- **Copied web images** (`--allow-missing-masters`): warn `copied_derivative_pixel_data_not_examined` and a fixed
-  note. Bytes inside their picture data are not examined; such a run is never to be published.
+- **Copied web images** (`--allow-missing-masters`): warn `copied_derivative_picture_not_compared` (up to 0.3.0
+  `copied_derivative_pixel_data_not_examined`) and a fixed note.
+  Whether they show the approved artwork is not examined; such a run is never to be published.
 - **`copy_needs_approval`** now names what it covers: `{"description": true|false, "altTexts": count}`.
 - **`verify-output`** prints only the four statuses this tool writes, cross-checks the record against the hashed
   review files (`record_contradicts_issues`, `record_contradicts_source_hashes`), and says "files intact", not
@@ -539,3 +541,79 @@ Known and left as it is
 - Member names with invisible or direction-changing characters are accepted; they are never printed or written.
 - Nested archives are judged by file extension only.
 - `tools/serve.py` serves a symlink inside the public folder that points at a dot-file in the same folder.
+
+A9. Version 0.4.0: repairs after an independent AI review (ChatGPT, 28 Dec 2026) and Mark's repair handoff of the
+same day. Its reports and the log of the repairs are kept with the first collection's package. That review is not
+a qualified security audit. Where this section disagrees with anything above, this section is what the code does.
+
+Signature files (R1; replaces "reported and not stripped" in sections 6 and 7, and the signature line of A8)
+- Nothing but picture may ride along in a signature. Any metadata container is block
+  `signature_carries_private_metadata`; bytes after the image are block `signature_trailing_bytes`; bytes after the
+  compressed picture inside a PNG's IDAT are block `signature_bytes_after_picture_data`.
+- Beyond metadata, `images.extra_parts` asks what every part of the file is for; anything the picture does not need is
+  block `signature_not_only_picture`, with fixed words naming the parts. PNG: only IHDR, sRGB, gAMA, a colour profile,
+  IDAT and IEND, each at its exact size, in order and with a right checksum, no empty chunk, and the compressed picture
+  must unpack to exactly the size the header calls for. So a palette PNG, or one with a resolution (`pHYs`) chunk, is refused too: export it as plain RGBA.
+  WebP: only the chunks a still picture needs, in order, reserved bytes zero, and the picture data must stop decoding
+  to the same picture when its last 6 bytes are left off. Two places decoders never show are looked at as well: the
+  unused channels of compressed transparency must be empty, and the margin that fills a lossy picture up to whole
+  16-pixel blocks must be like the edge it repeats (within 30 levels, root mean square; pure noise reached 21). Real encoders
+  left at most 3 bytes to spare there (2 real signature files and 360 files made to measure it). The whole check refuses none of
+  the first collection's 96 web images, its signature files, or 2,640 files made for it.
+- An approved profile's own text (often a maker's copyright line) is not searched; canaries search every byte.
+- The one exception is a colour profile the manifest approves by hash: optional `colorProfileSha256` on a signature,
+  the SHA-256 of the profile container's payload (for a PNG that includes the profile's free-text name). A profile
+  that is not named, or is another one, is block `signature_color_profile_not_approved` with the hash found.
+- The tool never cleans an approved mark. A cleaned copy is another file: its own name, hash and approval.
+- The output scan no longer excuses `public/artists/`, and it looks at the pictures embedded in presets in the same
+  way. Findings: `not_bare`, `not_only_picture`, `color_profile_not_approved`, the id of any text pattern found in a
+  readable run of 20 or more characters anywhere in a picture file, and `readable_text` for a varied run of 32 or more. Runs of fewer than 5 different characters are left out: flat
+  pictures compress to such runs.
+- This finds what programs and people leave in files, and the plainer ways of hiding something on purpose. It cannot
+  promise that a deliberately crafted picture carries no message. Known ways that remain: up to 5 surplus bytes in each
+  of three places of a WebP, surplus in the further data partitions some lossy WebP files have, data hidden in how a
+  picture is compressed (its codes, helper pictures, empty blocks) or in the lengths of a PNG's IDAT chunks, and anything
+  that is part of the picture, such as faint drawing or colour under fully transparent pixels. Against that, only
+  knowing where a file comes from helps: a signature is approved by its exact hash.
+
+Completion (R2)
+- The outcome of a run is written to `review/run-result.json` (`cozmc-run-result/1`: status, issue counts, release
+  blockers, and the findings of the scan of the written folder) before the hash list is made, so the list covers it.
+- `verify-output` accepts a complete status only when the record itself shows no privacy finding, no blocking issue
+  and no internal error (`record_contradicts_itself`), and agrees with `run-result.json`
+  (`record_contradicts_run_result`) and with the hashed issue list, counts included (`record_contradicts_issues`).
+- A folder made by 0.3.0 has no `run-result.json` and does not verify with 0.4.0 (`review_file_unreadable`). Use the
+  version that made it, or prepare again.
+- A run that goes wrong inside leaves `review/run-failed.json`, which the hash list does not know, so the folder does
+  not verify whatever is typed into its record. One window is left: a run killed in the instant after its hash list
+  and before its final record says STARTED and does not verify, but writing that one record by hand would make it
+  verify. Its contents had passed every check by then.
+- Everything else in `PREPARATION.json` (`runLabel`, `counts`, `notes`, times, `inputs`, the versions, any key added
+  to it) is covered by no hash and is not checked.
+- This finds a folder whose parts disagree. It does not prove who made it: whoever can rewrite every file and hash in
+  a folder can make a consistent one. Only a hash kept somewhere else, such as the delivered archive's, answers that.
+
+Comparing earlier web images with the masters (R3; replaces the first rule in A8)
+- The averages pass when BOTH fixed floors are met (28 dB, 26 dB at the edge), or when BOTH measures are at least as
+  good as this tool's own derivative of the same master at the same width. No slack. Mixing one of each is not a
+  pass. A pass by the second route is warn `prior_derivative_passed_relative_floor`: a person looks.
+- A height one pixel off is accepted, because programs round a scaled height differently; each picture is then measured
+  at its own size. A comparison that cannot be made is block `prior_derivative_not_comparable`.
+- An EXIF orientation in an earlier image is ignored; the image is compared as stored, and never published.
+- Averages miss small changes, so `images.local_difference` also compares square by square (at most 48 squares a
+  side): in no square may the mean squared error plus 4 be more than 3 times that of the tool's own derivative plus 4
+  (`pipeline.MAX_LOCAL_DIFFERENCE`); above it is block `prior_derivative_differs_locally`. Transparency counts too.
+- Why 3: measured on the first collection's twelve masters. The 48
+  genuine images score 1.0 to 1.48. With one eye or forehead mark painted out (39 points on 13 faces, both faces of the one picture with two, 4 widths: 156 trials) the lowest is 5.87. Honest but weaker encodings score up to 4.4, so some are refused:
+  the numbers cannot tell a weaker copy from a small edit, and leaving the image out costs nothing. This limit fits
+  one collection's detailed paintings; it is not a universal figure, and a change smaller than those tried, or one
+  in an area this tool itself encodes badly, can still pass.
+- Earlier images are only ever compared. No byte of them is used when a master is present. The masters' SHA-256
+  remains the only check of identity.
+
+Supported runtimes
+- Python 3.11 to 3.14 with Pillow 10.3 or later (tested with 12.3.0 and 13.0.0); Node 22 for the JavaScript tests. Version 0.3.0 claimed 3.11 but refused every
+  ZIP there as unreadable: 3.11's zipfile reads the end of a file without giving a size, which the capped reader did
+  not accept. Fixed, with the same cap (found while testing this repair, not by the independent review). Two tests accept two exact answers because
+  Python's own modules differ between releases: which code refuses one ZIP64 oddity, and which body answers a
+  request with an impossible HTTP version. Both still require the refusal.

@@ -193,7 +193,8 @@ test('other methods are refused and malformed requests answered without echoing 
   // A request line the base class cannot parse is answered 400 or 505, some in the oldest style: a body and no headers.
   for (const line of ['GET /marker-path HTTP/9.9', 'GET /marker-path HTTP/1.1 marker-extra', 'GET /marker-path HTTP/x', 'GET', 'marker-nonsense']) {
     const response = await raw(plain.port, line)
-    assert.ok([400, 505].includes(response.status) || response.all === 'Bad Request\n', `${line} -> ${JSON.stringify(response.all.slice(0, 80))}`)
+    // Exactly these two bodies, nothing looser: which lines get which depends on the Python release.
+    assert.ok([400, 505].includes(response.status) || ['Bad Request\n', 'HTTP Version Not Supported\n'].includes(response.all), `${line} -> ${JSON.stringify(response.all.slice(0, 80))}`)
     assert.ok(!/marker/i.test(response.all), line)
   }
   const missing = await get(plain.port, '/marker-path-<script>alert(1)</script>.json')

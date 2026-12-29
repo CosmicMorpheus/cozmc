@@ -22,9 +22,10 @@ import time
 import types
 import unittest
 import zipfile
+import zlib
 from unittest import mock
 
-from PIL import Image, ImageCms, PngImagePlugin
+from PIL import Image, ImageCms, ImageDraw, ImageFilter, PngImagePlugin
 
 from cozmc_prep import images, pipeline, privacy, studio
 from cozmc_prep.codes import PrepError
@@ -97,7 +98,8 @@ class PipelineCase(unittest.TestCase):
         self.assertEqual((pipeline.FAILED, 1), (result.status, result.exit_code))
         for code in codes:
             self.assertIn(code, self.codes(result, "block"))
-        self.assertEqual(sorted(["PREPARATION.json", "review/ISSUES.md", "review/issues.json", "review/output-hashes.json"]),
+        self.assertEqual(sorted(["PREPARATION.json", "review/ISSUES.md", "review/issues.json", "review/output-hashes.json",
+                                 "review/run-result.json"]),
                          sorted(output_files(out)))
         for name in NOT_WRITTEN_ON_FAILURE:
             self.assertFalse(os.path.exists(os.path.join(out, name)))
@@ -123,7 +125,8 @@ class OrdinaryIntake(PipelineCase):
     EXPECTED_FIXED = {
         "PREPARATION.json", "public/catalog.json", "public/artists/tester/mark-gold.png",
         "gallery-additions/sample-prints.ts", "gallery-additions/sample-prints.json", "review/issues.json",
-        "review/ISSUES.md", "review/source-hashes.json", "review/status.json", "review/output-hashes.json"}
+        "review/ISSUES.md", "review/source-hashes.json", "review/status.json", "review/run-result.json",
+        "review/output-hashes.json"}
 
     def expected_files(self, collection) -> set:
         expected = set(self.EXPECTED_FIXED)
@@ -144,9 +147,9 @@ class OrdinaryIntake(PipelineCase):
         record = read_json(out, "PREPARATION.json")
         self.assertEqual(["schema", "tool", "python", "pillow", "libwebp", "runLabel", "status", "startedAtUtc",
                           "finishedAtUtc", "inputs", "counts", "issues", "releaseBlockers", "privacyScan",
-                          "outputHashesSha256", "notes"], list(record))
+                          "notes", "outputHashesSha256"], list(record))
         self.assertEqual("cozmc-preparation/1", record["schema"])
-        self.assertEqual({"name": "cozmc-artwork-prep", "version": "0.3.0"}, record["tool"])
+        self.assertEqual({"name": "cozmc-artwork-prep", "version": "0.4.0"}, record["tool"])
         self.assertEqual("Synthetic run 1", record["runLabel"])
         self.assertEqual({"artworks": 12, "mastersVerified": 12, "mastersMissing": 0, "derivativesGenerated": 24,
                           "derivativesReused": 0}, record["counts"])
@@ -251,7 +254,7 @@ class OrdinaryIntake(PipelineCase):
             "hashed review files.\n"), checked.stdout)
         self.assertNotIn("verified,", checked.stdout)
         self.assertIn("Recorded status: PREPARED_FOR_REVIEW\n", checked.stdout)
-        self.assertIn("Files listed in the hash record: 68", checked.stdout)
+        self.assertIn("Files listed in the hash record: 69", checked.stdout)
         self.assertIn("Privacy scan of the files before writing: 0 findings\n", done.stdout)
 
     def test_command_line_echoes_a_path_only_when_it_is_plain_text(self):
@@ -378,7 +381,7 @@ class Inspect(PipelineCase):
         named = run_cli(["inspect", *collection.cli_args()])
         self.assertEqual((0, ""), (default.returncode, default.stderr))
         self.assertEqual(named.stdout, default.stdout)
-        self.assertIn("cozmc-artwork-prep 0.3.0: inspect\nRead-only: nothing was written.\n"
+        self.assertIn("cozmc-artwork-prep 0.4.0: inspect\nRead-only: nothing was written.\n"
                       "Status prepare would record: PREPARED_FOR_REVIEW\n", default.stdout)
         self.assertIn("Privacy scan of the files before writing: 0 findings\n", default.stdout)
         self.assertIn("Not checked by inspect: privacy_scan_of_output (the second scan, of the written folder with "
@@ -671,13 +674,12 @@ class Masters(PipelineCase):
         self.assertIn("Some or all masters were not supplied. Their web images are prior derivatives that match the "
                       "manifest hashes; they were not compared with the masters.", record["notes"])
         # After review: what was not looked at in a copied file is said, as a warning and in the record.
-        copied = [issue for issue in result.issues if issue.code == "copied_derivative_pixel_data_not_examined"]
+        copied = [issue for issue in result.issues if issue.code == "copied_derivative_picture_not_compared"]
         self.assertEqual([("warn", "prior-derivatives", {"count": 2})],
                          [(issue.severity, issue.subject, issue.detail) for issue in copied])
-        self.assertIn("Copied web images were checked by hash, size and metadata containers only; bytes inside their "
-                      "picture data were not examined. Do not publish a run whose masters were not verified.",
+        self.assertIn(pipeline.project.NOTE_COPIED_NOT_EXAMINED,
                       record["notes"])
-        self.assertIn({"kind": "issue", "severity": "warn", "code": "copied_derivative_pixel_data_not_examined",
+        self.assertIn({"kind": "issue", "severity": "warn", "code": "copied_derivative_picture_not_compared",
                        "count": 1}, record["releaseBlockers"])
         provenance = read_json(out, "review/provenance/sample-leo.json")
         self.assertEqual({"declaredSha256": sha256(collection.masters["sample-leo"]), "verified": False, "bytes": None,
@@ -704,13 +706,13 @@ class Masters(PipelineCase):
                           "derivativesReused": 24}, result.record["counts"])
         self.assertIsNone(result.record["inputs"]["source"])
         self.assertEqual(12, self.codes(result, "warn").count("master_missing"))
-        self.assertEqual({"count": 24}, self.issue(result, "copied_derivative_pixel_data_not_examined").detail)
-        self.assertEqual(1, self.codes(result).count("copied_derivative_pixel_data_not_examined"))
+        self.assertEqual({"count": 24}, self.issue(result, "copied_derivative_picture_not_compared").detail)
+        self.assertEqual(1, self.codes(result).count("copied_derivative_picture_not_compared"))
         self.assertIn(pipeline.project.NOTE_COPIED_NOT_EXAMINED, read_json(out, "PREPARATION.json")["notes"])
 
-    def test_bytes_hidden_in_a_copied_web_image_are_not_seen_and_the_run_says_so(self):
+    def test_bytes_hidden_in_a_copied_web_image_fail_the_run(self):
         # The reviewer's case: a prior derivative whose VP8 chunk is padded with text still decodes and
-        # still counts as bare. The tool cannot tell without the master, so the run carries the warning.
+        # still counts as bare. It used to be published with a warning; the padding is now found.
         collection = self.collection(with_priors=True)
         good = collection.priors[("sample-leo", 96)]
         size = int.from_bytes(good[16:20], "little")
@@ -719,15 +721,19 @@ class Masters(PipelineCase):
         body = b"WEBP" + b"VP8 " + len(payload).to_bytes(4, "little") + payload + (b"\x00" if len(payload) & 1 else b"")
         collection.set_prior("sample-leo", 96, b"RIFF" + len(body).to_bytes(4, "little") + body)
         result, out = self.prepare(collection, source=None, allow_missing_masters=True)
-        self.assertPrepared(result, out, pipeline.INCOMPLETE)
-        self.assertIn(b"padding that is not picture data", output_files(out)["public/gallery/sample-prints/sample-leo-96.webp"])
-        self.assertIn("copied_derivative_pixel_data_not_examined", self.codes(result, "warn"))
+        self.assertFailed(result, out, "privacy_scan_finding")
+        found = {(i.subject, i.detail["pattern"]) for i in result.issues if i.code == "privacy_scan_finding"}
+        self.assertLessEqual({("public/gallery/sample-prints/sample-leo-96.webp", "not_only_picture"),
+                              ("public/gallery/sample-prints/sample-leo-96.webp", "readable_text"),
+                              ("studio/presets/sample-leo.json", "not_only_picture")}, found)
+        for data in output_files(out).values():
+            self.assertNotIn(b"padding that is not", data)
 
     def test_a_run_from_verified_masters_carries_no_copied_image_warning(self):
         collection = self.collection(with_priors=True)
         result, out = self.prepare(collection)
         self.assertPrepared(result, out)
-        self.assertNotIn("copied_derivative_pixel_data_not_examined", self.codes(result))
+        self.assertNotIn("copied_derivative_picture_not_compared", self.codes(result))
         self.assertNotIn(pipeline.project.NOTE_COPIED_NOT_EXAMINED, read_json(out, "PREPARATION.json")["notes"])
 
     def test_prior_derivatives_that_do_not_verify_do_not_excuse_a_missing_master(self):
@@ -1261,9 +1267,9 @@ class Signatures(PipelineCase):
         result, out = self.prepare(self.with_signature(collection.signature, file="mark-gold.webp"))
         self.assertFailed(result, out, "signature_type_mismatch")
 
-    def test_private_metadata_is_a_warning_and_the_file_is_copied_unchanged(self):
-        # Rewritten after review. A text chunk used to be information only (signature_carries_metadata),
-        # which is not a release blocker; anything but a colour profile now needs a person to look.
+    def test_private_metadata_blocks_and_nothing_is_published(self):
+        # Independent review, R1: this was only a warning, and the text went out in public/artists/ and
+        # inside every Studio preset.
         image = Image.open(io.BytesIO(self.collection().signature))
         text = PngImagePlugin.PngInfo()
         text.add_text("Author", CANARY)
@@ -1272,31 +1278,82 @@ class Signatures(PipelineCase):
         collection = self.with_signature(with_text)
         result = pipeline.run_inspect(collection.inputs())
         issue = self.issue(result, "signature_carries_private_metadata")
-        self.assertEqual(("warn", "signatures/mark-gold", {"containers": {"text": len("Author") + 1 + len(CANARY)}}),
+        self.assertEqual(("block", "signatures/mark-gold", {"containers": {"text": len("Author") + 1 + len(CANARY)}}),
                          (issue.severity, issue.subject, issue.detail))
         self.assertNotIn("signature_carries_metadata", self.codes(result))
         self.assertFalse(holds(json.dumps([i.to_dict() for i in result.issues]).encode(), CANARY))
+        original = os.path.join(collection.signatures_dir, "mark-gold.png")
         result, out = self.prepare(collection)
-        self.assertPrepared(result, out)
-        self.assertEqual(with_text, output_files(out)["public/artists/tester/mark-gold.png"])
-        self.assertIn({"kind": "issue", "severity": "warn", "code": "signature_carries_private_metadata", "count": 1},
-                      read_json(out, "PREPARATION.json")["releaseBlockers"])
+        self.assertFailed(result, out, "signature_carries_private_metadata")
+        for data in output_files(out).values():
+            self.assertFalse(holds(data, CANARY))
+        with open(original, "rb") as handle:
+            self.assertEqual(with_text, handle.read())          # the supplied mark is never cleaned in place
+        self.assertRecovers(out, self.collection())
+        # The same in a WebP signature.
+        exif = Image.Exif()
+        exif[0x010E] = CANARY
+        buffer = io.BytesIO()
+        image.save(buffer, "WEBP", lossless=True, exif=exif.tobytes())
+        result, out = self.prepare(self.with_signature(buffer.getvalue(), file="mark-gold.webp"), "webp")
+        self.assertFailed(result, out, "signature_carries_private_metadata")
+        self.assertEqual(["exif"], list(self.issue(result, "signature_carries_private_metadata").detail["containers"]))
 
-    def test_a_colour_profile_alone_stays_information(self):
+    def test_bytes_hidden_after_the_picture_data_fail(self):
+        plain = self.collection().signature
+        at = plain.index(b"IDAT")
+        size = int.from_bytes(plain[at - 4:at], "big")
+        body = plain[at + 4:at + 4 + size] + CANARY.encode()
+        hidden = (plain[:at - 4] + len(body).to_bytes(4, "big") + b"IDAT" + body
+                  + zlib.crc32(b"IDAT" + body).to_bytes(4, "big") + plain[at + 8 + size:])
+        Image.open(io.BytesIO(hidden)).load()                   # decoders take it without a word
+        result, out = self.prepare(self.with_signature(hidden))
+        self.assertFailed(result, out, "signature_bytes_after_picture_data")
+        self.assertEqual({"bytes": len(CANARY)}, self.issue(result, "signature_bytes_after_picture_data").detail)
+
+    def test_a_colour_profile_needs_its_exact_hash_in_the_manifest(self):
         image = Image.open(io.BytesIO(self.collection().signature))
         profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
-        result = pipeline.run_inspect(self.with_signature(png_bytes(image, icc_profile=profile)).inputs())
+        data = png_bytes(image, icc_profile=profile)
+        approved = images.color_profile_sha256(data)
+
+        result, out = self.prepare(self.with_signature(data), "undeclared")
+        self.assertFailed(result, out, "signature_color_profile_not_approved")
+        detail = self.issue(result, "signature_color_profile_not_approved").detail
+        self.assertEqual((approved, False), (detail["actual_sha256"], detail["declared"]))
+
+        def declared(signature, value):
+            collection = self.with_signature(signature)
+            collection.manifest["signatures"][0]["colorProfileSha256"] = value
+            collection.write_manifest()
+            return collection
+
+        result, out = self.prepare(declared(data, sha256(b"another")), "another")
+        self.assertFailed(result, out, "signature_color_profile_not_approved")
+        self.assertIs(True, self.issue(result, "signature_color_profile_not_approved").detail["declared"])
+
+        result, out = self.prepare(declared(data, approved), "approved")
+        self.assertPrepared(result, out)
         issue = self.issue(result, "signature_carries_metadata")
         self.assertEqual(("info", ["icc"]), (issue.severity, list(issue.detail["containers"])))
-        self.assertNotIn("signature_carries_private_metadata", self.codes(result))
-        self.assertEqual(pipeline.PREPARED, result.status)
-        # A profile and something else: the warning names the something else, the profile stays information.
+        self.assertEqual(data, output_files(out)["public/artists/tester/mark-gold.png"])
+
+        # An approved profile excuses nothing beside it.
         exif = Image.Exif()
         exif[0x013B] = CANARY
-        result = pipeline.run_inspect(self.with_signature(png_bytes(image, icc_profile=profile, exif=exif)).inputs())
+        both = png_bytes(image, icc_profile=profile, exif=exif)
+        result = pipeline.run_inspect(declared(both, approved).inputs())
         self.assertEqual(["exif"], list(self.issue(result, "signature_carries_private_metadata").detail["containers"]))
-        self.assertEqual(["icc"], list(self.issue(result, "signature_carries_metadata").detail["containers"]))
-        # A bare signature raises neither.
+        self.assertEqual(pipeline.FAILED, result.status)
+        # A PNG names its profile in free text: another name is another hash.
+        at = data.index(b"iCCP")
+        size = int.from_bytes(data[at - 4:at], "big")
+        body = CANARY.encode()[:79] + data[data.index(b"\0", at + 4):at + 4 + size]
+        renamed = data[:at - 4] + len(body).to_bytes(4, "big") + b"iCCP" + body \
+            + zlib.crc32(b"iCCP" + body).to_bytes(4, "big") + data[at + 8 + size:]
+        result = pipeline.run_inspect(declared(renamed, approved).inputs())
+        self.assertIn("signature_color_profile_not_approved", self.codes(result, "block"))
+        # A bare signature raises none of this.
         result = pipeline.run_inspect(self.collection().inputs())
         self.assertEqual([], [code for code in self.codes(result) if code.startswith("signature_")])
 
@@ -1369,13 +1426,21 @@ class PriorDerivativesWithMasters(PipelineCase):
 
     def test_supplied_prior_derivatives_are_never_used_when_the_master_is_present(self):
         collection = self.collection(with_priors=True)
-        other_quality = images.make_derivative(collection.masters["sample-leo"], 96, quality=60, max_pixels=MAX_PIXELS)
+        other_quality = images.make_derivative(collection.masters["sample-leo"], 96, quality=90, max_pixels=MAX_PIXELS)
         collection.set_prior("sample-leo", 96, other_quality)
         result, out = self.prepare(collection)
         self.assertPrepared(result, out)
         written = output_files(out)["public/gallery/sample-prints/sample-leo-96.webp"]
         self.assertNotEqual(other_quality, written)
         self.assertEqual(images.make_derivative(collection.masters["sample-leo"], 96, quality=82, max_pixels=MAX_PIXELS), written)
+
+    def test_a_clearly_weaker_copy_is_refused_and_leaving_it_out_recovers(self):
+        collection = self.collection(with_priors=True)
+        weak = images.make_derivative(collection.masters["sample-leo"], 96, quality=30, max_pixels=MAX_PIXELS)
+        collection.set_prior("sample-leo", 96, weak)
+        result, out = self.prepare(collection)
+        self.assertFailed(result, out, "prior_derivative_differs_locally")
+        self.assertRecovers(out, collection, prior_derivatives=None)
 
     def test_prior_derivative_that_is_another_picture_fails(self):
         collection = self.collection(with_priors=True)
@@ -1779,9 +1844,9 @@ class Privacy(PipelineCase):
         # Everything a preparation writes but the run record and the hash list, which do not exist yet.
         clean, clean_out = self.prepare(collection, "clean")
         self.assertPrepared(clean, clean_out)
-        self.assertEqual(sorted(set(output_files(clean_out)) - {"PREPARATION.json", "review/output-hashes.json"}),
-                         seen["given"])
-        self.assertEqual({"canaries": []}, seen["options"])
+        self.assertEqual(sorted(set(output_files(clean_out)) - {"PREPARATION.json", "review/run-result.json",
+                                                                "review/output-hashes.json"}), seen["given"])
+        self.assertEqual({"canaries": [], "approved_profiles": set()}, seen["options"])
         self.assertEqual([("studio/presets/sample-01.json", {"kind": "embedded", "pattern": "canary"}),
                           ("item_0123456789abcdef", {"kind": "path", "pattern": "email"})],
                          [(issue.subject, issue.detail) for issue in result.issues if issue.code == "privacy_scan_finding"])
@@ -1797,6 +1862,32 @@ class Privacy(PipelineCase):
         self.assertEqual(("FAILED", {"findings": 1, "items": [finding]}, 1),
                          (record["status"], record["privacyScan"], record["issues"]["block"]))
         self.assertFalse(verify_output(out)["ok"])
+
+        # Independent review, R2: changing only the status made this folder verify. The finding is now
+        # also in a file the hash list covers, so it takes more than the record to hide it.
+        self.assertEqual({"findings": 1, "items": [finding]},
+                         read_json(out, "review/run-result.json")["privacyScanOfOutput"])
+        self.assertEqual("FAILED", read_json(out, "review/run-result.json")["status"])
+
+        def edited(**changes):
+            changed = dict(record, **changes)
+            with open(os.path.join(out, "PREPARATION.json"), "w", encoding="utf-8") as handle:
+                json.dump(changed, handle)
+            checked = verify_output(out)
+            self.assertFalse(checked["ok"])
+            return {problem["code"] for problem in checked["problems"]}
+
+        self.assertLessEqual({"record_contradicts_itself", "record_contradicts_run_result"},
+                             edited(status="PREPARED_FOR_REVIEW"))
+        # Every trace edited out of the record too: the hashed outcome still says otherwise.
+        self.assertEqual({"record_contradicts_run_result"},
+                         edited(status="PREPARED_FOR_REVIEW", privacyScan={"findings": 0, "items": []},
+                                issues=dict(record["issues"], block=0), releaseBlockers=[]))
+        # Recovery is a new folder; the failed one stays as it is.
+        before = tree_snapshot(out)
+        again, again_out = self.prepare(collection, "again")
+        self.assertPrepared(again, again_out)
+        self.assertEqual(before, tree_snapshot(out))
 
     def test_no_run_opens_a_socket(self):
         collection = self.collection(with_priors=True)
@@ -2053,7 +2144,7 @@ class Interruption(PipelineCase):
         with self.failing_derivative(RuntimeError("secret detail " + CANARY)):
             result, out = self.prepare(collection)
         self.assertEqual((pipeline.FAILED, 1, True), (result.status, result.exit_code, result.internal_error))
-        self.assertEqual(["PREPARATION.json"], sorted(output_files(out)))
+        self.assertEqual(["PREPARATION.json", "review/run-failed.json"], sorted(output_files(out)))
         record = read_json(out, "PREPARATION.json")
         self.assertEqual("FAILED", record["status"])
         self.assertEqual({"code": "internal_error"}, record["internalError"])
@@ -2063,6 +2154,38 @@ class Interruption(PipelineCase):
         self.assertFalse(verify_output(out)["ok"])
         # The same folder is refused; a new one succeeds; the failed one is left as it was.
         self.assertRecovers(out, collection)
+
+    def test_an_error_at_the_very_last_step_cannot_be_edited_away(self):
+        # By then the hashed files all say PREPARED_FOR_REVIEW. A file the hash list does not know is left behind.
+        real = pipeline.OutputFolder.finish
+        for name, error in (("internal", RuntimeError(CANARY)), ("disk", OSError(28, CANARY, CANARY))):
+            with self.subTest(error=name):
+                failed = []
+
+                def finish(folder, record):
+                    if not failed:
+                        failed.append(record)
+                        raise error
+                    return real(folder, record)
+
+                with mock.patch.object(pipeline.OutputFolder, "finish", finish):
+                    result, out = self.prepare(self.collection(), name)
+                self.assertEqual((pipeline.FAILED, True), (result.status, result.internal_error))
+                with open(os.path.join(out, "PREPARATION.json"), "w", encoding="utf-8") as handle:
+                    json.dump(failed[0], handle)                # the very record a good run would have written
+                self.assertEqual([{"code": "file_not_listed", "path": "review/run-failed.json"}],
+                                 verify_output(out)["problems"])
+
+    def test_a_disk_that_stays_broken_leaves_no_traceback_and_no_usable_folder(self):
+        with mock.patch("cozmc_prep.output.os.fsync", side_effect=OSError(28, CANARY, CANARY)):
+            try:
+                result, out = self.prepare(self.collection())
+            except PrepError as error:                          # nothing at all could be written
+                self.assertNotIn(CANARY, str(error))
+                out = self.out()
+            else:
+                self.assertEqual(pipeline.FAILED, result.status)
+        self.assertFalse(verify_output(out)["ok"])
 
     def test_command_line_prints_a_short_message_and_no_traceback(self):
         from cozmc_prep import cli
@@ -2264,15 +2387,17 @@ class PriorDerivativeYardstick(PipelineCase):
             result, out = self.prepare(collection)
         self.assertPrepared(result, out)
         entry = read_json(out, "review/source-hashes.json")["artworks"][0]["priorDerivatives"][0]
-        self.assertEqual(entry["psnr"], entry["ownPsnr"])
+        self.assertEqual((entry["psnr"], 1.0), (entry["ownPsnr"], entry["localDifference"]))
         self.assertLess(entry["psnr"], 98.0)
-        # After review: a pass that only the tolerance allows is said every time, with the numbers.
+        # A pass that only the yardstick allows asks for a person to look, every time, with the numbers.
         passed = [issue for issue in result.issues if issue.code == "prior_derivative_passed_relative_floor"]
         self.assertEqual(24, len(passed))
-        self.assertEqual(("info", "artworks/sample-aries", {
+        self.assertEqual(("warn", "artworks/sample-aries", {
             "width": 48, "psnr": entry["psnr"], "edgePsnr": entry["edgePsnr"], "ownPsnr": entry["ownPsnr"],
-            "ownEdgePsnr": entry["ownEdgePsnr"]}), (passed[0].severity, passed[0].subject, passed[0].detail))
-        self.assertIn(b"prior_derivative_passed_relative_floor", output_files(out)["review/ISSUES.md"])
+            "ownEdgePsnr": entry["ownEdgePsnr"], "localDifference": 1.0}),
+            (passed[0].severity, passed[0].subject, passed[0].detail))
+        self.assertIn({"kind": "issue", "severity": "warn", "code": "prior_derivative_passed_relative_floor", "count": 24},
+                      read_json(out, "PREPARATION.json")["releaseBlockers"])
 
     def test_either_floor_alone_is_enough_to_be_said(self):
         collection = self.collection(with_priors=True)
@@ -2280,29 +2405,118 @@ class PriorDerivativeYardstick(PipelineCase):
             with self.subTest(floor=name), mock.patch.object(pipeline, name, 98.0):
                 result = pipeline.run_inspect(collection.inputs())
                 self.assertEqual(pipeline.PREPARED, result.status)
-                self.assertEqual(24, self.codes(result, "info").count("prior_derivative_passed_relative_floor"))
+                self.assertEqual(24, self.codes(result, "warn").count("prior_derivative_passed_relative_floor"))
 
     def test_a_prior_above_the_fixed_floors_is_not_marked(self):
-        # The other direction: with the floors of the specification, an honest prior passes on its own.
         collection = self.collection(with_priors=True)
         result, out = self.prepare(collection)
         self.assertPrepared(result, out)
-        entry = read_json(out, "review/source-hashes.json")["artworks"][0]["priorDerivatives"][0]
-        self.assertGreaterEqual(entry["psnr"], pipeline.MIN_PSNR)
-        self.assertGreaterEqual(entry["edgePsnr"], pipeline.MIN_EDGE_PSNR)
         self.assertNotIn("prior_derivative_passed_relative_floor", self.codes(result))
-        self.assertEqual((28.0, 26.0, 3.0), (pipeline.MIN_PSNR, pipeline.MIN_EDGE_PSNR, pipeline.PRIOR_TOLERANCE_DB))
+        self.assertEqual((28.0, 26.0, 3.0), (pipeline.MIN_PSNR, pipeline.MIN_EDGE_PSNR, pipeline.MAX_LOCAL_DIFFERENCE))
 
-    def test_another_picture_still_fails(self):
+    def judged(self, prior, own, local=1.0) -> bool:
+        """Whether a prior with these (psnr, edgePsnr) passes beside an own derivative with those."""
+        collection = self.collection(kind="open", count=1, widths=(96,), with_priors=True)
+        calls = []
+
+        def consistency(master, candidate, *, max_pixels):
+            calls.append(candidate)
+            scores = prior if len(calls) == 1 else own
+            return {"sizeMatch": True, "psnr": scores[0], "edgePsnr": scores[1]}
+
+        with mock.patch.object(images, "consistency", side_effect=consistency), \
+                mock.patch.object(images, "local_difference", return_value=local):
+            result = pipeline.run_inspect(collection.inputs())
+        self.assertEqual(2, len(calls))
+        return not {"derivative_inconsistent_with_master", "prior_derivative_differs_locally"} & set(self.codes(result))
+
+    def test_the_rule_is_both_floors_or_both_measures_as_good_as_our_own(self):
+        # Independent review, R3. The floors were applied to each measure on its own, with 3 dB of slack.
+        self.assertIs(False, self.judged((25.0, 27.0), (27.0, 35.0)))        # the reviewer's counterexample
+        self.assertIs(True, self.judged((28.0, 26.0), (40.0, 40.0)))         # both fixed floors, exactly
+        self.assertIs(True, self.judged((27.0, 35.0), (27.0, 35.0)))         # as good as our own: no slack needed
+        self.assertIs(False, self.judged((26.99, 35.0), (27.0, 35.0)))       # and none given, on either measure
+        self.assertIs(False, self.judged((27.0, 24.99), (27.0, 25.0)))
+        self.assertIs(False, self.judged((27.9, 60.0), (28.5, 25.0)))        # one of each is not a pass
+        self.assertIs(True, self.judged((40.0, 40.0), (40.0, 40.0), local=3.0))
+        self.assertIs(False, self.judged((40.0, 40.0), (40.0, 40.0), local=3.01))   # averages excuse nothing local
+
+    def edited_prior(self, change):
+        """A prior derivative of a busy synthetic picture, changed only where ``change`` draws."""
+        rng = random.Random(7)
+        picture = Image.new("RGB", (480, 480), (70, 80, 110))
+        draw = ImageDraw.Draw(picture)
+        for _ in range(900):
+            x, y, r = rng.randrange(480), rng.randrange(480), rng.randrange(3, 26)
+            draw.ellipse((x - r, y - r, x + r, y + r), fill=tuple(rng.randrange(30, 200) for _ in range(3)))
+        picture = picture.filter(ImageFilter.GaussianBlur(4))     # soft enough that the averages are high
+        draw = ImageDraw.Draw(picture)
+        for x in (120, 150, 330, 360):                            # two faces, two eyes each
+            draw.ellipse((x - 6, 194, x + 6, 206), fill=(120, 220, 255))
+        changed = picture.copy()
+        change(ImageDraw.Draw(changed))
+        collection = self.collection(kind="open", count=1, size=480, widths=(240, 480), with_priors=True,
+                                     master_images={"sample-01": png_bytes(picture)})
+        for width in (240, 480):
+            collection.set_prior("sample-01", width, images.make_derivative(
+                png_bytes(changed), width, quality=86, max_pixels=MAX_PIXELS))
+        return collection
+
+    def test_a_small_change_inside_the_picture_fails_though_the_averages_pass(self):
+        # The averages barely move when one eye goes missing; both faces are checked on their own.
+        clean, clean_out = self.prepare(self.edited_prior(lambda draw: None), "clean")
+        self.assertPrepared(clean, clean_out)
+        for name, x in (("left face, left eye", 120), ("left face, right eye", 150),
+                        ("right face, left eye", 330), ("right face, right eye", 360)):
+            with self.subTest(change=name):
+                collection = self.edited_prior(lambda draw: draw.ellipse((x - 7, 193, x + 7, 207), fill=(70, 80, 110)))
+                result, out = self.prepare(collection, f"edit-{x}")
+                self.assertFailed(result, out, "prior_derivative_differs_locally")
+                found = [i.detail for i in result.issues if i.code == "prior_derivative_differs_locally"]
+                self.assertEqual([240, 480], [detail["width"] for detail in found])
+                for detail in found:                                # the averages alone let every one through
+                    self.assertGreaterEqual(detail["psnr"], pipeline.MIN_PSNR)
+                    self.assertGreaterEqual(detail["edgePsnr"], pipeline.MIN_EDGE_PSNR)
+                    self.assertGreater(detail["localDifference"], pipeline.MAX_LOCAL_DIFFERENCE)
+                self.assertNotIn("derivative_inconsistent_with_master", self.codes(result))
+
+    def test_a_height_rounded_the_other_way_is_still_compared(self):
+        # 601 x 401 at 301 wide is 200.8 pixels high: this tool rounds, other programs cut off.
+        picture = pattern_image(6, 602).resize((601, 401)).filter(ImageFilter.GaussianBlur(3))
+        for height in (200, 201):
+            for edited in (False, True):
+                with self.subTest(height=height, edited=edited):
+                    smaller = picture.resize((301, height), Image.Resampling.LANCZOS)
+                    if edited:
+                        ImageDraw.Draw(smaller).ellipse((140, 90, 156, 106), fill=(255, 0, 255))
+                    buffer = io.BytesIO()
+                    smaller.save(buffer, "WEBP", quality=90)
+                    collection = self.collection(kind="open", count=1, widths=(301,), with_priors=True,
+                                                 master_images={"sample-01": png_bytes(picture)})
+                    collection.manifest["masters"].update(width=601, height=401)
+                    collection.set_prior("sample-01", 301, buffer.getvalue())
+                    result = pipeline.run_inspect(collection.inputs())
+                    self.assertEqual(["prior_derivative_differs_locally"] if edited else [], self.codes(result, "block"))
+
+    def test_mirrored_and_other_pictures_still_fail(self):
         collection = self.collection(with_priors=True)
-        other = images.make_derivative(png_bytes(pattern_image(77)), 96, quality=82, max_pixels=MAX_PIXELS)
-        collection.set_prior("sample-leo", 96, other)
-        with self.strict():
-            result, out = self.prepare(collection)
-        self.assertFailed(result, out, "derivative_inconsistent_with_master")
-        detail = self.issue(result, "derivative_inconsistent_with_master").detail
-        self.assertLess(detail["psnr"], detail["ownPsnr"] - pipeline.PRIOR_TOLERANCE_DB)
+        for name, picture in (("other", pattern_image(77)), ("mirrored", pattern_image(4).transpose(Image.Transpose.FLIP_LEFT_RIGHT))):
+            with self.subTest(picture=name):
+                collection.set_prior("sample-leo", 96, images.make_derivative(
+                    png_bytes(picture), 96, quality=82, max_pixels=MAX_PIXELS))
+                with self.strict():
+                    result, out = self.prepare(collection, name)
+                self.assertFailed(result, out, "derivative_inconsistent_with_master")
 
+    def test_supplied_pictures_are_never_the_source_of_the_output(self):
+        collection = self.edited_prior(lambda draw: None)
+        result, out = self.prepare(collection)
+        self.assertPrepared(result, out)
+        for width in (240, 480):
+            written = output_files(out)[f"public/gallery/sample-prints/sample-01-{width}.webp"]
+            self.assertNotEqual(collection.priors[("sample-01", width)], written)
+            self.assertEqual(images.make_derivative(collection.masters["sample-01"], width, quality=82,
+                                                    max_pixels=MAX_PIXELS), written)
 
 if __name__ == "__main__":
     unittest.main()

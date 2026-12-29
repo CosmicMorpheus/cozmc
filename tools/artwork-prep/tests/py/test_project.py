@@ -466,7 +466,7 @@ class Provenance(unittest.TestCase):
         self.assertEqual([{"file": "galaxy.js", "bytes": 26, "sha256": sha("kit")}], record["kit"])
         self.assertEqual({"website": {"path": "public/presets/sample-aries.json", "sha256": sha("web")},
                           "studio": {"path": "studio/presets/sample-aries.json", "sha256": sha("studio")}}, record["presets"])
-        self.assertEqual({"name": "cozmc-artwork-prep", "version": "0.3.0"}, record["tool"])
+        self.assertEqual({"name": "cozmc-artwork-prep", "version": "0.4.0"}, record["tool"])
         self.assertIsNone(record["symbolism"])
 
     def test_six_statuses_without_the_evidence_text(self):

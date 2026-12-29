@@ -64,8 +64,10 @@ Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is stil
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
 6. **Cosmic Pool.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
    its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
-7. **BEX's zodiac artwork.** Prepared for review on 28 Dec with the new artwork tool (`tools/artwork-prep/`); the
-   prepared package is with Mark, not in the repository. Mark's calls on 28 Dec: BEX is the artist; her raven mark
+7. **BEX's zodiac artwork.** Prepared for review on 28 Dec with the new artwork tool (`tools/artwork-prep/`, repaired
+   as 0.4.0 after an outside AI review); the prepared package is with Mark, not in the repository. A preview of the
+   gallery and the Holo cards is on its own password-protected Netlify project, `cozmc-zodiac-preview` (built files
+   only, no functions): keep it locked, and never deploy anything else there. Mark's calls on 28 Dec: BEX is the artist; her raven mark
    and its place in the card footer are approved; and the Holo Studio is to add the Holo effect to a card for an
    ALGO charge and a COZMC burn (nothing for that is built, and the amounts aren't set). BEX's signed note of
    28 Dec approves COZMC using all her artwork for any purpose; Mark keeps the note, and a photo of it is in the
@@ -125,7 +127,7 @@ On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`.
 | Branch | What | Last commit |
 |---|---|---|
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
-| `claude/dreamy-dirac-rj3ww2` | a local artwork preparation tool, `tools/artwork-prep/`: code and tests only. It is not part of the site and no deploy includes it. No artwork, titles or card renderer are in it | 28 Dec |
+| `claude/dreamy-dirac-rj3ww2` | a local artwork preparation tool, `tools/artwork-prep/` (0.4.0): code and tests only. It is not part of the site and no deploy includes it. No artwork, titles or card renderer are in it | 28 Dec |
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card. Its artist credit is out of date: Mark's call on 28 Dec is that BEX is the artist | 22 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |

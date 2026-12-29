@@ -31,9 +31,9 @@ NOTES = (
 )
 NOTE_INCOMPLETE = ("Some or all masters were not supplied. Their web images are prior derivatives that match the "
                    "manifest hashes; they were not compared with the masters.")
-NOTE_COPIED_NOT_EXAMINED = ("Copied web images were checked by hash, size and metadata containers only; bytes inside "
-                            "their picture data were not examined. Do not publish a run whose masters were not "
-                            "verified.")
+NOTE_COPIED_NOT_EXAMINED = ("Copied web images were checked by hash, size and what their files are made of; whether "
+                            "they show the approved artwork was not examined. Do not publish a run whose masters "
+                            "were not verified.")
 NOTE_FAILED = "This run failed. Nothing in this folder is to be used."
 
 

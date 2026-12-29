@@ -458,10 +458,19 @@ class _CappedReader:
         self._handle = handle
         self._cap = cap
 
-    def read(self, size):
-        if not 0 <= size <= self._cap:
+    def read(self, size=-1):
+        # Python 3.11's zipfile reads the end of the file with no size given; the same cap holds for that.
+        rest = size is None or size < 0
+        if not rest and size > self._cap:
             raise ValueError("read larger than a central directory can be")
-        return self._handle.read(size)
+        if rest:                        # ask for what is there, not for the whole cap
+            here = self._handle.tell()
+            size = min(self._cap + 1, max(0, self._handle.seek(0, 2) - here))
+            self._handle.seek(here)
+        data = self._handle.read(size)
+        if len(data) > self._cap:
+            raise ValueError("read larger than a central directory can be")
+        return data
 
     def seek(self, offset, whence=0):
         return self._handle.seek(offset, whence)

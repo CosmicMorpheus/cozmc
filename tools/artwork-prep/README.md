@@ -1,4 +1,4 @@
-# cozmc-artwork-prep 0.3.0
+# cozmc-artwork-prep 0.4.0
 
 A local tool that takes an artist's approved masters and a collection manifest and prepares, for review:
 
@@ -30,7 +30,7 @@ collections only.
 
 ## Run it
 
-Python 3.11 or later with Pillow (WebP support). From this folder:
+Python 3.11 or later with Pillow 10.3 or later (WebP support). From this folder:
 
 ```bash
 python3 -B prep.py inspect --manifest MANIFEST --source MASTERS.zip --signatures DIR --kit KIT_DIR
@@ -69,6 +69,13 @@ confirm its limits), `--allow-missing-masters`, `--json`.
   private-looking text (dates, times, addresses, long numbers, file paths) stop the run. The text check catches
   common shapes only; a person must still read the public text.
 - **Reports never print raw input text.** Archive member names are never written at all.
+- **A signature file may carry nothing but its picture.** Text, EXIF, XMP, unneeded chunks or hidden bytes stop the
+  run; a colour profile passes only when the manifest names its exact hash. The tool never cleans a mark itself. It
+  cannot find every message someone might hide in a picture on purpose (`docs/SPEC.md`, A9).
+- **Earlier web images are compared with the masters square by square,** so a small change is not averaged away. They
+  are never used as a source.
+- **A run's outcome is written to a hashed file,** and `verify-output` holds the final record against it. Folders made
+  by 0.3.0 lack that file and do not verify with 0.4.0.
 - **The signature is never drawn into a picture.** The renderer draws it in the card footer.
 - **Opaque artwork gets no nebula and no glow points.** Glow points need a review per artwork and per face.
 - **The Holo Studio's limits are respected and reported.** It refuses pictures over 17,825,792 bytes; a larger
@@ -90,5 +97,6 @@ run from this repository alone: it needs `kit/`, and `COZMC_BROWSER_OUT` pointin
 `COZMC_STUDIO_HTML` at a built Holo Studio for the Studio file). On the first collection it passed 456 of 456
 checks in each of two runs, in Chromium only; that evidence is with the package, not here.
 
-No outside or qualified reviewer has looked at this tool. It was reviewed by other Claude sessions during the
-build; 25 findings were reproduced, 23 fixed with a test, 2 recorded as limits in `docs/SPEC.md` (A8).
+Version 0.4.0 repairs what an independent AI review (ChatGPT, 28 Dec 2026) found in 0.3.0; that reviewer has not seen
+0.4.0. Other Claude sessions tested the repairs, which is not an independent review. No qualified security reviewer has
+looked at any version. The rules that changed are in `docs/SPEC.md`, A9.

@@ -9,17 +9,23 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import hashlib
 import io
 import math
 import re
 import struct
 import threading
 import warnings
+import zlib
 from dataclasses import dataclass
 
-from PIL import Image, ImageChops, ImageCms, ImageFile, ImageStat
+from PIL import Image, ImageChops, ImageCms, ImageFile, ImageMath, ImageStat
 
 from .codes import PrepError
+
+if not hasattr(ImageMath, "lambda_eval"):
+    # Said at once: found out later, it would look like a fault of the pictures being compared.
+    raise ImportError("cozmc-artwork-prep needs Pillow 10.3 or later")
 
 PNG = "image/png"
 WEBP = "image/webp"
@@ -72,6 +78,12 @@ _ADOBE_FIXED = 12     # "Adobe", version, two flag words, colour transform
 
 # Pillow's limits are process-wide settings, so decoding is done by one caller at a time.
 _PILLOW_LOCK = threading.RLock()
+
+# One master is measured against several smaller pictures in a row, and decoding it is most of the work,
+# so the last large picture decoded is kept: (the bytes object itself, its ImageInfo, its Pillow image).
+# It is recognised by being the very same object, never by a hash or a name, and nothing here changes it.
+_LARGE_PIXELS = 4_000_000
+_last_large = None
 
 
 @dataclass
@@ -266,7 +278,7 @@ def scan_metadata(data) -> dict[str, int]:
 
     Bytes after the end of the image, and bytes of a damaged structure that
     could not be walked, count as ``other``: such a file is never ``bare``.
-    The inside of the pixel-data chunks themselves is not examined.
+    The inside of the pixel-data chunks themselves is not examined here (see ``extra_parts``).
     """
     return _survey(data, _raster_type(data))[0]
 
@@ -274,7 +286,7 @@ def scan_metadata(data) -> dict[str, int]:
 def _webp_dimensions(data) -> tuple[int, int] | None:
     tag = bytes(data[12:16])
     body = bytes(data[20:30])
-    if len(body) < 10:
+    if len(body) < (5 if tag == b"VP8L" else 10):
         return None
     if tag == b"VP8 ":                           # lossy: 3-byte frame tag, start code, 14-bit sizes
         if body[0] & 1 or body[3:6] != b"\x9d\x01\x2a":
@@ -360,8 +372,12 @@ def _alpha_channel(img):
 
 def _decode(data, max_pixels, decode):
     """Check a raster image and open it with Pillow. Returns (ImageInfo, Pillow image)."""
+    global _last_large
     if not isinstance(max_pixels, int) or isinstance(max_pixels, bool) or max_pixels < 1:
         raise ValueError("max_pixels must be a positive integer")
+    last = _last_large
+    if decode and last is not None and last[0] is data and last[1].width * last[1].height <= max_pixels:
+        return last[1], last[2]
     media_type = _raster_type(data)
     size = header_dimensions(data)
     if size is None:
@@ -373,6 +389,9 @@ def _decode(data, max_pixels, decode):
         raise PrepError("image_animated_unsupported")
     if broken:
         raise PrepError("image_decode_failed")
+    keep = decode and isinstance(data, bytes) and size[0] * size[1] >= _LARGE_PIXELS
+    if keep:
+        _last_large = last = None                # before decoding, so that two are never held at once
     with _pillow_limits(max_pixels):
         try:
             # Only the decoder for the sniffed type is allowed to look at the bytes.
@@ -398,7 +417,15 @@ def _decode(data, max_pixels, decode):
         except Exception:
             # Pillow raises many types on damaged input; none of their messages is passed on.
             raise PrepError("image_decode_failed") from None
+    if keep:
+        _last_large = (data, info, img)
     return info, img
+
+
+def forget_large() -> None:
+    """Let go of the kept picture (up to some 70 MB for a 4096-pixel master)."""
+    global _last_large
+    _last_large = None
 
 
 def probe(data, *, max_pixels, decode=True) -> ImageInfo:
@@ -409,6 +436,265 @@ def probe(data, *, max_pixels, decode=True) -> ImageInfo:
     With ``decode=False`` the pixels are not decoded and ``fully_opaque`` is None.
     """
     return _decode(data, max_pixels, decode)[0]
+
+
+def without_color_profile(data) -> bytes:
+    """The file with its colour profile's bytes blanked, for searching the rest."""
+    media_type = _raster_type(data)
+    blanked = bytearray(data)
+    for tag, offset, size in _parts(data, media_type):
+        if media_type == PNG and tag == b"iCCP" or media_type == WEBP and tag == b"ICCP":
+            blanked[offset:offset + size] = bytes(size)
+    return bytes(blanked)
+
+
+def color_profile_sha256(data) -> str | None:
+    """SHA-256 over the payload of every colour-profile container of an image, or None without one.
+
+    The whole payload is hashed as it sits in the file (for a PNG that includes the profile's free-text
+    name), so approving this hash approves every byte a colour profile brings along.
+    """
+    media_type = _raster_type(data)
+    found = hashlib.sha256()
+    any_profile = False
+    for tag, offset, size in _parts(data, media_type):
+        if tag in (_BROKEN, _TAIL):
+            continue
+        if media_type == PNG:
+            is_profile = _PNG_METADATA.get(tag) == "icc"
+        elif media_type == WEBP:
+            is_profile = _WEBP_METADATA.get(tag) == "icc"
+        else:
+            is_profile = _jpeg_bucket(data, tag, offset, size)[0] == "icc"
+        if is_profile:
+            any_profile = True
+            found.update(bytes(data[offset:offset + size]))
+    return found.hexdigest() if any_profile else None
+
+
+# What a published picture may be made of (``extra_parts``). Everything else is refused, whatever its size: an
+# empty chunk still has a four-letter name, and a legal chunk that the picture does not use can hold anything.
+_PNG_NEEDED = {b"IHDR": 13, b"sRGB": 1, b"gAMA": 4}
+_PNG_KNOWN = frozenset({*_PNG_PLAIN, *_PNG_METADATA, *_PNG_ANIMATION, b"IDAT", b"sPLT", b"iDOT"})
+_WEBP_ORDER = (b"VP8X", b"ICCP", b"ALPH", b"VP8 ", b"VP8L")
+_PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+_PNG_ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+# How many bytes are taken off the end of WebP picture data to see whether they were needed. Real encoders
+# leave up to 3 bytes that are not (docs/SPEC.md, A9), so up to 5 surplus bytes go unnoticed.
+_WEBP_CUT = 6
+# How far, in root-mean-square levels, the unseen margin of a lossy WebP may be from the edge it repeats. Pure
+# noise saved at the lowest qualities reaches 21, two real signature files 0; readable writing there is far above 30.
+_OUTSIDE_LIMIT = 30
+
+
+def _png_inflated_size(data) -> int | None:
+    """How many bytes the picture data of a PNG must inflate to, from its IHDR; None for an impossible one."""
+    width, height, depth, colour, compression, filtering, interlace = struct.unpack_from(">IIBBBBB", data, 16)
+    if colour not in _PNG_CHANNELS or interlace not in (0, 1) or compression or filtering:
+        return None
+    bits = depth * _PNG_CHANNELS[colour]
+    passes = _PNG_ADAM7 if interlace else ((0, 0, 1, 1),)
+    total = 0
+    for x, y, across, down in passes:
+        columns, rows = (width - x + across - 1) // across, (height - y + down - 1) // down
+        if columns > 0 and rows > 0:
+            total += rows * (1 + (columns * bits + 7) // 8)
+    return total
+
+
+def _png_extra_parts(data) -> set:
+    found, seen, stage = set(), set(), 0
+    stream, inflated = zlib.decompressobj(), 0
+    expected = _png_inflated_size(data)
+    for tag, offset, size in _parts(data, PNG):
+        if tag in (_TAIL, _BROKEN):
+            found.add("bytes_after_the_image" if tag == _TAIL else "broken_structure")
+            continue
+        # Every chunk ends in a checksum that decoders largely ignore: four free bytes unless it is right.
+        if zlib.crc32(data[offset - 4:offset + size]) != int.from_bytes(data[offset + size:offset + size + 4], "big"):
+            return found | {"chunk_checksum"}
+        if tag == b"IDAT":
+            if stage > 1:
+                found.add("chunk_order")
+            if not size:
+                return found | {"chunk_empty"}
+            stage = 1
+            chunk = bytes(data[offset:offset + size])
+            while chunk and not stream.eof:
+                try:
+                    inflated += len(stream.decompress(chunk, 1 << 20))
+                except zlib.error:
+                    return found | {"picture_data_unreadable"}
+                if expected is None or inflated > expected:
+                    return found | {"picture_data_too_long"}
+                chunk = stream.unused_data if stream.eof else stream.unconsumed_tail
+            if chunk:
+                return found | {"bytes_after_the_picture_data"}
+        elif tag == b"IEND":
+            if size:
+                found.add("chunk_IEND")
+        else:
+            if stage:
+                found.add("chunk_order")
+            value = int.from_bytes(data[offset:offset + size], "big") if size <= 4 else 0
+            if (_PNG_NEEDED.get(tag, -1) != size and tag != b"iCCP" or tag in seen
+                    or tag == b"sRGB" and value > 3 or tag == b"gAMA" and not 0 < value <= 1_000_000):
+                # At the first one: a file made of a million odd chunks must not take long.
+                return found | {"chunk_" + (tag.decode("ascii") if tag in _PNG_KNOWN else "unknown")}
+        if tag != b"IDAT":
+            if stage == 1:
+                stage = 2
+            seen.add(tag)
+    if not stream.eof or inflated != expected:
+        found.add("picture_data_unfinished")
+    return found
+
+
+def _webp_pixels(data, max_pixels):
+    """The decoded RGBA bytes of a WebP, or None when it does not decode."""
+    with _pillow_limits(max_pixels):
+        try:
+            img = Image.open(io.BytesIO(data), formats=["WEBP"])
+            img.load()
+            return img.size, img.convert("RGBA").tobytes()
+        except Exception:
+            return None
+
+
+def _webp_file(chunks) -> bytes:
+    body = b"".join(tag + len(payload).to_bytes(4, "little") + payload + b"\x00" * (len(payload) & 1)
+                    for tag, payload in chunks)
+    return b"RIFF" + (len(body) + 4).to_bytes(4, "little") + b"WEBP" + body
+
+
+def _hidden_channels(payload, size, max_pixels) -> bool:
+    """Compressed transparency is a lossless picture of which decoders use green only. Real encoders leave
+    red and blue at 0 and its own alpha at 255; anything else is a second picture nobody is shown."""
+    header = b"\x2f" + (size[0] - 1 | size[1] - 1 << 14).to_bytes(4, "little")
+    picture = _webp_pixels(_webp_file([(b"VP8L", header + payload[1:])]), max_pixels)
+    if picture is None:
+        return True
+    pixels = picture[1]
+    return any(pixels[0::4]) or any(pixels[2::4]) or min(pixels[3::4]) != 255
+
+
+def _outside_the_frame(payload, max_pixels) -> bool:
+    """A lossy picture is stored in whole blocks of 16 pixels, and what lies beyond its edge is never shown.
+    Real encoders repeat the edge there; True when something quite different is there."""
+    width, height = struct.unpack_from("<HH", payload, 6)
+    full = -(-width // 16) * 16, -(-height // 16) * 16
+    if full == (width, height):
+        return False
+    grown = _webp_pixels(_webp_file([(b"VP8 ", payload[:6] + struct.pack("<HH", *full) + payload[10:])]), max_pixels)
+    if grown is None:
+        return True
+    shown = Image.frombytes("RGBA", full, grown[1]).convert("RGB")
+    expected, beyond = shown.copy(), Image.new("L", full, 255)
+    beyond.paste(0, (0, 0, width, height))
+    if full[0] > width:
+        expected.paste(expected.crop((width - 1, 0, width, full[1])).resize((full[0] - width, full[1])), (width, 0))
+    if full[1] > height:
+        expected.paste(expected.crop((0, height - 1, full[0], height)).resize((full[0], full[1] - height)), (0, height))
+    squares = ImageStat.Stat(ImageChops.difference(shown, expected), beyond)
+    return max(total / count for total, count in zip(squares.sum2, squares.count)) > _OUTSIDE_LIMIT ** 2
+
+
+def _webp_extra_parts(data, max_pixels) -> set:
+    found, chunks = set(), []
+    for tag, offset, size in _parts(data, WEBP):
+        if tag in (_TAIL, _BROKEN):
+            found.add("bytes_after_the_image" if tag == _TAIL else "broken_structure")
+            continue
+        if size & 1 and data[offset + size:offset + size + 1] != b"\x00":
+            found.add("padding")
+        if tag not in _WEBP_ORDER:
+            found.add("chunk_" + (tag.decode("ascii").strip() if tag in _WEBP_METADATA or tag in _WEBP_ANIMATION else "unknown"))
+        chunks.append((tag, bytes(data[offset:offset + size])))
+    tags = [tag for tag, _ in chunks]
+    allowed = ([b"VP8 "], [b"VP8L"], [b"VP8X", b"VP8 "], [b"VP8X", b"VP8L"], [b"VP8X", b"ALPH", b"VP8 "])
+    if [tag for tag in tags if tag != b"ICCP"] not in allowed or tags.count(b"ICCP") > 1:
+        found.add("chunk_order")
+    if found:
+        return found
+    parts = dict(chunks)
+    if b"VP8X" in parts:
+        head = parts[b"VP8X"]
+        flags = (0x20 if b"ICCP" in parts else 0) | (0x10 if b"ALPH" in parts else 0)
+        # A lossless picture may or may not set the transparency flag; every other bit is spoken for.
+        if len(head) != 10 or head[1:4] != b"\x00\x00\x00" or head[0] & ~(0x10 if b"VP8L" in parts else 0) != flags & ~(
+                0x10 if b"VP8L" in parts else 0) or tags[0] != b"VP8X" or b"ICCP" in parts and tags[1] != b"ICCP":
+            found.add("chunk_VP8X")
+    elif b"ICCP" in parts:
+        found.add("chunk_order")
+    # The picture data has no end mark, so ask the decoder: if the last bytes can be left off and the very
+    # same picture comes out, they were not part of it. The same for the first of a lossy picture's two parts.
+    whole = _webp_pixels(data, max_pixels)
+    if whole is None:
+        return found | {"picture_data_unreadable"}
+    trials = []
+    for index, (tag, payload) in enumerate(chunks):
+        if tag == b"ALPH" and payload[:1] and payload[0] & 0xC0:
+            found.add("chunk_ALPH")
+        if tag == b"ALPH" and payload[:1] and payload[0] & 3 == 0:          # stored as it is: the size is known
+            if len(payload) != 1 + whole[0][0] * whole[0][1]:
+                found.add("bytes_after_the_picture_data")
+        elif tag == b"ALPH" and _hidden_channels(payload, whole[0], max_pixels):
+            found.add("hidden_channels")
+        elif tag in (b"ALPH", b"VP8 ", b"VP8L") and len(payload) > _WEBP_CUT:
+            trials.append((index, tag, payload[:-_WEBP_CUT]))
+        if tag == b"VP8 " and len(payload) > 10:
+            if payload[7] & 0xC0 or payload[9] & 0xC0:                       # a scaling hint nobody uses
+                found.add("chunk_VP8")
+            elif _outside_the_frame(payload, max_pixels):
+                found.add("picture_outside_the_frame")
+            head = int.from_bytes(payload[:3], "little")
+            first = head >> 5
+            if _WEBP_CUT < first <= len(payload) - 10:
+                shorter = (head & 31 | (first - _WEBP_CUT) << 5).to_bytes(3, "little")
+                trials.append((index, tag, shorter + payload[3:10 + first - _WEBP_CUT] + payload[10 + first:]))
+    for index, tag, payload in trials:
+        if _webp_pixels(_webp_file(chunks[:index] + [(tag, payload)] + chunks[index + 1:]), max_pixels) == whole:
+            found.add("bytes_after_the_picture_data")
+    return found
+
+
+def extra_parts(data, *, max_pixels) -> list[str]:
+    """What a PNG or WebP holds besides the parts its picture needs, as fixed words; empty when nothing.
+
+    Stricter than ``bare``: it asks what each byte is for, not how much metadata there is. A colour profile
+    is left out, because it is judged by its hash (``color_profile_sha256``). A JPEG is never clear here.
+    It finds what programs and people leave in files, and the plainer ways of hiding something on purpose. It
+    cannot see anything drawn into the picture itself, colour under transparent pixels included, nor data hidden
+    in how the picture is compressed or cut into chunks.
+    """
+    media_type = _raster_type(data)
+    if media_type == PNG:
+        return sorted(_png_extra_parts(data))
+    if media_type == WEBP:
+        return sorted(_webp_extra_parts(data, max_pixels))
+    return ["format"]
+
+
+def bytes_after_pixels(data) -> int:
+    """How many bytes a PNG's IDAT chunks hold after its compressed picture ends. Decoders skip them,
+    so they are a place to carry something that is not picture. 0 for other formats, whose picture
+    data has no such end mark this module can read."""
+    if _raster_type(data) != PNG:
+        return 0
+    stream = zlib.decompressobj()
+    extra = 0
+    try:
+        for tag, offset, size in _parts(data, PNG):
+            if tag != b"IDAT":
+                continue
+            chunk = bytes(data[offset:offset + size])
+            while chunk and not stream.eof:
+                stream.decompress(chunk, 1 << 20)           # in steps of 1 MiB; the output is not kept
+                chunk = stream.unused_data if stream.eof else stream.unconsumed_tail
+            extra += len(chunk)
+    except zlib.error:
+        raise PrepError("image_decode_failed") from None
+    return extra
 
 
 def bare(info) -> bool:
@@ -530,6 +816,58 @@ def consistency(master, derivative, *, max_pixels) -> dict:
             raise PrepError("image_decode_failed") from None
     size_match = abs(height * master_info.width - master_info.height * width) <= master_info.width
     return {"sizeMatch": size_match, "psnr": psnr, "edgePsnr": edge_psnr}
+
+
+# The local comparison: the picture is cut into at most this many squares a side, none under 8 pixels.
+LOCAL_GRID = 48
+_LOCAL_CELL = 8
+# Added to both errors before dividing, in squared 8-bit levels: a flat area that both encoders got
+# almost exactly right must not count as a large relative difference.
+_LOCAL_FLOOR = 4.0
+
+
+def _local_errors(reference, candidate, grid) -> list[float]:
+    """Mean squared error of each square of a grid, taking the worse of colour and transparency."""
+    difference = ImageChops.difference(reference, candidate)
+    r, g, b, a = (band.convert("F") for band in difference.split())
+    colour = ImageMath.lambda_eval(lambda v: (v["r"] * v["r"] + v["g"] * v["g"] + v["b"] * v["b"]) / 3, r=r, g=g, b=b)
+    clear = ImageMath.lambda_eval(lambda v: v["a"] * v["a"], a=a)
+    cells = [image.resize(grid, Image.Resampling.BOX).tobytes() for image in (colour, clear)]
+    count = grid[0] * grid[1]
+    return [max(pair) for pair in zip(*(struct.unpack(f"={count}f", cell) for cell in cells))]
+
+
+def local_difference(master, candidate, own, *, max_pixels) -> float:
+    """How much worse than ``own`` a candidate is in its worst small area, both measured against the
+    master: 1.0 means no worse anywhere, 6.0 means six times the squared error somewhere.
+
+    Averages over a whole picture hide a small change (a missing eye barely moves them). This looks
+    square by square, so a change confined to one of them stands out. ``own`` is this tool's own
+    derivative of the same master, which shows how hard each area is to encode. Transparency counts
+    like colour. Heights may differ by one pixel, because programs round a scaled height differently: each
+    is then measured at its own size. Raises PrepError("local_comparison_impossible") for other sizes.
+    """
+    pictures = [_decode(data, max_pixels, True)[1] for data in (master, candidate, own)]
+    with _pillow_limits(max_pixels):
+        try:
+            flat = []
+            for picture in pictures:
+                alpha = _alpha_channel(picture)
+                rgba = _comparable(picture).convert("RGBA")
+                rgba.putalpha(alpha if alpha is not None else Image.new("L", picture.size, 255))
+                flat.append(rgba)
+            reference, first, second = flat
+            if first.width != second.width or abs(first.height - second.height) > 1:
+                raise PrepError("local_comparison_impossible")
+            grid = tuple(max(1, min(LOCAL_GRID, side // _LOCAL_CELL)) for side in second.size)
+            scaled = {size: reference if reference.size == size else reference.resize(size, Image.Resampling.LANCZOS)
+                      for size in {first.size, second.size}}
+            pairs = zip(_local_errors(scaled[first.size], first, grid), _local_errors(scaled[second.size], second, grid))
+            return max((theirs + _LOCAL_FLOOR) / (ours + _LOCAL_FLOOR) for theirs, ours in pairs)
+        except PrepError:
+            raise
+        except Exception:
+            raise PrepError("image_decode_failed") from None
 
 
 def data_uri(data, media_type) -> str:

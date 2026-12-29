@@ -156,6 +156,10 @@ _RASTER_TYPES = ("image/png", "image/webp", "image/jpeg")
 
 # Pixel cap handed to images.probe for the bare check: the tool's default review limit.
 _SCAN_MAX_PIXELS = 64_000_000
+# Readable text inside an image file. Compressed picture data is as good as random, and megabytes of it
+# hold short runs that look like anything (an e-mail address too). Runs of 20 readable characters turn up
+# about once in 400 MB, so what they say is meant. Shorter hidden text is missed; canaries are not.
+_TEXT_RUN = re.compile(rb"[\x20-\x7e]{20,}")
 
 # The file types the tool writes under the public folder. Anything else there is reported.
 PUBLIC_SUFFIXES = (".json", ".webp", ".png")
@@ -230,7 +234,22 @@ def _long_number(key, value) -> bool:
     return isinstance(value, float) and _LONG_DIGITS.search(repr(value)) is not None
 
 
-def _scan_json(document, canaries: _Canaries, images, private: bool, public: bool) -> set:
+def _text_in_bytes(data: bytes) -> set:
+    """Pattern ids found in the readable text runs of an image file, and ``readable_text`` for a long run
+    of any wording. A finished picture has no reason to hold either: this catches text tucked into picture
+    data, a colour profile or any other place."""
+    found = set()
+    for run in _TEXT_RUN.findall(data):
+        # A flat picture compresses to long runs of a few repeated characters, which can look like a long number.
+        if len(set(run)) < 5:
+            continue
+        found.update(_screen(run.decode("ascii")))
+        if len(run) >= 32 and len(set(run)) >= 12:
+            found.add("readable_text")
+    return found
+
+
+def _scan_json(document, canaries: _Canaries, images, private: bool, public: bool, profiles) -> set:
     """Walk parsed JSON. Returns (kind, pattern) pairs for keys, string values and, in a public
     file, numbers.
 
@@ -261,13 +280,14 @@ def _scan_json(document, canaries: _Canaries, images, private: bool, public: boo
         elif isinstance(node, list):
             stack.extend((None, item) for item in node)
         elif isinstance(node, str):
-            hits.update(_scan_json_string(key, node, canaries, images, private, public))
+            hits.update(_scan_json_string(key, node, canaries, images, private, public, profiles))
         elif public and _long_number(key, node):
             hits.add(("text", "long_number"))
     return hits
 
 
-def _scan_json_string(key, value: str, canaries: _Canaries, images, private: bool, public: bool) -> set:
+def _scan_json_string(key, value: str, canaries: _Canaries, images, private: bool, public: bool,
+                      profiles) -> set:
     embedded = _DATA_URI.fullmatch(value)
     if embedded:
         try:
@@ -276,10 +296,12 @@ def _scan_json_string(key, value: str, canaries: _Canaries, images, private: boo
             payload = None
         if payload is not None:
             hits = set()
-            if images.sniff_media_type(payload) != embedded.group(1):
-                hits.add(("embedded", "type_mismatch"))
             if canaries.in_bytes(payload):
                 hits.add(("embedded", "canary"))
+            if images.sniff_media_type(payload) != embedded.group(1):
+                hits.add(("embedded", "type_mismatch"))
+            else:
+                hits.update(("embedded", pattern) for _, pattern in _scan_image(payload, images, profiles))
             return hits
     hits = set()
     if canaries.in_text(value):
@@ -307,7 +329,7 @@ def _suffix(rel: str) -> str:
 
 
 def _scan_text(suffix: str, data: bytes, canaries: _Canaries, images, private: bool, public: bool,
-               additions: bool) -> set:
+               additions: bool, profiles) -> set:
     """Screen a text file. ``private``, ``public`` and ``additions`` say which folder it is in."""
     hits = set()
     try:
@@ -321,7 +343,7 @@ def _scan_text(suffix: str, data: bytes, canaries: _Canaries, images, private: b
         except (ValueError, RecursionError):
             hits.add(("text", "invalid_json"))        # fall through: scan it as plain text, no exemptions
         else:
-            return hits | _scan_json(document, canaries, images, private, public)
+            return hits | _scan_json(document, canaries, images, private, public, profiles)
     if suffix == ".svg":
         text = _SVG_NAMESPACE.sub(" ", text)
     if suffix == ".ts" and additions:
@@ -332,12 +354,27 @@ def _scan_text(suffix: str, data: bytes, canaries: _Canaries, images, private: b
     return hits
 
 
-def _scan_image(data: bytes, images) -> set:
+def _scan_image(data: bytes, images, profiles) -> set:
+    """Every published picture, signature files included, must be bare. The one exception is a colour
+    profile whose exact SHA-256 was approved for this run (``profiles``)."""
     try:
         info = images.probe(data, max_pixels=_SCAN_MAX_PIXELS)
+        # An approved profile's bytes are approved text and all (many carry a maker's copyright line).
+        approved = info.metadata.get("icc") and images.color_profile_sha256(data) in profiles
+        searched = images.without_color_profile(data) if approved else data
+        hits = {("image", pattern) for pattern in _text_in_bytes(searched)}
+        if images.bare(info) or set(name for name, size in info.metadata.items() if size) == {"icc"}:
+            if images.extra_parts(data, max_pixels=_SCAN_MAX_PIXELS):
+                hits.add(("image", "not_only_picture"))
+        if images.bare(info):
+            return hits
+        if all(size == 0 for name, size in info.metadata.items() if name != "icc"):
+            if images.color_profile_sha256(data) in profiles:
+                return hits
+            return hits | {("image", "color_profile_not_approved")}
     except PrepError as exc:
         return {("image", exc.code)}
-    return set() if images.bare(info) else {("image", "not_bare")}
+    return hits | {("image", "not_bare")}
 
 
 def _read(path: str) -> bytes:
@@ -411,12 +448,12 @@ def _mapping_entries(files):
         yield rel, "file", lambda rel=rel: contents[rel]
 
 
-def _scan(entries, images, canaries, public_dir: str, private_dir: str) -> list[dict]:
+def _scan(entries, images, canaries, public_dir: str, private_dir: str, profiles) -> list[dict]:
     """The scan itself, shared by scan_output (a folder) and scan_files (files not yet written)."""
     known = _Canaries(canaries)
     public_prefix = public_dir.strip("/") + "/"
-    signature_prefix = public_prefix + "artists/"
     private_prefix = private_dir.strip("/") + "/"
+    profiles = frozenset(profiles)
     findings = set()
 
     for rel, entry, read in entries:
@@ -438,29 +475,30 @@ def _scan(entries, images, canaries, public_dir: str, private_dir: str) -> list[
             if known.in_bytes(data):
                 hits.add(("bytes", "canary"))
             suffix = _suffix(rel)
-            # Case is ignored for "is it public" and kept for the signature exemption, so on a file
-            # system that ignores case a differently spelled folder is checked, not excused.
+            # Case is ignored, so on a file system that ignores it a differently spelled folder is checked.
             public = rel.casefold().startswith(public_prefix.casefold())
             if suffix in TEXT_SUFFIXES:
                 hits |= _scan_text(suffix, data, known, images, rel.startswith(private_prefix), public,
-                                   rel.startswith(_ADDITIONS_PREFIX))
+                                   rel.startswith(_ADDITIONS_PREFIX), profiles)
             if public and suffix not in PUBLIC_SUFFIXES:
                 hits.add(("unexpected_file_type", "extension"))
-            in_public = public and not rel.startswith(signature_prefix)
-            if in_public and (suffix in RASTER_SUFFIXES or images.sniff_media_type(data) in _RASTER_TYPES):
-                hits |= _scan_image(data, images)
+            if public and (suffix in RASTER_SUFFIXES or images.sniff_media_type(data) in _RASTER_TYPES):
+                hits |= _scan_image(data, images, profiles)
         findings.update((label, kind, pattern) for kind, pattern in hits)
 
     return [{"path": path, "kind": kind, "pattern": pattern} for path, kind, pattern in sorted(findings)]
 
 
-def scan_output(root, *, canaries=(), public_dir="public", private_dir="review") -> list[dict]:
+def scan_output(root, *, canaries=(), public_dir="public", private_dir="review",
+                approved_profiles=()) -> list[dict]:
     """Scan a finished output folder. Returns findings; an empty list means nothing was found.
 
     For every entry the relative path is screened. Text files (TEXT_SUFFIXES) are screened by content.
     Every file's raw bytes are searched for the canaries, which catches one inside image metadata.
-    Every raster image under ``public_dir`` except the signature files in ``<public_dir>/artists/``
-    must be bare (no metadata container). Links and special files are reported and never opened.
+    Every raster image under ``public_dir``, and every image embedded in a preset, must be bare (no
+    metadata container) and hold no readable private-looking text; signature files too. The only
+    container allowed is a colour profile whose SHA-256 (images.color_profile_sha256) is in
+    ``approved_profiles``. Links and special files are reported and never opened.
     In JSON files under ``private_dir`` the text of an "evidence" value is not pattern-screened.
     Under ``public_dir`` only .json, .webp and .png files are expected (any other file is reported),
     a JSON key that names private data is reported, and JSON numbers are screened as well as strings.
@@ -475,10 +513,11 @@ def scan_output(root, *, canaries=(), public_dir="public", private_dir="review")
     root = os.fspath(root)
     if os.path.islink(root) or not os.path.isdir(root):
         raise PrepError("scan_root_not_directory")
-    return _scan(_folder_entries(root), images, canaries, public_dir, private_dir)
+    return _scan(_folder_entries(root), images, canaries, public_dir, private_dir, approved_profiles)
 
 
-def scan_files(files, *, canaries=(), public_dir="public", private_dir="review") -> list[dict]:
+def scan_files(files, *, canaries=(), public_dir="public", private_dir="review",
+               approved_profiles=()) -> list[dict]:
     """Scan files before they are written. ``files`` maps a relative POSIX path to the bytes that
     would be written there. The findings are those scan_output gives for a folder holding exactly
     these files: same checks, same exemptions, same shape, same order. The folders the paths imply
@@ -487,4 +526,4 @@ def scan_files(files, *, canaries=(), public_dir="public", private_dir="review")
     A key that is not a relative path (empty, or with an empty, "." or ".." part) or a value that is
     not bytes is an error, not a finding: a scan that cannot say what it looked at must not answer.
     """
-    return _scan(_mapping_entries(files), _images(), canaries, public_dir, private_dir)
+    return _scan(_mapping_entries(files), _images(), canaries, public_dir, private_dir, approved_profiles)
