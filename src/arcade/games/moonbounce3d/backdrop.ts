@@ -1,17 +1,20 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Points, ShaderMaterial, Vector2, ZeroFactor } from 'three'
-import { BRAND, glsl } from '../../gfx/brand'
+import { BRAND, FOIL_GLSL, glsl } from '../../gfx/brand'
 import { LAYER } from '../../gfx/contract'
 import { constellationMesh, COSMOS_GLSL, type SkyFigure } from '../../gfx/cosmos'
+import { NEBULA_GLSL, RIDGE_GLSL, VIOLET_LIGHT } from '../../gfx/night'
 import { bake } from '../moonshot3d/backdrop'
 import { HILLS, ridge } from './backdrop-hills'
-import { type CreatePart, DIST, EYE, H, W } from './contract'
+import { type CreatePart, DIST, EYE, H, W, WRAP } from './contract'
 
 /* ============================================================
-   THE SKY AND THE RIDGE. Near-black space with a faint violet band
-   from lower left to upper right (kept out of the chain counter's
-   corner), a far field of faint stars with the game's own 45 as the
-   brightest, a ringed violet gas giant where the classic picture has
-   its planet, and one low range of hills behind the trampoline.
+   THE SKY AND THE RIDGE. The site's own nebula on black: emerald
+   above, a gold heart, violet below, from the upper left to the lower
+   right (dark in the chain counter's corner), a far field of faint stars
+   with the game's own 45 as the brightest, a violet gas giant with a
+   ring of holographic foil where the classic picture has its planet, and
+   one low range of dark violet hills behind the trampoline, its crest a
+   violet neon line, with a low fire glow behind it.
    COZMC's sky is in it too (the brand guide: "starfields, faint
    galaxies, zodiac and nebula details"): two far galaxies and three
    thin veils of gas (two along the band, one low on the right), violet
@@ -27,9 +30,11 @@ import { type CreatePart, DIST, EYE, H, W } from './contract'
 const PLANET = { x: 163, y: 27, r: 12, half: 2.1, lean: 0.236, tilt: 0.215 }
 /** The sky's picture covers a little more than the screen, for the shake. */
 const EDGE = 8
+/** The most things the cloud gives way to, and how much of it (as the picture stores it: a square root) is left where one is. */
+const MOST = 12, THIN = 0.42
 /** Classic pixels, y down, to the screen; `shake` is the game's. */
 const PLACE = `uniform vec2 shake; vec4 place(vec2 p) { p += shake; return vec4(p.x / ${W}.0 * 2.0 - 1.0, 1.0 - p.y / ${H}.0 * 2.0, 1.0, 1.0); }`
-const band = (x: number) => 108 - x * 0.44 + Math.sin(x * 0.06) * 9
+const band = (x: number) => 92 - x * 0.34 + Math.sin(x * 0.045) * 7
 /* Places are classic pixels (x, row). The chain counter's corner (x 52 to 140, above row 30) is left plain, and so is the planet's. */
 /** x, row, length, which way it points, how round it looks, a number of its own. No ring, no dark middle: a smudge. */
 const GALAXIES = [[24, 17, 12, 0.55, 0.42, 1], [121, 92, 9, -0.7, 0.34, 2]] as const
@@ -41,18 +46,18 @@ const FAINT = { galaxy: 0.95, veil: 0.5 } as const
 /** The zodiac here: three figures, each where the sky is quiet. x, row of its middle, and the pixels its larger side takes. */
 const FIGURES: readonly SkyFigure[] = [{ sign: 'leo', x: 31, y: 47, size: 30 }, { sign: 'scorpio', x: 38, y: 95, size: 26 }, { sign: 'gemini', x: 166, y: 74, size: 26 }]
 
-/** The band, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
-const SKY_MAP = /* glsl */`${COSMOS_GLSL}
+/** The cloud, stored bright (square root of light / 0.05) so a dark sky has no steps in it. */
+const SKY_MAP = /* glsl */`${COSMOS_GLSL}${NEBULA_GLSL}
 void main() {
   vec2 q = vec2(vUv.x * ${W + 2 * EDGE}.0 - ${EDGE}.0, (1.0 - vUv.y) * ${H + 2 * EDGE}.0 - ${EDGE}.0), m = (q + 40.0) / 34.0;
   vec2 bend = vec2(fbm(m, ivec2(64, 64), 5, 4), fbm(m + 0.5, ivec2(64, 64), 15, 4));
-  float mid = 108.0 - q.x * 0.44 + sin(q.x * 0.06) * 9.0 + bend.y * 24.0, off = (q.y - mid) / 19.0;
-  float glow = exp(-off * off), cloud = fbm(m * 2.6 + bend * 1.4, ivec2(64, 64), 25, 6);
-  float lane = smoothstep(-0.02, 0.30, fbm(m * 1.8 + bend * 1.8 + 0.2, ivec2(64, 64), 45, 6) + 0.16 * exp(-off * off * 9.0)) * exp(-off * off * 1.6);
-  float light = glow * (0.50 + 1.4 * cloud) * (1.0 - 0.84 * lane);
-  light *= mix(0.10, 1.0, smoothstep(0.0, 16.0, max(max(56.0 - q.x, q.x - 136.0), q.y - 28.0)));          // the chain counter's corner stays plain
-  vec3 c = vec3(0.00030, 0.00028, 0.00050) + 0.45 * max(light, 0.0) * mix(vec3(0.0030, 0.0019, 0.0058), vec3(0.0058, 0.0034, 0.0064), smoothstep(0.35, 0.95, glow * (0.6 + cloud)));
-  c += vec3(0.00024, 0.00018, 0.00046) * smoothstep(-0.2, 0.5, fbm(m * 0.5 + 0.3, ivec2(64, 64), 35, 4));
+  // the site's own nebula, corner to corner: emerald above and to the left, a gold heart at about x 62, row 72, violet smoke below and to the right
+  float mid = 92.0 - q.x * 0.34 + sin(q.x * 0.045) * 7.0 + bend.y * 16.0, off = (mid - q.y) / 27.0;
+  float wool = fbm(m * 2.6 + bend * 1.4, ivec2(64, 64), 25, 6), smoke = fbm(m * 1.2 + bend * 2.0 + 0.7, ivec2(64, 64), 65, 5), thread = ridges(m * vec2(1.3, 2.6) + bend * 1.6, ivec2(64, 64), 75, 5);
+  float lane = smoothstep(-0.02, 0.30, fbm(m * 1.8 + bend * 1.8 + 0.2, ivec2(64, 64), 45, 6) + 0.10 * exp(-off * off * 9.0));
+  float along = exp(-pow((q.x - 62.0) / 44.0, 2.0)), thick = 0.45 + 0.55 * exp(-pow((q.x - 80.0) / 90.0, 2.0));
+  float plain = mix(0.35, 1.0, smoothstep(0.0, 16.0, max(max(56.0 - q.x, q.x - 136.0), q.y - 28.0)));      // the chain counter's corner stays dark
+  vec3 c = vec3(0.00020, 0.00022, 0.00045) + plain * nebula(off, (0.42 + 1.35 * thread * thread + 0.95 * wool) * thick, 0.50 + 2.25 * smoke, along * (0.62 + 0.68 * wool), lane);
   // far galaxies and thin veils of gas
   const vec3 violet = ${glsl(BRAND.violet)}, cyan = ${glsl(BRAND.cyan)}; vec3 galaxies = vec3(0.0), veils = vec3(0.0);
 ${GALAXIES.map(g => `  galaxies += cosmosGalaxy(q, vec2(${g[0]}.0, ${g[1]}.0), ${g[2].toFixed(1)}, ${g[3].toFixed(2)}, ${g[4].toFixed(2)}, ${g[5].toFixed(1)});`).join('\n')}
@@ -106,15 +111,16 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => 
   const seen = W * (1 - HILLS.z / DIST) * 1.08, map = keep(ridge(gl, fine ? 2560 : small ? 1280 : 2048, fine ? 192 : small ? 96 : 128, fine, small, maps, 'backdrop/hills'))
   const sheet = keep(new PlaneGeometry(seen, HILLS.high - HILLS.low)); sheet.translate(0, (HILLS.high + HILLS.low) / 2, 0)
   const hills = new Mesh(sheet, keep(new ShaderMaterial({
-    uniforms: { map: { value: map.texture } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { map: { value: map.texture }, edge: { value: 1.7 / (HILLS.high - HILLS.low) } }, transparent: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `varying vec2 vAt; void main() { vAt = vec2(0.37 + position.x / ${HILLS.tile}.0, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; varying vec2 vAt;
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform float edge; varying vec2 vAt; ${RIDGE_GLSL}
       void main() {
         vec2 t = texture2D(map, vAt, -0.4).rg; if (t.g < 0.03) discard;
         float l = t.r / t.g; l *= l;
-        vec3 c = mix(vec3(0.0016, 0.0018, 0.0038), vec3(0.1010, 0.0990, 0.1010), l);                      // sunlit dust is grey, shade a little violet
+        vec3 c = mix(vec3(0.0010, 0.0008, 0.0026), vec3(0.0300, 0.0220, 0.0560), l);                      // dark violet dust: the light is on the crest
         c *= mix(0.50, 1.0, smoothstep(0.10, 0.45, vAt.y));                                                // the plain at our feet lies in the last of the light
         c /= pow(1.0 + pow(c.r / 0.0500, 3.0), 0.33333);                                                   // never bright enough to compete with play
+        c += ridgeLine(map, vAt, edge, ${VIOLET_LIGHT} * 0.55);
         gl_FragColor = vec4(c, 1.0) * t.g;
       }`,
   })))
@@ -122,14 +128,18 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => 
 
   /* ---- deep space ---- */
   const nebula = keep(bake(gl, fine ? 768 : 512, fine ? 576 : 384, 'picture', SKY_MAP, {}, false, false, maps, 'backdrop/sky'))
+  const live = { value: Array.from({ length: MOST }, () => new Vector2()) }, liveCount = { value: 0 }      // where the astronaut and the live aliens are
   const deep = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
-    ...plain, uniforms: { shake, map: { value: nebula.texture } }, blending: NoBlending,
+    ...plain, uniforms: { shake, map: { value: nebula.texture }, live, liveCount }, blending: NoBlending,
     vertexShader: `varying vec2 at, vAt; ${PLACE} void main() { vAt = position.xy * 0.5 + 0.5; at = vec2(vAt.x * ${W + 2 * EDGE}.0 - ${EDGE}.0, (1.0 - vAt.y) * ${H + 2 * EDGE}.0 - ${EDGE}.0); gl_Position = place(at); }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; varying vec2 at, vAt;
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform vec2 live[${MOST}]; uniform int liveCount; varying vec2 at, vAt;
       void main() {
         vec3 c = texture2D(map, vAt).rgb;
-        float near = exp(-max(0.0, 124.0 - at.y) / 22.0);                                                  // a breath of light behind the hills
-        gl_FragColor = vec4(c * c * 0.120 + vec3(0.0016, 0.0016, 0.0032) * near, 1.0);
+        // the cloud thins round whatever is in play, so that everything in the air stands on black as it did before there was a nebula: most near its middle, not at all from 31 units on
+        float left = 1.0; for (int i = 0; i < ${MOST}; i++) { if (i >= liveCount) break; vec2 to = at - live[i]; left = min(left, smoothstep(20.0, 1000.0, dot(to, to))); }
+        c *= mix(${THIN}, 1.0, left);
+        float near = exp(-max(0.0, 124.0 - at.y) / 22.0);                                                  // a low fire glow behind the hills
+        gl_FragColor = vec4(c * c * 0.120 + vec3(0.0600, 0.0120, 0.0030) * near * near * smoothstep(127.0, 123.0, at.y) * mix(0.55, 1.0, left), 1.0);
       }`,
   })))
 
@@ -173,10 +183,16 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => 
   const planet = new Mesh(keep(new PlaneGeometry(2, 2)), keep(new ShaderMaterial({
     ...plain, uniforms: { shake, map: { value: globe.texture } }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `varying vec2 vAt; ${PLACE} void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = place(vec2(${PLANET.x}.0, ${PLANET.y}.0) + vec2(position.x, -position.y) * ${(PLANET.r * PLANET.half).toFixed(2)}); }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; varying vec2 vAt;
+    fragmentShader: /* glsl */`uniform sampler2D map; varying vec2 vAt; ${FOIL_GLSL}
       void main() {
         vec4 t = texture2D(map, vAt); vec3 c = t.rgb * t.rgb * 0.1;
         c /= pow(1.0 + pow(dot(c, vec3(0.2126, 0.7152, 0.0722)) / 0.070, 5.0), 0.2);                       // it sits behind play: never bright
+        // its ring is holographic foil, found from the ring's own ellipse (planetMap: p lies level with it, d planet radii from the middle): the light and shade
+        // of its dust stay, only the colour is the foil's, once along the ring and a little across it
+        vec2 at = (vAt * 2.0 - 1.0) * ${PLANET.half.toFixed(2)}, p = vec2(${Math.cos(PLANET.lean).toFixed(4)} * at.x + ${Math.sin(PLANET.lean).toFixed(4)} * at.y, ${(-Math.sin(PLANET.lean)).toFixed(4)} * at.x + ${Math.cos(PLANET.lean).toFixed(4)} * at.y);
+        float d = length(vec2(p.x, p.y / ${Math.sin(PLANET.tilt).toFixed(4)})), ring = smoothstep(1.25, 1.31, d) * smoothstep(1.88, 1.82, d) * max(step(1.0, length(p)), step(p.y, 0.0));
+        vec3 foil = cozmcFoil(0.5 + p.x * 0.27 + d * 0.5) * min(dot(c, vec3(0.4)) * 7.0, 0.30);
+        c = mix(c * vec3(1.10, 0.90, 1.50), foil, ring);
         gl_FragColor = vec4(c * t.a, t.a);
       }`,
   })))
@@ -190,6 +206,11 @@ export const createBackdrop: CreatePart = ({ scene, rules, tier, gl, maps }) => 
   return {
     update(f) {
       shake.value.set(f.jx, f.jy)
+      let n = 0
+      const p = f.hero, mark = (x: number, y: number) => { if (n < MOST) live.value[n++].set(x, y) }
+      mark(p.x, p.y); if (p.x < 14 || p.x > 178) mark(p.x < 96 ? p.x + WRAP : p.x - WRAP, p.y)      // and its second copy at the picture's edge
+      for (const o of f.v.foes) if (!o.dead) mark(o.x, o.y)
+      liveCount.value = n
       dot.value = Math.max(0.75, gl.getDrawingBufferSize(pixels).x / 1150) * (W / pixels.x)      // a star is about one and a half device pixels
       grain.value = Math.max(0.75, pixels.x / 1150) * 4.4
     },

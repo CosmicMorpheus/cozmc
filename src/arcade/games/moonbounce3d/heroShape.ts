@@ -149,6 +149,10 @@ const TROUSER = [[1.5, 0.05], [1.3, 1.7], [0.6, 3.0], [-0.5, 3.45], [-1.9, 3.4],
 const BOOT = [[-3.1, 0.05, -0.8, -0.85], [-2.95, 1.5, 0.2, -1.6], [-2.3, 2.4, 1.3, -1.8], [-0.5, 2.8, 1.8, -1.8], [1.2, 2.75, 1.1, -1.8], [2.9, 2.75, 0.2, -1.8], [4.2, 2.5, -0.25, -1.75], [4.95, 1.6, -0.7, -1.55], [5.15, 0.05, -1.1, -1.15]] as const
 export const SPAN = { torso: [-4.55, -15.8], arm: [1.95, -9.4], leg: [1.5, -11.6] } as const
 
+/** The seams that glow in the suit's own lamp colour, steadily, as on Moonshot's suit (moonshot3d/heroBody.ts: they stay under LAMP, or the shader would
+    blink them): the ring at each wrist, and more quietly the neck's ring, the belt and the boots' cuffs. A little brighter here: the figure is small. */
+const CUFF = 1.6, SEAM = 0.6
+
 /** `detail`: 1 = as many corners round each part as Moonshot's Medium; less = fewer, and fewer rows along each part. Below 0.45 the smallest hardware is left out. */
 export function suitShape(detail: number): BufferGeometry {
   const fine = false, lean = detail < 0.45, skip = detail >= 0.9 ? 1 : detail >= 0.45 ? 2 : 3
@@ -219,14 +223,14 @@ export function suitShape(detail: number): BufferGeometry {
   const n = N(24, 14), m = N(18, 10)
   // neck: a dark bellows under the ball, a metal ring on the suit
   s.put(lathe([[3.6, -1.6], [4.15, -0.9], [3.8, -0.5], [4.2, 0], [3.8, 0.5]], n), 'rubber', chest, place(0, -4.6, -0.3))
-  s.put(lathe([[4.5, -1.0], [5.2, -0.85], [5.35, 0.25], [5.1, 0.9], [4.5, 0.95]], n), 'titanium', chest, place(0, -4.85, -0.3))   // wide: the ball sits in it
+  s.put(lathe([[4.5, -1.0], [5.2, -0.85], [5.35, 0.25], [5.1, 0.9], [4.5, 0.95]], n), 'titanium', chest, place(0, -4.85, -0.3), { glow: SEAM })   // wide: the ball sits in it
   // the waist's bearing
-  { const g = lathe([[0.92, -0.42], [1.06, -0.36], [1.08, 0.3], [0.94, 0.4]], n); g.scale(5.5, 1, 3.92); s.put(g, 'titanium', chest, place(0, -11.15, -0.1)) }
+  { const g = lathe([[0.92, -0.42], [1.06, -0.36], [1.08, 0.3], [0.94, 0.4]], n); g.scale(5.5, 1, 3.92); s.put(g, 'titanium', chest, place(0, -11.15, -0.1), { glow: SEAM }) }
   // arms: a bearing above the elbow, a cuff at the wrist; legs: a band above the boot
   const ring = (r: number, h: number, k = m) => lathe([[r - 0.14, -h], [r + 0.05, -h * 0.8], [r + 0.07, h * 0.8], [r - 0.14, h]], k)
   s.put(ring(2.6, 0.32), 'titanium', upper, place(SX, -9.45, -0.5), { both: true })
-  s.put(ring(2.08, 0.5), 'accent', fore, place(SX, -15.75, -0.5), { both: true }); s.put(ring(2.0, 0.2), 'titanium', fore, place(SX, -16.42, -0.5), { both: true })
-  s.put(ring(2.85, 0.38), 'dark', shin, place(LX, -23.7, -0.1), { both: true })
+  s.put(ring(2.08, 0.5), 'accent', fore, place(SX, -15.75, -0.5), { both: true, glow: CUFF }); s.put(ring(2.0, 0.2), 'titanium', fore, place(SX, -16.42, -0.5), { both: true })
+  s.put(ring(2.85, 0.38), 'dark', shin, place(LX, -23.7, -0.1), { both: true, glow: SEAM })
 
   // the chest unit, with its knobs, screen and connectors
   s.put(new RoundedBoxGeometry(6.4, 3.5, 1.7, N(2, 1), 0.3), 'white', chest, place(0, -8.7, 4.75, -0.04))
