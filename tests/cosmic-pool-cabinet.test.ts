@@ -8,10 +8,10 @@ import { plausible } from '../src/arcade/types'
 
 const root = join(import.meta.dirname, '..')
 
-test('Cosmic Pool is the last released cabinet, under its permanent id, and tops out at 5,000', () => {
+test('COZMC Billiards is the last released cabinet, under its permanent id, and tops out at 5,000', () => {
   assert.deepEqual(GAMES.map(g => g.id), ['moon-bounce', 'brick-by-brick', 'moonshot', 'stardust-run', 'reapers-relics', 'nightshift-salvage', 'cosmic-pool'])
   const pool = gameById('cosmic-pool')!
-  assert.equal(pool.title, 'Cosmic Pool')
+  assert.equal(pool.title, 'COZMC Billiards')
   assert.equal(pool.maxScore, 5000)
   assert.ok(plausible(pool, 5000, 20_000) && !plausible(pool, 5001, 600_000))
 })
