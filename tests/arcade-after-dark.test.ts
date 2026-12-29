@@ -42,3 +42,24 @@ test('Moonshot takes its two lights from night.ts, and only the pit\'s lip wears
 test('what the course tests for a hit keeps the light it had before the night', () => {
   for (const n of ['hazards-rock.ts', 'hazards-sat.ts', 'hazards-octo.ts', 'helpers.ts', 'hero.ts']) assert.match(files.find(f => f.name === `games/moonshot3d/${n}`)!.text, /litBy\(/, n)
 })
+
+test('Moon Bounce and Brick by Brick stand in the same night, and what is in play there keeps its light too', () => {
+  const read = (n: string) => files.find(f => f.name === `games/${n}`)!.text
+  for (const g of ['moonbounce3d', 'brick3d']) assert.match(read(`${g}/index.ts`), /new DirectionalLight\(NIGHT\.key, NIGHT\.keyLight\).*new DirectionalLight\(NIGHT\.back, NIGHT\.backLight\)/, g)
+  for (const n of ['moonbounce3d/foes-bake.ts', 'moonbounce3d/hero.ts', 'brick3d/brickShape.ts', 'brick3d/crewSuit.ts']) assert.match(read(n), /litBy\(/, n)
+})
+
+test('the three games are one family: the same fire round the COZMC sign, the same quiet tube round a standing billboard', () => {
+  const read = (n: string) => files.find(f => f.name === `games/${n}`)!.text
+  for (const n of ['moonshot3d/sign.ts', 'moonbounce3d/sign.ts', 'brick3d/tubes.ts']) {
+    assert.match(read(n), /color: TUBE\.fire, core: TUBE\.fireCore, wide: 0\.6\b/, n)
+    assert.match(read(n), /glow: 1\.5\b/, n)
+  }
+  for (const n of ['moonshot3d/billboards.ts', 'moonbounce3d/billboard.ts']) assert.match(read(n), /color: TUBE\.green, wide: 0\.42, halo: 2\.2, glow: 0\.9 \}/, n)
+})
+
+test('no fire-coloured tube stands near Brick by Brick\'s well: only the COZMC sign has one', () => {
+  const lines = files.filter(f => f.name.startsWith('games/brick3d/')).flatMap(f => f.text.split('\n')).filter(l => /TUBE\.fire\b/.test(l))
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /SIGN_FRAME/)
+})

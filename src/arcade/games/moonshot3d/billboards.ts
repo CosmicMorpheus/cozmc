@@ -64,7 +64,7 @@ export const createBillboards: CreatePart = ({ scene, mats, tier, brand, again }
   const under = -(FACE / 4 + 1.5)
   for (const x of [-FACE * 0.36, FACE * 0.36]) list.push(dress(new BoxGeometry(1.6, under - foot, 1.4).translate(x, (under + foot) / 2, -1), POST))
   const body = weld(list, 0.8, 0.5), shop = workshop(mats, brand), board = subject(new Mesh(body, shop.night), false)      // no shadow: it would fall behind the board, where nobody sees it
-  const nx = (FACE + 3) / 2 + 0.5, ny = (FACE / 2 + 3) / 2 + 0.5, neon = createNeon(neonFrame(-nx, -ny, nx, ny, 0.1, { color: TUBE.green, wide: 0.42, halo: 2.2, glow: 1.1 }))
+  const nx = (FACE + 3) / 2 + 0.5, ny = (FACE / 2 + 3) / 2 + 0.5, neon = createNeon(neonFrame(-nx, -ny, nx, ny, 0.1, { color: TUBE.green, wide: 0.42, halo: 2.2, glow: 0.9 }))
   const light = (v: number) => { face.setPower(v); neon.power(0, TUBE_SHARE * v) }
   const all = new Group(); all.add(board, face.mesh, neon.mesh); all.scale.setScalar(k); all.visible = false; scene.add(all)
   let fits = true, power = OWN, last = 0, at = -1
