@@ -27,6 +27,22 @@ export async function neverArrives(algod: algosdk.Algodv2, net: 'testnet' | 'mai
 let newest = 0
 export const takeTurn = () => ++newest
 export const isNewest = (turn: number) => turn === newest
+/** Did the wallet sign what it was asked to? One approval can answer two open requests (Lute has one window for both), with the
+    older one's transactions: those aren't sent. (A signature that can't be read here is left to the network to judge.) */
+export const asAsked = (sdk: typeof algosdk, signed: Uint8Array[], txns: algosdk.Transaction[]) =>
+  signed.every((s, i) => { try { return sdk.decodeSignedTransaction(s).txn.txID() === txns[i].txID() } catch { return true } })
+
+/** Runs `task` while no other tab of this browser runs one for the same mint. Tabs share what is remembered, but one may read it
+    a moment before another's change arrives: so whoever looks whether something has been paid, and then remembers and sends a
+    payment, does all of it in here. (Without the browser's locks, or if it won't give one, it runs all the same.) */
+export async function oneTabAtATime<T>(mint: string, task: () => Promise<T>): Promise<T> {
+  let running: Promise<T> | null = null
+  const run = () => (running ??= task())
+  try { return await (navigator.locks ? navigator.locks.request(`cozmc-fee:${mint}`, run) : run()) } catch (error) {
+    if (running) throw error
+    return run()
+  }
+}
 
 /** What the wallet signed for a payment, kept beside its id for as long as that is (null: no longer). All it can do is make
     that one payment. */

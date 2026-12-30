@@ -20,6 +20,8 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
     next: [],
     /** the indexer: null (up to date), the round it has read, or 'down' */
     indexer: null,
+    /** if set, called with each request to the indexer: its answer (worked out now) waits for the promise this returns */
+    slow: null,
     /** the wallet's ALGO doesn't cover what it is asked to pay (the MainNet group's dry run says so) */
     broke: false,
     /** accounts that hold (or have accepted) an asset: `${address}:${asset}` */
@@ -36,6 +38,7 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
         if (chain.indexer === 'down') return json({ message: 'Daily free API quota exceeded.' }, 403)
         const [, one] = /^\/v2\/transactions\/(\w+)$/.exec(path) ?? []
         const id = one ?? url.searchParams.get('txid') ?? '', read = chain.indexer ?? chain.round, has = chain.landed.get(id)
+        await chain.slow?.(request)
         if (one && !(has?.round <= read)) return json({ message: `no transaction found for transaction id: ${one}` }, 404)
         return json(one ? { 'current-round': read, transaction: { id, 'confirmed-round': has.round } } : { 'current-round': read, transactions: has && has.round <= read ? [{ id, 'confirmed-round': has.round }] : [] })
       }

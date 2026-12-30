@@ -16,7 +16,7 @@ import {
 import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../lib/pq'
 import { declined, refusedByNetwork } from '../lib/errors'
-import { isNewest, keepSigned, LONGEST_WINDOW, neverArrives, sendAgain, takeTurn } from '../lib/feePayment'
+import { asAsked, isNewest, keepSigned, LONGEST_WINDOW, neverArrives, oneTabAtATime, sendAgain, takeTurn } from '../lib/feePayment'
 import { StartAgain } from '../components/StartAgain'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
@@ -47,6 +47,8 @@ const remembered = (id: string): Paid | null => {
     return v && typeof v.txid === 'string' && Number.isFinite(v.lastValid) ? v : null
   } catch { return null }
 }
+/** Lets go of this payment and of no other: another tab may have sent a new one meanwhile (then false). */
+const forget = (id: string, txid: string) => { const it = remembered(id)?.txid === txid; if (it) remember(id, null); return it }
 
 const REASONS: Record<string, string> = {
   daily_cap_reached: 'Today’s player card mints are used up. Try again tomorrow (UTC).',
@@ -233,21 +235,26 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     if (!isNewest(mine)) throw new Error(OLDER_REQUEST)         // started again meanwhile: what is approved now is never sent
     const signed = answer.filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
-    // one approval can answer two open requests (Lute has one window for both): only what was asked for here is sent
-    if (signed.some((s, i) => algosdk.decodeSignedTransaction(s).txn.txID() !== txns[i].txID())) throw new Error(OLDER_REQUEST)
+    if (!asAsked(algosdk, signed, txns)) throw new Error(OLDER_REQUEST)
     checkQuantumSignatures(signed)
     setStep('send')
-    if (paid) {
-      // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
-      const other = remembered(paid.id)?.txid
-      const now = other ? null : await mintCard(wallet, paid.id, {}, new AbortController().signal)
-      if (other || now?.status !== 'awaiting_fee') return other ?? now?.feeTxid ?? paid.txid
-      keepSigned(paid.txid, signed)
-      remember(paid.id, { txid: paid.txid, lastValid: paid.lastValid })
-    }
-    try { await algod.sendRawTransaction(signed).do() } catch (error) {
-      if (paid && refusedByNetwork(error)) remember(paid.id, null)   // turned down: nothing is on its way, and nothing was paid
-      throw error
+    if (!paid) await algod.sendRawTransaction(signed).do()
+    else {
+      const { id, txid, lastValid } = paid
+      const other = await oneTabAtATime(id, async () => {
+        // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
+        const now = remembered(id) ? null : await mintCard(wallet, id, {}, new AbortController().signal)
+        const before = remembered(id)?.txid ?? (now?.status === 'awaiting_fee' ? null : now?.feeTxid ?? txid)
+        if (before) return before
+        remember(id, { txid, lastValid })
+        keepSigned(txid, signed)
+        try { await algod.sendRawTransaction(signed).do() } catch (error) {
+          if (refusedByNetwork(error)) forget(id, txid)           // turned down: nothing is on its way, and nothing was paid
+          throw error
+        }
+        return null
+      })
+      if (other) return other
     }
     await algosdk.waitForConfirmation(algod, txns[txns.length - 1].txID(), 8)
     return paid?.txid ?? txns[0].txID()
@@ -276,12 +283,11 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     const { algod } = await chain()
     if (paid.lastValid === Infinity) {
       // an earlier version kept it without its last round: nothing sent before now can confirm after the longest window
-      remember(id, { ...paid, lastValid: Number((await algod.status().do()).lastRound) + LONGEST_WINDOW })
+      const lastValid = Number((await algod.status().do()).lastRound) + LONGEST_WINDOW
+      if (remembered(id)?.txid === paid.txid) remember(id, { ...paid, lastValid })
       return false
     }
-    if (!(await neverArrives(algod, net, paid))) return false
-    remember(id, null)
-    return true
+    return await neverArrives(algod, net, paid) && oneTabAtATime(id, async () => forget(id, paid.txid))
   }
 
   /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
@@ -292,6 +298,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
         const done = await mintCard(wallet, id, { feeTxid }, new AbortController().signal)
         remember(id, null); put(done); return done
       } catch (error) {
+        if (code(error) === 'fee_invalid') forget(id, feeTxid)
         if (code(error) !== 'fee_pending' || tries >= 10) throw error
         if (!tries) await sendAgain((await chain()).algod, feeTxid)
         await sleep(3000)
@@ -320,7 +327,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     }
   }
 
-  async function run(task: () => Promise<unknown>, id?: string) {
+  async function run(task: () => Promise<unknown>) {
     const mine = turn.current = takeTurn()
     asking.current = false
     receiving.current = null
@@ -330,7 +337,6 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
       const next = code(error) === 'card_weekly' ? nextOf(error) : undefined
       if (next) setNextMintAt(next)
-      if (code(error) === 'fee_invalid' && id) remember(id, null)
       if (error instanceof AccountRequestError && error.status === 401) { signedOut.current(); return }   // verify again
       setNote(reason(error, net))
     } finally { if (turn.current === mine) setStep('') }
@@ -356,7 +362,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       }
       if (current.status === 'awaiting_fee' && current.fee) current = await claim(id, await payFee(id, current.fee))
       if (current.status === 'confirmed' && current.assetId) await receive(current)
-    }, id)
+    })
   }
 
   /** The wallet has left a request unanswered for a minute: this starts over as after a reload, asking the server and the

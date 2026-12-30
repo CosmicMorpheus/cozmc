@@ -49,20 +49,21 @@ const fee = (ref = 'a') => ({ network: 'testnet', receiver: issuer, amountMicro:
 const row = (over = {}) => ({ companionId: '11111111-1111-4111-8111-111111111111', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: 'cozmc.algo', feeTxid: null, delivery: null, fee: fee(), ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-/** answer(method, body): { status, json } for a request to the mint service, or nothing for the usual answer. clock: the
+/** answer(method, body): { status, json } (or a promise of it) for a request to the mint service, or nothing for the usual answer. clock: the
     page's clock stands still but for pass(). chain: a stand-in chain (tests/fixtures/browser-chain.mjs). stored: what the
-    browser's storage holds. signs: the wallet signs, instead of declining. tab: opens in that browser. */
-async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, stored = {}, nextMintAt = null, postStatus = 200, answer = () => null, clock = false, chain = null, signs = false, tab = null } = {}) {
+    browser's storage holds. signs: the wallet signs, instead of declining. signer: does it in this test, for the account
+    `who`. tab: opens in that browser. */
+async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, stored = {}, nextMintAt = null, postStatus = 200, answer = () => null, clock = false, chain = null, signs = false, tab = null, who = wallet, signer = null } = {}) {
   const context = tab ?? await browser.newContext({ viewport: { width: 640, height: 900 } })
   const posts = []
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url())
-    if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html })
+    if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html.replace(wallet, who) })
     if (url.origin === origin && url.pathname === '/site.css') return route.fulfill({ contentType: 'text/css', body: Buffer.from(siteCss.outputFiles.find(f => f.path.endsWith('.css')).contents) })
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
-    if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
+    if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: who } })     // already signed in
     if (url.pathname === '/api/card-mint') {
-      const own = answer(req.method(), req.postDataJSON(), wallet)
+      const own = await answer(req.method(), req.postDataJSON(), wallet)
       if (own) { if (req.method() === 'POST') posts.push(req.postDataJSON()); return route.fulfill(own) }
       if (!enabled) return route.fulfill({ status: 404, json: { error: 'disabled' } })
       if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn, nextMintAt, mints: signedIn ? mints : [] } })
@@ -81,6 +82,7 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost, s
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  if (signer) await page.exposeFunction('__signer', signer)
   if (clock) await page.clock.install()
   await page.goto(origin + '/')
   return { page, posts, errors, context, close: () => context.close() }
@@ -435,6 +437,68 @@ try {
     await press(page)
     assert.equal(await page.getByRole('alert').innerText(), `This wallet needs about ${needs} ALGO free to mint (0.01 to burn plus network fees).`)
     assert.equal(await requests(page), 0)
+    await close()
+  }
+  // 20. two tabs, both with that same dead payment. One is still looking it up while the other has let it go, paid again and
+  //     sent that: what the first one learns of the old payment never makes it forget the new one
+  {
+    const chain = browserChain(), service = Object.assign(waitingFor(chain), { blind: true })
+    let hold = null, release = null
+    const answer = (method, body, who) => body?.feeTxid && body.feeTxid !== dead && hold ? { status: 409, json: { error: 'fee_pending' } } : service.answer(method, body, who)
+    const one = await open({ clock: true, chain, signs: true, answer, stored: { [kept]: JSON.stringify({ txid: dead, lastValid: 1040 }) } }), two = await open({ clock: true, chain, signs: true, answer, tab: one.context })
+    chain.slow = request => { if (!hold && request.frame().page() === one.page) hold = new Promise(r => { release = r }); return request.frame().page() === one.page ? hold : null }
+    await one.page.evaluate(() => { window.__silent = true })
+    await pressed(one.page); for (let i = 0; i < 30 && !hold; i++) await pass(one.page, 2)
+    assert.ok(hold, 'the first tab asks the indexer about the old payment, and waits')
+    await pressed(two.page); for (let i = 0; i < 40 && !chain.sent.length; i++) await pass(two.page, 2)
+    const paid = chain.sent[0].txids[0]
+    release(); await pass(one.page, 6)
+    assert.ok((await one.page.evaluate(k => localStorage.getItem(k), kept) ?? '').includes(paid), 'the new payment is still remembered')
+    chain.round += 5; hold = null; service.blind = false; chain.slow = null
+    for (let i = 0; i < 20; i++) { if (await requests(one.page) && await one.page.evaluate(() => window.__approve?.length)) await one.page.evaluate(() => window.__approve.splice(0).forEach(f => f())); await pass(one.page, 2); await pass(two.page, 2) }
+    assert.equal(service.payments().length, 1, 'paid once')
+    await one.close()
+  }
+  // 21. two tabs, both approved in the same instant: both ask the server whether anything has been paid, both hear no at the
+  //     same moment, and still only one of the two payments is sent. (A race, so it is run several times)
+  for (let round = 0; round < 6; round++) {
+    const chain = browserChain(), service = Object.assign(waitingFor(chain), { blind: true })
+    let together = false, waiting = 0
+    const answer = async (method, body, who) => {
+      const a = service.answer(method, body, who)
+      // the server's answers to both come together, if both have asked
+      if (together && method === 'POST' && !body.feeTxid) { waiting++; for (let i = 0; i < 30 && waiting < 2; i++) await new Promise(r => setTimeout(r, 10)) }
+      return a
+    }
+    const one = await open({ clock: true, chain, signs: true, answer }), two = await open({ clock: true, chain, signs: true, answer, tab: one.context })
+    for (const t of [one, two]) { await t.page.evaluate(() => { window.__silent = true }); await pressed(t.page); await t.page.waitForFunction(() => window.__signRequests.length === 1); chain.round += 5 }
+    together = true
+    await Promise.all([one, two].map(t => t.page.evaluate(() => { window.__silent = false; window.__approve.shift()() })))
+    await new Promise(r => setTimeout(r, 700)); together = false
+    for (let i = 0; i < 20 && service.mint.status !== 'confirmed'; i++) { await pass(one.page, 2); await pass(two.page, 2) }
+    await pass(one.page, 6); await pass(two.page, 6)
+    assert.deepEqual([service.mint.status, service.payments().length], ['confirmed', 1], 'paid once')
+    await one.close()
+  }
+
+  // 22. a quantum account, with real Falcon signatures. The page doesn't know yet that it is one: the first request has an
+  //    ordinary account's fees, which the signature gives away, so nothing is sent and nothing is kept; the next press asks for
+  //    the right fees and goes through, down to accepting the asset
+  for (const network of ['testnet', 'mainnet']) {
+    const { generateKey, signCompressed } = await import('falcon-1024'), key = generateKey()
+    const falcon = algosdk.addressWithSignersFromRawFalcon1024Signer({ falcon1024PublicKey: key.publicKey, falcon1024Signer: async bytes => signCompressed(key.privateKey, bytes) })
+    const chain = browserChain(), service = waitingFor(chain, network), who = falcon.address.toString()
+    const { page, errors, close } = await open({ clock: true, chain, who, answer: (method, body) => service.answer(method, body, who),
+      signer: async txns => (await falcon.txnSigner(txns.map(b => algosdk.decodeUnsignedTransaction(new Uint8Array(b))), txns.map((_, i) => i))).map(b => [...b]) })
+    await press(page)
+    assert.equal(await page.getByRole('alert').innerText(), 'That couldn’t be finished just now. Try again: you won’t be charged twice.')
+    assert.deepEqual([chain.sent.length, await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('fee')))], [0, []])
+    await pressed(page)
+    for (let i = 0; i < 40 && service.mint.delivery?.status !== 'delivered'; i++) await pass(page, 2)
+    const ordinary = network === 'mainnet' ? [1000, 4000, 1000] : [1000], quantum = network === 'mainnet' ? [3000, 6000, 3000] : [3000]
+    assert.deepEqual(await page.evaluate(() => window.__signRequests.map(g => g.map(t => Number(t.fee)))), [ordinary, quantum, [3000]], network)
+    assert.deepEqual([service.mint.delivery?.status, service.payments().length, chain.sent.length], ['delivered', 1, 2])
+    assert.deepEqual(errors, [])
     await close()
   }
   console.log('Player card mint panel browser test passed.')

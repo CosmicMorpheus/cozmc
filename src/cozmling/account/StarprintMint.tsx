@@ -12,7 +12,7 @@ import type { AdventurerCompanion } from '../types'
 import { AccountRequestError, deliverStarprint, mintStarprint, starprintMints, type StarprintFee, type StarprintMint } from './accountClient'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../../lib/pq'
 import { declined, refusedByNetwork } from '../../lib/errors'
-import { isNewest, keepSigned, LONGEST_WINDOW, neverArrives, sendAgain, takeTurn } from '../../lib/feePayment'
+import { asAsked, isNewest, keepSigned, LONGEST_WINDOW, neverArrives, oneTabAtATime, sendAgain, takeTurn } from '../../lib/feePayment'
 import { StartAgain } from '../../components/StartAgain'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
@@ -35,6 +35,8 @@ const remember = (id: string, paid: Paid | null) => {
     if (paid) localStorage.setItem(paidKey(id), paid.txid); else localStorage.removeItem(paidKey(id))
   } catch { /* private window */ }
 }
+/** Lets go of this payment and of no other: another tab may have sent a new one meanwhile (then false). */
+const forget = (id: string, txid: string) => { const it = remembered(id)?.txid === txid; if (it) remember(id, null); return it }
 
 const REASONS: Record<string, string> = {
   daily_cap_reached: 'Today’s Starprint mints are used up. Try again tomorrow (UTC).',
@@ -167,21 +169,25 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
     if (!isNewest(mine)) throw new Error(OLDER_REQUEST)         // started again meanwhile: what is approved now is never sent
     const signed = answer.filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
-    // one approval can answer two open requests (Lute has one window for both): only what was asked for here is sent
-    if (signed.some((s, i) => algosdk.decodeSignedTransaction(s).txn.txID() !== txns[i].txID())) throw new Error(OLDER_REQUEST)
+    if (!asAsked(algosdk, signed, txns)) throw new Error(OLDER_REQUEST)
     checkQuantumSignatures(signed)
     setStep('send')
-    if (paid) {
-      // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
-      const other = remembered(id)?.txid
-      const now = other ? null : await mintStarprint(wallet, id, {}, new AbortController().signal)
-      if (other || now?.status !== 'awaiting_fee') return other ?? now?.feeTxid ?? paid.txid
-      keepSigned(paid.txid, signed)
-      remember(id, paid)
-    }
-    try { await algod.sendRawTransaction(signed).do() } catch (error) {
-      if (paid && refusedByNetwork(error)) remember(id, null)   // turned down: nothing is on its way, and nothing was paid
-      throw error
+    if (!paid) await algod.sendRawTransaction(signed).do()
+    else {
+      const other = await oneTabAtATime(id, async () => {
+        // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
+        const now = remembered(id) ? null : await mintStarprint(wallet, id, {}, new AbortController().signal)
+        const before = remembered(id)?.txid ?? (now?.status === 'awaiting_fee' ? null : now?.feeTxid ?? paid.txid)
+        if (before) return before
+        remember(id, paid)
+        keepSigned(paid.txid, signed)
+        try { await algod.sendRawTransaction(signed).do() } catch (error) {
+          if (refusedByNetwork(error)) forget(id, paid.txid)      // turned down: nothing is on its way, and nothing was paid
+          throw error
+        }
+        return null
+      })
+      if (other) return other
     }
     await algosdk.waitForConfirmation(algod, txns[txns.length - 1].txID(), 8)
     return paid?.txid ?? txns[0].txID()
@@ -210,12 +216,11 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
     const { algod } = await chain()
     if (!paid.lastValid) {
       // an earlier version kept it without its last round: nothing sent before now can confirm after the longest window
-      remember(id, { ...paid, lastValid: Number((await algod.status().do()).lastRound) + LONGEST_WINDOW })
+      const lastValid = Number((await algod.status().do()).lastRound) + LONGEST_WINDOW
+      if (remembered(id)?.txid === paid.txid) remember(id, { ...paid, lastValid })
       return false
     }
-    if (!net || !(await neverArrives(algod, net, { txid: paid.txid, lastValid: paid.lastValid }))) return false
-    remember(id, null)
-    return true
+    return !!net && await neverArrives(algod, net, { txid: paid.txid, lastValid: paid.lastValid }) && oneTabAtATime(id, async () => forget(id, paid.txid))
   }
 
   /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
@@ -226,6 +231,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
         const done = await mintStarprint(wallet, id, { feeTxid }, new AbortController().signal)
         remember(id, null); setMint(done); return done
       } catch (error) {
+        if (code(error) === 'fee_invalid') forget(id, feeTxid)
         if (code(error) !== 'fee_pending' || tries >= 10) throw error
         if (!tries) await sendAgain((await chain()).algod, feeTxid)
         await sleep(3000)
@@ -261,7 +267,6 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
     catch (error) {
       if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
       if (error instanceof AccountRequestError && error.status === 401) { setMissed('signed-out'); signedOut.current?.(); return }   // verify again
-      if (code(error) === 'fee_invalid') remember(id, null)
       const next = code(error) === 'starprint_weekly' ? nextOf(error) : undefined
       if (next) setNextMintAt(next)
       setNote(reason(error, net))
