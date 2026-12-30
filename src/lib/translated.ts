@@ -1,8 +1,8 @@
 /* Keeps the site standing while the visitor's browser translates it (Chrome and Edge do it by themselves, or when asked).
    For every text on the page the translation puts <font><font>…</font></font> in front of it and takes the text itself out.
    React goes on using the texts it made. When it next removed one of them, or put something in front of one, the browser
-   refused ("not a child of this node"), and the whole site gave way to the recovery screen, on almost every page. And a
-   text that changed, such as an amount, stayed on the screen as it was before.
+   refused ("not a child of this node"), and the whole site gave way to the recovery screen. That took seconds, on almost any
+   page: until the strip on top had its number of wishes. And a text that changed stayed on the screen as it was before.
    So this remembers what stands in the place of each text taken out:
      - React removes the text: what stands in its place goes
      - React puts something in front of the text: it goes in front of what stands in its place
