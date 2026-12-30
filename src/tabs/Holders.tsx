@@ -89,7 +89,7 @@ export function Holders() {
                 <td className="rank">{r ?? '—'}</td>
                 <td><span className="who"><Addr address={h.address} you={h.address === activeAddress} />{h.label && <span className="flag">{h.label}</span>}</span></td>
                 <td>{h.excluded ? <span className="muted small">Not ranked</span> : <TierBadge tier={t} size={16} label />}</td>
-                <td className="num">{fmt(h.amount)}{(h.farmed > 0 || h.lp > 0) && !h.excluded && <span className="holding-note">incl. {[h.farmed > 0 && `${compact(h.farmed)} farmed`, h.lp > 0 && `${compact(h.lp)} in LP`].filter(Boolean).join(', ')}</span>}</td>
+                <td className="num">{fmt(h.amount)}{(h.farmed > 0 || h.lp > 0) && !h.contract && <span className="holding-note">incl. {[h.farmed > 0 && `${compact(h.farmed)} farmed`, h.lp > 0 && `${compact(h.lp)} in LP`].filter(Boolean).join(', ')}</span>}</td>
                 <td className="num hide-sm muted">{pct(h.amount, ASA_TOTAL).toFixed(2)}%</td>
               </tr>
             )

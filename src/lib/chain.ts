@@ -64,9 +64,10 @@ export async function fetchCozmcBalance(addr: string): Promise<number | null> {
 /**
  * A holder's COZMC: what's in the wallet, plus the COZMC inside any ALGO/COZMC LP tokens they hold,
  * plus what they've staked in Pact farms (directly, or as LP). `amount` is the total, used for ranks.
+ * `staked`: the part of `farmed` that is COZMC itself; the rest is LP, whose COZMC lies in the pool.
  */
 export interface Holder {
-  address: string; amount: number; wallet: number; lp: number; farmed: number
+  address: string; amount: number; wallet: number; lp: number; farmed: number; staked: number
   label?: string; excluded: boolean; contract: boolean; since: number
 }
 
@@ -141,15 +142,19 @@ export async function fetchHolders(): Promise<Holder[]> {
   const by = new Map<string, Holder>()
   const row = (address: string, since = 0) => {
     let h = by.get(address)
-    if (!h) { h = { address, amount: 0, wallet: 0, lp: 0, farmed: 0, excluded: false, contract: false, since }; by.set(address, h) }
+    if (!h) { h = { address, amount: 0, wallet: 0, lp: 0, farmed: 0, staked: 0, excluded: false, contract: false, since }; by.set(address, h) }
     return h
   }
   for (const b of rows) row(b.address, Number(b['opted-in-at-round']) || 0).wallet = toWhole(b.amount)
   // Label pools/contracts explicitly in config. (Rekey heuristics misfire: Haystack's
   // own accounts are rekeyed too, and those are real people who deserve a rank.)
   const known = (a: string) => KNOWN_ACCOUNTS[a]
-  for (const b of lpRows) if (!known(b.address)?.exclude) row(b.address).lp += toWhole(b.amount) * perLp
-  for (const { f, m } of stakes) for (const [addr, amt] of m) row(addr).farmed += f.stakes === PACT_LP_ASSET ? amt * perLp : amt
+  const isPool = (a: string) => !!known(a)?.exclude && !known(a).team
+  for (const b of lpRows) if (!isPool(b.address)) row(b.address).lp += toWhole(b.amount) * perLp
+  for (const { f, m } of stakes) for (const [addr, amt] of m) {
+    row(addr).farmed += f.stakes === PACT_LP_ASSET ? amt * perLp : amt
+    if (f.stakes === ASA_ID) row(addr).staked += amt
+  }
   // the Vault holds staked COZMC on the stakers' behalf: credited to them above, so don't count it twice
   const stakedCozmc = stakes.filter(x => x.f.stakes === ASA_ID).reduce((t, x) => t + [...x.m.values()].reduce((u, v) => u + v, 0), 0)
   const vault = by.get(VAULT_ADDRESS)
@@ -157,7 +162,7 @@ export async function fetchHolders(): Promise<Holder[]> {
   const holders = [...by.values()]
   holders.forEach(h => {
     h.amount = h.wallet + h.lp + h.farmed
-    const k = known(h.address); if (k) { h.label = k.label; h.excluded = !!k.exclude; h.contract = !!k.exclude }
+    const k = known(h.address); if (k) { h.label = k.label; h.excluded = !!k.exclude; h.contract = isPool(h.address) }
   })
   return holders.filter(h => h.amount > 0).sort((a, b) => b.amount - a.amount)
 }

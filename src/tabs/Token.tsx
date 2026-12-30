@@ -95,12 +95,15 @@ export function Token() {
 function Breakdown({ total }: { total: number }) {
   const { holders, burned } = useChain('holders', 'burned')
   const bal = (addr: string) => holders.data?.find(h => h.address === addr)?.wallet ?? 0
-  const pools = Object.entries(KNOWN_ACCOUNTS).filter(([addr, k]) => k.exclude && addr !== BONFIRE_ADDRESS).reduce((s, [addr]) => s + bal(addr), 0)
-  const creator = bal(CREATOR), prize = bal(DAILY_PRIZES.payer), gone = burned.data ?? bal(BONFIRE_ADDRESS)
+  const known = Object.entries(KNOWN_ACCOUNTS)
+  const pools = known.filter(([addr, k]) => k.exclude && !k.team && addr !== BONFIRE_ADDRESS).reduce((s, [addr]) => s + bal(addr), 0)
+  // the team's wallets, with the COZMC they have staked (what they put into the pool lies in the pool)
+  const own = known.filter(([, k]) => k.team).map(([addr]) => holders.data?.find(h => h.address === addr)), ownLp = own.reduce((s, h) => s + (h?.lp ?? 0), 0)
+  const team = own.reduce((s, h) => s + (h ? h.wallet + h.staked : 0), 0), prize = bal(DAILY_PRIZES.payer), gone = burned.data ?? bal(BONFIRE_ADDRESS)
   const rows = [
-    { key: 'community', label: 'Community wallets', note: 'Everyone else, including COZMC staked in Pact farms', amount: Math.max(0, total - pools - creator - prize - gone) },
-    { key: 'pools', label: 'Liquidity pools', note: 'The ALGO/COZMC pool on Pact and other pool contracts', amount: pools },
-    { key: 'creator', label: 'Creator wallet', note: 'The COZMC team’s wallet', amount: creator },
+    { key: 'community', label: 'Community wallets', note: 'Everyone else, including COZMC staked in Pact farms', amount: Math.max(0, total - pools - team - prize - gone) },
+    { key: 'pools', label: 'Liquidity pools', note: `The ALGO/COZMC pool on Pact and other pool contracts${ownLp >= 1 ? `. The team put in ${compact(ownLp)} of it` : ''}`, amount: pools },
+    { key: 'creator', label: 'Team wallets', note: 'What the COZMC team holds, including what it has staked in Pact farms', amount: team },
     { key: 'prize', label: 'Prize wallet', note: 'Pays the daily prizes', amount: prize },
     { key: 'burned', label: 'Burned', note: 'In the Bonfire, gone for good', amount: gone },
   ]
