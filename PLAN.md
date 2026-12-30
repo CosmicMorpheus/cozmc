@@ -17,17 +17,18 @@ before trusting this page.
 **Deploys are on hold (Mark's call, 28 Dec).** Don't deploy piece by piece: everything goes live together, in one
 deploy of `main`, once the work in progress is finished and Mark gives the go-ahead. Which work that covers isn't
 recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the rest (deploy `6b33f1ab`, which also
-took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`). The hold still covers any other items of
+took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`), and on 30 Dec the 3D arcade's "arcade after dark" look with its new covers,
+and with it everything then in `main`. The hold still covers any other items of
 his; remove this note once they are live.
 
-**In `main`, waiting for the next deploy:** COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals.
-Its file is only 256 px wide, so a larger original would look sharper.
+COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals, went live on 30 Dec. Its file is only 256 px
+wide, so a larger original would look sharper.
 
 ## Live now
 
 | Part | State | Details |
 |---|---|---|
-| The site | cozmc.live runs `main` 2ce80b67 (Netlify deploy `6b33f3ae`, 29 Dec): the previous live code plus Cosmic Pool's new name and cover, COZMC Billiards. `npm run check:live` passes. | CLAUDE.md |
+| The site | Since 30 Dec cozmc.live runs `main` with the 3D arcade's "arcade after dark" look, its three new covers and COZMC OG BINARY. The deploy before it was `6b33f3ae` (`main` 2ce80b67, 29 Dec). `npm run check:live` passes. | CLAUDE.md |
 | Music | 44 songs since 29 Dec (`MUSIC_IDS` in `src/config.ts`; 31 are Mark's picks that day). The new ones haven't been played through on the live site yet. Eleven look like fan uploads, which may be taken down; the player skips a missing video. | README.md |
 | Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
@@ -37,7 +38,7 @@ Its file is only 256 px wide, so a larger original would look sharper.
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
-| 3D arcade | Since 28 Dec, Moonshot, Moon Bounce and Brick by Brick open in 3D, with a button to go back to the upgraded pixel versions; rules unchanged. They carry the first COZMC theme, background "Advertise your token here" signs (hidden on phone-width screens; `BILLBOARDS.enabled` in `src/arcade/billboards.ts` turns them off) and the sound fixes. A browser without a graphics card gets the pixel version. Untested on real phones, Safari and by players; the last round of sign and sound fixes had no independent check (Mark's call). Mark approved the "arcade after dark" look on 29 Dec: it is built and tested on `claude/sharp-shannon-cwuo7l`, with new covers for the three games made from their 3D models (approved 30 Dec), on the Six Paths test site since 30 Dec (Netlify deploy `6b3466de`, commit 0cf3e675; it replaced the 25 Dec copy `6b2e92de`) for Mark to try, and waiting for the merge and the next deploy. Not live. | docs/arcade-3d.md |
+| 3D arcade | Since 28 Dec, Moonshot, Moon Bounce and Brick by Brick open in 3D, with a button to go back to the upgraded pixel versions; rules unchanged. They carry the first COZMC theme, background "Advertise your token here" signs (hidden on phone-width screens; `BILLBOARDS.enabled` in `src/arcade/billboards.ts` turns them off) and the sound fixes. A browser without a graphics card gets the pixel version. Untested on real phones, Safari and by players; the last round of sign and sound fixes had no independent check (Mark's call). The "arcade after dark" look (approved 29 Dec) and new covers made from the games' 3D models are live since 30 Dec, after Mark tried them on the Six Paths test site (deploy `6b3466de`, which replaced the 25 Dec copy `6b2e92de`). Not decided: North Star AI's gameplay fixes, which change scores and so should start on a new prize day. | docs/arcade-3d.md |
 | COZMC Billiards | Named Cosmic Pool until 29 Dec (Mark's call); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "COZMC Billiards" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |

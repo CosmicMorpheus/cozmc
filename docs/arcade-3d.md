@@ -5,7 +5,7 @@ same game: the rules, the scores, the Daily seed and the keys are untouched, and
 pixel picture is always one press away, and it is what the game falls back to whenever 3D cannot run.
 
 Status: on cozmc.live since 28 Dec 2026 with the first theme. The after-dark look (below) is on the branch
-`feature/arcade-3d-after-dark`; the founder approved it on 29 Dec 2026. It is not live: it waits for the merge and the next deploy.
+`feature/arcade-3d-after-dark`; the founder approved it on 29 Dec 2026. It went live on 30 Dec 2026.
 
 ## The switch
 
