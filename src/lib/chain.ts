@@ -277,13 +277,14 @@ const SWAP = new algosdk.ABIMethod({ name: 'swap', args: [{ type: 'txn', name: '
 const RETURN_PREFIX = '151f7c75'
 const hex = (b: Uint8Array) => Array.from(b, x => x.toString(16).padStart(2, '0')).join('')
 
-/** Turn a simulator failure into something a player can act on. */
-function explainFailure(msg: string, needAlgo: number) {
+/** Turn a simulator failure into something a player can act on. feeMicro: what is burned; what it's for: posting a score or
+    minting an NFT. */
+function explainFailure(msg: string, needAlgo: number, feeMicro: number, purpose: 'post' | 'mint') {
   // an upper estimate, to the microALGO and never rounded down: 0.215 must not read as 0.21
   const need = (Math.ceil(needAlgo * 1e6 - 1e-6) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
-  if (/overspend|below min|balance .* below/i.test(msg)) return `This wallet needs about ${need} ALGO free to post (${SCORE_FEE_ALGO} to burn plus network fees).`
+  if (/overspend|below min|balance .* below/i.test(msg)) return `This wallet needs about ${need} ALGO free to ${purpose} (${feeMicro / 1e6} to burn plus network fees).`
   if (/frozen/i.test(msg)) return 'COZMC is frozen in this wallet.'
-  return `The post wouldn’t go through: ${msg.slice(0, 160)}`
+  return `The ${purpose === 'post' ? 'post' : 'payment'} wouldn’t go through: ${msg.slice(0, 160)}`
 }
 
 /** A rekeyed wallet signs with another account's key. Returns that account, or null for a normal wallet. */
@@ -309,7 +310,7 @@ const simulate = (algod: algosdk.Algodv2, txns: algosdk.Transaction[], sp: algos
  */
 export async function buildScoreGroup(algod: algosdk.Algodv2, sender: string, game: string, score: number, ms: number, day?: number) {
   const note = enc.encode(NOTE_SCORE + JSON.stringify({ g: game, s: Math.floor(score), d: Math.round(ms), ...(day != null ? { day } : {}) }))
-  const g = await buildBuyAndBurnGroup(algod, sender, FEE_MICRO, note)
+  const g = await buildBuyAndBurnGroup(algod, sender, FEE_MICRO, note, 'post')
   return { txns: g.txns, quoted: g.quoted, burn: g.burn, fees: g.fees, optIn: g.optIn, scoreTxId: g.payTxId }
 }
 
@@ -318,17 +319,17 @@ export async function buildScoreGroup(algod: algosdk.Algodv2, sender: string, ga
     MainNet minting is switched on. */
 export async function buildStarprintFeeGroup(algod: algosdk.Algodv2, sender: string, feeNote: string) {
   if (!feeNote.startsWith(NOTE_STARPRINT_FEE)) throw new Error('Not a Starprint fee note.')
-  return buildBuyAndBurnGroup(algod, sender, Math.round(STARPRINT_FEE_ALGO * 1e6), enc.encode(feeNote))
+  return buildBuyAndBurnGroup(algod, sender, Math.round(STARPRINT_FEE_ALGO * 1e6), enc.encode(feeNote), 'mint')
 }
 
 /** The player card mint fee on MainNet: the same buy-and-burn group as a Starprint's, with cozmc:card:v1:fee:<mintRef>. */
 export async function buildCardFeeGroup(algod: algosdk.Algodv2, sender: string, feeNote: string) {
   if (!feeNote.startsWith(NOTE_CARD_FEE)) throw new Error('Not a player card fee note.')
-  return buildBuyAndBurnGroup(algod, sender, Math.round(CARD_FEE_ALGO * 1e6), enc.encode(feeNote))
+  return buildBuyAndBurnGroup(algod, sender, Math.round(CARD_FEE_ALGO * 1e6), enc.encode(feeNote), 'mint')
 }
 
 /** Pay `feeMicro` to the Pact Vault (carrying `note`), swap it for COZMC and burn every unit in the Bonfire. */
-async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeMicro: number, note: Uint8Array) {
+async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeMicro: number, note: Uint8Array, purpose: 'post' | 'mint') {
   const [raw, held, signer] = await Promise.all([algod.getTransactionParams().do(), fetchCozmcBalance(sender), signerOf(sender)])
   const sp = feeParams(raw, sender)
   const optedIn = held != null
@@ -353,7 +354,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
 
   // 1. quote: what does the fee buy right now?
   const quote = await simulate(algod, group(0n, null), raw, signer)
-  if (quote.failureMessage) throw new Error(explainFailure(quote.failureMessage, needAlgo))
+  if (quote.failureMessage) throw new Error(explainFailure(quote.failureMessage, needAlgo, feeMicro, purpose))
   const logs = quote.txnResults[optedIn ? 1 : 2]?.txnResult.logs ?? []
   const ret = logs.map(hex).reverse().find(h => h.startsWith(RETURN_PREFIX))
   if (!ret) throw new Error('Couldn’t read a price from the Pact pool. Try again in a moment.')
@@ -364,7 +365,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
   // 2. the real group, checked once more before the wallet sees it
   const txns = group(minOut, minOut)
   const check = await simulate(algod, txns, raw, signer)
-  if (check.failureMessage) throw new Error(explainFailure(check.failureMessage, needAlgo))
+  if (check.failureMessage) throw new Error(explainFailure(check.failureMessage, needAlgo, feeMicro, purpose))
   const fees = txns.reduce((s, t) => s + Number(t.fee), 0) / 1e6
   return { txns, quoted: toWhole(out), burn: toWhole(minOut), fees, optIn: !optedIn, payTxId: txns[optedIn ? 0 : 1].txID() }
 }

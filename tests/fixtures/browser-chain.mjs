@@ -20,6 +20,8 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
     next: [],
     /** the indexer: null (up to date), the round it has read, or 'down' */
     indexer: null,
+    /** the wallet's ALGO doesn't cover what it is asked to pay (the MainNet group's dry run says so) */
+    broke: false,
     /** accounts that hold (or have accepted) an asset: `${address}:${asset}` */
     accepted: new Set(),
     /** Answers the page's request if it is to the node or the indexer; false if it isn't. */
@@ -71,7 +73,7 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
       if (path === '/v2/transactions/simulate') {
         // the fee group's dry run: whatever it asks, the swap answers with what the fee buys
         const answer = n => new algosdk.modelsv2.SimulateTransactionResult({ txnResult: new algosdk.modelsv2.PendingTransactionResponse({ poolError: '', logs: [SWAP_ANSWER], txn: new algosdk.SignedTransaction({ txn: chain.blank(net) }) }) })
-        return packed(new algosdk.modelsv2.SimulateResponse({ lastRound: chain.round, version: 2, txnGroups: [new algosdk.modelsv2.SimulateTransactionGroupResult({ txnResults: [0, 1, 2, 3].map(answer) })] }))
+        return packed(new algosdk.modelsv2.SimulateResponse({ lastRound: chain.round, version: 2, txnGroups: [new algosdk.modelsv2.SimulateTransactionGroupResult({ ...(chain.broke ? { failureMessage: 'transaction X: overspend (account Y, tried to spend {11000})' } : {}), txnResults: [0, 1, 2, 3].map(answer) })] }))
       }
       return json({ message: `the stand-in chain doesn’t know ${path}` }, 501)
     },

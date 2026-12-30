@@ -1,4 +1,5 @@
-/* Posting a score: the review's figures, and telling a refused post from one whose result is unknown. */
+/* Posting a score: the review's figures, and telling a refused post from one whose result is unknown. And what a wallet
+   short of ALGO is told, for a score and for the mint fees paid by the same group. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -59,4 +60,21 @@ test('"rejected" counts as the visitor declining only when the wallet says it', 
   // the network's own words about a transaction that was signed and sent
   for (const network of ['Transaction Rejected: transaction rejected by ApprovalProgram', 'Transaction Rejected: fee too small',
     'Network request error. Received status 400 (Bad Request): TransactionPool.Remember: transaction X: transaction rejected by ApprovalProgram', 'Failed to fetch']) assert.equal(declined(network), false, network)
+})
+
+test('a wallet short of ALGO reads the price of what it is paying for: a score, a Starprint or a card', async () => {
+  const { buildCardFeeGroup, buildScoreGroup, buildStarprintFeeGroup } = await import('../src/lib/chain')
+  const wallet = algosdk.generateAccount().addr.toString(), realFetch = globalThis.fetch
+  // a stand-in node: the wallet holds COZMC, and the dry run says that its ALGO doesn't cover the group
+  globalThis.fetch = (async (url: unknown) => Response.json(String(url).includes('/assets/') ? { 'asset-holding': { amount: 5 } } : {})) as typeof fetch
+  const algod = {
+    getTransactionParams: () => ({ do: async () => ({ fee: 0n, minFee: 1000n, flatFee: false, firstValid: 1n, lastValid: 1001n, genesisID: 'mainnet-v1.0', genesisHash: new Uint8Array(32) }) }),
+    simulateTransactions: () => ({ do: async () => ({ txnGroups: [{ failureMessage: 'transaction X: overspend (account Y, tried to spend {11000})', txnResults: [] }] }) }),
+  } as unknown as algosdk.Algodv2
+  try {
+    const ref = 'a'.repeat(24), says = (group: Promise<unknown>) => group.then(() => 'built', e => e.message)
+    assert.equal(await says(buildStarprintFeeGroup(algod, wallet, 'cozmc:starprint:v1:fee:' + ref)), 'This wallet needs about 0.017 ALGO free to mint (0.01 to burn plus network fees).')
+    assert.equal(await says(buildCardFeeGroup(algod, wallet, 'cozmc:card:v1:fee:' + ref)), 'This wallet needs about 0.017 ALGO free to mint (0.01 to burn plus network fees).')
+    assert.equal(await says(buildScoreGroup(algod, wallet, 'moonshot', 1, 1)), 'This wallet needs about 0.107 ALGO free to post (0.1 to burn plus network fees).', 'a score as before')
+  } finally { globalThis.fetch = realFetch }
 })

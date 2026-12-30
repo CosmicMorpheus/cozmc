@@ -428,6 +428,15 @@ try {
     assert.deepEqual([service.mint.delivery?.status, service.payments().length], ['delivered', 1])
     await close()
   }
+  // 19. a wallet short of ALGO on MainNet: how much it needs to mint, and the mint's price (not a score's)
+  for (const [quantum, needs] of [[false, '0.017'], [true, '0.025']]) {
+    const chain = Object.assign(browserChain(), { broke: true }), service = waitingFor(chain, 'mainnet')
+    const { page, close } = await open({ clock: true, chain, answer: service.answer, stored: quantum ? { 'cozmc:quantum-accounts': JSON.stringify([wallet]) } : {} })
+    await press(page)
+    assert.equal(await page.getByRole('alert').innerText(), `This wallet needs about ${needs} ALGO free to mint (0.01 to burn plus network fees).`)
+    assert.equal(await requests(page), 0)
+    await close()
+  }
   console.log('Player card mint panel browser test passed.')
 } finally {
   await browser.close()
