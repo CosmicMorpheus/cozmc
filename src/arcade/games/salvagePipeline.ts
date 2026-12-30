@@ -12,6 +12,8 @@ import {
   type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer,
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { rehearse } from '../gfx/compile'
+import { earlyShadows } from '../gfx/shadow'
 import { SUN, type Shared } from './salvageLook'
 
 const QUAD = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`
@@ -118,6 +120,9 @@ export interface Pipeline {
   render(o: { still: boolean; time: number }): void
   /** the scene drawn straight to the screen, for the classic picture */
   plain(): void
+  /** Every shader that the full or the classic picture of this scene needs, handed to the graphics card in one go, with nothing drawn. The answer is
+   * to be called once a picture has been drawn: until then it keeps the shadows' shaders, which three asks for only then. */
+  handOver(full: boolean): () => void
   dispose(): void
 }
 export const EXPOSURE = 1.2
@@ -153,7 +158,7 @@ export function createPipeline(renderer: WebGLRenderer, scene: Scene, camera: Pe
   }
   const objects = (each: (o: Mesh) => void) => scene.traverse(o => { if ((o as Mesh).isMesh && o.layers.isEnabled(0)) each(o as Mesh) })
 
-  return {
+  const pipeline: Pipeline = {
     setSize(width, height, r) {
       w = width; h = height; rich = r; fresh = true
       renderer.setSize(w, h, false)
@@ -197,6 +202,18 @@ export function createPipeline(renderer: WebGLRenderer, scene: Scene, camera: Pe
       shared.uSunView.value.copy(SUN).transformDirection(camera.matrixWorldInverse)
       camera.layers.set(0); camera.layers.enable(1); renderer.shadowMap.autoUpdate = true; renderer.setClearColor(black, 1); renderer.setRenderTarget(null); renderer.render(scene, camera)
     },
+    handOver(full) {
+      rehearse(renderer, () => { if (full) pipeline.render({ still: false, time: 0 }); else pipeline.plain() }); fresh = true
+      renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(lightT)
+      if (full) {   // the motion pass draws every object with a shader of its own: let them wear it for a moment
+        const worn: [Mesh, Mesh['material']][] = []; objects(o => { worn.push([o, o.material]); o.material = motion })
+        try { renderer.compile(scene, camera) } finally { for (const [o, m] of worn) o.material = m }
+      }
+      const casters: Mesh[] = []; scene.traverse(o => { if ((o as Mesh).isMesh && o.castShadow) casters.push(o as Mesh) })
+      const shadowsDrawn = earlyShadows(renderer, scene, camera, casters); renderer.setRenderTarget(null)
+      return shadowsDrawn
+    },
     dispose() { for (const x of [motionT, shadeT, lightT, old, next, ...down, ...up, motion, shade, gather, shrink, grow, finish, quad, white]) x.dispose() },
   }
+  return pipeline
 }

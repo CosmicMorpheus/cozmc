@@ -53,6 +53,10 @@ const CARD_MS = 10_000
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* private mode: nothing is kept */ } }
 
+/** How often the graphics were taken away from the 3D view since the page was opened, in however many openings of the game. After the second time the
+ * flat view stays: a graphics card that can't bear the picture isn't asked for it again and again, for it may take the whole browser's graphics down. */
+let losses = 0
+
 /** Nightshift Salvage: The Scrap Belt (inside the team: Space Debris; its mission was once called Last Ferry),
  * built from simple shapes (docs/asteroid-game/PLAN.md). Its id is written into every score and picks each day's
  * Daily route, so it never changes. */
@@ -110,9 +114,9 @@ export const salvage: ArcadeGame = {
     }
     const shown = () => (played ? state : demo)
 
-    /* the 3D scene arrives a moment after the cabinet opens; until then, and on a device that can't draw it, the 2D view plays */
+    /* the 3D scene arrives some seconds after the cabinet opens; until then, and on a device that can't draw it, the 2D view plays */
     // The instruments are laid out on 640 × 480 and drawn at the screen's own sharpness, up to four times that, whatever size the picture behind them is.
-    let fine = 0, taken = false, build3D: (() => boolean) | undefined
+    let fine = 0, taken = false, making = false
     function size() {
       const real = (canvas.clientWidth || W) * (window.devicePixelRatio || 1), next = Math.min(4, Math.max(1, Math.ceil(real / W * 4) / 4))
       if (next !== fine) { fine = next; canvas.width = W * fine; canvas.height = H * fine; canvas.style.imageRendering = 'auto' }
@@ -123,14 +127,31 @@ export const salvage: ArcadeGame = {
     let sizing = 0
     const watch = new ResizeObserver(() => { clearTimeout(sizing); sizing = window.setTimeout(() => { if (!destroyed) { size(); draw() } }, 200) })
     watch.observe(canvas)
-    import('./salvageScene').then(m => {
-      build3D = () => {
-        scene?.dispose(); scene = null; taken = false
-        try { scene = m.createScene(coarse.matches); if (!scene.full && picture === 'full') picture = 640; size() } catch { scene = null; return false }
-        return true
-      }
-      if (!destroyed && !build3D()) { hooks.onStatus?.('This device can’t draw the 3D view, so the lane is shown flat.') }
-    }, () => { /* offline before the 3D code was ever fetched: the 2D view stays */ })
+    /** The pilot has the controls. Meanwhile nothing of the 3D scene is made, and the picture never changes from flat to 3D: that is done before and after
+     * a run, while it is paused, and on the card between two levels. */
+    const flying = () => running && !paused && !card
+    /** Lets the page draw, and waits for as long as a run is flown or nobody is looking. */
+    const rest = async () => {
+      const busy = () => flying() || document.hidden
+      do await new Promise<void>(go => setTimeout(go, busy() ? 200 : 0)); while (busy() && !destroyed)
+      if (destroyed) throw new Error('the cabinet was closed')
+    }
+    async function build3D() {
+      if (making) return
+      making = true
+      const m = await import('./salvageScene').catch(() => null)   // offline before the 3D code was ever fetched: the 2D view stays
+      try {
+        while (m && losses < 2 && !scene) {
+          await rest()
+          try { scene = await m.createScene(coarse.matches, picture, createSalvageState(DEMO.seed), rest) }
+          catch (e) { if (!(e instanceof m.Taken)) throw e; losses++; await new Promise(go => setTimeout(go, 500)) }   // (time for the browser to find its feet)
+        }
+        if (m && !scene) throw new Error('taken away twice')
+        if (scene) { if (!scene.full && picture === 'full') picture = 640; size() }
+      } catch { if (!destroyed) hooks.onStatus?.('This device can’t draw the 3D view, so the lane is shown flat.') }
+      making = false
+    }
+    void build3D()
 
     /* controls: keys (the touch stick and button press the same keys) and a controller */
     let source: 'keys' | 'pad' = 'keys', padKind = 'A', padTow = false, padFire = false, padPauseHeld = false
@@ -353,15 +374,16 @@ export const salvage: ArcadeGame = {
       const s = shown()
       // (nothing over the last frame of a run: the share card is made from it)
       const foot = clip ? undefined : running && paused ? `PICTURE: ${pictureName()} · V OR TAP HERE TO CHANGE`
-        : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene ? '' : ' · 2D VIEW'}` : undefined
+        : !played ? `RULES ${RULES} · CHECK ${DEMO.fingerprint} ${sound ? 'OK' : 'DIFFERS ON THIS DEVICE'}${scene && !taken ? '' : ' · 2D VIEW'}` : undefined
       const hint = teaching && running && !card ? lesson(s, prompt(), trigger()) : ''
       const view: View = { hint, reading: (canvas.clientWidth || 900) / W, bare: !!clip, top: lifted * H, eye, time, reduced: reduced(), running: running || !!clip, paused: running && paused, prompt: prompt(), fire: trigger(), carry, recoil, sparks, message, radio, foot, card: card && { ...card, go: `PRESS ${prompt()} TO FLY ON` } }
       let drawn = false
       ctx.save()
       if (lifted) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.translate(0, -lifted * H) }
-      if (scene?.lost()) taken = true
-      else if (taken) build3D?.()   // given back empty: the sky, Earth and light were painted there, so all of it is made again
-      if (scene && !scene.lost()) {   // graphics taken away: the 2D view plays until they come back
+      if (scene?.taken() && !taken) { taken = true; losses++ }   // graphics taken away: the 2D view plays until they come back
+      // given back empty: the sky, Earth and light were painted there, so all of it is made again
+      if (taken && scene && !scene.lost() && !flying()) { scene.dispose(); scene = null; taken = false; void build3D() }
+      if (scene && !taken) {
         try { scene.render(s, view); ctx.imageSmoothingEnabled = picture === 'full'; ctx.drawImage(scene.canvas, 0, 0, W, H); drawn = true }
         catch { scene.dispose(); scene = null }
       }
@@ -408,7 +430,7 @@ export const salvage: ArcadeGame = {
       eye.x += (s.tug.x * follow - eye.x) * ease; eye.y += (s.tug.y * follow + lift - eye.y) * ease
       // nothing has moved since the last frame on a screen faster than the rules' 60 a second: leave it, and save the battery
       if (moving && !steps) return
-      if (live && scene) {
+      if (live && scene && !taken) {
         if (shownFor && scene.pace(now - shownFor) === 'out') { picture = 640; size(); status('This device draws the classic picture more smoothly, so the game has switched to it. Press V to change it back.') }
         shownFor = now
       } else shownFor = 0
