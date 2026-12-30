@@ -1,0 +1,14 @@
+[
+  {"id": "bex-v31-aries", "title": "The Pathfinder", "sign": "aries", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 4119517612, "seed2": 4238},
+  {"id": "bex-v31-taurus", "title": "The Keeper", "sign": "taurus", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 4032502589, "seed2": 4239},
+  {"id": "bex-v31-gemini", "title": "The Messenger", "sign": "gemini", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 3697930201, "seed2": 4240},
+  {"id": "bex-v31-cancer", "title": "The Nurturer", "sign": "cancer", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 2754321700, "seed2": 4241},
+  {"id": "bex-v31-leo", "title": "The Radiant Heart", "sign": "leo", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1168357877, "seed2": 4242},
+  {"id": "bex-v31-virgo", "title": "The Inventor", "sign": "virgo", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 344415639, "seed2": 4243},
+  {"id": "bex-v31-libra", "title": "The Harmonizer", "sign": "libra", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1522538306, "seed2": 4244},
+  {"id": "bex-v31-scorpio", "title": "The Seeker", "sign": "scorpio", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 2072031439, "seed2": 4245},
+  {"id": "bex-v31-sagittarius", "title": "The Wanderer", "sign": "sagittarius", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 3240366054, "seed2": 4246},
+  {"id": "bex-v31-capricorn", "title": "The Builder", "sign": "capricorn", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 3258656797, "seed2": 4247},
+  {"id": "bex-v31-aquarius", "title": "The Visionary", "sign": "aquarius", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1854574209, "seed2": 4248},
+  {"id": "bex-v31-pisces", "title": "The Dreamer", "sign": "pisces", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1953115718, "seed2": 4249}
+]

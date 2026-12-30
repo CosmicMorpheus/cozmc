@@ -22,12 +22,13 @@ void main() {
   vec4 open = bits(vGhost.x), shut = bits(vGhost.y), corner = bits(vGhost.z), d = vec4(3.5 - p.y, 3.5 - p.x, 3.5 + p.y, 3.5 + p.x);   // top, right, bottom, left
   // the colour, lifted to show on black (the classic's lifted(), 188 of 255)
   vec3 c = sqrt(vTint); float l = dot(c, vec3(0.299, 0.587, 0.114)), least = 188.0 / 255.0; c = mix(c, vec3(1.0), l < least ? (least - l) / (1.0 - l) : 0.0); c *= c;
-  float wide = 0.17 + 0.5 * px, soft = 0.10 + px;
+  float wide = 0.26 + 0.5 * px, soft = 0.10 + px;
   vec4 line = smoothstep(wide + soft, wide, abs(d - 0.55)) * open;        // a line just inside each open side
-  vec4 dash = smoothstep(1.35, 1.6, abs(vec4(p.x, p.y, p.x, p.y)));       // two on, three off: lit towards the corners
+  vec4 dash = smoothstep(0.75, 1.0, abs(vec4(p.x, p.y, p.x, p.y)));       // a short gap in the middle of each side: never taken for a brick
   float glow = max(max(line.x * dash.x, line.y * dash.y), max(line.z * dash.z, line.w * dash.w));
   glow = max(glow, smoothstep(0.42 + soft, 0.30, length(p)));             // one dot a cell, so its bricks can be counted
-  glow += 0.10 * max(max(open.x * smoothstep(1.6, 0.0, d.x), open.y * smoothstep(1.6, 0.0, d.y)), max(open.z * smoothstep(1.6, 0.0, d.z), open.w * smoothstep(1.6, 0.0, d.w)));   // a breath of light inside the outline
+  glow = max(glow, 0.035);                                                 // the landing cells are filled with a faint light: they read as one shape
+  glow += 0.12 * max(max(open.x * smoothstep(1.6, 0.0, d.x), open.y * smoothstep(1.6, 0.0, d.y)), max(open.z * smoothstep(1.6, 0.0, d.z), open.w * smoothstep(1.6, 0.0, d.w)));   // a breath of light inside the outline
   // the dark seam against the falling piece: sides, and the four corners (top left, top right, bottom right, bottom left)
   float gap = 0.9; vec4 near = step(d, vec4(gap));
   float cut = max(max(near.x * shut.x, near.y * shut.y), max(near.z * shut.z, near.w * shut.w));

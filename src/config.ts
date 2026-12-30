@@ -186,12 +186,18 @@ export const TOKEN_START_ROUND = 66_040_000
 /**
  * Accounts that get a label on the Holders tab. `exclude` keeps them out of the
  * tier ranking. Add new liquidity pools / contracts here as they appear.
+ * `team`: one of the team's own wallets, never a pool: the Token tab counts what it holds and has staked as the team's.
  */
-export const KNOWN_ACCOUNTS: Record<string, { label: string; exclude?: boolean }> = {
+export const KNOWN_ACCOUNTS: Record<string, { label: string; exclude?: boolean; team?: boolean }> = {
   [BONFIRE_ADDRESS]: { label: 'Bonfire · burned', exclude: true },
-  [CREATOR]: { label: 'Creator' },
-  '32QPUTT3L7CXKRTLCZNM46V6FNO4BPMRECAXDR35JNRKO4SN42U2AAP56M': { label: 'Pool contract', exclude: true },
+  [CREATOR]: { label: 'Creator', team: true },
+  '32QPUTT3L7CXKRTLCZNM46V6FNO4BPMRECAXDR35JNRKO4SN42U2AAP56M': { label: 'COZMC team', exclude: true, team: true },
   // Pact: the Vault (app 3656084807) holds the ALGO/COZMC pool's reserves; the pool app's own account holds dust
   '7FSDP27MVWXOUT55I2GNQIEF6OFDFWFJBD3GIZQ4VJHZHXCLFOG2X3PZGM': { label: 'Pact pool', exclude: true },
   'Y27FN6OVUZH7JRMEEMWPHQDFEXM73A6BXSN7BSDR6JBA7YAZYVK7A7EBDA': { label: 'Pact pool app', exclude: true },
 }
+
+/** The catalogs whose artworks can be tried in the Holo Studio, in the order shown (src/holo/HoloStudio.tsx). Another
+    collection: its catalog and pictures under public/, one more line here, and its entries in the list of what is on the cards
+    (src/holo/artworks.json). */
+export const HOLO_CATALOGS = ['/holo/zodiac-starprints/catalog.json']

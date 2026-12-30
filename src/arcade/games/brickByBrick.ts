@@ -120,7 +120,7 @@ export const brickByBrick: ArcadeGame = {
   id: 'brick-by-brick',
   title: 'Brick by Brick',
   tagline: 'Stack the bricks. Clear the lines. Don’t top out.',
-  coverArt: '/assets/brick-by-brick/cover.png',
+  coverArt: '/assets/brick-by-brick/cover.webp',
   controls: ['← → move · ↓ soft drop', '↑ / X rotate · Z rotate back', 'Space hard drop · C hold', 'Phone: tap rotate, drag, flick down'],
   width: W, height: H,
   maxScore: 10_000_000,

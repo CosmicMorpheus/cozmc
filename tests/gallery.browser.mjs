@@ -6,21 +6,26 @@
    Demo build: navigation and direct links, Back, the enlarged view by keyboard (Escape, focus back to the artwork,
    arrows, focus kept inside), refresh on an artwork link, hidden content through direct links, missing images,
    the loading state, empty states, optional fields, and desktop and phone layouts (screenshots in SHOTS, if set).
-   Production build: the approved content (or "Gallery coming soon." without any) and no demonstration content anywhere. Outside requests are blocked. */
+   Production build: the approved content (or "Gallery coming soon." without any) and no demonstration content anywhere, on a
+   computer and on a phone; BEX's meanings below the twelve Zodiac artworks: each its own, fetched only when one is opened,
+   nothing moves meanwhile, reading them on a computer and on phones, by keyboard, with axe; and the way to the Holo Studio and
+   back. Outside requests are blocked. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
-const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const require = createRequire(import.meta.url), { chromium, devices } = require('playwright')
+const axePath = require.resolve('axe-core/axe.min.js')
 const SITE = process.env.SITE || 'http://localhost:5199'
 const PRODUCTION = process.env.GALLERY === 'production'
 const SHOTS = process.env.SHOTS
-const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
+const LAUNCH = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}
+const browser = await chromium.launch(LAUNCH)
 const errors = []
 let passed = 0
 const check = async (name, fn) => { await fn(); passed++; console.log(`ok ${passed} - ${name}`) }
 
-async function open(options) {
-  const context = await browser.newContext(options)
+async function open(options, chrome = browser) {
+  const context = await chrome.newContext(options)
   await context.route(u => !u.href.startsWith(SITE) && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname), route => route.abort())
   await context.route('**/api/**', route => route.fulfill({ status: 404, json: { error: 'disabled' } }))
   const page = await context.newPage()
@@ -28,7 +33,7 @@ async function open(options) {
   return { context, page }
 }
 const settle = page => page.waitForTimeout(700)
-const go = async (page, hash, search = '') => { await page.goto(`${SITE}/${search}#/${hash}`); await page.locator('main h1').first().waitFor(); await settle(page) }
+const go = async (page, hash, search = '') => { await page.goto(`${SITE}/${search}#/${hash}`); await page.locator('main h1').first().waitFor(); await settle(page); assert.equal(await page.locator('.recovery').count(), 0, `#/${hash} stopped working`) }
 const h1 = page => page.locator('main h1').first().innerText()
 const focused = page => page.evaluate(() => {
   const a = document.activeElement
@@ -36,7 +41,9 @@ const focused = page => page.evaluate(() => {
 })
 const hash = page => page.evaluate(() => location.hash)
 const dialog = page => page.locator('[role="dialog"]')
-const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
+// (the page cuts off what sticks out, so <html> never gets wider than the screen: <body> does, or a dialog's box)
+const noOverflow = page => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= innerWidth + 1
+  && [...document.querySelectorAll('.modal__box')].every(box => box.scrollWidth <= box.clientWidth + 1))
 // the approved content (src/gallery/content.ts): either "Gallery coming soon." or its collections, never a demo
 async function approvedOnlyShown(page) {
   const names = await page.locator('.gal-card__name').allInnerTexts()
@@ -70,6 +77,153 @@ try {
       assert.equal(await page.locator('.foot__nav').getByRole('link', { name: 'Gallery' }).count(), 1)
       await page.locator('.site-menu__toggle').click()
       assert.equal(await page.locator('#site-menu-panel').getByRole('link', { name: /Gallery/ }).count(), 1)
+      const found = async word => { await page.locator('#site-search').fill(word); return page.locator('#site-menu-panel a').evaluateAll(all => all.map(a => a.getAttribute('href'))) }
+      assert.deepEqual(await found('leo'), ['#/community/gallery/zodiac-starprints']); assert.deepEqual(await found('holo studio'), ['#/holo-studio'])
+    })
+
+    /* BEX's meanings of the twelve Zodiac artworks (src/gallery/additions/zodiac-symbolism.ts; every word: tests/gallery.test.ts) */
+    const ZODIAC = 'community/gallery/zodiac-starprints', TEXT = /\/zodiac-symbolism-[\w-]+\.js$/, text = p => p.locator('.gal-view__text')
+    const visit = (options, chrome) => open({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block', ...options }, chrome)   // (a service worker in between would hide requests)
+    const SIGNS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces']
+    const sign = (p, name) => p.locator('.gal-view__glance').getByText(new RegExp(`^${name}\\s·`)).waitFor()
+    const scrolled = p => p.locator('.modal').evaluate(m => m.scrollTop), scroll = (p, y) => p.locator('.modal').evaluate((m, y) => m.scrollTo(0, y), y)
+    const underTheButtons = async p => { const steps = await p.locator('.gal-view__steps').boundingBox(), it = await text(p).boundingBox(); return it.y >= steps.y + steps.height }
+    const nothingFound = async (p, where) => {
+      await p.addScriptTag({ path: axePath })
+      assert.deepEqual(await p.evaluate(async () => (await axe.run('.modal')).violations.map(v => [v.id, v.nodes.map(n => n.target.join(' '))])), [], where)
+    }
+
+    await check('production: each Zodiac artwork has its own meaning below it, fetched once, and only when one is opened; other artwork has none', async () => {
+      const { context, page: p } = await visit(), asked = []
+      p.on('request', r => { if (TEXT.test(r.url())) asked.push(r.url()) })
+      for (const other of ['six-paths/starrunner', 'cozmc-originals/cozmc-og']) {
+        await go(p, `community/gallery/${other}`)
+        assert.equal(await dialog(p).count(), 1, other)
+        assert.equal(await dialog(p).locator('h3, section, .modal__box--long').count(), 0, `${other}: as it was`)
+      }
+      await go(p, ZODIAC)
+      assert.deepEqual(asked, [], 'not for other artwork, nor for the collection')
+      assert.doesNotMatch(await p.evaluate(() => fetch('/sw-manifest.js').then(r => r.text())), /zodiac-symbolism/, 'nor does the service worker store it for everybody')
+      const titles = await p.locator('.gal-tile__title').allTextContents()
+      await p.locator('.gal-tile').first().click()
+      for (const [i, name] of SIGNS.entries()) {
+        await sign(p, name)
+        assert.deepEqual(await dialog(p).locator('h1, h2, h3, h4').evaluateAll(all => all.map(h => `${h.tagName} ${h.textContent}`)), [`H2 ${titles[i]}`, 'H3 Symbolism & Character'], name)
+        const labels = await text(p).locator('p > b:first-child').allTextContents()
+        assert.ok(['Why this sign:', 'Look closely:', 'Character reading:'].every(l => labels.includes(l)), `${name}: ${labels}`)
+        await p.getByRole('button', { name: 'Next' }).click()
+      }
+      await sign(p, 'Aries')
+      assert.equal(asked.length, 1, 'fetched once')
+      await context.close()
+    })
+
+    await check('production: while the text is on its way nothing above it moves; without it the view has nothing in its place and no error, and the next artwork asks again', async () => {
+      const bars = await chromium.launch({ ...LAUNCH, ignoreDefaultArgs: ['--hide-scrollbars'] })   // with scroll bars that take room, as on Windows
+      const above = p => p.evaluate(() => ['.gal-view__figure', '#gal-view-title', '.gal-view__desc', '.gal-view__steps', '.modal__x'].map(s => { const { x, y, width, height } = document.querySelector(s).getBoundingClientRect(); return [s, x, y, width, height].join(' ') }))
+      for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+        const { context, page: p } = await visit({ viewport }, bars)
+        let answer, asked = 0
+        await context.route(u => TEXT.test(u.pathname), async route => { asked++; await new Promise(r => { answer = r }) === 'refuse' ? route.abort() : route.continue() })
+        await go(p, `${ZODIAC}/bex-v31-leo`)
+        await p.locator('.gal-view__img.is-ready').waitFor()
+        const first = await above(p)
+        answer('refuse'); await settle(p)
+        assert.deepEqual(await above(p), first)
+        assert.equal(await dialog(p).locator('h3, section').count(), 0, 'nothing in its place')
+        await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowLeft'); await settle(p)
+        assert.ok(asked > 1, 'asked again')
+        assert.deepEqual(await above(p), first)
+        answer(); await sign(p, 'Leo')
+        assert.deepEqual(await above(p), first, 'the text has come: nothing above it has moved')
+        assert.ok(await p.locator('.modal').evaluate(m => m.scrollHeight > m.clientHeight && m.offsetWidth > m.clientWidth), 'though the scroll bar has come with it')
+        await context.close()
+      }
+      await bars.close()
+    })
+
+    await check('production, on a computer: the picture stays beside the text; ← and → from the middle of it bring the next from its beginning; Tab stays inside, also after a click into the text; words can be selected with Shift; Escape; axe', async () => {
+      const { context, page: p } = await visit()
+      await go(p, ZODIAC); await p.locator('[data-artwork="bex-v31-scorpio"]').focus(); await p.keyboard.press('Enter'); await sign(p, 'Scorpio')
+      assert.equal((await focused(p)).id, 'gal-view-title')
+      assert.ok(await underTheButtons(p)); await nothingFound(p, 'a computer')
+      await p.keyboard.press('End'); await p.waitForFunction(() => { const m = document.querySelector('.modal'); return m.scrollTop > 400 && m.scrollTop + m.clientHeight > m.scrollHeight - 2 })
+      const seen = await p.locator('.gal-view__figure').boundingBox(); assert.ok(seen.y >= 0 && seen.y + seen.height <= 860, `at the end of the text the whole picture is in view: ${JSON.stringify(seen)}`)
+      await p.keyboard.press('ArrowRight'); await sign(p, 'Sagittarius'); assert.equal(await scrolled(p), 0)
+      await scroll(p, 600); await p.keyboard.press('ArrowLeft'); await sign(p, 'Scorpio'); assert.equal(await scrolled(p), 0)
+      await scroll(p, 60); await p.getByRole('button', { name: 'Next' }).click(); await sign(p, 'Sagittarius'); assert.equal(await scrolled(p), 60, 'whoever hasn’t begun to read stays where they are')
+      await text(p).locator('p').nth(2).click()
+      const round = await dialog(p).locator('button, a').evaluateAll(all => all.map(e => e.getAttribute('aria-label') ?? e.textContent))
+      assert.deepEqual([round[0], ...round.slice(-2)], ['Close', '← Previous', 'Next →'], 'between them only the way to the Holo Studio, where there is one')
+      for (const next of [...round, 'Close']) { await p.keyboard.press('Tab'); assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent), next) }
+      const selected = () => p.evaluate(() => String(getSelection())); await text(p).getByText('Violet', { exact: true }).dblclick(); const word = await selected(); assert.equal(word.trim(), 'Violet')
+      await p.keyboard.press('Shift+ArrowRight'); assert.ok((await selected()).length > word.length, 'Shift+→ selects more of the text'); await sign(p, 'Sagittarius')
+      await p.keyboard.press('Escape'); await settle(p)
+      assert.equal(await dialog(p).count(), 0)
+      assert.equal((await focused(p)).artwork, 'bex-v31-scorpio')
+      await context.close()
+    })
+
+    await check('production, on phones: the text is of normal size, no wider than the screen, and scrolls to its end; the next one starts at its beginning; axe', async () => {
+      for (const [width, height] of [[390, 664], [320, 568]]) {
+        const { context, page: p } = await visit({ ...devices['iPhone 13'], viewport: { width, height } })
+        await go(p, ZODIAC); await p.locator('[data-artwork="bex-v31-aquarius"]').tap(); await sign(p, 'Aquarius'); await settle(p)
+        assert.ok(await p.locator('.modal').evaluate(m => m.scrollWidth <= m.clientWidth) && await noOverflow(p), `${width}: nothing wider than the screen`)
+        const wide = await text(p).locator('h3, p').evaluateAll(all => all.map(e => [e.getBoundingClientRect(), parseFloat(getComputedStyle(e).fontSize), e.scrollWidth <= e.clientWidth]).filter(([r, size, fits]) => r.left < 16 || r.right > innerWidth - 16 || size < 16 || !fits))
+        assert.deepEqual(wide, [], `${width}: every line inside, at least 16 pixels`)
+        assert.ok(await underTheButtons(p)); await nothingFound(p, `${width} pixels`)
+        if (SHOTS) await p.screenshot({ path: `${SHOTS}/gallery-phone-meaning-${width}.png` })
+        await scroll(p, 99999)
+        const last = await text(p).locator('p').last().boundingBox(); assert.ok(last.y > 0 && last.y + last.height < height, `${width}: the last words can be read`)
+        const there = await scrolled(p); await text(p).locator('p').last().tap(); assert.equal(await scrolled(p), there, 'a tap into the text moves nothing')
+        await p.keyboard.press('ArrowRight'); await sign(p, 'Pisces'); assert.equal(await scrolled(p), 0)
+        await p.getByRole('button', { name: 'Next' }).tap(); await sign(p, 'Aries')
+        await p.locator('.modal__x').tap(); assert.equal(await dialog(p).count(), 0)
+        await context.close()
+      }
+    })
+
+    const zodiac = 'community/gallery/zodiac-starprints', leo = 'bex-v31-leo', cardDrawn = page => page.locator('[data-holo-status="holo"]').waitFor()
+    await check('production: the Zodiac collection and an artwork lead to the free Holo Studio, which opens with that artwork; Back returns to it', async () => {
+      await go(page, `${zodiac}/${leo}`)
+      assert.equal(await dialog(page).count(), 1)
+      assert.deepEqual(await page.locator('.gal-ways a').evaluateAll(all => all.map(a => `${a.textContent} ${a.getAttribute('href')}`)),
+        ['Try the Holo Studio #/holo-studio', `Try it in the Holo Studio #/holo-studio?artwork=${leo}`])
+      assert.equal(await dialog(page).locator('.kicker').innerText().then(t => t.toLowerCase()), 'zodiac - starprints · leo')
+      assert.equal(await page.locator(`[data-artwork="${leo}"]`).getAttribute('aria-label'), 'The Radiant Heart, Leo: open larger view')
+      assert.equal(await page.locator('.gal-tile__sign').count(), 12, 'each tile names its sign')
+      await go(page, 'community/gallery')
+      assert.match(await page.locator('.gal-card[href$="zodiac-starprints"] img').evaluate(i => getComputedStyle(i).objectPosition), /^50% 0(px|%)$/, 'its cover is cropped from the top: horns and halos stay whole')
+      await go(page, `${zodiac}/${leo}`)
+      await dialog(page).getByRole('link', { name: 'Try it in the Holo Studio' }).click()
+      await cardDrawn(page)
+      assert.deepEqual([await page.title(), await page.locator('#holo-page-artwork').inputValue(), await dialog(page).count()], ['Holo Studio | COZMC', leo, 0])
+      await page.goBack(); await dialog(page).waitFor()
+      assert.equal(await hash(page), `#/${zodiac}/${leo}`)
+      // whoever leaves while the card is large finds the next page at its top, and able to scroll
+      await page.goForward(); await cardDrawn(page); await page.evaluate(() => scrollTo(0, 150))
+      await page.getByRole('button', { name: 'Show the card large' }).click(); await go(page, 'about')
+      assert.deepEqual(await page.evaluate(() => [scrollY, document.documentElement.style.overflow, document.querySelectorAll('[inert]').length]), [0, '', 0])
+    })
+    await check(`production, on a phone: nothing is wider than the screen in the gallery and the Studio`, async () => {
+      for (const width of [390, 360, 320]) {
+        const phone = await open({ ...devices['iPhone 13'], viewport: { width, height: 664 } })
+        for (const at of ['community/gallery', zodiac, `${zodiac}/${leo}`, 'holo-studio']) {
+          await go(phone.page, at)
+          if (at === 'holo-studio') await cardDrawn(phone.page)
+          assert.equal(await noOverflow(phone.page), true, `${at} at ${width}`)
+          if (at === zodiac) {   // the row of collections shows the one that is open
+            const [left, right] = await phone.page.locator('.gal-nav [aria-current]').evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.right] })
+            assert.ok(left >= 0 && right <= width, `${left} to ${right} of ${width}`)
+          }
+          if (at.endsWith(leo)) {   // at the end of the text the way out is still in sight
+            await phone.page.getByText('Symbolism & Character').waitFor(); await phone.page.evaluate(() => { const m = document.querySelector('.modal'); m.scrollTo(0, m.scrollHeight) }); await phone.page.waitForTimeout(200)
+            const x = await phone.page.locator('.modal__x').boundingBox(); assert.ok(x.y >= 0 && x.y < 60 && x.x + x.width <= width, JSON.stringify(x))
+            await phone.page.locator('.modal__x').tap(); assert.equal(await dialog(phone.page).count(), 0)
+          }
+        }
+        await phone.context.close()
+      }
     })
   } else {
     const { context, page } = await open({ viewport: { width: 1280, height: 860 } })

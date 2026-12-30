@@ -1267,7 +1267,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 }
 @media (prefers-reduced-motion: reduce) { .farms a, .farms__coins img { transition: none } .farms a:hover, .farms a:focus-visible { transform: none } }
 .pactp .btn { white-space: normal; text-align: center; line-height: 1.3; height: auto; min-height: 46px; padding-block: 8px }
-.holding-note { display: block; font: 400 11.5px var(--sans); color: #6fb8d6; margin-top: 2px }
+.holding-note { display: block; font: 400 11.5px var(--sans); color: #6fb8d6; margin-top: 2px; white-space: normal }
 .me-card__sub { font-size: 13px; color: #6fb8d6; margin-top: 4px }
 .acct__sub { display: block; font-size: 12px; color: var(--dim); margin-top: 4px; font-weight: 400 }
 @media (max-width: 860px) { .ecosystem { grid-template-columns: minmax(0, 1fr) } }
@@ -2090,6 +2090,12 @@ p, li, dd, figcaption { text-wrap: pretty }
 .gal__head { margin-bottom: clamp(20px, 3vw, 30px) }
 .gal__head .kicker { margin-bottom: 10px }
 .gal__link { margin-top: 12px !important }
+/* over the site's bright sky */
+.gal__head > p:not(.kicker) { color: #dbe2ed; text-shadow: 0 0 3px #000, 0 1px 8px #000 }
+/* the way on from here: the Holo Studio */
+.gal-ways { display: flex; flex-wrap: wrap; gap: 10px }
+.gal__head .gal-ways { margin-top: 18px }
+@media (max-width: 480px) { .gal-ways .btn { min-height: 44px } }
 .gal-demo { margin: 0 0 22px; padding: 12px 14px; border: 1px dashed var(--ember); background: #140c02; color: var(--mist); font-size: 14px; text-wrap: pretty }
 .gal-demo b { color: var(--ember) }
 .gal-demo a { color: var(--ember) }
@@ -2118,10 +2124,11 @@ p, li, dd, figcaption { text-wrap: pretty }
 
 /* the collections */
 .gal-collections { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px }
-.gal-card { display: grid; height: 100%; border: 1px solid var(--line-2); background: var(--bg-1); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s var(--out) }
+.gal-card { display: grid; grid-template-rows: auto 1fr; height: 100%; border: 1px solid var(--line-2); background: var(--bg-1); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s var(--out) }
 .gal-card:hover, .gal-card:focus-visible { border-color: var(--phos) }
 .gal-card:hover { transform: translateY(-2px) }
 .gal-card__img { aspect-ratio: 3 / 2 }
+.gal-card__img--top img { object-position: 50% 0 }
 .gal-card__body { display: grid; align-content: start; gap: 8px; padding: 16px 16px 18px }
 .gal-card__name { font: 800 1.6rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase; color: var(--text) }
 .gal-card__desc { color: var(--mist); font-size: 15px; text-wrap: pretty }
@@ -2133,6 +2140,8 @@ p, li, dd, figcaption { text-wrap: pretty }
 .gal-tile:hover, .gal-tile:focus-visible { border-color: var(--phos) }
 .gal-tile__img { aspect-ratio: 1 }
 .gal-tile__title { padding: 10px 12px 12px; font-size: 14px; line-height: 1.3; color: var(--mist); overflow-wrap: anywhere }
+.gal-tile__sign { padding: 10px 12px 0; font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--phos) }
+.gal-tile__sign + .gal-tile__title { padding-top: 3px }
 .gal-tile:hover .gal-tile__title, .gal-tile:focus-visible .gal-tile__title { color: var(--text) }
 
 /* the enlarged view */
@@ -2154,12 +2163,29 @@ p, li, dd, figcaption { text-wrap: pretty }
 .gal-view__facts dd { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere }
 .gal-view__facts a { color: var(--cyan) }
 .gal-view__steps { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px }
+@media (max-width: 340px) { .gal-view__steps { gap: 4px } .gal-view__steps .btn { padding-inline: 10px } }   /* or "Next" sticks out of the frame */
 .gal-view__count { color: var(--dim); font: 700 12px var(--label); text-transform: uppercase; white-space: nowrap; letter-spacing: .06em }
+/* what the artist's guide says about the artwork (Zodiac only). The box stands at the top from the start, with room for the scroll bar, so
+   that nothing moves when the text arrives */
+.modal__box--long { margin-top: 0 }
+@media (max-width: 859px) {
+  /* its × stays in view, as the text is longer than a phone's screen; "Next" keeps clear of it */
+  .modal__box--long > .modal__x { position: sticky; top: -6px; float: right; z-index: 2; margin: calc(10px - clamp(14px, 3vw, 26px)) calc(10px - clamp(14px, 3vw, 26px)) -36px 0; background: var(--bg-1) }
+}
+@media (min-width: 360px) and (max-width: 859px) { .modal__box--long .gal-view__steps { padding-right: 32px } }
+.modal:has(> .modal__box--long) { scrollbar-gutter: stable }
+.gal-view__text { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line-2); color: var(--mist) }
+.gal-view__text h3 { font: 800 1.5rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase; color: var(--text) }
+.gal-view__text b { color: var(--text) }
+.gal-view__glance { color: var(--phos) }
 @media (min-width: 860px) {
   .gal-view { grid-template-columns: minmax(0, 1fr) 280px; align-items: start }
   .gal-view__figure { margin-top: 0 }
   .gal-view__info { padding-top: 34px }
   .gal-view__steps { margin-top: 14px }
+  /* the text runs on below the buttons, and the picture stays in view beside it */
+  .modal__box--long .gal-view__figure { grid-row: 1 / span 2; position: sticky; top: 0 }
+  .gal-view__text { grid-column: 2 }
 }
 
 /* Infinity Maze: the maze sky behind its cabinet (art: public/assets/stardust-run/infinity-maze-*.webp).

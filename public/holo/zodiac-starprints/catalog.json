@@ -1,0 +1,716 @@
+{
+  "schema": "cozmc-public-catalog/1",
+  "schemaVersion": 1,
+  "collection": {
+    "id": "zodiac-starprints",
+    "name": "Zodiac - Starprints",
+    "series": "The Zodiac Reapers",
+    "version": "V31",
+    "kind": "zodiac-12",
+    "artist": "BEX",
+    "artistId": "bex"
+  },
+  "signature": {
+    "id": "bex-raven-gold",
+    "src": "/artists/bex/bex-raven-gold.webp",
+    "mediaType": "image/webp",
+    "width": 2047,
+    "height": 1074,
+    "bytes": 68722,
+    "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+  },
+  "holo": {
+    "format": "cozmc-galaxy-v1",
+    "effects": {
+      "foil": 72,
+      "stars": 68,
+      "tilt": 12
+    }
+  },
+  "artworks": [
+    {
+      "id": "bex-v31-aries",
+      "sign": "aries",
+      "title": "The Pathfinder",
+      "artist": "BEX",
+      "masterSha256": "f58ad9acf07420350d13066126a520135054b95988fa5b98aa0dcbb9dbe20010",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-aries-1600.webp",
+        "width": 1600,
+        "alt": "A ram-horned wooden-skull guardian with blue eyes, a red scarf and bronze compass against a volcanic sky.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-aries-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-aries-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-aries-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aries-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 74254,
+          "sha256": "badc8855cc479cb48a7a6f5d68f0db60071fabb6a7db0947c054b18a9846765a"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aries-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 152204,
+          "sha256": "14502abddcd9af140746f32ad244820bbaee691b72c4e2ebc6694260d63f4f79"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aries-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 244428,
+          "sha256": "3fd37a4721184e5902d5a6f19131da93942b44edab1a66610dc4fd7dde6d0a92"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aries-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 516594,
+          "sha256": "a93bdf34110b4ef4f7fcaea40a3d02ef8098611800553880cf6a1b7927ea72cb"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-taurus",
+      "sign": "taurus",
+      "title": "The Keeper",
+      "artist": "BEX",
+      "masterSha256": "f05b1b3d9d35a6af24c1256ec505f3e62e2d70da22c002c68338846212f50128",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-taurus-1600.webp",
+        "width": 1600,
+        "alt": "A bull-horned guardian with blue eyes, oak-leaf armor, flowers in root-like hair and a blue pendant in a forest.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-taurus-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-taurus-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-taurus-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-taurus-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 87606,
+          "sha256": "8fc27a349c13b4b6d9b5de4444815479da5a01d6d74ec11414044f1c26d80638"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-taurus-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 185166,
+          "sha256": "da7849aebddff8b9b478b98078ffbc9d4a4b90481df6371714f33fdd69b2cebd"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-taurus-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 299728,
+          "sha256": "72ccf6c467a8f2adb89f8867e30079d42be1a986e9c695830296b5fdd16cabe5"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-taurus-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 689946,
+          "sha256": "3e4742a131aee0c56dbdb75a5cbf3d4c82e655c8d208d38a8eb3bce012444352"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-gemini",
+      "sign": "gemini",
+      "title": "The Messenger",
+      "artist": "BEX",
+      "masterSha256": "dc69efd983fd1edcccd6eae67771bccaba6d8cfecc3a25c82c5667f183ce2257",
+      "faces": 2,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-gemini-1600.webp",
+        "width": 1600,
+        "alt": "Two blue-eyed wooden-skull guardians facing opposite directions, wearing yellow and blue scarves and wing ornaments.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-gemini-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-gemini-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-gemini-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-gemini-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 76348,
+          "sha256": "fcad4bbda1bbb887e0c92bbf2dae5a1dd15aac5a83083c313932ec66c6eaf7bf"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-gemini-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 155602,
+          "sha256": "8e2da668a37bcdaecc1fbcd9f33f393650f5f9c4481d1cdad9403d2c628f9ca5"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-gemini-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 250008,
+          "sha256": "617bf4627f88b2cb58d50d065eb99f5f33b2611592899ca5144795432df2e1fb"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-gemini-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 547058,
+          "sha256": "76204c69e6e1b21690b0a47dfd40721565714c7c6d63b6bbbc9e04471edc4c5f"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-cancer",
+      "sign": "cancer",
+      "title": "The Nurturer",
+      "artist": "BEX",
+      "masterSha256": "a42b9d2407ef10b11dabe5a8b4c4e964af291cbb8d18375329957154142dbde5",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-cancer-1600.webp",
+        "width": 1600,
+        "alt": "A blue-eyed guardian in shell-like armor with coral, an emerald clasp and a warm lantern beside a moonlit sea.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-cancer-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-cancer-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-cancer-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-cancer-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 83526,
+          "sha256": "e8c4c300edde291cb548404deada7eb64a7ec9fdf946c2f12e4561dc5d13aa45"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-cancer-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 171332,
+          "sha256": "eb6bfbfff9e3ae3627585918f89500b48bcbc4503f7e8b4b45651646cca91637"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-cancer-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 277422,
+          "sha256": "7c706702150574d9ea4ce781128f9880166acaee35d2dcb82e7a4df37cb93816"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-cancer-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 594714,
+          "sha256": "09c1d21f68b2cdc36b63cc36708b8f73dac4e7ece0dfa510636c691f998cf370"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-leo",
+      "sign": "leo",
+      "title": "The Radiant Heart",
+      "artist": "BEX",
+      "masterSha256": "45a3b9f511ce6fc911aae6eb5aa2297258babac5c2d4ac03292a564b5fca0fda",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-leo-1600.webp",
+        "width": 1600,
+        "alt": "A golden-maned guardian with a radiant crown, purple scarf, lion medallion and black pendant beneath an eclipse.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-leo-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-leo-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-leo-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-leo-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 80716,
+          "sha256": "3d442bd24507a3e1ae0ccc3eb223c18e862037b4783b1150ef3c5fda9dfb2312"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-leo-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 165962,
+          "sha256": "33e330ee224115491e3b9c244ba41c3858b5b7c3fa58418b0902a2244382ff7e"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-leo-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 264142,
+          "sha256": "c5c59a01418571427af6434fe539771924e885fd7c45e2678d1aeb571ef8c845"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-leo-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 565346,
+          "sha256": "ae9b2e27ddb33998ea710cd50d2e96ebdaafa1bb1bc8597ba64f00d386191345"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-virgo",
+      "sign": "virgo",
+      "title": "The Inventor",
+      "artist": "BEX",
+      "masterSha256": "14875d97a3daecdec8f935410b2489d52764b890f57c6ffad5d6043840c9039d",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-virgo-1600.webp",
+        "width": 1600,
+        "alt": "A blue-eyed guardian with goggles, a green scarf, wheat motifs, an orange-red pendant and a projected mechanical plant.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-virgo-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-virgo-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-virgo-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-virgo-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 74906,
+          "sha256": "14bde53e9809502411ffaadd9cbf843ececcfb76865fae7ea02d43b7275f69a6"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-virgo-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 149684,
+          "sha256": "9759e83c3d7b01e7eea83b471c9ada8f9b7356f0f293987754522edc818a1a8e"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-virgo-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 235288,
+          "sha256": "690c4b7ff1e40a3757255c7318cf806aeaa23c37d11b0c7e79feeabedee1a3df"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-virgo-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 483896,
+          "sha256": "ca65e55e7fa5677ffffad574234b74aa8f4f5a42c7f56675c0d353077eaf71c6"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-libra",
+      "sign": "libra",
+      "title": "The Harmonizer",
+      "artist": "BEX",
+      "masterSha256": "5ac017423c3e9a7bc2a087090a316bbe4cd448ce9e388ecd4a5466241a2defcb",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-libra-1600.webp",
+        "width": 1600,
+        "alt": "A guardian with dark red hair and a purple galaxy scarf beneath balanced scales, with green gemstones on the brow and clasp.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-libra-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-libra-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-libra-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-libra-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 61448,
+          "sha256": "65b0ddbeed854c9ded15838a18d5fd38915e52b0c93356a5af61cbe83c0be347"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-libra-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 133666,
+          "sha256": "a18860fa1a7636b99397dfa76827ae2ed6aad8b24ddb8dcfc4ba9942a2ed307c"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-libra-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 225884,
+          "sha256": "e6fae2c1a3d746a6126378d6f6aa073fd543c8bfcb5c0b582ef3dc808f9b7769"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-libra-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 508770,
+          "sha256": "70b84fd6407bf4ecee421895475da4e6b4a3f47638f64f60f4743dbcfade04a8"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-scorpio",
+      "sign": "scorpio",
+      "title": "The Seeker",
+      "artist": "BEX",
+      "masterSha256": "7b80b0cf11d32a68cc2fa22d98ecb160c2150621a812044f16e75580701e13bc",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-scorpio-1600.webp",
+        "width": 1600,
+        "alt": "A hooded guardian beneath a curved scorpion tail, wearing a blue rectangular gemstone and separate circular chest lens.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-scorpio-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-scorpio-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-scorpio-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-scorpio-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 72682,
+          "sha256": "972c51aab81b8bacf8bdf51bb3f8000f004e78f0cd6d95696c55541201f49d03"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-scorpio-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 147764,
+          "sha256": "59a916838c5705d4537890aa170800b9bd519abafe9cf619331f1e47dc58d79a"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-scorpio-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 236058,
+          "sha256": "13524f28e42bef92bc090f13876e8a318ce538f928f1fbf6bb60f88a483ec41c"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-scorpio-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 492174,
+          "sha256": "576076cd134c466cb937447c22702949611e6298f818812ab8cafc7e212f16af"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-sagittarius",
+      "sign": "sagittarius",
+      "title": "The Wanderer",
+      "artist": "BEX",
+      "masterSha256": "c1240fe6e161fc21f0bd2b0468067eb8e32fe2524a25739e4501594e3ae54822",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-1600.webp",
+        "width": 1600,
+        "alt": "An orange-feathered archer guardian with bow, quiver, blue scarf and golden pendant before distant mountains.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 78368,
+          "sha256": "c78d5a8d4b2fa98b8fb575b2d3e887c3c35d8c0e8ba6e2c827140d4c9749970c"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 161070,
+          "sha256": "9ee0da2c8760b7345dbfa5293073fc51fcb3e8438b4c82f922bf0d009114d3c4"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 258586,
+          "sha256": "769de7ec79ed4eddea57f5f7b528f8a8abfd25f3f2ec1dda1df46a33ad5f9a47"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-sagittarius-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 554644,
+          "sha256": "3f2a9c9c0969ad4c571d1b896eabae854f9586fd00a525a2e1e160329af35f30"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-capricorn",
+      "sign": "capricorn",
+      "title": "The Builder",
+      "artist": "BEX",
+      "masterSha256": "c23b281d1f9d663e155d014c248b7a1d58febccadf7a73d0869067d1d266a722",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-capricorn-1600.webp",
+        "width": 1600,
+        "alt": "A goat-horned guardian with green scarf, teal shoulder scales, geometric bronze armor and a red jewel before mountain buildings.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-capricorn-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-capricorn-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-capricorn-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-capricorn-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 71014,
+          "sha256": "9b031e521d0721409de830a630726a92ac7a9f1026a9a8806c57e4fc03c4a6b1"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-capricorn-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 143834,
+          "sha256": "021278a235ad3d3227a309ad3bd3c130ccd741cb1d4eb3ad39f5c7233c211945"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-capricorn-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 231444,
+          "sha256": "36aeeb5aa85e17750efcd4d3e68d7923772231557ad49b989396cecff069465c"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-capricorn-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 488868,
+          "sha256": "c97718fe5e5ebcd9b60427c758962477fa97fb7578a0e2b597503d47ec24346e"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-aquarius",
+      "sign": "aquarius",
+      "title": "The Visionary",
+      "artist": "BEX",
+      "masterSha256": "6e8a8e81d7cd957f55a75f2618d7ed63af2aede134d0b04ecf18d7fa7e355f85",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-aquarius-1600.webp",
+        "width": 1600,
+        "alt": "A silver-haired guardian pouring a starry stream from a bronze vessel, with turquoise fabric and a wine-red gemstone.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-aquarius-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-aquarius-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-aquarius-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aquarius-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 90580,
+          "sha256": "80047de6fa8e9baa19184c6322e8f6ebdc00bd5bcf2506b2742387e2ae400dc5"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aquarius-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 185602,
+          "sha256": "13bf79bb890944624c0129a7296c6e5062f0101e89f0b38a0714eeb934704699"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aquarius-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 298536,
+          "sha256": "a8b8ff8210e5a6eecd496003b908b2bc1e657afbdd217413d7ed7f5421d0aee6"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-aquarius-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 622940,
+          "sha256": "0bb9c4fba198625a70406b642bf0ec122a91a1a462ecc2db098f84130b344b0f"
+        }
+      ]
+    },
+    {
+      "id": "bex-v31-pisces",
+      "sign": "pisces",
+      "title": "The Dreamer",
+      "artist": "BEX",
+      "masterSha256": "746a2e4610d8dc68850dec027f2b313b434710a356e87aa535831018e0779997",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/zodiac-starprints/bex-v31-pisces-1600.webp",
+        "width": 1600,
+        "alt": "A blue-eyed guardian surrounded by two opposing fish, translucent fins, pearls, flowing ribbons and an amethyst teardrop.",
+        "smaller": [
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-pisces-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-pisces-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/zodiac-starprints/bex-v31-pisces-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-pisces-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 86378,
+          "sha256": "4cd6ae174ef40b07c4e1360815ab4ca941b4eb28c27822a4e25dfdb7e4d98d7b"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-pisces-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 176788,
+          "sha256": "bd27f118a65f81483d1df61d4907c6a58590d18cf9e6807c27806096e3a1e496"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-pisces-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 284510,
+          "sha256": "023ad5e679ee6a10266c9c61df11489e192cc40f2928b2a250689f3a2918dd2b"
+        },
+        {
+          "src": "/gallery/zodiac-starprints/bex-v31-pisces-1600.webp",
+          "width": 1600,
+          "height": 1600,
+          "bytes": 619686,
+          "sha256": "3ff56e97fd0f351c4ada82a2ed7106a229f7c54ddac7d153612bf2b6ac69287f"
+        }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ import { createSuit } from './crewSuit'
    picture to picture is looks only.
    ============================================================ */
 const K = 1.06                                                            // 34.5 units tall on their feet (the suit is made 32.5 tall): as big as the free corner allows
-const HOME = PANEL.crew.x + PANEL.crew.w / 2 - 2, DEPTH = -12, TURN = 0.82  // where they stand, and how far the chest is turned from the well towards us
+const HOME = PANEL.crew.x + PANEL.crew.w / 2 + 6, DEPTH = -12, TURN = 0.82  // where they stand (clear of the infinity on the sign behind them), and how far the chest is turned from the well towards us
 const HANG = [1.3, -8.8, 1.7, 0.9, -0.2, -1, 0.25, 0.05, 0.45], LEG = [0.6, 0, 0, 0.12, 0, 1, 0]
 const STANCES = {
   /** Watching: at ease, the near hand on the hip. */
@@ -30,8 +30,8 @@ const STANCES = {
   wary: stance({ high: 25.5, lean: -0.13, bow: 0.13, shift: -0.8, far: [3.2, -3.4, 4.6, 1, -0.7, -0.3, 0.4, -0.5, 0.1], near: [3.0, -4.2, 4.2, 1, -0.7, -0.3, 0.4, -0.5, 0.1], legFar: [1.2, 0, 1.6, 0.2, 0, 1, 0], legNear: [1.0, 0, -1.8, 0.1, 0, 1, 0] }),
   /** Topped out: shoulders down, head down. */
   slump: stance({ high: 24.3, lean: 0.36, bow: -0.30, far: [0.6, -8.7, 2.6, 0.8, -0.1, -1, 0.2, 0, 0.3], near: [0.6, -8.8, 2.2, 0.8, -0.1, -1, 0.2, 0, 0.3], legFar: [0.8, 0, 0.4, 0.3, 0, 1, 0], legNear: [0.8, 0, -0.4, 0.3, 0, 1, 0] }),
-  /** Before a run: a wave. */
-  wave: stance({ high: 26.1, tilt: -0.04, far: HANG, near: [5.6, 6.6, 1.6, 1, -0.9, -0.1, 1.2, 0, 0.05], legFar: LEG, legNear: LEG }),
+  /** Before a run: a wave, the arm held close enough that the hand never covers the infinity on the sign. */
+  wave: stance({ high: 26.1, tilt: -0.04, far: HANG, near: [3.2, 7.4, 1.6, 1, -0.9, -0.1, 1.2, 0, 0.05], legFar: LEG, legNear: LEG }),
 }
 
 export const createCrew: CreatePart = ({ scene, mats, tier, rules }) => {

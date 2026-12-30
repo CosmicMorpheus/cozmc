@@ -1,8 +1,9 @@
 import {
   AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Group, type Material, Matrix4, Mesh, ObjectSpaceNormalMap, OneFactor, OneMinusSrcAlphaFactor, Plane,
-  ShaderChunk, ShaderMaterial, SkinnedMesh, Vector3, Vector4,
+  ShaderMaterial, SkinnedMesh, Vector3, Vector4,
 } from 'three'
-import { glassShape, shellShape } from '../moonshot3d/heroBody'
+import { litBy } from '../../gfx/night'
+import { glassShape, LAMP, shellShape } from '../moonshot3d/heroBody'
 import { createMaps, type Paint } from '../moonshot3d/heroMaps'
 import { type BounceFrame, type CreatePart, DIST, EYE, GROUND, HERO_SCALE, NET, R, WRAP, Y, netY, pin, shown, subject } from './contract'
 import { CAPSULES, createPose, type Moment } from './heroPose'
@@ -30,6 +31,9 @@ const LOOKS: Record<string, Look> = {
   star: { kind: 4, cloth: '#ffc05c', accent: '#c9421c', trim: '#4a3520', metal: '#f0c070', shell: '#f5b54c', dust: 0.05, wear: 0.4, light: '#ffb020', edge: '#ffc861', edgeGlow: 0.32, coat: '#ff9a52', coat2: '#b83a10', film: 0, trail: '#ffb020', faint: 1 },
   blackhole: { kind: 5, cloth: '#35333c', accent: '#5b2f9c', trim: '#17161b', metal: '#6a6872', shell: '#3a3843', dust: 0.10, wear: 0.6, light: '#b06bff', edge: '#8f62f0', edgeGlow: 0.85, coat: '#c9a0ff', coat2: '#3a1470', film: 1, trail: '#b06bff', faint: 1 },
 }
+
+/** The suit's sun over the night's: a little more than it had before (gfx/night.ts: KEPT_SUN), and cooler, because the sky behind it is brighter now. */
+const SUIT_SUN = 'vec3(2.00, 1.77, 1.35)'
 
 /** Change a material's shader, keeping whatever the factory had already done to it. */
 function patch<M extends Material>(m: M, from: M, key: string, uniforms: Record<string, { value: unknown }>, edits: { vert?: [string, string][]; frag: [string, string][] }) {
@@ -77,7 +81,8 @@ vec3 world(vec3 d, float blur) {
   float t = 1.0 / max(-e, 0.004); vec2 q = d.xz * t; float far = smoothstep(0.0, 0.5, -e);          // the plain, sunlit
   float keep_ = smoothstep(0.02, 0.16, -e), soil = mix(0.52, f2(q * 1.4 + uSeed), keep_), pit = smoothstep(0.62, 0.78, n2(q * 0.9 + 11.0)) * keep_;
   vec3 ground = vec3(0.60, 0.59, 0.575) * (0.10 + 1.15 * soil * soil) * (1.0 - 0.60 * pit) * mix(1.15, 0.26, far);
-  return mix(c, ground, smoothstep(0.004 + blur, -0.012 - blur, e));
+  ground *= vec3(0.40, 0.39, 0.64); c = mix(c, ground, smoothstep(0.004 + blur, -0.012 - blur, e));                      // the plain at night, and a violet line where it ends
+  float crest = (e - hills) / (0.012 + blur); return c + vec3(0.434, 0.147, 1.0) * 0.55 * exp(-crest * crest);
 }
 void main() {
   #include <clipping_planes_fragment>
@@ -97,10 +102,10 @@ const soft = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 const TRAIL = 7, FINE = 4, POINTS = (TRAIL - 1) * FINE + 1               // the game keeps 6 trail points, and the astronaut is the seventh
 type Dot = { x: number; y: number }
 
-export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, brand, look, again }) => {
+export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, look, again }) => {
   const fine = tier.layered, junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   const first = look && LOOKS[look] ? look : 'classic'                      // the suit the game says the first picture wears
-  const maps = keep(createMaps(gl, fine ? 512 : 256, premade, first, brand)), pose = keep(createPose())      // the figure is a few dozen pixels tall: a quarter of the picture Moonshot's needs
+  const maps = keep(createMaps(gl, fine ? 512 : 256, premade, first)), pose = keep(createPose())      // the figure is a few dozen pixels tall: a quarter of the picture Moonshot's needs
   let painted = '', awaited = ''
 
   /* ---- materials: one set, dressed anew for each suit ---- */
@@ -108,7 +113,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, b
   const blink = { value: 1 }, hurt = { value: 0 }, lamp = new Color(), RED = new Color('#ff2a12')
   const plain = mats.surface({ color: '#ffffff', rough: 1, metal: 1 }), cloth = keep(plain.clone())
   cloth.map = maps.suit[0].texture; cloth.normalMap = maps.suit[1].texture; cloth.envMapIntensity = 0.42
-  const lights = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= suitSun;\n#endif')
+  const lights = litBy(`suitSun * ${SUIT_SUN}`)
   patch(cloth, plain, 'bounce suit', { uA: { value: pose.capsA }, uB: { value: pose.capsB }, uBack: back, uEdge: edge, uKind: kind, uLight: light, uWeave: { value: weave }, uBlink: blink, uHurt: hurt }, {
     vert: [['#include <common>', '#include <common>\nattribute vec3 more; varying vec3 vMore, vHere; uniform float uKind;'],
       ['#include <begin_vertex>', '#include <begin_vertex>\nvMore = more; if (more.z > 0.5 && abs(more.z - uKind) > 0.5) transformed = vec3(0.0);'],
@@ -118,7 +123,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, b
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = max(slope.b, 0.12);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = slope.a;'],
       ['#include <normal_fragment_maps>', `vec2 lean = slope.xy * 2.0 - 1.0; if (slope.a < 0.5 && vNormalMapUv.y > 0.17) lean += (texture2D(uWeave, vNormalMapUv * 9.0).xy * 2.0 - 1.0) * 0.16;
         vec3 smoothN = normal; normal = normalize(tbn * vec3(lean, sqrt(max(0.05, 1.0 - dot(lean, lean)))));`],
-      ['#include <emissivemap_fragment>', `totalEmissiveRadiance += uLight * vMore.y * uBlink;`],
+      ['#include <emissivemap_fragment>', `totalEmissiveRadiance += uLight * vMore.y * (vMore.y < ${LAMP.toFixed(1)} ? 1.0 : uBlink);`],
       ['#include <lights_fragment_begin>', `shade(vHere, smoothN, directionalLights[0].direction, vMore.x, suitSun, suitSky); suitSun *= mix(0.55, 1.0, closed);\n${EDGE.replaceAll('EDGE_N', 'smoothN').replaceAll('OPEN', '(suitSky * suitSky * closed)')}\n${lights}`],
       ['#include <opaque_fragment>', HURT],
       ['#include <aomap_fragment>', `{ float o = closed * suitSky; reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= mix(o, 1.0, 0.15) ; }`]],
@@ -132,6 +137,7 @@ export const createHero: CreatePart = ({ scene, mats, tier, gl, maps: premade, b
       ['#include <map_fragment>', 'vec4 paint = texture2D(map, vMapUv); diffuseColor.rgb = paint.rgb * paint.rgb; float closed = paint.a; vec4 slope = texture2D(normalMap, vNormalMapUv);'],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = max(0.12, slope.z);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = slope.w;'],
       ['#include <normal_fragment_maps>', '{ vec3 d_ = normalize(vBall), u_ = normalize(vec3(d_.z, 0.0, -d_.x)), v_ = cross(d_, u_); normal = normalize(normalMatrix * (d_ - u_ * slope.x - v_ * slope.y)); }'],
+      ['#include <lights_fragment_begin>', litBy(SUIT_SUN)],
       ['#include <emissivemap_fragment>', EDGE.replaceAll('EDGE_N', 'nonPerturbedNormal').replaceAll('OPEN', 'closed')], ['#include <opaque_fragment>', HURT],
       ['#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= closed; reflectedLight.indirectSpecular *= closed; reflectedLight.directDiffuse *= mix(1.0, closed, 0.5); reflectedLight.directSpecular *= closed;']],
   })

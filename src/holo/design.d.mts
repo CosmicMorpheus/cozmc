@@ -1,0 +1,14 @@
+export interface Glow { x: number; y: number; radius: number; color: string }
+export interface Design { foil: number; sparkle: number; pulse: number; tilt: number; glows: Glow[] }
+export type ControlName = 'foil' | 'sparkle' | 'pulse' | 'tilt'
+export const CONTROLS: Readonly<Record<ControlName, Readonly<{ min: number; max: number; start: number }>>>
+export const MAX_GLOWS: number
+export const GLOW: Readonly<{ minRadius: number; maxRadius: number; startRadius: number; startColor: string }>
+export function startingDesign(): Design
+export function readDesign(value: unknown): Design | null
+export function designText(design: Design): string
+export function sameDesign(a: Design, b: Design): boolean
+export function cardSettings(design: Design): Record<string, unknown>
+export function secondLayer(design: Design): number
+export function addSecondLayer(win: any, layer: (seed: number) => { seed: number; amount(): number } | null): void
+export function stillAt(design: Design): 0 | 2

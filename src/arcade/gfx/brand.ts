@@ -124,7 +124,13 @@ export interface PlateSpec {
   finish?: 'enamel' | 'cloth' | 'board'
   /** more black field to the sides and above and below, in world units, on top of `field`: for a plate that is the whole face of a board */
   around?: readonly [number, number]
+  /** show only the middle share of the picture's height (the icon: 0.5 leaves out the empty black above and below the infinity, so a mark 26 units wide
+      needs 13 rows and not 26). The mark itself is not scaled or changed; the band's first and last sixteenth fade to the black field, so the
+      picture's faint wisps do not end in a line. Left out: all of it. */
+  band?: number
 }
+/** Where the middle of a band is in the icon's picture (0 top, 1 bottom): the infinity's own middle, a little above the picture's. */
+const BAND_MIDDLE = 0.482
 const ROUGH = { enamel: 0.35, cloth: 0.85, board: 0.7 } as const
 /** Never brighter than this, so that no part of a wordmark reaches the glow pass (which keeps what is brighter than 0.9): glow would smear its edge. */
 const WORDMARK_MOST = 0.86
@@ -140,29 +146,30 @@ export function brandPlates(art: BrandArt, mats: Materials, mark: MarkName, spec
     shader. `picture` is asked before every drawing and may say null (plain black). `aspect` is the picture's width / height, `most` the most light
     of its own a spec may ask for, and `cap` the brightest any part may be drawn (0: no cap): the caller keeps it and may change its value. */
 export function picturePlates(picture: () => Texture | null, mats: Materials, aspect: number, most: number, cap: { value: number }, specs: readonly PlateSpec[]): Mesh<BufferGeometry, MeshStandardMaterial> {
-  const n = specs.length, at = new Float32Array(n * 12), normal = new Float32Array(n * 12), uv = new Float32Array(n * 8), plate = new Float32Array(n * 8), index: number[] = []
+  const n = specs.length, at = new Float32Array(n * 12), normal = new Float32Array(n * 12), uv = new Float32Array(n * 8), plate = new Float32Array(n * 12), index: number[] = []
   specs.forEach((s, i) => {
-    const h = s.w / aspect, f = Math.max(0, s.field ?? 0.25) * h, fx = f + Math.max(0, s.around?.[0] ?? 0), fy = f + Math.max(0, s.around?.[1] ?? 0), hx = s.w / 2 + fx, hy = h / 2 + fy, ux = fx / s.w, uy = fy / h
+    const band = Math.max(0.05, Math.min(1, s.band ?? 1)), mid = band < 1 ? BAND_MIDDLE : 0.5, h = (s.w / aspect) * band, f = Math.max(0, s.field ?? 0.25) * h, fx = f + Math.max(0, s.around?.[0] ?? 0), fy = f + Math.max(0, s.around?.[1] ?? 0), hx = s.w / 2 + fx, hy = h / 2 + fy, ux = fx / s.w, uy = (0.5 + fy / h) * band
     // top left, top right, bottom right, bottom left; the picture's first row is its top
     ;[[-1, 1], [1, 1], [1, -1], [-1, -1]].forEach(([a, b], k) => {
       const o = i * 4 + k
       at.set([s.x + a * hx, s.y + b * hy, s.z], o * 3); normal.set([0, 0, 1], o * 3)
-      uv.set([a < 0 ? -ux : 1 + ux, b > 0 ? -uy : 1 + uy], o * 2); plate.set([ROUGH[s.finish ?? 'enamel'], Math.max(0, Math.min(most, s.glow ?? 0))], o * 2)
+      uv.set([a < 0 ? -ux : 1 + ux, b > 0 ? mid - uy : mid + uy], o * 2); plate.set([ROUGH[s.finish ?? 'enamel'], Math.max(0, Math.min(most, s.glow ?? 0)), band], o * 3)
     })
     index.push(i * 4, i * 4 + 3, i * 4 + 1, i * 4 + 1, i * 4 + 3, i * 4 + 2)
   })
   const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('markUv', new BufferAttribute(uv, 2)); g.setAttribute('plate', new BufferAttribute(plate, 2)); g.setIndex(index)
+  g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(normal, 3)); g.setAttribute('markUv', new BufferAttribute(uv, 2)); g.setAttribute('plate', new BufferAttribute(plate, 3)); g.setIndex(index)
   const base = mats.surface({ color: '#ffffff', rough: 1 }), m = base.clone(), key = base.customProgramCacheKey(), none = noMark(), uMark = { value: picture() ?? none as Texture }, uMost = cap
   m.envMapIntensity = 0.15                                                // a black field must stay black: little of the bright ground mirrored in it
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile.call(base, s, r)
     s.uniforms.uMark = uMark; s.uniforms.uMost = uMost
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 markUv, plate; varying vec2 vMarkUv, vPlate;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMarkUv = markUv; vPlate = plate;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMark; uniform float uMost; varying vec2 vMarkUv, vPlate; vec3 ink;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 markUv; attribute vec3 plate; varying vec2 vMarkUv; varying vec3 vPlate;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMarkUv = markUv; vPlate = plate;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMark; uniform float uMost; varying vec2 vMarkUv; varying vec3 vPlate; vec3 ink;')
       // the field is black; the mark is the picture's own colours, laid on it and nothing else
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-        { vec2 e = max(fwidth(vMarkUv), 1e-5), in_ = clamp((0.5 - abs(vMarkUv - 0.5)) / e + 0.5, 0.0, 1.0); ink = texture2D(uMark, vMarkUv).rgb * in_.x * in_.y; diffuseColor.rgb = ink; }`)
+        { vec2 e = max(fwidth(vMarkUv), 1e-5), in_ = clamp((0.5 - abs(vMarkUv - 0.5)) / e + 0.5, 0.0, 1.0); ink = texture2D(uMark, vMarkUv).rgb * in_.x * in_.y;
+          if (vPlate.z < 0.999) ink *= smoothstep(0.0, 0.06 * vPlate.z, 0.5 * vPlate.z - abs(vMarkUv.y - ${BAND_MIDDLE})); diffuseColor.rgb = ink; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPlate.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ink * vPlate.y;')
       .replace('#include <opaque_fragment>', 'if (uMost > 0.0) { float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1.0, uMost / max(most, 1e-4)); }\n#include <opaque_fragment>')

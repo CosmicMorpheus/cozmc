@@ -52,6 +52,7 @@ const TESTS = {
   'six-paths.browser.mjs': ['dist'],
   'recovery.browser.mjs': ['dist'],
   'first-visit.browser.mjs': ['dist'],
+  'holo-studio.browser.mjs': ['node'],
   'headers.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
   'cosmic-pool.browser.mjs': ['preview'],

@@ -2,7 +2,7 @@
 
 A page where visitors browse featured collections and their artwork, with no wallet needed: **Community › Gallery**, at `#/community/gallery`.
 
-It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service.
+It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service. The Zodiac collection and each of its artworks have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser.
 
 ## Where things are
 
@@ -13,6 +13,8 @@ It only shows pictures and information. It doesn't mint, buy, sell, transfer or 
 | Demonstration placeholders (never live) | `src/gallery/demo.ts` |
 | The page | `src/tabs/Gallery.tsx`, `src/gallery/parts.tsx`, styles under "Community › Gallery" in `src/styles.css` |
 | Rules: visibility, order, checks | `src/gallery/model.ts` |
+| The Zodiac collection: titles, picture descriptions, order | `src/gallery/additions/zodiac-starprints.ts`. The Holo Studio has the same titles and descriptions in `public/holo/zodiac-starprints/catalog.json`, and the titles once more in `src/holo/artworks.json`: change them together (`npm test` compares the first two) |
+| BEX's meanings of the twelve Zodiac artworks, "Symbolism & Character" in the enlarged view | `src/gallery/additions/zodiac-symbolism.ts`: the words of BEX's guide, to the letter. Don't edit them; `npm test` holds a checksum of each text. The file is fetched only when one of these artworks is opened |
 
 While `content.ts` is empty, the live page says **"Gallery coming soon."**
 
@@ -33,6 +35,8 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
        name: 'Cosmic Relics',
        description: 'Pixel artefacts recovered from the edge of the COZMC universe.',
        cover: { src: '/gallery/cosmic-relics/cover.webp', alt: 'A glowing green relic floating above a violet nebula' },
+       // randomCover: true,                                     // optional: one of its artworks as the cover, another each visit
+       // coverFocus: 'top',                                     // optional: crop the cover from the top, not the middle
        // link: { url: 'https://…', label: 'Collection page' },   // optional: the collection's real page
        visible: true,
        order: 1,
@@ -70,7 +74,8 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
 
 ## Everyday changes
 
-- **Edit text or an image:** change `name`, `description`, `title`, `alt` or `src`. To replace a picture, overwrite the file or point `src` at a new one (and remake its smaller copies, below, or delete them).
+- **Edit text or an image:** change `name`, `description`, `title`, `alt` or `src`. To replace a picture, overwrite the file or point `src` at a new one (and remake its smaller copies, below, or delete them). Not the Zodiac pictures: see the next point.
+- **The Zodiac pictures stay as they are.** Don't replace, rename or remove anything in `public/gallery/zodiac-starprints/`, `public/artists/bex/` or `public/holo/`: BEX approved the pictures and the mark, the Holo Studio draws its cards with these files, and its catalog holds their checksums. A changed picture is a new artwork, with files and an id of its own. `npm test` fails as soon as a picture, the mark or the card renderer changes.
 - **Smaller copies (optional, for big pictures):** phones load a picture wider than about 800 pixels much faster from a narrower copy. Save copies 480, 720 and 960 pixels wide as WebP at about 82% quality next to the original (`cozmc-og-480.webp` and so on), then list them with the original's width:
 
   ```ts
@@ -87,8 +92,8 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
 
   Covers and the grid then pick the smallest copy that is sharp on each screen; the enlarged view always shows the original. Every copy must be narrower than the original, and `npm test` checks that each one is listed with a width. Copies of a picture narrower than 800 pixels save little, so skip them.
 - **Reorder:** change `order`. Lower numbers come first; equal numbers sort by name or title.
-- **Hide:** set `visible: false`. The item disappears from the page and its direct links show "not available". Hiding a collection hides all its artwork. Hidden entries are still in the site's code and their image files can still be opened by address, so for anything that must stay private, leave it out of the repository.
-- **Remove:** delete the entry and its image files. Keep an id unchanged once it's live, because links use it.
+- **Hide:** set `visible: false`. The item disappears from the page and its direct links show "not available". (The Holo Studio and the menu's search don't know about it: to take the Zodiac artworks off the site, take those two entries out as well.) Hiding a collection hides all its artwork. Hidden entries are still in the site's code and their image files can still be opened by address, so for anything that must stay private, leave it out of the repository.
+- **Remove:** delete the entry and its image files (never those of a Zodiac artwork: see above). Keep an id unchanged once it's live, because links use it.
 - **Collections:** start with one to three. Any number works.
 
 ## Links
@@ -108,7 +113,7 @@ A normal `npm run build` never contains them: the build drops them, and `vite.co
 
 ## Offline
 
-The site's service worker keeps each gallery image a page has shown, so that page still shows its pictures offline. (A visitor's very first page load doesn't count: the worker installs during it.) Nothing is downloaded ahead of time, since the folder is several megabytes. On each visit the worker also checks for a newer file, so after you overwrite a picture, a browser that kept the old one shows it once more, then the new one from the next visit on. Pointing `src` at a new file name shows the new picture at once. The rule is in `public/sw.js`; `tests/offline-gallery.browser.mjs` checks it.
+The site's service worker keeps each gallery image a page has shown, so that page still shows its pictures offline (on the front page, the Zodiac cover that was seen last). (A visitor's very first page load doesn't count: the worker installs during it.) Nothing is downloaded ahead of time, since the folder is several megabytes. On each visit the worker also checks for a newer file, so after you overwrite a picture, a browser that kept the old one shows it once more, then the new one from the next visit on. Pointing `src` at a new file name shows the new picture at once. The rule is in `public/sw.js`; `tests/offline-gallery.browser.mjs` checks it.
 
 ## Checks
 
