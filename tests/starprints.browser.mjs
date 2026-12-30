@@ -6,7 +6,8 @@
    making a Starprint on the front page (the live preview, an unknown time, the default birthplace, a postcode and a city
    found by its own name), and from its old address #/starprints/new; its birth chart and the mint panel; removing; the
    limit; making paused; the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
-   seven days; and a sign-in that runs out while a page is open. Nothing reaches Algorand or a database. */
+   seven days; a sign-in that runs out while a page is open; and signing in with a phone that doesn't answer. Nothing
+   reaches Algorand or a database. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -48,9 +49,15 @@ const { castStarprint } = await import(`data:text/javascript;base64,${Buffer.fro
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 let last = null
-const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false, minting: 200 }
+const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false, minting: 200, signIns: [] }
+/** The sign-in server: a message to sign, and the session once it has come back signed. */
+const signIn = body => {
+  state.signIns.push(body.action === 'verify' ? `verify ${body.token}` : body.action)
+  if (body.action === 'verify') state.session = true
+  return { json: body.action === 'verify' ? { address: wallet } : { data: 'e30=', token: `message ${state.signIns.filter(a => a === 'challenge').length}` } }
+}
 /** A fresh page at `hash`: with this test's wallet connected (and signed in while state.session), or none (visitor). */
-async function open(hash, { visitor = false, width = 1280 } = {}) {
+async function open(hash, { visitor = false, width = 1280, clock = false, init = null, server = signIn } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 } })
   const html = htmlFor(visitor ? null : wallet)
   const api = []
@@ -64,7 +71,7 @@ async function open(hash, { visitor = false, width = 1280 } = {}) {
       const file = `${root}/public${decodeURIComponent(url.pathname)}`
       return existsSync(file) ? route.fulfill({ contentType: 'application/json', body: readFileSync(file) }) : route.fulfill({ contentType: 'text/html', body: html })
     }
-    if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: state.session ? wallet : null } })     // signed in already, or not
+    if (url.pathname === '/api/cozmling-wallet') return route.fulfill(req.method() === 'POST' ? server(req.postDataJSON()) : { json: { address: state.session ? wallet : null } })     // signed in already, or not
     if (url.pathname === '/api/starprints') {
       assert.equal(req.headers()['x-cozmc-wallet'], wallet)
       if (!state.session) return route.fulfill({ status: 401, json: { error: 'wallet_required' } })
@@ -90,6 +97,8 @@ async function open(hash, { visitor = false, width = 1280 } = {}) {
   const p = await context.newPage()
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
+  if (clock) await p.clock.install()
+  if (init) await p.addInitScript(init)
   await p.goto(`${origin}/${hash}`)
   last = { p, errors }
   return { p, errors, api, close: () => context.close() }
@@ -292,6 +301,28 @@ try {
     assert.deepEqual(t.errors, [])
     await t.close()
   }
+
+  // 11. signing in while the phone keeps silent: after a minute the page offers to start again. Then there are two requests in
+  //     the wallet, and only what it says to the newer one counts
+  state.session = false; state.signIns = []
+  t = await open('#/starprints', { clock: true, init: () => { window.__silent = true; window.__scheme = 'ed25519' } })
+  const signed = n => t.p.waitForFunction(n => window.__signed === n, n), quiet = t.p.getByText('Your wallet hasn’t answered yet.')
+  await verify().click(); await signed(1)
+  await t.p.clock.runFor(58_000)
+  assert.equal(await quiet.count(), 0, 'not before a minute has passed')
+  await t.p.clock.runFor(4000)
+  await quiet.waitFor()
+  assert.equal(await t.p.getByRole('button', { name: 'Checking wallet…' }).isDisabled(), true)
+  await t.p.getByRole('button', { name: 'Start again' }).click(); await signed(2)
+  assert.equal(await quiet.count(), 0)
+  await t.p.evaluate(() => window.__approve[0]()); await t.p.clock.runFor(2000); await new Promise(r => setTimeout(r, 100))
+  assert.deepEqual(state.signIns, ['challenge', 'challenge'], 'what is signed of the older request isn’t handed in')
+  assert.equal(await t.p.getByRole('button', { name: 'Checking wallet…' }).count(), 1)
+  await t.p.evaluate(() => window.__approve[1]())
+  await t.p.getByRole('button', { name: 'Sign out of Starprints' }).waitFor()
+  assert.deepEqual(state.signIns, ['challenge', 'challenge', 'verify message 2'])
+  assert.deepEqual(t.errors, [])
+  await t.close()
   state.session = true
   console.log('Starprints page: all checks passed')
 } catch (e) {

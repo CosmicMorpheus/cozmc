@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ScopeType, getSignDataScheme, useWallet } from '@txnlab/use-wallet-react'
+import { StartAgain } from '../../components/StartAgain'
 import { useMe } from '../../components/Wallet'
 import { verifyWalletChallenge, walletChallenge, walletLogout, walletSession, type WalletScheme } from './accountClient'
 
@@ -35,6 +36,8 @@ export function useWalletVerification(address: string | null, signData?: SignDat
   const [problem, setProblem] = useState('')
   const [revocationPending, setRevocationPending] = useState(() => pendingLogout(address))
   const pending = useRef<AbortController | null>(null)
+  const asked = useRef(false)                      // the wallet has been asked to sign and hasn't answered yet
+  const [asking, setAsking] = useState(false)      // the same, for the page
   const authority = useRef<AbortController | null>(null)
   const [sessionSignal, setSessionSignal] = useState<AbortSignal | null>(null)
 
@@ -66,17 +69,24 @@ export function useWalletVerification(address: string | null, signData?: SignDat
     }
   }, [address])
 
+  /** Asks the wallet to sign in. Called again while the wallet leaves that unanswered (a phone nobody looks at never says
+      so), it starts over with a fresh message, and what the wallet may still say to the earlier one counts no more. */
   async function verify() {
-    if (!address || !signData || pending.current || revocationPending) return
+    if (!address || !signData || (pending.current && !asked.current) || revocationPending) return
+    pending.current?.abort()
     const task = new AbortController()
     pending.current = task
+    const waitsForWallet = (yes: boolean) => { asked.current = yes; setAsking(yes) }
+    waitsForWallet(false)
     setBusy(true)
     setProblem('')
     try {
       const challenge = await walletChallenge(address, scheme, task.signal)
       task.signal.throwIfAborted()
+      waitsForWallet(true)
       const response = await signData(challenge.data, { scope: ScopeType.AUTH, encoding: 'base64' })
       task.signal.throwIfAborted()
+      waitsForWallet(false)
       const falcon = response.scheme === 'falcon-1024-det'
       if (falcon !== (scheme === 'falcon-1024-det')) throw new Error('Signing scheme changed')
       const ok = await verifyWalletChallenge(address, challenge, {
@@ -94,7 +104,7 @@ export function useWalletVerification(address: string | null, signData?: SignDat
           : 'The message was not verified. Check the account in your wallet and try again.')
       }
     } finally {
-      if (pending.current === task) { pending.current = null; setBusy(false) }
+      if (pending.current === task) { pending.current = null; setBusy(false); waitsForWallet(false) }
     }
   }
 
@@ -119,7 +129,7 @@ export function useWalletVerification(address: string | null, signData?: SignDat
     }
   }
 
-  return { verified, busy, problem, sessionSignal, revocationPending, verify, signOut, invalidate: () => setSession(false) }
+  return { verified, busy, asking, problem, sessionSignal, revocationPending, verify, signOut, invalidate: () => setSession(false) }
 }
 
 /** The words of the wallet account panel, for the Cozmlings (the default) or another part of the site (Starprints). */
@@ -162,6 +172,7 @@ export function WalletAccess({
           <button className="btn btn--phos" disabled={state.busy} onClick={() => void state.verify()}>{state.busy ? 'Checking wallet…' : 'Verify wallet'}</button>
         </div>
       )}
+      <StartAgain waiting={state.asking} again={() => void state.verify()}>Look for the request there, or start over with a new one.</StartAgain>
       {state.problem && <p role="alert">{state.problem}</p>}
     </section>
   )

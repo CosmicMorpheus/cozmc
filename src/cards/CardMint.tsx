@@ -16,7 +16,8 @@ import {
 import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../lib/pq'
 import { refusedByNetwork } from '../lib/errors'
-import { keepSigned, LONGEST_WINDOW, neverArrives, sendAgain } from '../lib/feePayment'
+import { isNewest, keepSigned, LONGEST_WINDOW, neverArrives, sendAgain, takeTurn } from '../lib/feePayment'
+import { StartAgain } from '../components/StartAgain'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
@@ -61,6 +62,7 @@ const REASONS: Record<string, string> = {
   paused: 'Card minting is paused for a moment. Anything already paid for is kept and finishes when it resumes.',
 }
 const OUT_OF_DATE = 'This page is out of date, so nothing was paid. Reload it and try again.'
+const OLDER_REQUEST = 'Your wallet answered an earlier request, so nothing was sent. Try again.'
 const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
 /** A card_weekly refusal's nextMintAt: when this wallet may mint its next card. */
 const nextOf = (error: unknown) => {
@@ -73,7 +75,7 @@ function reason(error: unknown, net: Net) {
   if (c && REASONS[c]) return REASONS[c]
   if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
   const text = error instanceof Error ? error.message : ''
-  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE) return text
+  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE || text === OLDER_REQUEST) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
     ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
   if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
@@ -153,6 +155,9 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const [paused, setPaused] = useState(info.paused)
   const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one card a week: when the next may be minted
   const live = useRef<AbortController | null>(null)
+  const turn = useRef(0)                                // this panel's last press (takeTurn)
+  const asking = useRef(false)                          // the wallet has been asked and hasn't answered yet
+  const receiving = useRef<CardMint | null>(null)       // the card that press is receiving, or null while it mints one
   const known = useRef(mints)
   known.current = mints
   const net = info.net
@@ -220,9 +225,16 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   /** Sign and send transactions on this panel's network; resolves once they are confirmed, with the id of the first one or of
       the fee payment among them (paid). That one is remembered before it is sent: if the answer is lost, it may have arrived. */
   async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], paid?: Paid & { id: string }) {
+    const mine = turn.current
+    if (!isNewest(mine)) throw new Error(OLDER_REQUEST)
     setStep('sign')
-    const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
+    asking.current = true
+    const answer = await signTransactions(txns).finally(() => { if (isNewest(mine)) asking.current = false })
+    if (!isNewest(mine)) throw new Error(OLDER_REQUEST)         // started again meanwhile: what is approved now is never sent
+    const signed = answer.filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
+    // one approval can answer two open requests (Lute has one window for both): only what was asked for here is sent
+    if (signed.some((s, i) => algosdk.decodeSignedTransaction(s).txn.txID() !== txns[i].txID())) throw new Error(OLDER_REQUEST)
     checkQuantumSignatures(signed)
     setStep('send')
     if (paid) {
@@ -288,6 +300,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   }
 
   async function receive(m: CardMint) {
+    receiving.current = m
     mustBeVerifiedWallet()
     const { algosdk, algod } = await chain()
     let optedIn = false
@@ -302,15 +315,19 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   }
 
   async function run(task: () => Promise<unknown>, id?: string) {
+    const mine = turn.current = takeTurn()
+    asking.current = false
+    receiving.current = null
     setNote('')
     try { await task() }
     catch (error) {
+      if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
       const next = code(error) === 'card_weekly' ? nextOf(error) : undefined
       if (next) setNextMintAt(next)
       if (code(error) === 'fee_invalid' && id) remember(id, null)
       if (error instanceof AccountRequestError && error.status === 401) { signedOut.current(); return }   // verify again
       setNote(reason(error, net))
-    } finally { setStep('') }
+    } finally { if (turn.current === mine) setStep('') }
   }
 
   const waiting = mints?.find(m => m.status === 'awaiting_fee')
@@ -334,6 +351,14 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       if (current.status === 'awaiting_fee' && current.fee) current = await claim(id, await payFee(id, current.fee))
       if (current.status === 'confirmed' && current.assetId) await receive(current)
     }, id)
+  }
+
+  /** The wallet has left a request unanswered for a minute: this starts over as after a reload, asking the server and the
+      network first whether anything was paid. From here on the earlier request counts no more (takeTurn, in run). */
+  const startAgain = () => {
+    if (!asking.current) return                                  // it has just answered
+    const m = receiving.current
+    void (m ? run(() => receive(m)) : mintNow())
   }
 
   // a card whose fee is already found always finishes; otherwise, after a paid mint, wait out the week
@@ -389,6 +414,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
             : `${minted.length ? 'Mint today’s card' : 'Mint my card'} for ${fee} ${T}ALGO`}
         </button>
       </div>
+      <StartAgain className="small" waiting={step === 'sign'} again={startAgain}>Look for the request there, or start over: only the newest request counts, so you won’t be charged twice.</StartAgain>
       {resting && !note && <p className="small muted" role="status">{weekly(nextMintAt)}</p>}
       {!card && mints !== null && <p className="small muted" role="status">Reading your card from the chain…</p>}
       {paused && <p className="small" role="status">{REASONS.paused}</p>}

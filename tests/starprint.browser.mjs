@@ -6,7 +6,8 @@
    until then the button says when the next can be minted (one already paid for still finishes); that a paid mint or a
    transfer that was held up goes on by itself, without a press; that a first answer that fails is asked for again,
    with no word about a network before the server has named it; and that a payment that never arrived is let go once it no
-   longer can, and never paid twice, whichever answer is lost.
+   longer can, and never paid twice, whichever answer is lost; and that a phone which never answers can be asked again after
+   a minute, with one payment at most, whatever is approved.
    Nothing reaches Algorand: every outside request is answered or blocked here. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -26,7 +27,9 @@ const bundle = await build({
   stdin: {
     contents: `import { createRoot } from 'react-dom/client'; import algosdk from 'algosdk'; import { StarprintMintPanel } from './src/cozmling/account/StarprintMint'
       window.__algod = new algosdk.Algodv2('', 'https://mainnet-api.algonode.cloud', '')
-      createRoot(document.getElementById('root')).render(<StarprintMintPanel wallet={window.__wallet} companion={{ companionId: 'c-1', name: 'Orbi', kind: 'adventurer', hatch: { status: 'hatched' } }} />)`,
+      const root = createRoot(document.getElementById('root'))
+      window.__show = on => root.render(on ? <StarprintMintPanel wallet={window.__wallet} companion={{ companionId: 'c-1', name: 'Orbi', kind: 'adventurer', hatch: { status: 'hatched' } }} /> : null)
+      window.__show(true)`,
     resolveDir: root, loader: 'tsx', sourcefile: 'starprint-entry.tsx',
   },
   bundle: true, write: false, format: 'esm', target: 'es2022', jsx: 'automatic', outdir: 'out', splitting: true,
@@ -322,6 +325,96 @@ try {
     const own = quantum ? 3000 : 1000
     const pay = ['pay', `10000 to ${service.mint.fee.receiver}, ${fee.note}`, own, 1000]
     assert.deepEqual(asked, network === 'testnet' ? [pay] : [pay, ['appl', '', own + 3000, 1000], ['axfer', '', own, 1000]], `${network}, ${quantum ? 'quantum' : 'ordinary'}`)
+    await close()
+  }
+  // 15. a phone that never answers: after a minute, not before, the panel offers to start again. The server is asked first; then
+  //     the wallet has two requests, and whichever is approved in whatever order, one payment is made
+  const offer = page => page.getByText('Your wallet hasn’t answered yet.')
+  const approve = (page, n) => page.evaluate(n => window.__approve[n](), n)
+  const silent = async (network, more = {}) => {
+    const chain = browserChain(), service = waitingFor(chain, network)
+    const t = await open({ clock: true, chain, signs: true, answer: service.answer, ...more })
+    await t.page.evaluate(() => { window.__silent = true })
+    return { chain, service, ...t }
+  }
+  const asked = async (page, n) => { for (let i = 0; i < 20 && await requests(page) < n; i++) await pass(page, 1); assert.equal(await requests(page), n) }
+  for (const network of ['testnet', 'mainnet']) for (const order of [[0, 1], [1, 0], [0], ['early', 1]]) {
+    const { chain, service, page, errors, close } = await silent(network)
+    await pressed(page); await asked(page, 1)
+    await pass(page, 56)
+    assert.equal(await offer(page).count(), 0, 'not before a minute has passed')
+    await pass(page, 8)
+    await offer(page).waitFor()
+    assert.equal(await page.locator('.sl-mint .btn').isDisabled(), true)
+    chain.round += 20
+    const before = service.asked.length
+    await page.getByRole('button', { name: 'Start again' }).click()
+    if (order[0] === 'early') await approve(page, 0)                                   // the older one is approved before the wallet has the new one
+    await asked(page, 2)
+    assert.ok(service.asked.length > before, 'the server is asked before the wallet is')
+    assert.equal(await offer(page).count(), 0)
+    for (const n of order) if (n !== 'early') { await approve(page, n); await pass(page, 4) }
+    if (order.length === 1) {
+      await pass(page, 20)
+      assert.deepEqual([chain.sent.length, service.mint.status], [0, 'awaiting_fee'], 'what is approved of the older request is never sent')
+      await approve(page, 1)
+    }
+    await asked(page, 3)                                                              // paid for: now the wallet is asked to accept the asset
+    assert.deepEqual([service.payments().length, chain.sent.length, service.mint.status], [1, 1, 'confirmed'], `${network}, approved in this order: ${order}: paid once`)
+    // that one isn't answered either: starting again asks for the same, and nothing is paid
+    await pass(page, 62)
+    await page.getByRole('button', { name: 'Start again' }).click()
+    await asked(page, 4)
+    assert.deepEqual(await page.evaluate(() => window.__signRequests.slice(2).map(g => g.map(t => t.type))), [['axfer'], ['axfer']])
+    await approve(page, 3)
+    for (let i = 0; i < 20 && service.mint.delivery?.status !== 'delivered'; i++) await pass(page, 2)
+    await approve(page, 2); await pass(page, 4)
+    assert.deepEqual([service.mint.delivery?.status, service.payments().length, chain.sent.length], ['delivered', 1, 2])
+    assert.deepEqual(errors, [])
+    await close()
+  }
+
+  // 16. paid from another device while this phone kept silent: starting again finds that payment and asks for none
+  {
+    const { chain, service, page, close } = await silent('testnet')
+    await pressed(page); await asked(page, 1); await pass(page, 64)
+    const elsewhere = algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: issuer, amount: 10000, note: new TextEncoder().encode(service.mint.fee.note),
+      suggestedParams: { fee: 1000n, minFee: 1000n, flatFee: true, firstValid: 4000n, lastValid: 5000n, genesisID: 'testnet-v1.0', genesisHash: algosdk.base64ToBytes('SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=') } })
+    chain.landed.set(elsewhere.txID(), { txn: elsewhere, round: chain.round })
+    await page.getByRole('button', { name: 'Start again' }).click()
+    await asked(page, 2)
+    assert.deepEqual(await page.evaluate(() => window.__signRequests[1].map(t => t.type)), ['axfer'], 'the wallet is only asked to accept the asset')
+    await approve(page, 0); await pass(page, 4)
+    assert.deepEqual([service.mint.feeTxid, service.payments().length], [elsewhere.txID(), 1])
+    await close()
+  }
+
+  // 17. one approval that answers both open requests with the older one's transactions: nothing is sent that wasn't asked for now
+  {
+    const { chain, service, page, close } = await silent('testnet')
+    await pressed(page); await asked(page, 1); await pass(page, 64); chain.round += 20
+    await page.getByRole('button', { name: 'Start again' }).click(); await asked(page, 2)
+    await page.evaluate(() => { window.__answers = 0 })
+    await approve(page, 1); await approve(page, 0); await pass(page, 4)
+    assert.equal(await page.getByRole('alert').innerText(), 'Your wallet answered an earlier request, so nothing was sent. Try again.')
+    assert.equal(chain.sent.length, 0)
+    await page.evaluate(() => { window.__answers = undefined; window.__silent = false })
+    await pressed(page)
+    for (let i = 0; i < 30 && service.mint.delivery?.status !== 'delivered'; i++) await pass(page, 2)
+    assert.equal(service.payments().length, 1)
+    await close()
+  }
+
+  // 18. the visitor leaves the panel with a request open, comes back and presses again: the newest request counts, here too
+  {
+    const { chain, service, page, close } = await silent('testnet')
+    await pressed(page); await asked(page, 1)
+    await page.evaluate(() => window.__show(false)); await page.evaluate(() => window.__show(true)); await opened(page)
+    chain.round += 20
+    await pressed(page); await asked(page, 2)
+    await approve(page, 1); for (let i = 0; i < 20 && service.mint.status !== 'confirmed'; i++) await pass(page, 2)
+    await approve(page, 0); await pass(page, 6)
+    assert.deepEqual([service.payments().length, service.mint.status], [1, 'confirmed'])
     await close()
   }
   console.log('Starprint panel browser test passed.')

@@ -21,6 +21,13 @@ export async function neverArrives(algod: algosdk.Algodv2, net: 'testnet' | 'mai
   } catch { return false }
 }
 
+/* Only what was asked of the wallet last counts. A phone may answer a request much later, when the page has started again, or
+   when the visitor has left the panel, come back and pressed its button again: what is approved then is never sent, so
+   approving both can't pay twice. Every press takes a turn, on whichever panel; the newest one counts. */
+let newest = 0
+export const takeTurn = () => ++newest
+export const isNewest = (turn: number) => turn === newest
+
 /** What the wallet signed for a payment, kept beside its id for as long as that is (null: no longer). All it can do is make
     that one payment. */
 const signedKey = (txid: string) => `cozmc-fee-signed:${txid}`

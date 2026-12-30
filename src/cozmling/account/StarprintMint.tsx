@@ -12,7 +12,8 @@ import type { AdventurerCompanion } from '../types'
 import { AccountRequestError, deliverStarprint, mintStarprint, starprintMints, type StarprintFee, type StarprintMint } from './accountClient'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../../lib/pq'
 import { refusedByNetwork } from '../../lib/errors'
-import { keepSigned, LONGEST_WINDOW, neverArrives, sendAgain } from '../../lib/feePayment'
+import { isNewest, keepSigned, LONGEST_WINDOW, neverArrives, sendAgain, takeTurn } from '../../lib/feePayment'
+import { StartAgain } from '../../components/StartAgain'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
@@ -48,13 +49,14 @@ const REASONS: Record<string, string> = {
   monthly_budget_reached: 'This month’s Starprint mints are used up. Nothing was charged; try again next month.',
 }
 const OUT_OF_DATE = 'This page is out of date, so nothing was paid. Reload it and try again.'
+const OLDER_REQUEST = 'Your wallet answered an earlier request, so nothing was sent. Try again.'
 const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
 const reason = (error: unknown, net: Net | null) => {
   const c = code(error)
   if (c === 'starprint_weekly') return weekly(nextOf(error))
   if (c && REASONS[c]) return REASONS[c]
   const text = error instanceof Error ? error.message : ''
-  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE) return text
+  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE || text === OLDER_REQUEST) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
     ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
   if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
@@ -92,6 +94,8 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
   const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
   const [note, setNote] = useState('')
   const live = useRef<AbortController | null>(null)
+  const turn = useRef(0)                    // this panel's last press (takeTurn)
+  const asking = useRef(false)              // the wallet has been asked and hasn't answered yet
   const known = useRef(mint)
   known.current = mint
   const id = companion.companionId
@@ -155,9 +159,16 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
   /** Sign and send transactions on this panel's network; resolves once they are confirmed, with the id of the first one or of
       the fee payment among them (paid). That one is remembered before it is sent: if the answer is lost, it may have arrived. */
   async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], paid?: Paid) {
+    const mine = turn.current
+    if (!isNewest(mine)) throw new Error(OLDER_REQUEST)
     setStep('sign')
-    const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
+    asking.current = true
+    const answer = await signTransactions(txns).finally(() => { if (isNewest(mine)) asking.current = false })
+    if (!isNewest(mine)) throw new Error(OLDER_REQUEST)         // started again meanwhile: what is approved now is never sent
+    const signed = answer.filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
+    // one approval can answer two open requests (Lute has one window for both): only what was asked for here is sent
+    if (signed.some((s, i) => algosdk.decodeSignedTransaction(s).txn.txID() !== txns[i].txID())) throw new Error(OLDER_REQUEST)
     checkQuantumSignatures(signed)
     setStep('send')
     if (paid) {
@@ -237,15 +248,18 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
   }
 
   async function run(task: () => Promise<unknown>) {
+    const mine = turn.current = takeTurn()
+    asking.current = false
     setNote('')
     try { await task() }
     catch (error) {
+      if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
       if (error instanceof AccountRequestError && error.status === 401) { setMissed('signed-out'); signedOut.current?.(); return }   // verify again
       if (code(error) === 'fee_invalid') remember(id, null)
       const next = code(error) === 'starprint_weekly' ? nextOf(error) : undefined
       if (next) setNextMintAt(next)
       setNote(reason(error, net))
-    } finally { setStep('') }
+    } finally { if (turn.current === mine) setStep('') }
   }
 
   const startMint = () => run(async () => {
@@ -266,6 +280,13 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
     if (current.status === 'awaiting_fee' && current.fee) current = await claim(await payFee(current.fee))
     if (current.status === 'confirmed' && current.assetId) await receive(current.assetId)
   })
+
+  /** The wallet has left a request unanswered for a minute: this starts over as after a reload, asking the server and the
+      network first whether anything was paid. From here on the earlier request counts no more (takeTurn, in run). */
+  const startAgain = () => {
+    if (!asking.current) return                                  // it has just answered
+    void (mint?.status === 'confirmed' ? run(() => receive(mint.assetId!)) : startMint())
+  }
 
   // after a paid mint, wait out the week: unless this one's fee is already paid (found by the server, or sent from here)
   const [, tick] = useState(0)
@@ -328,6 +349,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
           </button></p>
         </>
       )}
+      <StartAgain className="sl-fine" waiting={step === 'sign'} again={startAgain}>Look for the request there, or start over: only the newest request counts, so you won’t be charged twice.</StartAgain>
       {resting && !note && <p className="sl-fine" role="status">{weekly(nextMintAt)}</p>}
       {paused && <p className="sl-fine" role="status">{REASONS.paused}</p>}
       {missed === 'off' && !note && <p className="sl-fine" role="status">{REASONS.disabled}</p>}

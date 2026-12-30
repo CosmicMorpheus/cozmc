@@ -143,7 +143,8 @@ birthday, birth time or anything about the player. A test checks this.
   another only once the first can never arrive: its window has closed (about 47 minutes) and an indexer that has read
   past that window doesn't have it. While a wallet is open, the mint may be paid for from another tab or device: the
   server is asked once more before anything is sent. And while the server can't look for an earlier payment, it offers no
-  price.
+  price. When a phone doesn't answer for a minute, the page offers to start again: the server is asked first, and only the
+  newest request to the wallet counts, so approving an older one later sends nothing.
 - **Delivery**: only to the owning wallet, only after it opts in, and with a supply of 1 it can only ever be
   sent once.
 - **Ownership and limits**: only the verified owner of a Starprint can mint it (a Starprint being minted can't be removed), with a daily cap

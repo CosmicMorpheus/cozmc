@@ -6,7 +6,7 @@
    on, not doubled; minted editions are listed with their state; one card a week: until then the button says when the
    next can be minted, and a refusal says so too; a paid card or a transfer that was held up goes on by itself; an answer
    that fails is asked for again, instead of leaving the panel (or a paid card) out; and a payment is never made twice,
-   whichever answer is lost. Nothing reaches Algorand. */
+   whichever answer is lost, nor when a phone that never answered is asked again after a minute. Nothing reaches Algorand. */
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -336,6 +336,83 @@ try {
     const own = quantum ? 3000 : 1000
     const pay = ['pay', `10000 to ${service.mint.fee.receiver}, ${fee().note}`, own, 1000]
     assert.deepEqual(asked, network === 'testnet' ? [pay] : [pay, ['appl', '', own + 3000, 1000], ['axfer', '', own, 1000]], `${network}, ${quantum ? 'quantum' : 'ordinary'}`)
+    await close()
+  }
+  // 15. a phone that never answers: after a minute, not before, the panel offers to start again. The server is asked first; then
+  //     the wallet has two requests, and whichever is approved in whatever order, one payment is made
+  const offer = page => page.getByText('Your wallet hasn’t answered yet.')
+  const approve = (page, n) => page.evaluate(n => window.__approve[n](), n)
+  const silent = async (network, more = {}) => {
+    const chain = browserChain(), service = waitingFor(chain, network)
+    const t = await open({ clock: true, chain, signs: true, answer: service.answer, ...more })
+    await t.page.evaluate(() => { window.__silent = true })
+    return { chain, service, ...t }
+  }
+  const asked = async (page, n) => { for (let i = 0; i < 20 && await requests(page) < n; i++) await pass(page, 1); assert.equal(await requests(page), n) }
+  for (const network of ['testnet', 'mainnet']) for (const order of [[0, 1], [1, 0], [0], ['early', 1]]) {
+    const { chain, service, page, errors, close } = await silent(network)
+    await pressed(page); await asked(page, 1)
+    await pass(page, 56)
+    assert.equal(await offer(page).count(), 0, 'not before a minute has passed')
+    await pass(page, 8)
+    await offer(page).waitFor()
+    assert.equal(await page.locator('.pcard-mint .row button').isDisabled(), true)
+    chain.round += 20
+    const before = service.asked.length
+    await page.getByRole('button', { name: 'Start again' }).click()
+    if (order[0] === 'early') await approve(page, 0)                                   // the older one is approved before the wallet has the new one
+    await asked(page, 2)
+    assert.ok(service.asked.length > before, 'the server is asked before the wallet is')
+    assert.equal(await offer(page).count(), 0)
+    for (const n of order) if (n !== 'early') { await approve(page, n); await pass(page, 4) }
+    if (order.length === 1) {
+      await pass(page, 20)
+      assert.deepEqual([chain.sent.length, service.mint.status], [0, 'awaiting_fee'], 'what is approved of the older request is never sent')
+      await approve(page, 1)
+    }
+    await asked(page, 3)                                                              // paid for: now the wallet is asked to accept the asset
+    assert.deepEqual([service.payments().length, chain.sent.length, service.mint.status], [1, 1, 'confirmed'], `${network}, approved in this order: ${order}: paid once`)
+    // that one isn't answered either: starting again asks for the same, and nothing is paid
+    await pass(page, 62)
+    await page.getByRole('button', { name: 'Start again' }).click()
+    await asked(page, 4)
+    assert.deepEqual(await page.evaluate(() => window.__signRequests.slice(2).map(g => g.map(t => t.type))), [['axfer'], ['axfer']])
+    await approve(page, 3)
+    for (let i = 0; i < 20 && service.mint.delivery?.status !== 'delivered'; i++) await pass(page, 2)
+    await approve(page, 2); await pass(page, 4)
+    assert.deepEqual([service.mint.delivery?.status, service.payments().length, chain.sent.length], ['delivered', 1, 2])
+    assert.deepEqual(errors, [])
+    await close()
+  }
+
+  // 16. paid from another device while this phone kept silent: starting again finds that payment and asks for none
+  {
+    const { chain, service, page, close } = await silent('testnet')
+    await pressed(page); await asked(page, 1); await pass(page, 64)
+    const elsewhere = algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: issuer, amount: 10000, note: new TextEncoder().encode(service.mint.fee.note),
+      suggestedParams: { fee: 1000n, minFee: 1000n, flatFee: true, firstValid: 4000n, lastValid: 5000n, genesisID: 'testnet-v1.0', genesisHash: algosdk.base64ToBytes('SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=') } })
+    chain.landed.set(elsewhere.txID(), { txn: elsewhere, round: chain.round })
+    await page.getByRole('button', { name: 'Start again' }).click()
+    await asked(page, 2)
+    assert.deepEqual(await page.evaluate(() => window.__signRequests[1].map(t => t.type)), ['axfer'], 'the wallet is only asked to accept the asset')
+    await approve(page, 0); await pass(page, 4)
+    assert.deepEqual([service.mint.feeTxid, service.payments().length], [elsewhere.txID(), 1])
+    await close()
+  }
+
+  // 17. one approval that answers both open requests with the older one's transactions: nothing is sent that wasn't asked for now
+  {
+    const { chain, service, page, close } = await silent('testnet')
+    await pressed(page); await asked(page, 1); await pass(page, 64); chain.round += 20
+    await page.getByRole('button', { name: 'Start again' }).click(); await asked(page, 2)
+    await page.evaluate(() => { window.__answers = 0 })
+    await approve(page, 1); await approve(page, 0); await pass(page, 4)
+    assert.equal(await page.getByRole('alert').innerText(), 'Your wallet answered an earlier request, so nothing was sent. Try again.')
+    assert.equal(chain.sent.length, 0)
+    await page.evaluate(() => { window.__answers = undefined; window.__silent = false })
+    await pressed(page)
+    for (let i = 0; i < 30 && service.mint.delivery?.status !== 'delivered'; i++) await pass(page, 2)
+    assert.equal(service.payments().length, 1)
     await close()
   }
   console.log('Player card mint panel browser test passed.')
