@@ -184,6 +184,15 @@ try {
     })
 
     const zodiac = 'community/gallery/zodiac-starprints', leo = 'bex-v31-leo', cardDrawn = page => page.locator('[data-holo-status="holo"]').waitFor()
+    await check('production: on the Zodiac page an arrow right of the Holo Studio’s button points at it, green head first; not in the larger view, nor in the other collections', async () => {
+      for (const other of ['cozmc-originals', 'six-paths']) { await go(page, `community/gallery/${other}`); await page.getByRole('link', { name: 'Try the Holo Studio' }).waitFor(); assert.equal(await page.locator('.gal-ways__arrow').count(), 0, other) }
+      await go(page, zodiac); const arrow = page.locator('.gal-ways__arrow'); await arrow.waitFor(); assert.equal(await arrow.count(), 1)
+      const [button, points] = await page.locator('.gal__head .gal-ways').evaluate(w => { const r = w.querySelector('a').getBoundingClientRect(), a = w.querySelector('svg'), b = a.getBoundingClientRect(), of = c => { const xs = [...a.querySelectorAll('rect')].filter(e => e.getAttribute('fill') === `var(--${c})`).map(e => Number(e.getAttribute('x'))); return Math.max(...xs) }; return [{ right: r.right, top: r.top, bottom: r.bottom }, { left: b.left, middle: b.top + b.height / 2, green: of('phos'), orange: of('fire'), hidden: a.getAttribute('aria-hidden'), moves: getComputedStyle(a).animationName }] })
+      assert.ok(points.left > button.right && points.left < button.right + 30 && points.middle > button.top && points.middle < button.bottom, JSON.stringify([button, points]))
+      assert.ok(points.green < points.orange, 'the green head comes first'); assert.deepEqual([points.hidden, points.moves], ['true', 'gal-point'])
+      await page.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(await arrow.evaluate(e => getComputedStyle(e).animationName), 'none', 'still for whoever wants less motion'); await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await go(page, `${zodiac}/${leo}`); assert.deepEqual([await dialog(page).locator('.gal-ways a').count(), await dialog(page).locator('.gal-ways__arrow').count()], [1, 0])
+    })
     await check('production: the Zodiac collection and an artwork lead to the free Holo Studio, which opens with that artwork; Back returns to it', async () => {
       await go(page, `${zodiac}/${leo}`)
       assert.equal(await dialog(page).count(), 1)

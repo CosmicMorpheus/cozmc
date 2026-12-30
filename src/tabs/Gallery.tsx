@@ -8,7 +8,7 @@
    Hidden or unknown collections and artwork answer the same "not available", so a direct link reveals nothing. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Modal } from '../components/ui'
-import { Icon } from '../components/Pixel'
+import { Icon, PixelArt } from '../components/Pixel'
 import listedCards from '../holo/artworks.json'
 import type { ListedArtwork } from '../holo/looks'
 import { findPath, labHref } from '../six-paths/paths'
@@ -20,11 +20,14 @@ import type { ArtworkMeaning, GalleryArtwork, GalleryCollection } from '../galle
 const CARDS = new Map((listedCards as ListedArtwork[]).map(c => [c.id, c]))
 /** The sign a Zodiac artwork stands for ("Leo"): its title doesn't say. */
 const signOf = (art: GalleryArtwork) => { const sign = CARDS.get(art.id)?.sign; return sign ? sign[0].toUpperCase() + sign.slice(1) : undefined }
+/** On the Zodiac page, points at the button beside it (Mark's call, 30 Dec 2026): a phosphor-green head and a fire-orange tail. Only to look at. */
+const ARROW = ['....g............', '...gg............', '..ggg............', '.gggggg.eee.ff.f.', 'ggggggg.eee.ff.ff', '.gggggg.eee.ff.f.', '..ggg............', '...gg............', '....g............']
 /** The way on from the artworks of a collection, or from one of them (its larger view): the Holo Studio, where anybody can try
     looks on every artwork in its list. */
 const waysOn = (artworks: GalleryArtwork[], one = false) => artworks.some(a => CARDS.has(a.id)) && (
   <div className="gal-ways">
     <a className="btn btn--ghost btn--sm" href={`#/holo-studio${one ? `?artwork=${artworks[0].id}` : ''}`}>{one ? 'Try it in the Holo Studio' : 'Try the Holo Studio'}</a>
+    {!one && signOf(artworks[0]) && <PixelArt className="gal-ways__arrow" rows={ARROW} palette={{ g: 'var(--phos)', e: 'var(--ember)', f: 'var(--fire)' }} size={68} />}
   </div>
 )
 
