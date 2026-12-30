@@ -240,6 +240,11 @@ The rig is a neon cabinet.
 | Bricks | they keep their sunlight through `litBy()` |
 | The hanging plate | a short phosphor tube at each end, at half its light |
 
+**Neon bricks** (30 Dec 2026, the founder's call after playing on a phone: what had landed was nearly black there). Landed bricks and the small
+pieces now glow in their own colour, face and edge, where they used to be "unpowered" and dusty; the falling piece is brighter still and the only
+one with a white rim. The landing mark has longer, wider dashes and a faint fill. Mean difference from the dark well on Medium, classic suit:
+landed 110 (was 66), landing mark 160 (was 122), next pieces 138 (was 102), falling 164 (was 139). Lit lines and the grey top-out are as before.
+
 **Checked** (29 Dec 2026, no graphics card): replays Medium seeds 1 and 2 with both ways of starting, Low, High and reduced motion seed 1, and Medium
 seed 2 drawn 576 px wide, where the plate shows: different: 0. 90 classic pictures, none different. No brick, ghost or small piece has less contrast than
 un-themed, on any tier, in any suit. The danger lamps have less margin against the HOLD tube, because a tube now stands there; the red strips and
