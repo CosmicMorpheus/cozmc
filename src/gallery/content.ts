@@ -161,6 +161,19 @@ export const ARTWORK: GalleryArtwork[] = [
     visible: true,
     order: 5,
   },
+  {
+    id: 'cozmc-og-binary',
+    collection: 'cozmc-originals',
+    title: 'COZMC OG BINARY',
+    image: {
+      src: '/gallery/cozmc-originals/cozmc-og-binary.webp',
+      alt: 'An illustrated portrait of a forest warrior with a bark-carved skull face, glowing blue eyes, a green infinity mark on the forehead and green energy lines across the face. Long auburn hair with braids and green leaves carries glowing binary digits: 0100110, 0101 and 1010. A green crystal earring hangs above a charcoal scarf and a leaf-patterned bronze collar.',
+    },
+    // description: optional; add the approved text when there is one
+    // asaId and explorerUrl: add once it is minted and the ASA ID is verified
+    visible: true,
+    order: 6,
+  },
 ]
 
 export const APPROVED_GALLERY: GalleryContent = { collections: COLLECTIONS, artwork: ARTWORK }
