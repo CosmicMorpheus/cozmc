@@ -4,7 +4,7 @@
 //   node tests/recovery.browser.mjs                 (RECOVERY_SHOTS=<folder> saves screenshots)
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { local } from './offline.mjs'
 
 const require = createRequire(import.meta.url)
@@ -74,6 +74,7 @@ try {
       assert.equal(reports.length, 1, 'reported once: ' + reports.join(' | '))
       assert.match(reports[0], /^\[COZMC\] arcade\/prizes stopped working: TypeError: Failed to fetch dynamically imported module: \[url\]$/)
       if (width !== 320) await scan(page, `download-${width}`)
+      assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation').length + ' ' + sessionStorage.getItem('cozmc-fetched-again')), '1 null', 'the site is the same as before: nothing is loaded again')
       // the header still works, and the other pages still draw
       await header(page, 'arcade')
       await drawn(page, /^Arcade$/)
@@ -116,6 +117,32 @@ try {
       await ctx.close()
       counts.checks++
     }
+  }
+  // 3. The site was updated while the page was open, and the files it still asks for are gone: it gets the new version by itself.
+  //    `mended`: whether the page is there in the new version; if it isn't, the screen stays, and nothing goes round in circles
+  for (const mended of [true, false]) {
+    const old = readFileSync('dist/index.html', 'utf8'), entry = /src="(\/static\/[\w-]+\.js)"/.exec(old)[1], next = entry.replace('.js', '-next.js')
+    let updated = false, loads = 0
+    const { ctx, page, reports, errors } = await start(1366, route => updated && loads > 1 && mended ? route.fallback() : route.fulfill({ status: 404, body: '' }))
+    await ctx.route(site + '/', route => { if (route.request().isNavigationRequest()) loads++; return route.fulfill({ contentType: 'text/html', body: updated ? old.replaceAll(entry, next) : old }) })
+    await ctx.route(site + next, route => route.fulfill({ path: 'dist' + entry }))
+    await page.goto(site + '/#/arcade')
+    await drawn(page, /^Arcade$/)
+    updated = true
+    await page.getByRole('navigation', { name: 'Arcade pages' }).getByRole('link', { name: 'Daily prizes' }).click()
+    if (mended) await drawn(page, /prizes/i)
+    else {
+      await page.waitForEvent('load')
+      await recovery(page).waitFor()
+      await page.waitForTimeout(1500)
+      assert.equal(await page.locator('#recovery-title').textContent(), 'This page couldn’t be downloaded')
+    }
+    assert.equal(loads, 2, 'the page was loaded again, once')
+    assert.equal(page.url(), site + '/' + prizes, 'and is where the visitor was going')
+    assert.equal(reports.length, mended ? 1 : 2, reports.join(' | '))
+    assert.deepEqual(errors, [])
+    await ctx.close()
+    counts.checks++
   }
   console.log(`All recovery checks passed: ${counts.checks} checks, ${counts.scans} scans, every outside address refused.`)
 } finally {
