@@ -70,6 +70,9 @@ wide, so a larger original would look sharper.
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
 6. **COZMC Billiards.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
    its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
+7. **The crash repairs** (30 Dec, after Mark's "the site crashes a lot"): tested, on `claude/dreamy-dirac-rj3ww2`, waiting for Mark's word to go live.
+   They keep the site up when a browser translates it, after an update, and on slow devices (README.md, "When a page fails"). Still to learn: what
+   Mark sees when it crashes, and on which page.
 
 ## Next: Starprint NFTs on MainNet
 

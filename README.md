@@ -67,6 +67,12 @@ Open http://localhost:5173. To try a wallet on your phone, run `npm run dev -- -
 
 **Security headers.** `netlify.toml` sends four on every page. No other site may show COZMC in a frame (`X-Frame-Options`). Browsers use the file types Netlify sends instead of guessing (`X-Content-Type-Options`). Other sites see only the address `https://cozmc.live/`, never the page (`Referrer-Policy`). A content policy lists every outside address the pages may load from. The policy is **report-only** for now: browsers block nothing and only warn in the console. Before the site loads anything from a new address, add that address to the policy, or it will be blocked once the policy is enforced. `npm run test:browser -- headers` enforces the policy on the built site and goes through every page, the music and each wallet's pop-up. `npm run test:move` does the move from cozmc.us under it, and `npm run check:live` checks that the headers are live. To enforce the policy, rename `Content-Security-Policy-Report-Only` to `Content-Security-Policy`. Do that only once a deploy with the policy shows no warning while connecting Pera, Defly, Lute and Exodus, playing music and opening a Starprint up to the wallet's confirmation (then cancel).
 
+**When a page fails.** A page that can't be drawn gives way to a recovery screen, and the header and the other pages go on working
+(`src/components/Recovery.tsx`). Nothing is reported to anybody: the reason stands in the browser's console (`src/lib/crash.ts`). Taken care of
+since 30 Dec 2026: a browser that translates the page, which used to bring the whole site down (`src/lib/translated.ts`); a page left open while
+the site is updated, which now loads the new version by itself, once (`src/lib/updated.ts`); and the Holo card on a slow device, which rests between
+its pictures so that the page still answers (`public/holo/kit/cozmc-card.js`). Tests: `npm run test:browser -- recovery translated holo-studio`.
+
 **After the first deploy**, set these in `src/config.ts` and redeploy:
 - `SOCIAL`: your X, Discord and Telegram links (empty ones show "coming soon").
 
