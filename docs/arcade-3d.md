@@ -14,8 +14,8 @@ Each of the three cabinets has a button in its top bar, beside "Sound on" (`src/
 
 | The button says | Meaning | A press |
 |---|---|---|
-| Switch to original | 3D is drawing | goes to the classic picture, at once, also in the middle of a run |
-| Switch to 3D | the classic pixel picture is drawing | asks for 3D |
+| Use original | 3D is drawing | goes to the classic picture, at once, also in the middle of a run |
+| Use 3D | the classic pixel picture is drawing | asks for 3D |
 | 3D loading… | 3D is being prepared; the classic picture shows meanwhile | goes back to classic |
 | 3D from the next run | 3D was asked for during a run that began in classic and is not ready yet | goes back to classic |
 | 3D not available here | this browser or computer cannot draw it, or it was too slow last time | tries again, at Low quality |

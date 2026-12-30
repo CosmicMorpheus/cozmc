@@ -460,7 +460,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
           onClick={() => { handle.current?.setPaused?.(!gamePaused); if (gamePaused) canvas.current?.focus({ preventScroll: true }) }}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
         {game.graphics3d && <button className="btn btn--sm btn--ghost" onClick={() => handle.current?.command?.(graphics === '3d' || graphics === 'loading' ? '3d-off' : '3d-on')}>
-          {graphics === '3d' ? 'Switch to original' : graphics === 'classic' ? 'Switch to 3D' : graphics === 'unavailable' ? '3D not available here' : phase === 'play' ? '3D from the next run' : '3D loading…'}</button>}
+          {graphics === '3d' ? 'Use original' : graphics === 'classic' ? 'Use 3D' : graphics === 'unavailable' ? '3D not available here' : phase === 'play' ? '3D from the next run' : '3D loading…'}</button>}
       </div>
 
       <div className="cabinet__mode">
