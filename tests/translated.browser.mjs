@@ -2,6 +2,8 @@
 // Runs the built site from dist in real Chrome. No server and no outside traffic: every other address is refused, and the
 // translation is done here, the way Google's is (watched on 30 Dec 2026): it puts <font><font>…</font></font> in front of each
 // text, then takes the texts out; what is new on the page follows; a text that it has had is passed over.
+// Two places broke first, and they are waited for here: the number of wishes in the strip across the top of every page, which comes with the
+// burns (made up here: three of them, once the page is translated), and a line about farms on Home.
 // From the repository root, after `npm run build`, with Playwright available:
 //   node tests/translated.browser.mjs
 import assert from 'node:assert/strict'
@@ -12,6 +14,8 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const site = 'http://127.0.0.1:5264'
 const PAGES = ['home', 'starprints', 'arcade', 'arcade/playtest-lab', 'arcade/boards', 'arcade/prizes', 'arcade/card', 'arcade/how-to-play', 'arcade/cosmic-pool', 'community/holders', 'community/bonfire',
   'community/wisdom', 'community/gallery', 'community/gallery/zodiac-starprints', 'community/token', 'event-horizon/slingshot', 'about', 'holo-studio']
+const BONFIRE = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42OAHZBP7BPHY'
+const BURNS = { transactions: [1, 2, 3].map(n => ({ id: `BURN${n}`, sender: BONFIRE, 'confirmed-round': n, 'round-time': 1_790_000_000 + n, 'asset-transfer-transaction': { receiver: BONFIRE, amount: 1_000_000 } })) }
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 
 /** Translated words are marked with a dot in front, so that a test can tell them. */
@@ -40,6 +44,10 @@ function withoutRepair() {
 async function open(viewport, ...scripts) {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
   await local(context, site, 'dist')
+  await context.route(url => url.pathname === '/v2/transactions' && url.searchParams.get('address') === BONFIRE && url.searchParams.get('address-role') === 'receiver', async route => {
+    await new Promise(done => setTimeout(done, 1500))
+    await route.fulfill({ json: BURNS, headers: { 'access-control-allow-origin': '*' } }).catch(() => {})
+  })
   const page = await context.newPage(), stopped = []
   page.on('pageerror', e => stopped.push(e.message))
   page.on('console', m => { if (m.text().startsWith('[COZMC]')) stopped.push(m.text()) })
@@ -47,6 +55,11 @@ async function open(viewport, ...scripts) {
   return { context, page, stopped, down: () => page.locator('.recovery').count() }
 }
 
+/** Home, translated, until the wishes and the farms have come. */
+async function home(page) {
+  await page.goto(site + '/#/home')
+  await page.waitForFunction(() => /3\D*wishes/.test(document.querySelector('.burnbar__total')?.textContent ?? '') && document.body.textContent.includes('Pact also runs a COZMC farm') || document.querySelector('.recovery'), null, { timeout: 25_000 })
+}
 /** Goes to a page and, if asked, presses a few of its buttons. */
 async function visit(page, path, press) {
   await page.evaluate(p => { location.hash = '#/' + p }, path)
@@ -61,8 +74,7 @@ try {
   // 1. The test itself: without the repair the site goes down at once
   {
     const { context, page, stopped, down } = await open({ width: 1366, height: 900 }, withoutRepair)
-    await page.goto(site + '/#/home'); await page.waitForTimeout(900)
-    for (const path of PAGES) { if (process.env.DEBUG) console.log(path, await down()); if (await down()) break; await visit(page, path, true) }
+    await home(page)
     assert.ok(await down(), 'translated without the repair, the site stops working (or this test no longer translates as Chrome does)')
     assert.match(stopped.join(), /is not a child of this node/)
     await context.close()
@@ -71,7 +83,8 @@ try {
   // 2. Every page, twice, with a few of its buttons pressed: all of them stay up, and are translated
   await Promise.all([{ width: 1366, height: 900 }, { width: 390, height: 844 }].map(async viewport => {
     const { context, page, stopped, down } = await open(viewport)
-    await page.goto(site + '/#/home'); await page.waitForTimeout(900)
+    await home(page)
+    assert.match(await page.locator('.burnbar__total').textContent(), /^\s*·3\D*·\s*wishes$/, `the strip on top has its number, at ${viewport.width} pixels`)
     for (const round of [1, 2]) for (const path of PAGES) {
       await visit(page, path, round === 2)
       assert.equal(await down(), 0, `${path} stays up at ${viewport.width} pixels: ${stopped.join(' | ')}`)
