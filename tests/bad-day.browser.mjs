@@ -77,10 +77,12 @@ await check('one of the services behind the holdings is down: nobody is shown le
   }
 })
 await check('a farm that pays in something without a name: Home, About and How to play stay up', async () => {
-  const farms = b => ({ data: b.data.map(f => ({ ...f, outputs: [{ assetId: 1 }, { symbol: null }, null, ...f.outputs] })) })
-  const { context, page, stopped } = await visit('home', { change: (p, body) => p === 'farms' ? farms(body) : undefined }); await pause(1500)
-  for (const where of ['home', 'about', 'arcade/how-to-play']) { await page.evaluate(h => { location.hash = '#/' + h }, where); await pause(900); assert.equal(await page.locator('.recovery').count(), 0, `${where}: ${stopped.join(' | ')}`) }
-  assert.deepEqual(stopped, []); await context.close()
+  for (const odd of [{ assetId: 1 }, { symbol: null }, { symbol: 7 }, null]) {
+    const farms = b => ({ data: b.data.map(f => ({ ...f, outputs: [odd, ...f.outputs] })) })
+    const { context, page, stopped } = await visit('home', { change: (p, body) => p === 'farms' ? farms(body) : undefined }); await pause(1200)
+    for (const where of ['home', 'about', 'arcade/how-to-play']) { await page.evaluate(h => { location.hash = '#/' + h }, where); await pause(600); assert.equal(await page.locator('.recovery').count(), 0, `${where}, ${JSON.stringify(odd)}: ${stopped.join(' | ')}`) }
+    assert.deepEqual(stopped, []); await context.close()
+  }
 })
 await check('COZMC bought while the page was open: the burn dialog sees it when it opens again', async () => {
   const me = people(500)[400]; let bought = false
