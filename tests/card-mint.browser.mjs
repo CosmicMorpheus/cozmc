@@ -4,8 +4,8 @@
    Covers: nothing shows where card minting is off; the TestNet and MainNet wording; Mint sends the card as the page
    shows it and asks the wallet to sign exactly the 0.01 fee with this card's note; a card waiting for its fee is carried
    on, not doubled; minted editions are listed with their state; one card a week: until then the button says when the
-   next can be minted, and a refusal says so too; a paid card or a transfer that was held up goes on by itself. Nothing
-   reaches Algorand. */
+   next can be minted, and a refusal says so too; a paid card or a transfer that was held up goes on by itself; an answer
+   that fails is asked for again, instead of leaving the panel (or a paid card) out. Nothing reaches Algorand. */
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -94,6 +94,11 @@ try {
     assert.equal(await page.locator('.pcard-mint').count(), 0)
     assert.deepEqual(errors, [])
     await close()
+    // nor where the service isn't there at all and the server sends the site's own page instead
+    const none = await open({ answer: () => ({ contentType: 'text/html', body: '<!doctype html><title>COZMC</title>' }) })
+    await none.page.waitForLoadState('networkidle')
+    assert.equal(await none.page.locator('.pcard-mint').count(), 0)
+    await none.close()
   }
 
   // 2. TestNet: the wording, then Mint sends the card and asks for exactly the 0.01 fee with this card's note
@@ -226,6 +231,33 @@ try {
     assert.equal(await page.evaluate(() => window.__signRequests.length), 0, 'the wallet isn’t asked for anything')
     assert.deepEqual(errors, [])
     await close()
+  }
+  // 10. an answer that fails: the page says so and offers to ask again, first about minting, then about the wallet's cards.
+  //     Until the cards are known none can be minted, and a card paid for isn't left out as if it weren't there
+  {
+    const mine = row({ companionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', serial: 22, status: 'confirmed', assetId: 9006, delivery: { status: 'awaiting_optin', txid: null }, fee: undefined })
+    let looks = 0
+    const { page, posts, errors, close } = await open({ network: 'mainnet', mints: [mine], answer: method => method === 'GET' && [1, 3].includes(++looks) ? refused : null })
+    const again = page.getByRole('button', { name: 'Try again' })
+    await page.getByText('Minting couldn’t be checked just now. Anything already paid for is kept.').waitFor()
+    assert.equal(await page.locator('.pcard-mint button').count(), 1)
+    await again.click()
+    await page.getByText('Your cards couldn’t be checked just now. Anything already paid for is kept.').waitFor()
+    assert.equal(await page.getByRole('button', { name: /^Mint my card/ }).isDisabled(), true)
+    await again.click()
+    await page.getByRole('button', { name: 'Receive in my wallet' }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Mint today’s card for 0.01 ALGO' }).isEnabled(), true)
+    assert.equal(await again.count(), 0)
+    assert.equal(posts.length, 0)
+    assert.deepEqual(errors, [])
+    await close()
+    // the server has moved to another network since the page was opened: nothing is paid on one the page didn't speak of
+    const moved = await open({ network: 'mainnet' })
+    await moved.page.getByRole('button', { name: 'Mint my card for 0.01 ALGO' }).click()
+    await moved.page.getByRole('alert').waitFor()
+    assert.equal(await moved.page.getByRole('alert').innerText(), 'This page is out of date, so nothing was paid. Reload it and try again.')
+    assert.equal(await moved.page.evaluate(() => window.__signRequests.length), 0)
+    await moved.close()
   }
   console.log('Player card mint panel browser test passed.')
 } finally {

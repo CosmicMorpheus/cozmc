@@ -3,8 +3,9 @@
      node tests/starprint.browser.mjs            (PW_CHROMIUM may point at an installed Chrome/Chromium)
    Covers: the fee and privacy wording on TestNet and MainNet, each state (new, paying, minting, ready to
    receive, delivered), that Mint asks the wallet to sign exactly the 0.01 fee with this mint's note, and one a week:
-   until then the button says when the next can be minted (one already paid for still finishes); and that a paid mint or a
-   transfer that was held up goes on by itself, without a press.
+   until then the button says when the next can be minted (one already paid for still finishes); that a paid mint or a
+   transfer that was held up goes on by itself, without a press; and that a first answer that fails is asked for again,
+   with no word about a network before the server has named it.
    Nothing reaches Algorand: every outside request is answered or blocked here. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -36,8 +37,8 @@ const fee = { network: 'testnet', receiver: issuer, amountMicro: 10000, note: 'c
 const row = (over = {}) => ({ companionId: 'c-1', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: null, feeTxid: null, delivery: null, fee, ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-/** answer(method, body): { status, json } for a request to the mint service, or nothing for the usual answer. clock: the
-    page's clock stands still but for pass(). */
+/** answer(method, body): { status, json } (or a promise of it) for a request to the mint service, or nothing for the usual
+    answer. clock: the page's clock stands still but for pass(). */
 async function open({ network = 'testnet', mints = [], onPost, paused = false, nextMintAt = null, postStatus = 200, answer = () => null, clock = false } = {}) {
   const context = await browser.newContext()
   const posts = []
@@ -46,7 +47,7 @@ async function open({ network = 'testnet', mints = [], onPost, paused = false, n
     if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
     if (url.pathname === '/api/starprint-mint') {
-      const own = answer(route.request().method(), route.request().postDataJSON())
+      const own = await answer(route.request().method(), route.request().postDataJSON())
       if (own) { if (route.request().method() === 'POST') posts.push(route.request().postDataJSON()); return route.fulfill(own) }
       if (route.request().method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused, nextMintAt, mints } })
       const body = route.request().postDataJSON(); posts.push(body)
@@ -189,6 +190,38 @@ try {
     await pass(page, 6)
     assert.equal(await page.getByRole('button', { name: 'Receive in my wallet' }).isEnabled(), true)
     await close()
+  }
+  // 9. the first answer fails: nothing is said of a network or a price, and nothing can be pressed but Try again. Then the
+  //    panel is the one it would have been. Before any answer it names no network either
+  {
+    let looks = 0, first = null
+    const { page, errors, close } = await open({ network: 'mainnet', answer: method => { if (method === 'GET' && ++looks === 1) return new Promise(r => { first = r }) } })
+    await page.getByText('Checking…').waitFor()
+    assert.doesNotMatch(await text(page), /TestNet|MainNet|ALGO/, 'no answer yet: no network')
+    first(refused)
+    await page.getByRole('alert').waitFor()
+    assert.match(await page.getByRole('alert').innerText(), /^Minting couldn’t be checked just now\. Anything already paid for is kept\. Try again$/i)
+    assert.doesNotMatch(await text(page), /TestNet|MainNet|ALGO/, 'a failed answer: no network, no price')
+    assert.equal(await page.getByRole('button').count(), 1, 'nothing to press but Try again')
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.getByRole('button', { name: 'Mint for 0.01 ALGO' }).waitFor()
+    assert.doesNotMatch(await text(page), /TestNet|coming shortly/)
+    assert.equal(looks, 2, 'and no more looks than that')
+    assert.deepEqual(errors, [])
+    await close()
+    // only a 404 says that minting is switched off
+    const off = await open({ answer: () => ({ status: 404, json: { error: 'disabled' } }) })
+    await off.page.getByText('Starprint minting is switched off right now.').waitFor()
+    assert.doesNotMatch(await text(off.page), /TestNet|MainNet|ALGO/)
+    assert.equal(await off.page.getByRole('button').count(), 0)
+    await off.close()
+    // the server has moved to another network since the page was opened: nothing is paid on one the page didn't speak of
+    const moved = await open({ network: 'mainnet', onPost: () => row() })
+    await moved.page.getByRole('button', { name: 'Mint for 0.01 ALGO' }).click()
+    await moved.page.getByRole('alert').waitFor()
+    assert.equal(await moved.page.getByRole('alert').innerText(), 'This page is out of date, so nothing was paid. Reload it and try again.')
+    assert.equal(await moved.page.evaluate(() => window.__signRequests.length), 0)
+    await moved.close()
   }
   console.log('Starprint panel browser test passed.')
 } finally {

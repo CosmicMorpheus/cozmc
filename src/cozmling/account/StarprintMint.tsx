@@ -33,14 +33,15 @@ const REASONS: Record<string, string> = {
   issuer_low: 'Starprint minting is waiting for a top-up. Nothing was charged; try again later.',
   monthly_budget_reached: 'This month’s Starprint mints are used up. Nothing was charged; try again next month.',
 }
+const OUT_OF_DATE = 'This page is out of date, so nothing was paid. Reload it and try again.'
 const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
-const reason = (error: unknown, net: Net) => {
+const reason = (error: unknown, net: Net | null) => {
   const c = code(error)
   if (c === 'starprint_weekly') return weekly(nextOf(error))
   if (c && REASONS[c]) return REASONS[c]
   if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
   const text = error instanceof Error ? error.message : ''
-  if (text.startsWith('Connect the verified wallet')) return text
+  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
     ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
   if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
@@ -63,7 +64,9 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
 }) {
   const { activeAddress, signTransactions, algodClient } = useWallet()
   const [mint, setMint] = useState<StarprintMint | null | undefined>(undefined)
-  const [net, setNet] = useState<Net>('testnet')
+  const [net, setNet] = useState<Net | null>(null)   // the network the server mints on: nothing is said of one until it has named it
+  // why the last look brought nothing: minting is switched off, or there was no answer (then the page offers to ask again)
+  const [missed, setMissed] = useState<'' | 'off' | 'unread'>('')
   const [feeMicro, setFeeMicro] = useState(10_000)
   const [paused, setPaused] = useState(false)
   const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one a week: when this wallet may mint its next
@@ -79,8 +82,10 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
   const refresh = useCallback(async () => {
     live.current?.abort()
     const task = new AbortController(); live.current = task
+    setMissed(was => was === 'unread' ? '' : was)
     try {
       const info = await starprintMints(wallet, task.signal)
+      setMissed('')
       setNet(info.network === 'mainnet' ? 'mainnet' : 'testnet')
       if (Number.isInteger(info.feeMicro)) setFeeMicro(info.feeMicro!)
       setPaused(info.paused === true)
@@ -88,13 +93,15 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
       setMint(info.mints.find(m => m.companionId === id) ?? null)
     } catch (error) {
       if (task.signal.aborted) return
-      if (known.current) setMint({ ...known.current })          // what is known stays, and is asked after again (below)
-      else { setMint(null); setNote(reason(error, net)) }
+      // only a 404 says that minting is off; what is known stays either way, and is asked after again (below)
+      const off = error instanceof AccountRequestError && error.status === 404
+      setMissed(off ? 'off' : known.current === undefined ? 'unread' : '')
+      if (off || known.current !== undefined) setMint(known.current ? { ...known.current } : null)
     }
-  }, [wallet, id, net])
+  }, [wallet, id])
 
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
-  useEffect(() => { if (mint !== undefined) onMint?.(mint, net) }, [mint, net, onMint])
+  useEffect(() => { if (mint !== undefined) onMint?.(mint, net ?? 'testnet') }, [mint, net, onMint])
   // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it (after a minute
   // without news, less often)
   const looks = useRef(0)
@@ -141,6 +148,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
 
   async function payFee(fee: StarprintFee) {
     mustBeVerifiedWallet()
+    if (fee.network !== net) throw new Error(OUT_OF_DATE)       // never on another network than the page speaks of
     const { algosdk, algod } = await chain()
     if (fee.network === 'mainnet') {
       // the same buy-and-burn group as posting a score, with this mint's note on the 0.01 ALGO payment
@@ -227,7 +235,8 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
       <summary>Starprint NFT{net === 'testnet' ? ' (TestNet)' : ''}</summary>
       {/* (once the server has said which network it mints on: no flash of this before a MainNet answer) */}
       {mint !== undefined && net === 'testnet' && <p className="sl-fine"><strong>Live minting on Algorand MainNet is in the works and coming shortly.</strong> For now Starprints are minted on TestNet only.</p>}
-      {mint === undefined && <p className="sl-fine" role="status">Checking…</p>}
+      {mint === undefined && !missed && <p className="sl-fine" role="status">Checking…</p>}
+      {missed === 'unread' && <p className="sl-fine" role="alert">Minting couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => void refresh()}>Try again</button></p>}
 
       {mint?.status === 'confirmed' && (
         <>
@@ -247,7 +256,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
         <p className="sl-fine" role="status">Starprint #{mint.serial} is being minted. This takes a few seconds…</p>
       )}
 
-      {(mint === null || mint?.status === 'awaiting_fee') && (
+      {net && (mint === null || mint?.status === 'awaiting_fee') && (
         <>
           {net === 'testnet'
             ? <p className="sl-fine">A rehearsal for the MainNet launch: mint {companion.name} as a one-of-one Algorand <strong>TestNet</strong> asset. TestNet assets have no value.</p>
@@ -269,6 +278,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
       )}
       {resting && !note && <p className="sl-fine" role="status">{weekly(nextMintAt)}</p>}
       {paused && <p className="sl-fine" role="status">{REASONS.paused}</p>}
+      {missed === 'off' && !note && <p className="sl-fine" role="status">{REASONS.disabled}</p>}
       {note && <p className="sl-fine" role="alert">{note}</p>}
     </details>
   )

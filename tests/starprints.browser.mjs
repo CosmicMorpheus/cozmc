@@ -48,7 +48,7 @@ const { castStarprint } = await import(`data:text/javascript;base64,${Buffer.fro
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 let last = null
-const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false }
+const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false, minting: 200 }
 /** A fresh page at `hash`: with this test's wallet connected (and signed in while state.session), or none (visitor). */
 async function open(hash, { visitor = false, width = 1280 } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 } })
@@ -78,6 +78,7 @@ async function open(hash, { visitor = false, width = 1280 } = {}) {
       }
       if (body.action === 'remove') { state.starprints = state.starprints.filter(s => s.starprintId !== body.starprintId); return route.fulfill({ json: { removed: body.starprintId } }) }
     }
+    if (url.pathname === '/api/starprint-mint' && state.minting !== 200) return route.fulfill({ status: state.minting, json: { error: state.minting === 404 ? 'disabled' : 'temporarily_unavailable' } })
     if (url.pathname === '/api/starprint-mint') return route.fulfill({ json: { network: 'testnet', issuer: wallet, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused: false, mints: state.mints } })
     if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname.startsWith(`/v2/accounts/${wallet}/assets/`)) {
       return state.holds ? route.fulfill({ json: { 'asset-holding': { amount: 1, 'asset-id': 4242 } } }) : route.fulfill({ status: 404, json: { message: 'not found' } })
@@ -244,6 +245,20 @@ try {
   await shot(t.p, '8-visitor-phone')
   assert.deepEqual(t.errors, [])
   await t.close()
+
+  // 9. a Starprint can be removed until it's minted. While the server can't say whether it is, that isn't offered; where
+  //    minting is switched off, it is
+  state.minting = 503
+  t = await open(`#/starprints/${id}`)
+  await t.p.getByText('Minting couldn’t be checked just now.').waitFor()
+  assert.equal(await t.p.getByRole('button', { name: 'Remove Orbi' }).count(), 0, 'nobody knows whether it is minted')
+  state.minting = 404
+  await t.p.getByRole('button', { name: 'Try again' }).click()
+  await t.p.getByText('Starprint minting is switched off right now.').waitFor()
+  await t.p.getByRole('button', { name: 'Remove Orbi' }).waitFor()
+  assert.deepEqual(t.errors, [])
+  await t.close()
+  state.minting = 200
   console.log('Starprints page: all checks passed')
 } catch (e) {
   if (last) {

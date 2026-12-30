@@ -58,6 +58,7 @@ const REASONS: Record<string, string> = {
   not_opted_in: 'Your wallet hasn’t accepted the card yet. Press the button again to approve it.',
   paused: 'Card minting is paused for a moment. Anything already paid for is kept and finishes when it resumes.',
 }
+const OUT_OF_DATE = 'This page is out of date, so nothing was paid. Reload it and try again.'
 const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
 /** A card_weekly refusal's nextMintAt: when this wallet may mint its next card. */
 const nextOf = (error: unknown) => {
@@ -70,7 +71,7 @@ function reason(error: unknown, net: Net) {
   if (c && REASONS[c]) return REASONS[c]
   if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
   const text = error instanceof Error ? error.message : ''
-  if (text.startsWith('Connect the verified wallet')) return text
+  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
     ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
   if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
@@ -86,17 +87,31 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 export function CardMintPanel({ card, onNextMint }: { card: CardSnapshotInput | null; onNextMint?: (at: string | null) => void }) {
   const { activeAddress, activeWallet, isReady } = useWallet()
   const [info, setInfo] = useState<Info | null | undefined>(undefined)   // null: minting isn't on here
+  const [unread, setUnread] = useState(false)                            // no answer, so that isn't known: the page offers to ask again
+  const [asking, setAsking] = useState(0)
 
-  // is card minting switched on here? Until it is, the page shows nothing about it
+  // is card minting switched on here? Until it is, the page shows nothing about it. It is off where the service isn't there
+  // (404, or a page instead of an answer); any other failure says nothing about it
   useEffect(() => {
     const task = new AbortController()
     fetch('/api/card-mint', { signal: task.signal, credentials: 'same-origin', cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
+      .then(r => {
+        if (r.status === 404 || (r.ok && !r.headers.get('content-type')?.includes('json'))) return null
+        if (!r.ok) throw new Error('No answer.')
+        return r.json()
+      })
       .then(r => { if (!task.signal.aborted) setInfo(r ? { net: r.network === 'mainnet' ? 'mainnet' : 'testnet', feeMicro: Number.isInteger(r.feeMicro) ? r.feeMicro : 10_000, paused: r.paused === true } : null) })
-      .catch(() => { if (!task.signal.aborted) setInfo(null) })
+      .catch(() => { if (!task.signal.aborted) setUnread(true) })
     return () => task.abort()
-  }, [])
+  }, [asking])
 
+  if (info === undefined && (unread || asking)) return (
+    <div className="panel pcard-mint">
+      <header className="panel__head"><h2>Mint your card</h2></header>
+      {unread ? <p className="small" role="alert">Minting couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => { setUnread(false); setAsking(n => n + 1) }}>Try again</button></p>
+        : <p className="small muted" role="status">Checking…</p>}
+    </div>
+  )
   if (!info) return null
   const address = isReady && activeWallet ? activeAddress : null
   // a fresh panel for each wallet, so nothing of one wallet's is ever shown under another
@@ -130,6 +145,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const signedOut = useRef(onSignedOut)
   signedOut.current = onSignedOut
   const [mints, setMints] = useState<CardMint[] | null>(null)
+  const [unread, setUnread] = useState(false)   // the list couldn't be read, so nothing is known: the page offers to ask again
   const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
   const [note, setNote] = useState('')
   const [paused, setPaused] = useState(info.paused)
@@ -144,6 +160,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const refresh = useCallback(async () => {
     live.current?.abort()
     const task = new AbortController(); live.current = task
+    setUnread(false)
     try {
       const r = await cardMints(wallet, task.signal)
       if (r.signedIn === false) { signedOut.current(); return }    // the session has ended: verify again
@@ -154,9 +171,9 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       if (task.signal.aborted) return
       if (error instanceof AccountRequestError && error.status === 401) signedOut.current()
       else if (known.current) setMints([...known.current])      // what is known stays, and is asked after again (below)
-      else { setMints([]); setNote(reason(error, net)) }
+      else setUnread(true)
     }
-  }, [wallet, net])
+  }, [wallet])
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
 
   const put = (m: CardMint) => setMints(list => [...(list ?? []).filter(x => x.companionId !== m.companionId), m].sort((a, b) => a.serial - b.serial))
@@ -213,6 +230,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
 
   async function payFee(id: string, f: StarprintFee) {
     mustBeVerifiedWallet()
+    if (f.network !== net) throw new Error(OUT_OF_DATE)         // never on another network than the page speaks of
     const { algosdk, algod } = await chain()
     if (f.network === 'mainnet') {
       // the same buy-and-burn group as posting a score, with this card's note on the 0.01 ALGO payment
@@ -326,7 +344,8 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
 
   return (
     <>
-      {mints === null && <p className="small muted" role="status">Checking your cards…</p>}
+      {mints === null && !unread && <p className="small muted" role="status">Checking your cards…</p>}
+      {unread && <p className="small" role="alert">Your cards couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => void refresh()}>Try again</button></p>}
       {minted.length > 0 && (
         <ul className="pcard-mint__list">
           {minted.map(m => {
