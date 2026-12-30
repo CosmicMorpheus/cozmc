@@ -417,6 +417,19 @@ try {
     assert.deepEqual([service.payments().length, service.mint.status], [1, 'confirmed'])
     await close()
   }
+  // 19. who is named when something fails. "Rejected" is also what the network says of a payment that was signed and sent: then
+  //     the page never says that nothing was signed, and the same payment is finished with. And a wallet that has accepted
+  //     the asset isn't told that it hasn't, because the server's node is a block behind
+  for (const how of ['rejected', 'evicted']) {
+    const chain = Object.assign(browserChain(), { next: [how] }), service = Object.assign(waitingFor(chain), { late: 2 })
+    const { page, close } = await open({ clock: true, chain, signs: true, answer: service.answer })
+    await press(page)
+    assert.equal(await page.getByRole('alert').innerText(), 'That couldn’t be finished just now. Try again: you won’t be charged twice.', how)
+    await pressed(page)
+    for (let i = 0; i < 40 && service.mint.delivery?.status !== 'delivered'; i++) { await pass(page, 2); assert.equal(await page.getByRole('alert').count(), 0) }
+    assert.deepEqual([service.mint.delivery?.status, service.payments().length], ['delivered', 1])
+    await close()
+  }
   console.log('Starprint panel browser test passed.')
 } finally {
   await browser.close()

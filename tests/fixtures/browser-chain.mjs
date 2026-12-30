@@ -14,7 +14,9 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
     sent: [],
     /** confirmed transactions: id -> { txn, round } */
     landed: new Map(),
-    /** how the next sends go, in order: 'lost' (no answer, never arrived), 'dropped' (arrived, no answer) or 'refused' (turned down); then they are taken */
+    evicted: new Map(),
+    /** how the next sends go, in order: 'lost' (no answer, never arrived), 'dropped' (arrived, no answer), 'refused' (turned
+        down), 'rejected' (turned down by a contract) or 'evicted' (taken, then thrown out again); then they are taken */
     next: [],
     /** the indexer: null (up to date), the round it has read, or 'down' */
     indexer: null,
@@ -49,7 +51,9 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
         const how = chain.next.shift() ?? 'taken', txids = txns.map(t => t.txID())
         chain.sent.push({ txids, how })
         if (how === 'refused') return json({ message: `TransactionPool.Remember: transaction ${txids[0]}: overspend` }, 400)
+        if (how === 'rejected') return json({ message: `TransactionPool.Remember: transaction ${txids[0]}: transaction rejected by ApprovalProgram` }, 400)
         if (how === 'lost') return route.abort().then(() => true)
+        if (how === 'evicted') { for (const [i, txn] of txns.entries()) chain.evicted.set(txids[i], txn); return json({ txId: txids[0] }) }
         if (txids.some(id => chain.landed.has(id))) return json({ message: `TransactionPool.Remember: transaction already in ledger: ${txids[0]}` }, 400)
         chain.round++
         for (const [i, txn] of txns.entries()) {
@@ -60,7 +64,8 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
       }
       const pending = /^\/v2\/transactions\/pending\/(\w+)$/.exec(path)
       if (pending) {
-        const has = chain.landed.get(pending[1])
+        const has = chain.landed.get(pending[1]), out = chain.evicted.get(pending[1])
+        if (!has && out) return packed(new algosdk.modelsv2.PendingTransactionResponse({ poolError: 'transaction rejected by ApprovalProgram', txn: new algosdk.SignedTransaction({ txn: out }) }))
         return has ? packed(new algosdk.modelsv2.PendingTransactionResponse({ poolError: '', confirmedRound: has.round, txn: new algosdk.SignedTransaction({ txn: has.txn }) })) : json({ message: 'txn not found' }, 404)
       }
       if (path === '/v2/transactions/simulate') {
@@ -78,11 +83,12 @@ export function browserChain({ round = 5000, holdsCozmc = true } = {}) {
 
 /** The mint service as the panels see it, over that chain, for one mint that waits for its fee. It is minted once a payment
     with its note has landed and is handed in, or is found by its note (unless the service is `blind`, as while the indexer
-    is behind), and delivered once the wallet has accepted the asset. */
+    is behind), and delivered once the wallet has accepted the asset (and the service has seen it: `late`, that many asks later). */
 export function mintService(chain, { companionId, network = 'testnet', receiver, note, assetId = 7123 }) {
   const paidWith = txid => { const t = chain.landed.get(txid)?.txn; return t?.type === 'pay' && Buffer.from(t.note).toString() === note && Number(t.payment.amount) === 10000 }
   const service = {
     blind: false,
+    late: 0,
     /** what the page has asked for (POST), in order */
     asked: [],
     /** every payment for this mint that has landed: never more than one */
@@ -99,7 +105,7 @@ export function mintService(chain, { companionId, network = 'testnet', receiver,
         if (paid) { const { fee, ...rest } = service.mint; service.mint = { ...rest, status: 'confirmed', assetId, feeTxid: paid, delivery: { status: 'awaiting_optin', txid: null } } }
       }
       if (body.action === 'deliver') {
-        if (!chain.accepted.has(`${wallet}:${assetId}`)) return { status: 409, json: { error: 'not_opted_in' } }
+        if (!chain.accepted.has(`${wallet}:${assetId}`) || service.late-- > 0) return { status: 409, json: { error: 'not_opted_in' } }
         service.mint = { ...service.mint, delivery: { status: 'delivered', txid: 'X' } }
       }
       return { json: { mint: service.mint } }

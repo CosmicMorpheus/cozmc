@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ScopeType, getSignDataScheme, useWallet } from '@txnlab/use-wallet-react'
 import { StartAgain } from '../../components/StartAgain'
 import { useMe } from '../../components/Wallet'
-import { verifyWalletChallenge, walletChallenge, walletLogout, walletSession, type WalletScheme } from './accountClient'
+import { AccountRequestError, verifyWalletChallenge, walletChallenge, walletLogout, walletSession, type WalletScheme } from './accountClient'
 
 type SignData = ReturnType<typeof useWallet>['signData']
 
@@ -28,6 +28,19 @@ function base64(bytes: Uint8Array) {
     kind isn't known yet (the wallet is still reporting it) signs as ed25519, as it always has. */
 export function signingScheme(emptySignature: string | undefined): WalletScheme {
   return getSignDataScheme(emptySignature) === 'falcon-1024-det' ? 'falcon-1024-det' : 'ed25519'
+}
+
+/** Why signing in didn't work, for the visitor. The wallet is named only when it was the wallet: it didn't sign (askingWallet),
+    or the server found that its signature doesn't fit (401). Anything else is the site's own trouble. */
+function signInProblem(error: unknown, scheme: WalletScheme, askingWallet: boolean) {
+  const answer = error instanceof AccountRequestError ? error : null
+  if (answer?.status === 401 && (answer.payload as { error?: string } | null)?.error === 'invalid_challenge') return 'That message is no longer valid (it lasts five minutes). Try again and sign the new one.'
+  if (!askingWallet && answer?.status !== 401) return 'The site could not check your wallet just now. Nothing is wrong with your wallet. Try again in a few minutes.'
+  // (Pera's own words, @perawallet/connect: its web wallet can't sign such a message at all)
+  if (error instanceof Error && /ARC-60 signing is (currently )?only supported/i.test(error.message)) return 'Pera Web cannot sign in here. Connect with the Pera app on your phone, the Pera extension or Lute instead.'
+  return scheme === 'falcon-1024-det'
+    ? 'Your quantum account did not sign the message. Update your wallet app (older versions cannot sign in with quantum accounts) and try again.'
+    : 'The message was not verified. Check the account in your wallet and try again.'
 }
 
 export function useWalletVerification(address: string | null, signData?: SignData, scheme: WalletScheme = 'ed25519') {
@@ -86,22 +99,20 @@ export function useWalletVerification(address: string | null, signData?: SignDat
       waitsForWallet(true)
       const response = await signData(challenge.data, { scope: ScopeType.AUTH, encoding: 'base64' })
       task.signal.throwIfAborted()
-      waitsForWallet(false)
       const falcon = response.scheme === 'falcon-1024-det'
       if (falcon !== (scheme === 'falcon-1024-det')) throw new Error('Signing scheme changed')
+      waitsForWallet(false)
       const ok = await verifyWalletChallenge(address, challenge, {
         signature: base64(response.signature), authenticatorData: base64(response.authenticatorData),
         ...(falcon ? { scheme, signer: base64(response.signer) } : {}),
       }, task.signal)
       task.signal.throwIfAborted()
-      if (!ok) throw new Error('Wallet changed')
+      if (!ok) throw new AccountRequestError(401, null)       // signed in, but as another wallet
       setSession(true)
-    } catch {
+    } catch (error) {
       if (!task.signal.aborted) {
         setSession(false)
-        setProblem(scheme === 'falcon-1024-det'
-          ? 'Your quantum account did not sign the message. Update your wallet app (older versions cannot sign in with quantum accounts) and try again.'
-          : 'The message was not verified. Check the account in your wallet and try again.')
+        setProblem(signInProblem(error, scheme, asked.current))
       }
     } finally {
       if (pending.current === task) { pending.current = null; setBusy(false); waitsForWallet(false) }

@@ -11,7 +11,7 @@ import type algosdkType from 'algosdk'
 import type { AdventurerCompanion } from '../types'
 import { AccountRequestError, deliverStarprint, mintStarprint, starprintMints, type StarprintFee, type StarprintMint } from './accountClient'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../../lib/pq'
-import { refusedByNetwork } from '../../lib/errors'
+import { declined, refusedByNetwork } from '../../lib/errors'
 import { isNewest, keepSigned, LONGEST_WINDOW, neverArrives, sendAgain, takeTurn } from '../../lib/feePayment'
 import { StartAgain } from '../../components/StartAgain'
 
@@ -59,7 +59,7 @@ const reason = (error: unknown, net: Net | null) => {
   if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE || text === OLDER_REQUEST) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
     ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
-  if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
+  if (declined(text)) return 'Nothing was signed, so nothing happened.'
   return 'That couldn’t be finished just now. Try again: you won’t be charged twice.'
 }
 /** A starprint_weekly refusal's nextMintAt: when this wallet may mint its next Starprint. */
@@ -244,7 +244,13 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint, on
       await signAndSend(algosdk, algod, await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: assetId, amount: 0, suggestedParams: sp })], sp))
     }
     setStep('deliver')
-    setMint(await deliverStarprint(wallet, id, new AbortController().signal))
+    for (let tries = 0; ; tries++) {
+      try { setMint(await deliverStarprint(wallet, id, new AbortController().signal)); return } catch (error) {
+        // the wallet has accepted it, as the page has just seen: the server's node may be a block or two behind
+        if (code(error) !== 'not_opted_in' || tries >= 4) throw error
+        await sleep(3000)
+      }
+    }
   }
 
   async function run(task: () => Promise<unknown>) {

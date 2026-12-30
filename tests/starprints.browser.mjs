@@ -6,8 +6,8 @@
    making a Starprint on the front page (the live preview, an unknown time, the default birthplace, a postcode and a city
    found by its own name), and from its old address #/starprints/new; its birth chart and the mint panel; removing; the
    limit; making paused; the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
-   seven days; a sign-in that runs out while a page is open; and signing in with a phone that doesn't answer. Nothing
-   reaches Algorand or a database. */
+   seven days; a sign-in that runs out while a page is open; signing in with a phone that doesn't answer; and who is named
+   when signing in fails (the wallet only when it was the wallet). Nothing reaches Algorand or a database. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -71,7 +71,8 @@ async function open(hash, { visitor = false, width = 1280, clock = false, init =
       const file = `${root}/public${decodeURIComponent(url.pathname)}`
       return existsSync(file) ? route.fulfill({ contentType: 'application/json', body: readFileSync(file) }) : route.fulfill({ contentType: 'text/html', body: html })
     }
-    if (url.pathname === '/api/cozmling-wallet') return route.fulfill(req.method() === 'POST' ? server(req.postDataJSON()) : { json: { address: state.session ? wallet : null } })     // signed in already, or not
+    if (url.pathname === '/api/cozmling-wallet' && req.method() === 'POST') { const a = server(req.postDataJSON()); return a ? route.fulfill(a) : route.abort() }
+    if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: state.session ? wallet : null } })     // signed in already, or not
     if (url.pathname === '/api/starprints') {
       assert.equal(req.headers()['x-cozmc-wallet'], wallet)
       if (!state.session) return route.fulfill({ status: 401, json: { error: 'wallet_required' } })
@@ -323,6 +324,30 @@ try {
   assert.deepEqual(state.signIns, ['challenge', 'challenge', 'verify message 2'])
   assert.deepEqual(t.errors, [])
   await t.close()
+
+  // 12. signing in fails: the site's own trouble is never put down to the wallet, least of all when it has signed
+  const SITE = 'The site could not check your wallet just now. Nothing is wrong with your wallet. Try again in a few minutes.'
+  const QUANTUM = 'Your quantum account did not sign the message. Update your wallet app (older versions cannot sign in with quantum accounts) and try again.'
+  const ORDINARY = 'The message was not verified. Check the account in your wallet and try again.'
+  const at = (action, status, error) => body => body.action === action ? { status, json: { error } } : signIn(body)
+  for (const [what, server, wallets, says] of [
+    ['the server can’t look the wallet up', at('verify', 503, 'wallet_lookup_unavailable'), {}, [SITE, SITE]],
+    ['the server is in trouble before the wallet is asked', at('challenge', 500, 'temporarily_unavailable'), {}, [SITE, SITE]],
+    ['its answer never comes', body => body.action === 'verify' ? null : signIn(body), {}, [SITE, SITE]],
+    ['the signature doesn’t fit', at('verify', 401, 'invalid_signature'), {}, [ORDINARY, QUANTUM]],
+    ['the wallet took too long', at('verify', 401, 'invalid_challenge'), {}, Array(2).fill('That message is no longer valid (it lasts five minutes). Try again and sign the new one.')],
+    ['the wallet declines', signIn, { __signInError: 'User rejected the request' }, [ORDINARY, QUANTUM]],
+    ['Pera Web, which can’t sign one', signIn, { __signInError: 'ARC-60 signing is only supported via the Pera mobile wallet or the Pera extension.' }, Array(2).fill('Pera Web cannot sign in here. Connect with the Pera app on your phone, the Pera extension or Lute instead.')],
+  ]) for (const [i, scheme] of ['ed25519', 'falcon-1024-det'].entries()) {
+    state.session = false
+    t = await open('#/starprints', { server, init: `Object.assign(window, ${JSON.stringify({ __scheme: scheme, ...wallets })})` })
+    await verify().click()
+    await t.p.getByRole('alert').waitFor()
+    assert.equal(await t.p.getByRole('alert').innerText(), says[i], `${what} (${scheme})`)
+    assert.equal(await verify().isEnabled(), true, 'and it can be tried again')
+    assert.deepEqual(t.errors, [])
+    await t.close()
+  }
   state.session = true
   console.log('Starprints page: all checks passed')
 } catch (e) {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import algosdk from 'algosdk'
 import { algoSum, atLeast, postCosts } from '../src/lib/postCost'
-import { refusedByNetwork } from '../src/lib/errors'
+import { declined, refusedByNetwork } from '../src/lib/errors'
 import { feeParams, setQuantum } from '../src/lib/pq'
 
 test('the review adds the payment and fees exactly, and keeps the opt-in hold out of the cost', () => {
@@ -52,4 +52,11 @@ test('only a refusal from the node counts as nothing sent', () => {
   // no answer, or a server error: the group may still confirm, so the player is sent to check first
   for (const unknown of [new Error('timed out'), new Error('Failed to fetch'), http(503, 'unavailable'), 'oops'])
     assert.equal(refusedByNetwork(unknown), false, String(unknown))
+})
+
+test('"rejected" counts as the visitor declining only when the wallet says it', () => {
+  for (const wallet of ['User rejected the request', 'Transaction signing is cancelled by user.', 'User Rejected Request', 'The wallet didn’t sign everything (rejected).']) assert.equal(declined(wallet), true, wallet)
+  // the network's own words about a transaction that was signed and sent
+  for (const network of ['Transaction Rejected: transaction rejected by ApprovalProgram', 'Transaction Rejected: fee too small',
+    'Network request error. Received status 400 (Bad Request): TransactionPool.Remember: transaction X: transaction rejected by ApprovalProgram', 'Failed to fetch']) assert.equal(declined(network), false, network)
 })
