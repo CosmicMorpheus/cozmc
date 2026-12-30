@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshStandardMaterial, type Scene, type Texture, Vector3, Vector4 } from 'three'
 import type { Materials } from '../../gfx/contract'
+import { litBy } from '../../gfx/night'
 import { DEEP, FLOOR, subject, type World } from './contract'
 
 /* ============================================================
@@ -176,7 +177,7 @@ export function brickLook(mats: Materials): Look {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + VERT_DECL).replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + DECL).replace('#include <color_fragment>', '#include <color_fragment>' + PAINTED)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = bMetal;')
-      .replace('#include <normal_fragment_maps>', BUMPED).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bGlow;').replace('#include <aomap_fragment>', SHADED)
+      .replace('#include <normal_fragment_maps>', BUMPED).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += bGlow;').replace('#include <aomap_fragment>', SHADED).replace('#include <lights_fragment_begin>', litBy())      // a brick keeps the sun it had before the night
   }
   material.customProgramCacheKey = () => 'brick3d block'
   let worn = ''

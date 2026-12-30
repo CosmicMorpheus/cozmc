@@ -55,7 +55,7 @@ export const moonBounce: ArcadeGame = {
   id: 'moon-bounce',
   title: 'Moon Bounce',
   tagline: 'Stomp the aliens. Never touch their sides.',
-  coverArt: '/assets/moon-bounce/cover.png',
+  coverArt: '/assets/moon-bounce/cover.webp',
   controls: ['← → or A / D to move', 'Space / ↑ to jump, hold to go higher', 'Stomp from above, chain for combos', 'Side hit = game over'],
   width: W, height: H,
   maxScore: 5_000_000,

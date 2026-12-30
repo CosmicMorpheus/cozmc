@@ -2,6 +2,7 @@ import {
   BufferAttribute, Color, CustomBlending, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Vector2, Vector3,
 } from 'three'
 import { BRAND, FLAME_STOPS, FOIL_STOPS, glsl } from '../../gfx/brand'
+import { TUBE } from '../../gfx/night'
 import { DUST } from '../moonshotArt'
 import { type CreatePart, DIST, type MoonFrame, subject, type Thing, Y } from './contract'
 import { chance, debrisModel, workshop } from './helpers'
@@ -19,7 +20,7 @@ import { chance, debrisModel, workshop } from './helpers'
 
 const MOST = 360, MOMENTS = 10, BEHIND = -8, FRONT = 8, DEEP = -25, SHARDS = 26
 /** What a square shows. From FIRE on they are volumes. */
-const GRIT = 0, SPARK = 1, HALO = 2, FLASH = 3, GLINT = 5, GAS = 6, MOTE = 7, SCORCH = 8, FIRE = 10, BLAST = 11, JET = 12, SKIRT = 13, PUFF = 14
+const GRIT = 0, SPARK = 1, HALO = 2, FLASH = 3, RING = 4, GLINT = 5, GAS = 6, MOTE = 7, SCORCH = 8, FIRE = 10, BLAST = 11, JET = 12, SKIRT = 13, PUFF = 14
 type Kind = '' | 'boom' | 'flare' | 'land' | 'crater' | 'chip' | 'puff' | 'coin' | 'boing'
 /** How long each lasts, in seconds. */
 const LASTS: Record<Kind, number> = { '': 0, boom: 6, flare: 0.9, land: 1, crater: 1.5, chip: 0.35, puff: 0.6, coin: 0.42, boing: 0.4 }
@@ -116,6 +117,8 @@ void main() {
   } else if (vKind.x < 3.5) {                                            // flash: one white moment that bursts out in uneven rays, never a clean disc
     float a = atan(at.y, at.x), q = r * (0.7 + 1.1 * smoothstep(0.25, 0.75, cloud(vec3(cos(a) * 0.9, sin(a) * 0.9, vKind.y + 0.3))));
     light = (vec3(1.0, 0.86, 0.60) * 4.0 * exp(-q * q * 95.0) + vTint.rgb * 0.40 * exp(-r * 4.6)) * smoothstep(1.0, 0.55, r) * vTint.a;
+  } else if (vKind.x < 4.5) {                                            // ring: a thin hoop of light with a soft halo, growing once and gone
+    float d = abs(r - 0.80); light = (vTint.rgb * (exp(-d * d * 900.0) * 0.9 + 0.16 * exp(-d * 9.0)) + vec3(0.25) * exp(-d * d * 3600.0)) * smoothstep(1.0, 0.9, r) * vTint.a;
   } else if (vKind.x > 7.5) {                                            // scorch: burnt ground, streaked outward
     float a = atan(at.y, at.x), n = cloud(vec3(cos(a) * 0.5, sin(a) * 0.5, r * 0.12 + vKind.y)), m = cloud(vec3(at * 0.6, vKind.y + 0.4));
     solid = smoothstep(1.0, 0.30, r + (n - 0.5) * 0.95 + (m - 0.5) * 0.4) * vTint.a; light = vTint.rgb * solid;
@@ -145,7 +148,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
   for (const c of ['#f1efe6', '#a3a199', '#59e6ff', '#ffd13a', '#ff5a1f', '#ff2d2d', '#ff6a1a', '#6e655c', '#3d3833', '#8c8a82', '#c9ccd6', ...Object.values(DUST)]) colour(c)
   /* The brand's own colours for what is COZMC's: gold for coins, cyan for the pad, ember and fire for the bonfire and the can's lamp, the foil for a coin taken and a wish going up. */
   const SOOT = new Color(0.135, 0.125, 0.12), PALE = new Color(0.26, 0.255, 0.25), EARTHY = new Color(0.30, 0.285, 0.27), GOLD = colour(BRAND.gold), WARM = new Color(1, 0.46, 0.13), EMBER = new Color('#ff5a14'), FAR = new Color('#8f9ad0'), CYAN = colour(BRAND.cyan), BURN = new Color(0.006, 0.0055, 0.005)
-  const FIRE_ = colour(BRAND.fire), EMBER_ = colour(BRAND.ember), FIRELIGHT = new Color(BRAND.fire).lerp(new Color(BRAND.ember), 0.3), FOIL = FOIL_STOPS.map(c => new Color(c)), HEARTH = '#' + FIRELIGHT.getHexString()
+  const FIRE_ = colour(BRAND.fire), TUBE_FIRE = new Color(TUBE.fire), EMBER_ = colour(BRAND.ember), FIRELIGHT = new Color(BRAND.fire).lerp(new Color(BRAND.ember), 0.3), FOIL = FOIL_STOPS.map(c => new Color(c)), HEARTH = '#' + FIRELIGHT.getHexString()
 
   let n = 0, base = 0, chips = 0
   const put = (what: number, x: number, y: number, z: number, ax: number, ay: number, half: number, c: Color, alpha: number, age = 0, turn_ = 0, heat = 0, lean = 0) => {
@@ -223,6 +226,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
     put(FLASH, x + dx * 2.5, y + dy * 2.5, DEEP, 40, 0, 40, WARM, 1.6 * Math.max(0, 1 - s * 7) ** 1.3)
     put(FLASH, x - dx * 1.5, y - dy * 1.5, FRONT, 13, 0, 13, WARM, 0.45 * Math.max(0, 1 - s * 11) ** 1.2)      // a little of it in front: the flash lights the suit, it doesn't hide it
     put(HALO, x + dx, y + dy, DEEP, 13, 0, 13, FIRELIGHT, 0.45 * Math.max(0, 1 - s * 2.6) ** 2)      // the mouth stays hot a moment
+    if (s < 0.55) { const u = s / 0.55, q = 6 + 26 * out(u); put(RING, x + dx * 2, y + dy * 2, DEEP, q, 0, q, TUBE_FIRE, 1.1 * (1 - u) ** 1.6) }      // a ring of fire opens from the mouth, once
     for (let i = 0; i < 22; i++) fly(x + dx, y + dy, a + (pick(i, k) - 0.5) * (0.35 + 0.8 * pick(i, k + 1)), 60 + 130 * pick(i, k + 2), s, 0.25 + 0.75 * pick(i, k + 3), i % 4 ? DEEP : FRONT)
   }
 
@@ -238,7 +242,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
       put(BLAST, x, 17, DEEP, 20, 0, 19, SOOT, fade(t, 0.5), 0.10 + s, k * 0.37, 0.58)
       put(FLASH, x, y, DEEP, 24, 0, 24, WARM, 0.7 * Math.max(0, 1 - s * 8))
       for (let i = 0; i < 20; i++) fly(x, 4, 0.5 + pick(i, k) * 2.15, 25 + 60 * pick(i, k + 1), s, 0.4 + 0.5 * pick(i, k + 2), BEHIND, 10)
-      for (let i = 0; i < 10; i++) {                                      // a wish going up: a short column of sparks in the foil's colours, each a little later than the last
+      for (let i = 0; i < 14; i++) {                                      // a wish going up: a short column of sparks in the foil's colours, each a little later than the last
         const u = t * 1.25 - i * 0.025; if (u <= 0 || u >= 1) continue
         const px = x + (pick(i, k + 5) - 0.5) * 5 + Math.sin(i * 2.4 + u * 5) * 1.2 * u, l = 0.5 + 0.9 * (1 - u)
         put(SPARK, px, 9 + (11 + 13 * pick(i, k + 6)) * out(u), FRONT, 0, l, 0.26, FOIL[i % 5], (1 - u) ** 0.8, 0, 0, 1)
@@ -259,11 +263,12 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
       halo(x, y, FRONT, 4 + 5 * out(t), 4 + 5 * out(t), GOLD, 0.30 * (1 - t) ** 2)
       put(GLINT, x, y, FRONT, 7, 0, 7, GOLD, (1 - t) ** 2.5)
       for (let i = 0; i < 14; i++) {                                      // a spray of foil dust, slowing as it goes
-        const q = i * 0.449 + pick(i, k), v = 9 + 9 * pick(i, k + 1), d = 1.5 + v * out(t), l = 0.25 + 1.3 * (1 - t) ** 2
+        const q = i * 0.449 + pick(i, k), v = 9 + 9 * pick(i, k + 1), d = 1.5 + 1.3 * v * out(t), l = 0.25 + 1.3 * (1 - t) ** 2
         put(SPARK, x + Math.cos(q) * d, y + Math.sin(q) * d - 5 * t * t, FRONT, Math.cos(q) * l, Math.sin(q) * l, 0.26, FOIL[i % 5], (1 - t) ** 0.8, 0, 0, 1)
       }
     } else if (what === 'boing') {
       halo(x, y - 1, BEHIND, 20, 7 + 6 * out(t), CYAN, 0.45 * (1 - t) ** 2)
+      for (const late of [0, 0.22]) { const u = (t - late) / (1 - late); if (u > 0) put(RING, x, y + 1 + 5 * u, BEHIND, 9 + 15 * out(u), 0, 2.4 + 3.6 * out(u), CYAN, 0.9 * (1 - u) ** 1.5) }      // two rings, one after the other
       for (let i = 0; i < 9; i++) { const u = (i / 8) * 2 - 1, h = 1 + 2 * (1 - t); put(SPARK, x + u * (8 + 3 * t), y + 1 + 15 * out(t) * (0.35 + 0.65 * pick(i, k)), BEHIND, u * 0.3 * h, h, 0.28, CYAN, 1 - t, 0, 0, 1) }
     }
   }
@@ -273,21 +278,21 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
     const calm = f.s.calm
     for (const o of w.visible) {
       const t = calm ? 0 : o.t, seed = chance(o.x)
-      if (o.kind === 'fuel') { if (o.used) put(SCORCH, o.x, 0.06, 1, 15, 0, 6, BURN, 0.93, 0, seed); else { halo(o.x - 4.1, 7.75, 5, 2.4, 2.4, EMBER_, 0.32); halo(o.x, 5, -5, 12, 11, WARM, 0.045) } }
+      if (o.kind === 'fuel') { if (o.used) put(SCORCH, o.x, 0.06, 1, 15, 0, 6, BURN, 0.93, 0, seed); else { halo(o.x - 4.1, 7.75, 5, 2.4, 2.4, EMBER_, 0.32); halo(o.x, 5, -5, 14, 13, EMBER_, 0.13) } }
       else if (o.kind === 'fire') {
         put(SCORCH, o.x, 0.06, 0, 10, 0, 6, BURN, 0.9, 0, seed)
         if (o.used) { halo(o.x, 1.5, -6, 8, 5, FIRE_, 0.10); continue }
         const beat = calm ? 1 : 0.92 + 0.05 * Math.sin(o.t * 11) + 0.04 * Math.sin(o.t * 23)
-        halo(o.x, 8, -6, 20 * beat, 18 * beat, FIRELIGHT, 0.10)
+        halo(o.x, 8, -6, 24 * beat, 22 * beat, FIRELIGHT, 0.22)
         put(FIRE, o.x, 11.4, 2.5, 9.5, 0, 11.4, WARM, 1, t + 3 + seed * 9, seed * 50)
         if (!calm) for (let i = 0; i < 9; i++) {                          // embers, carried up and going out
           const u = (o.t * (0.34 + 0.22 * chance(i + 3)) + chance(i)) % 1, sway = Math.sin(i * 2.4 + u * 7), px = o.x + sway * (1.5 + u * 4) + (chance(i + 9) - 0.5) * 5, l = 0.32 + 0.4 * (1 - u)
           put(SPARK, px, 5 + u * (14 + 9 * chance(i + 5)), 3, Math.cos(i + u * 7) * 0.4 * l, l, 0.2, i % 2 ? EMBER_ : FIRE_, (1 - u) ** 0.7, 0, 0, 1)      // the brand's ember and fire, turn about
         }
         w.light(1, o.x, 9, 7, HEARTH, 420 * beat)
-      } else if (o.kind === 'pad') { const down = Math.max(0, Math.min(1, o.squash ?? 0)); halo(o.x, 3.4 - 2 * down, -5, 17, 9, CYAN, 0.10 + 0.12 * down) }
+      } else if (o.kind === 'pad') { const down = Math.max(0, Math.min(1, o.squash ?? 0)); halo(o.x, 3.4 - 2 * down, -5, 17, 9, CYAN, 0.20 + 0.12 * down) }
       else if (o.kind === 'coin' && !o.used) {
-        halo(o.x, Y(o.y), -3, 6, 6, GOLD, 0.09)
+        halo(o.x, Y(o.y), -3, 8, 8, GOLD, 0.24)
         const turnNow = calm ? 1 : Math.abs(((o.t * 5 + o.x * 0.7) % 6.28) - 0.4)      // now and then its edge catches the sun
         if (turnNow < 0.35) put(GLINT, o.x - 1.7, Y(o.y) + 2.1, 2, 3.4, 0, 3.4, GOLD, 0.8 * (1 - turnNow / 0.35))
       }
@@ -342,7 +347,7 @@ export const createFx: CreatePart = ({ scene, rules, mats, tier, brand }) => {
       done()
     },
     showAll() {
-      n = 0; base = 0; for (const k of [GRIT, SPARK, HALO, FLASH, GLINT, GAS, MOTE, SCORCH, FIRE, BLAST, JET, SKIRT, PUFF]) put(k, 60 + k * 5, 60, FRONT, 5, 0, 5, GOLD, 1, 0.2, 0.3, 0.5)
+      n = 0; base = 0; for (const k of [GRIT, SPARK, HALO, FLASH, RING, GLINT, GAS, MOTE, SCORCH, FIRE, BLAST, JET, SKIRT, PUFF]) put(k, 60 + k * 5, 60, FRONT, 5, 0, 5, GOLD, 1, 0.2, 0.3, 0.5)
       chips = 1; shards.setMatrixAt(0, m4.makeTranslation(150, 60, 0)); done()
     },
     dispose() { g.dispose(); paint.dispose(); scrap.dispose(); shards.dispose(); shop.dispose() },

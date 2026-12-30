@@ -4,6 +4,7 @@ import { createAdvertFace } from '../../gfx/billboard'
 import { BRAND } from '../../gfx/brand'
 import { assemble, type Dress, dress, type StuffName } from '../../gfx/materials'
 import { bar } from '../moonshot3d/helpers'
+import { createTubes, seenX, seenY, SIGN } from './tubes'
 import { type CreatePart, FLOOR, PANEL, subject, WALLS, WELL } from './contract'
 
 /* ============================================================
@@ -52,10 +53,10 @@ const strut = (ax: number, ay: number, bx: number, by: number, wide: number): Fl
   return [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]]
 }
 
-/* What things are made of. Neutral metals; the game's colour is only in the lamps. */
+/* What things are made of. Near-black paint, as the site's own cabinets have: the colour is in the tubes (tubes.ts) and the lamps. */
 /* Wear reaches in from every sharp edge, up to about a unit at 1: on bars a unit wide it must stay low, or no paint is left. */
-const GREEN: Dress = { color: '#4f7a40', wear: 0.2, dust: 0.14, size: 11 }, FRAME: Dress = { color: '#3d4046', wear: 0.3, dust: 0.12 }, TRUSS: Dress = { color: '#8e8a82', wear: 0.25, dust: 0.16 }
-const CASE: Dress = { color: '#4a5044', rough: 0.6, wear: 0.3, dust: 0.14, size: 16 }
+const RAIL: Dress = { color: '#16181c', wear: 0.2, dust: 0.14, size: 11 }, FRAME: Dress = { color: '#1a1b22', wear: 0.3, dust: 0.12 }, TRUSS: Dress = { color: '#3a3548', wear: 0.25, dust: 0.16 }
+const CASE: Dress = { color: '#1b1a24', rough: 0.6, wear: 0.3, dust: 0.14, size: 16 }
 /* The lamps are COZMC's phosphor green (the brand guide's own number); the danger arrows keep the colour and the shape they always had. */
 const GREEN_LAMP = BRAND.phosphor, ARROW = '#ff5a1f'
 
@@ -67,8 +68,10 @@ const ADVERT = { x: 29, y: 49.4, w: 34.2, z: -4.4 } as const
 const ADVERT_LEAST = 95
 /** Its light in play (of the face's own), in danger and after the top-out (the red lamps must be the brightest thing on the rig), and with reduced motion (one light throughout). */
 const ADVERT_OWN = 0.8, ADVERT_DANGER = 0.22, ADVERT_STEADY = 0.4
+/** The guide light beside the well when all is calm: under the glow pass, so that nothing of it spills over the outer columns. */
+const STRIP = 0.6
 
-export const createRig: CreatePart = ({ scene, mats, tier, again }) => {
+export const createRig: CreatePart = ({ scene, mats, tier, rules, again }) => {
   const hi = tier.layered, lo = !tier.shadows
   const junk: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { junk.push(o); return o }
   /** `solid` throws the shadow and is closed all round; `fine` is detail that does not; `lit` are the arrow lamps when on. */
@@ -85,11 +88,11 @@ export const createRig: CreatePart = ({ scene, mats, tier, again }) => {
   for (const left of [true, false]) {
     const m = (x: number) => left ? x : 192 - x, R = (x0: number, y0: number, x1: number, y1: number) => rect(m(x0), y0, m(x1), y1)
     S(R(54, TOP, 60, FLOOR), -6, -9, 'paint', { color: '#1d1f22', rough: 0.8, dust: 0.1, wear: 0.15 }, 0)                                   // web
-    S(R(54, TOP, 55.1, FLOOR), 1, -6, 'paint', GREEN); S(R(58.7, TOP, 60, FLOOR), 1, -6, 'paint', GREEN)        // flanges
+    S(R(54, TOP, 55.1, FLOOR), 1, -6, 'paint', RAIL); S(R(58.7, TOP, 60, FLOOR), 1, -6, 'paint', RAIL)        // flanges
     S(R(55.1, 0.5, 58.7, 38.5), 0.4, -6, 'gunmetal', { color: '#26282c', dust: 0.1, wear: 0.3 })             // the lamp box
     for (let r = 0; r < WALLS.arrowRows; r++) {                                                   // an arrow beside each of the top five rows, pointing at the well
       const y = WELL.y + r * 7, tri: Flat = [[m(55.45), y + 0.55], [m(58.45), y + 3.5], [m(55.45), y + 6.45]]
-      F(tri, 0.52, 0.4, 'paint', { color: '#2a130a', rough: 0.3, wear: 0, dust: 0.1 }, true); lit.push(dress(prism(tri, 0.6, 0.52, false, true), 'lamp', { color: ARROW, glow: 1.25 }))
+      F(tri, 0.52, 0.4, 'paint', { color: '#2a130a', rough: 0.3, wear: 0, dust: 0.1 }, true); lit.push(dress(prism(tri, 0.6, 0.52, false, true), 'lamp', { color: ARROW, glow: 1.4 }))
     }
     const joints = [41, 66, 91, 116]
     for (const y of joints) {
@@ -109,10 +112,12 @@ export const createRig: CreatePart = ({ scene, mats, tier, again }) => {
     }
   }
   // the left rail's stabiliser: a strut down to a pad in the soil. (On the right the monitor stands there.)
-  S(strut(54.6, 121, 47.6, 140.6, 1.25), -2.6, -4.4, 'paint', GREEN); S(rect(44.4, 140.7, 51, FLOOR), -0.6, -6.6, 'titanium', { wear: 0.4, dust: 0.6 })
+  S(strut(54.6, 121, 47.6, 140.6, 1.25), -2.6, -4.4, 'paint', RAIL); S(rect(44.4, 140.7, 51, FLOOR), -0.6, -6.6, 'titanium', { wear: 0.4, dust: 0.6 })
   S(rect(53.2, 119.4, 55, 122.6), -2.2, -4.8, 'gunmetal'); bolt(54.1, 121, -2.2, 0.4); bolt(47.7, 141.3, -0.6, 0.3)
+  // the two posts of the COZMC sign (site.ts), which stands behind the builder
+  for (const at of [SIGN.left + 5, SIGN.right - 5]) { const x = seenX(at, SIGN.depth); S(rect(x - 0.7, FLOOR - seenY(SIGN.bottom, SIGN.depth) - 0.5, x + 0.7, FLOOR), SIGN.depth - 0.4, SIGN.depth - 1.6, 'gunmetal', FRAME) }
   // the lintel over the well, and the sill plate that lies in the dust in front of it
-  S(rect(LEFT, TOP, RIGHT, 1.4), 1, -9, 'paint', GREEN)
+  S(rect(LEFT, TOP, RIGHT, 1.4), 1, -9, 'paint', RAIL)
   for (const x of hi ? [66, 78, 90, 102, 114, 126] : [66, 96, 126]) bolt(x, 0.2, 1, 0.36)
   {
     const g = new PlaneGeometry(88, 7.5).rotateX(-Math.PI / 2).translate(96, 0.05, 4.9)
@@ -208,9 +213,9 @@ export const createRig: CreatePart = ({ scene, mats, tier, again }) => {
   }
   const wall = subject(new Mesh(darkG, darkM)); scene.add(wall)
 
-  /* the guide light on each rail's inner edge: dim phosphor green, red in danger, and dark below the row the grey stone has reached */
+  /* the guide light on each rail's inner edge: phosphor green, red in danger, and dark below the row the grey stone has reached */
   const dead = { value: -1 }
-  const stripM: MeshStandardMaterial = keep(mats.surface({ color: '#0b130a', rough: 0.7, emissive: BRAND.phosphorDeep, glow: 1 }).clone())
+  const stripM: MeshStandardMaterial = keep(mats.surface({ color: '#0b130a', rough: 0.7, emissive: BRAND.phosphor, glow: 1 }).clone())
   stripM.envMapIntensity = 0.15
   stripM.onBeforeCompile = s => {
     s.uniforms.uDead = dead
@@ -236,9 +241,11 @@ export const createRig: CreatePart = ({ scene, mats, tier, again }) => {
     advertBack = subject(new Mesh(backG, real), false); scene.add(advertBack)
     advert.mesh.position.set(ADVERT.x, FLOOR - ADVERT.y, ADVERT.z); advert.setPower(ADVERT_OWN); scene.add(advert.mesh)
   }
+  /* the neon: outside the well, every tube (tubes.ts). The plate's two stand at its ends, where the rods are; without a plate they are not made */
+  const tubes = keep(createTubes(rules, advert ? { left: ADVERT.x - 18.4, right: ADVERT.x + 18.4, top: 46.6, bottom: 52.2, z: ADVERT.z } : null)); scene.add(tubes.mesh)
   let fitsAdvert = true, advertPower = ADVERT_OWN, advertAt = 0
 
-  const CALM = BRAND.phosphorDeep, RED = '#ff2d2d', DULL = '#c22424'
+  const CALM = BRAND.phosphor, RED = BRAND.blood, DULL = '#c22424'
   return {
     resize(canvas) { fitsAdvert = advertFits(canvas.clientWidth, ADVERT.w, ADVERT_LEAST) },
     update(f, w) {
@@ -251,8 +258,9 @@ export const createRig: CreatePart = ({ scene, mats, tier, again }) => {
         advertAt = f.now
         advert.setPower(advertPower)
       }
+      tubes.update(f, advert && fitsAdvert ? advertPower : 0)
       // the classic's two reds, half a second apart; one steady red with reduced motion
-      stripM.emissive.copy(w.tone(f.danger ? (f.calm || Math.sin(f.now / 240) > 0 ? RED : DULL) : CALM)); stripM.emissiveIntensity = f.danger ? 0.95 : 1         // red, not red hot: brighter, its glow lies over the well's outer columns and a ghost there fades
+      stripM.emissive.copy(w.tone(f.danger ? (f.calm || Math.sin(f.now / 240) > 0 ? RED : DULL) : CALM)); stripM.emissiveIntensity = f.danger ? 0.97 : STRIP         // red, not red hot: brighter, its glow lies over the well's outer columns and a ghost there fades
       dead.value = over ? FLOOR - (WELL.y + (f.grey - 2) * 7) : -1
       const alive = !f.danger ? 0 : Math.max(0, Math.min(WALLS.arrowRows, f.grey - 2))
       arrows.visible = alive > 0; arrows.geometry.setDrawRange(0, alive * 2 * perRow)

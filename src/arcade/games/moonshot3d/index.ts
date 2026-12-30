@@ -5,6 +5,7 @@ import { type BuildOptions, type Renderer3D, STEPS, type Step, TIERS } from '../
 import { handOver, mark, settled, whenSettled } from '../../gfx/compile'
 import { prepareEnvironment } from '../../gfx/env'
 import { createMaterials } from '../../gfx/materials'
+import { NIGHT } from '../../gfx/night'
 import { createPipeline } from '../../gfx/pipeline'
 import { createPremade, type MapList } from '../../gfx/premade'
 import { quiet } from '../../gfx/quiet'
@@ -71,7 +72,7 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
   camera.layers.enableAll()
 
   /* ---- lights: all of them always there, so nothing ever recompiles ---- */
-  const sun = new DirectionalLight('#fff4e6', 4.0), earthshine = new DirectionalLight('#7fb8ff', 0.15), lamp = new PointLight('#ffffff', 0, 45, 2)
+  const sun = new DirectionalLight(NIGHT.key, NIGHT.keyLight), earthshine = new DirectionalLight(NIGHT.back, NIGHT.backLight), lamp = new PointLight('#ffffff', 0, 45, 2)
   // a tier without shadows (Low) never shows the map (its intensity stays 0), so it gets the smallest one: 2 MB less, and the picture is the same
   const shadowTexels = tier.shadows ? tier.shadowMap : 16
   sun.castShadow = true; sun.shadow.mapSize.set(shadowTexels, shadowTexels)

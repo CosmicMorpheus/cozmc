@@ -1,7 +1,7 @@
 import {
-  type Camera, Color, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, ShaderMaterial, type Texture, UnsignedByteType, WebGLRenderTarget, type WebGLRenderer,
+  type Camera, Color, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, ShaderMaterial, UnsignedByteType, WebGLRenderTarget, type WebGLRenderer,
 } from 'three'
-import { type BrandArt, noMark } from '../../gfx/brand'
+import type { BrandArt } from '../../gfx/brand'
 import type { Premade } from '../../gfx/premade'
 import { ISLAND, type Rect, ROUND, SPAN, VISOR } from './heroBody'
 
@@ -12,10 +12,9 @@ import { ISLAND, type Rect, ROUND, SPAN, VISOR } from './heroBody'
    player picks another, which only happens between runs.
    Each picture: colour (square root) + how closed in, and slope x, y +
    roughness + metal.
-   The shoulder patch carries COZMC's pixel infinity, taken from the
-   icon's own picture (gfx/brand.ts): black cloth, the mark stitched on
-   it in its own green on every suit. Give createMaps() the game's
-   BrandArt, with the icon already there, or the patch stays plain black.
+   The suit carries no COZMC mark: a patch or a panel on it is a few
+   units wide, and the brand guide wants the icon at least 32 px across.
+   The shoulder patch is plain cloth in the suit's accent colour.
    ============================================================ */
 
 export interface Paint { kind: number; cloth: string; accent: string; trim: string; metal: string; shell: string; dust: number; wear: number }
@@ -23,9 +22,8 @@ export interface Paint { kind: number; cloth: string; accent: string; trim: stri
 const rect = (r: Rect) => `vec4(${r.map(v => v.toFixed(4)).join(', ')})`
 const COMMON = /* glsl */`
 varying vec2 vUv;
-uniform float kind, pass, dust, wear, markLod;
+uniform float kind, pass, dust, wear;
 uniform vec3 cloth, accent, trim, metalic, shellc;
-uniform sampler2D mark;
 const float PI = 3.14159265;
 float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 h3(vec3 p) { return vec3(h1(p), h1(p + 17.3), h1(p + 41.7)); }
@@ -44,8 +42,6 @@ vec3 cells(vec3 p) {
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = i + vec3(x, y, z), r = h3(g); float d = distance(g + 0.1 + 0.8 * r, p); if (d < best.x) best = vec3(d, best.x, h1(g + 5.0)); else if (d < best.y) best.y = d; }
   return best;
 }
-/** COZMC's infinity mark: distance to its line. */
-float loop(vec2 p, float size) { p /= size; float best = 9.0; for (int i = 0; i < 40; i++) { float t = float(i) / 40.0 * 2.0 * PI, k = 1.0 / (1.0 + sin(t) * sin(t)); best = min(best, distance(p, vec2(cos(t), sin(t) * cos(t) * 1.15) * k)); } return best * size; }
 struct Skin { float h, rough, metal, ao; vec3 col; };
 `
 
@@ -97,10 +93,6 @@ void dusty(vec3 p, float low, inout Skin s) {
 }
 `
 
-/** The part of the icon's picture (192 square) that holds the mark: left, top, right, bottom. Its faint wisps lie outside, in the corners. */
-const CROP = [22, 56, 170, 132] as const
-/** How wide and tall the mark is on the patch, in the suit's units (the patch is 1.7 by 1.4). */
-const PATCH = [1.40, 1.40 * (132 - 56) / (170 - 22)] as const
 const SUIT = /* glsl */`${COMMON}${CLOTH}
 bool on(vec2 uv, vec4 r, out vec2 at) { at = (uv - r.xy) / (r.zw - r.xy); vec2 pad = vec2(0.0035) / (r.zw - r.xy); return all(greaterThan(at, -pad)) && all(lessThan(at, 1.0 + pad)); }
 void stripe(float y, float a, float b, inout Skin s) { float k = band(y, a, b, 0.03), e = groove(y - a, 0.06) + groove(y - b, 0.06); s.col = mix(s.col, accent * (0.82 + 0.3 * s.ao * s.ao), k * 0.95); s.metal *= 1.0 - k; s.rough = mix(s.rough, 0.7, k); s.h += k * 0.02 - e * 0.02; }
@@ -120,12 +112,9 @@ Skin suit(vec2 uv) {
     float pleat = abs(sin(y * 4.6 + 0.5 * sin(round * 2.0) + 1.2 * noise(p * 0.8))); s.h += bend * 0.20 * pleat; s.ao *= 1.0 - bend * 0.42 * (1.0 - smoothstep(0.0, 0.5, pleat));
     seam(abs(abs(round) - 1.9) * 1.6 - 0.02, y, s);
     stripe(y, -1.55, -0.85, s);
-    vec2 q = vec2(round * 1.9 - 2.6, y - 0.15); float d = plate(q, vec2(0.85, 0.7), 0.16);   // a patch on the shoulder: black cloth, COZMC's pixel infinity stitched on it
+    vec2 q = vec2(round * 1.9 - 2.6, y - 0.15); float d = plate(q, vec2(0.85, 0.7), 0.16);   // a patch on the shoulder, plain cloth in the suit's accent
     float k = smoothstep(0.03, -0.03, d); s.h += k * 0.04; s.ao *= 1.0 - 0.4 * groove(d, 0.08); s.metal *= 1.0 - k; s.rough = mix(s.rough, 0.82, k);
-    // the middle of the icon's picture, where the mark is (${CROP.join(', ')} of 192), upright and as wide as the patch allows; its black field becomes the patch's own margin
-    vec2 m = vec2(q.x / ${PATCH[0].toFixed(2)}, q.y / ${PATCH[1].toFixed(2)}); float in_ = step(abs(m.x), 0.5) * step(abs(m.y), 0.5);
-    vec3 thread = textureLod(mark, (vec2(${CROP[0]}.0, ${CROP[1]}.0) + vec2(m.x + 0.5, 0.5 - m.y) * vec2(${CROP[2] - CROP[0]}.0, ${CROP[3] - CROP[1]}.0)) / 192.0, markLod).rgb * in_;
-    s.col = mix(s.col, vec3(0.012, 0.012, 0.014) * (1.0 - in_ * step(0.02, thread.g)) + thread, k); s.h += k * 0.03 * smoothstep(0.05, 0.4, thread.g) + k * 0.02 * smoothstep(0.10, 0.04, abs(d + 0.07));      // the thread stands a little proud; a rolled edge
+    s.col = mix(s.col, accent * (0.86 + 0.14 * sin(q.x * 40.0)), k); s.h += k * 0.02 * smoothstep(0.10, 0.04, abs(d + 0.07));      // a rolled edge
     if (y < -7.9) webbing(abs(y + 8.35) - 0.22, round * 1.4, s);
     dusty(p, 0.35 + 0.45 * smoothstep(-6.0, -9.0, y), s);
   } else if (on(uv, ${rect(ISLAND.leg)}, at)) {
@@ -146,7 +135,7 @@ Skin suit(vec2 uv) {
     if (rear) {
       cut = min(cut, abs(plate(q - vec2(0.0, 2.05), vec2(3.0, 1.35), 0.35))); cut = min(cut, abs(plate(q - vec2(-1.75, -1.6), vec2(1.45, 1.75), 0.25))); cut = min(cut, abs(plate(q - vec2(1.75, -1.6), vec2(1.45, 1.75), 0.25)));
       float up = plate(q - vec2(0.0, 2.05), vec2(3.0, 1.35), 0.35); s.h += 0.10 * smoothstep(0.02, -0.10, up);
-      float mark_ = smoothstep(0.17, 0.11, loop(q - vec2(0.0, 2.05), 1.5)); s.col = mix(s.col, accent, mark_ * (0.8 + 0.2 * noise(p * 6.0)));                      // the infinity mark
+      float bar = plate(q - vec2(0.0, 2.05), vec2(1.7, 0.24), 0.08); s.col = mix(s.col, accent, smoothstep(0.02, -0.02, bar) * (0.8 + 0.2 * noise(p * 6.0)));      // a stripe of the suit's colour
       vec2 v = q - vec2(1.75, -1.6); if (abs(v.x) < 1.1 && abs(v.y) < 1.3) { float f = fract(v.y * 2.3); s.h -= 0.16 * smoothstep(0.2, 0.5, f) * smoothstep(0.98, 0.9, f); s.ao *= 1.0 - 0.75 * smoothstep(0.25, 0.6, f) * smoothstep(0.98, 0.9, f); }   // a radiator's slats
       vec2 l = q - vec2(-1.75, -0.45); float w = plate(l, vec2(0.95, 0.24), 0.08); s.col = mix(s.col, accent, smoothstep(0.02, -0.02, w)); 
       for (int i = 0; i < 4; i++) { float r = plate(q - vec2(-1.9, -1.35 - float(i) * 0.34), vec2(0.8 - 0.22 * mod(float(i) * 1.7, 2.0) * 0.5, 0.055), 0.02); s.col = mix(s.col, vec3(0.05), smoothstep(0.02, -0.01, r) * 0.7); }          // lines too small to read
@@ -232,21 +221,19 @@ export const mapShaders = () => [brushOf(SUIT), brushOf(SHELL)]
 
 /** The four maps of suit `id`, as premade.ts knows them: cloth colour, cloth relief, helmet colour, helmet relief. */
 export const suitMaps = (id: string) => ['suit0', 'suit1', 'shell0', 'shell1'].map(n => `hero/${id}/${n}`)
-const sizes = (size: number) => [[size, size], [size, size], [size, size / 2], [size, size / 2]]
+/** The cloth's two maps have `size`, the helmet's two at most 512 by 256: the helmet is about 75 px across on High's 1280 px picture and shows half the
+    way round, so that is still three texels a pixel. At 1024 by 512 they took 6 MB more. */
+const sizes = (size: number) => { const ball = Math.min(size, 512); return [[size, size], [size, size], [ball, ball / 2], [ball, ball / 2]] }
 /** True where all four maps of suit `id` are waiting as pictures: then mapShaders() is not needed for it. */
 export const suitPremade = (maps: Premade, size: number, id: string) => suitMaps(id).every((n, i) => maps.has(n, sizes(size)[i][0], sizes(size)[i][1]))
 
 /** `first`: the suit painted first. Where its maps are not waiting as pictures (premade.ts), the two shaders are handed to the graphics card at once.
-    `brand`: the game's marks, for the shoulder patch. Whatever paints a suit must have the icon by then (await brand.ready first): the tools that
-    make the pictures beforehand do, and so does a game that finds a picture missing. Left out, or not there yet: a plain black patch. */
-export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, first = 'classic', brand?: BrandArt) {
+    The last word is no longer used (the suits carry no mark now); callers may leave it out. */
+export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, first = 'classic', _brand?: BrandArt) {
   const target = (w: number, h: number, half: boolean) => new WebGLRenderTarget(w, h, { type: half ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: half ? RepeatWrapping : undefined, anisotropy: 4 })
-  const suit = [target(size, size, false), target(size, size, false)], shell = [target(size, size / 2, false), target(size, size / 2, true)]
+  const [s0, s1, b0, b1] = sizes(size), suit = [target(s0[0], s0[1], false), target(s1[0], s1[1], false)], shell = [target(b0[0], b0[1], false), target(b1[0], b1[1], true)]
   shell[0].texture.wrapS = RepeatWrapping
-  let none: Texture | null = null
-  // how many of the icon's pixels fall on one of the map's, as a level of its smaller copies (a little finer: the loops must stay open on a small map)
-  const uniforms = { kind: { value: 0 }, pass: { value: 0 }, dust: { value: 0 }, wear: { value: 0 }, cloth: { value: new Color() }, accent: { value: new Color() }, trim: { value: new Color() }, metalic: { value: new Color() }, shellc: { value: new Color() },
-    mark: { value: null as Texture | null }, markLod: { value: Math.max(0, Math.log2((CROP[2] - CROP[0]) / (PATCH[0] * size * 0.492 / 10.5)) - 0.7) } }
+  const uniforms = { kind: { value: 0 }, pass: { value: 0 }, dust: { value: 0 }, wear: { value: 0 }, cloth: { value: new Color() }, accent: { value: new Color() }, trim: { value: new Color() }, metalic: { value: new Color() }, shellc: { value: new Color() } }
   const brush = (fragmentShader: string) => new ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader, depthTest: false, depthWrite: false, blending: NoBlending })
   const page = new Mesh(new PlaneGeometry(2, 2)), eye: Camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), all = [...suit, ...shell]
   page.frustumCulled = false
@@ -268,7 +255,6 @@ export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, firs
     paint(id: string, p: Paint, only = -1) {
       const names = suitMaps(id)
       uniforms.kind.value = p.kind; uniforms.dust.value = p.dust; uniforms.wear.value = p.wear; uniforms.cloth.value.set(p.cloth); uniforms.accent.value.set(p.accent); uniforms.trim.value.set(p.trim); uniforms.metalic.value.set(p.metal); uniforms.shellc.value.set(p.shell)
-      uniforms.mark.value = brand?.texture('icon') ?? (none ??= noMark())
       const was = gl.getRenderTarget(), log = gl.info.autoReset
       for (let n = 0; n < 4; n++) {
         if (only >= 0 && only !== n) continue
@@ -278,6 +264,6 @@ export function createMaps(gl: WebGLRenderer, size: number, maps?: Premade, firs
       }
       gl.setRenderTarget(was); gl.info.autoReset = log
     },
-    dispose() { for (const t of all) t.dispose(); for (const m of made ?? []) m.dispose(); page.geometry.dispose(); none?.dispose() },
+    dispose() { for (const t of all) t.dispose(); for (const m of made ?? []) m.dispose(); page.geometry.dispose() },
   }
 }

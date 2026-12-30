@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, type MeshStandardMaterial, Quaternion, Vector2, Vector3, Vector4 } from 'three'
 import { BRAND, glsl } from '../../gfx/brand'
 import { assemble, dress } from '../../gfx/materials'
+import { GRID_GLSL, PHOSPHOR_LIGHT } from '../../gfx/night'
 import { bake } from '../moonshot3d/backdrop'
 import { type CreatePart, DIST, EYE, NET, NET_BACK, NET_FRONT } from './contract'
 
@@ -48,7 +49,7 @@ vec3 firelight(vec3 here, vec3 n) {
   return mix(${glsl(BRAND.fire)}, ${glsl(BRAND.ember)}, 0.3) * (fire * (0.25 + 0.75 * max(dot(n, to) * inversesqrt(d2), 0.0)) / (d2 + 5.0));
 }`
 /** `fire` at full strength, in the units of three's point lights (candela). */
-export const FIRE_MOST = 150
+export const FIRE_MOST = 225
 
 /* One unit is about 7 cm here too. p.x: along, p.y: towards us (z). Prints run along the front of the deck; the rover came and went in front of them. */
 const MARKS = /* glsl */`
@@ -128,7 +129,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   /* ---- soil ---- */
   const fire = { value: FIRE_MOST }, uniforms = { fire, shape: { value: shape.texture }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 }, eye: { value: new Vector3() } }
   const soilOf = () => {
-    const m: MeshStandardMaterial = keep(mats.surface({ color: '#525459', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
+    const m: MeshStandardMaterial = keep(mats.surface({ color: '#2c2b3c', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
     m.envMapIntensity = 0.12; if (!tier.shadows) m.defines = { ...m.defines, NO_SUN_SHADOWS: '' }
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms)
@@ -137,7 +138,7 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
         vShape = vec2(position.x / ${LONG}.0, (${NEAR}.0 - position.z) / ${DEEP}.0); transformed.y += swell(position.xz);`).replace('#include <project_vertex>', `#include <project_vertex>
         vRel = mvPosition.xyz;`)
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vRel; varying vec2 vShape; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; uniform vec3 eye; vec4 soil; float sunny; ${FIRELIGHT}`)
+        varying vec3 vRel; varying vec2 vShape; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; uniform vec3 eye; vec4 soil; float sunny; ${FIRELIGHT} ${GRID_GLSL}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
         soil = texture2D(shape, vShape); float dust = soil.a / 0.6; sunny = soil.b / 0.4;
         diffuseColor.rgb *= min(dust, 1.7) * vec3(0.965, 0.985, 1.05);`)
@@ -164,8 +165,10 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
           float reach1 = spots[i].w * 1.85; outgoingLight *= 1.0 - 0.92 * clamp(to.y * 1.4 / sqrt(d2), 0.0, 1.0) * min(1.0, reach1 * reach1 / d2);
         }
         outgoingLight += vec3(0.0009, 0.0011, 0.0022) * (1.0 - min(1.0, sunny));     // shade is lit by the planet alone
+        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.022, 5.0), 0.2);      // the ground is the black canvas: far darker than what stands on it
         outgoingLight += warmth;
-        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.112, 5.0), 0.2);      // never brighter than what stands on it
+        // a phosphor grid, 16 across and 5 towards us, one line under each of the deck's legs
+        outgoingLight += ${PHOSPHOR_LIGHT} * 0.17 * neonGrid(vec2((here.x - 6.5) / 16.0, toUs / 5.0)) * smoothstep(6.0, 10.0, toUs) * (0.55 + 0.6 * dust);
         #include <opaque_fragment>`)
     }
     return m
@@ -206,8 +209,8 @@ export const createTerrain: CreatePart = ({ scene, mats, tier, gl, maps }) => {
     shader.uniforms.fire = fire
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FIRELIGHT}`).replace('#include <opaque_fragment>', `
       outgoingLight *= mix(1.15, 0.72, smoothstep(5.0, 30.0, ${DIST.toFixed(2)} - vViewPosition.z));
+      outgoingLight *= vec3(0.62, 0.62, 0.88) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.060, 5.0), 0.2);
       outgoingLight += firelight(vec3(${EYE.x}.0, ${EYE.y}.0, ${DIST.toFixed(2)}) - vViewPosition, normal) * material.diffuseContribution * 0.3183;
-      outgoingLight *= vec3(0.92, 0.98, 1.10) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.100, 5.0), 0.2);
       #include <opaque_fragment>`)
   } })
   const kindOf = (r: number) => r > 1.4 ? 0 : r > 0.65 ? 1 : 2, lists: Matrix4[][] = [[], [], []]

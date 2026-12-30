@@ -132,7 +132,7 @@ export const moonshot: ArcadeGame = {
   id: 'moonshot',
   title: 'Moonshot',
   tagline: 'Fire the astronaut. How far can it go?',
-  coverArt: '/assets/moonshot/cover.png',
+  coverArt: '/assets/moonshot/cover.webp',
   controls: ['Space / tap: lock the angle, then the power', 'In flight: tap for a jetpack puff (3 per launch)', 'Fuel cans and pads boost you', 'Skim a black hole to slingshot; octos grab'],
   width: W, height: H,
   maxScore: 250_000,
