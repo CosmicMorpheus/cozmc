@@ -239,6 +239,7 @@
       this._aim={x:0,y:0}
       this._time=0
       this._flowTime=0
+      this._drawn=this._took=this._before=0
       this._ticket=0
       this._reduced=matchMedia('(prefers-reduced-motion: reduce)')
       this.attachShadow({mode:'open'}).innerHTML = `
@@ -281,7 +282,9 @@
       if (refresh) this._load()
       else {
         if (rebuild && this._images) this._cache()
-        this._paint()
+        // While it moves, the next picture shows the change: several changes at once are one picture, not one each.
+        if (this._raf && !this._cfg.paused && !this._reduced.matches) this._fresh=true
+        else this._paint()
       }
       return this
     }
@@ -392,6 +395,7 @@
     _stop() {
       cancelAnimationFrame(this._raf)
       this._raf=0; this._last=0
+      this._drawn=this._took=this._before=0; this._fresh=false
     }
     _wake() {
       if (this._connected && this._images && !this._raf && !document.hidden && this._visible &&
@@ -400,9 +404,15 @@
     _tick=now=>{
       this._raf=0
       if (!this._images || this._cfg.paused || this._reduced.matches) return
-      const dt=this._last?Math.min((now-this._last)/1000,.065):.016
+      // How long the device took for the last two pictures: until the page had its next turn. Where that is long, each is
+      // followed by a rest of the same length, so that the page keeps half of its time for taps and scrolling.
+      if (this._drawn) { this._before=this._took; this._took=now-this._drawn; this._drawn=0 }
+      const long=Math.min(this._before,this._took,400), slow=long>40
+      if (slow && now-this._last<2*long) {this._wake();return}
+      const dt=this._last?Math.min((now-this._last)/1000,slow?.8:.065):.016
       const moving=Math.abs(this._aim.x-this._pos.x)+Math.abs(this._aim.y-this._pos.y)>.0005
-      if (!moving && dt<.032 && this._last) {this._wake();return}
+      if (!moving && !this._fresh && dt<.032 && this._last) {this._wake();return}
+      this._fresh=false
       this._last=now; this._time=(this._time+dt)%8
       // Keep a separate clock so dragging Flow speed never jumps to a new position.
       this._flowTime=(this._flowTime+dt*this._cfg.flow/50)%8
@@ -410,6 +420,7 @@
       for(const k of ['x','y']) this._pos[k]=moving?this._pos[k]+(this._aim[k]-this._pos[k])*f:this._aim[k]
       const {stars,pulse,nebula,twinkle,energy,flow,eyes}=this._cfg
       this._paint(moving || stars>0 || pulse>0 || eyes?.power>0 || (nebula>0 && (twinkle>0 || (energy>0 && flow>0))))
+      this._drawn=now
     }
     _paint(animate=true) {
       if (!this._images || !this._canvas.width || !this._visible || document.hidden) return

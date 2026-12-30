@@ -2,8 +2,9 @@
      public/holo/<collection>/catalog.json        the catalogs: each artwork's words, pictures and checksums
      public/gallery/<collection>/                 the pictures the catalogs name (the gallery's own files)
      public/artists/                              the artist's signature, where a catalog has one
-     public/holo/kit/                             the supplied card renderer (cozmc-card.js with two local changes: a picture
-                                                  that failed can be loaded again, and the eyes can glow): three plain scripts, added to the page here
+     public/holo/kit/                             the supplied card renderer (cozmc-card.js with three local changes: a picture
+                                                  that failed can be loaded again, the eyes can glow, and on a slow device it
+                                                  rests between its pictures): three plain scripts, added to the page here
    The adapter (holo-adapter.mjs) checks the catalog strictly, shows the plain picture with its title and credit first,
    and puts the card in its place only once the renderer and the card's files have loaded.
    Nothing here calls a wallet or an API, or saves anything. */

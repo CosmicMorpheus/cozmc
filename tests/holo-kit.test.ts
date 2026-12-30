@@ -19,13 +19,13 @@ const sha256 = (path: string) => createHash('sha256').update(readFileSync(at(pat
 const filesIn = (folder: string): string[] => readdirSync(at(folder), { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? filesIn(`${folder}/${e.name}`).map(f => `${e.name}/${f}`) : [e.name]).sort()
 
-/** The supplied renderer (COZMC Galaxy v1.2, with its retry fix and the glow of the eyes). A change to any of these files must be a decision:
+/** The supplied renderer (COZMC Galaxy v1.2, with its retry fix, the glow of the eyes and its rests on a slow device). A change to any of these files must be a decision:
     look at the new file, then put its SHA-256 here. */
 const KIT: Record<string, string> = {
   'assets/cozmc-holographic-card.png': '792406c18fe601eccac9d408b468f67927533414a6e9989d19bde4fb8b9a095f',
   'assets/cozmc-logo-seamed.png': '0db90f89ae0aae4cc0f7cc74301ba68399314ab063f4d914d29e1c0c29d3765c',
   'assets/nebula.webp': '53f332513519d659846444afc70bbb6e04f4d8aa43ec0434bdc5c1355fc08e6e',
-  'cozmc-card.js': '0af0b1fe8910ecd6cab511ad95ff0a228b07d3b6a0899fcb32488339105d00bc',
+  'cozmc-card.js': '9cc38ec1a04cee2516b05d4a0ace514807d3358e005b7bca7c6d97ab89bfdccc',
   'galaxy.js': '0361b63000cdc41ab7ffa98c69f620009ea2e7df7b0af5500c29e78f93f4c5e5',
   'nebula.js': '272416b18d58d80bf686f5882a9a41ffefd94e8f3a8575db72ad574e7c946a2e',
 }
