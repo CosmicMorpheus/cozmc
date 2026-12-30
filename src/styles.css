@@ -2093,7 +2093,14 @@ p, li, dd, figcaption { text-wrap: pretty }
 /* over the site's bright sky */
 .gal__head > p:not(.kicker) { color: #dbe2ed; text-shadow: 0 0 3px #000, 0 1px 8px #000 }
 /* the way on from here: the Holo Studio */
-.gal-ways { display: flex; flex-wrap: wrap; gap: 10px }
+.gal-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
+/* the arrow at that button: it nudges toward it and glows, slowly and without end */
+.gal-ways__arrow { flex: none; pointer-events: none; animation: gal-point 1.8s ease-in-out infinite }
+@keyframes gal-point {
+  0%, 100% { translate: 4px 0; opacity: .85; filter: drop-shadow(2px 2px 0 #05080e) drop-shadow(0 0 2px color-mix(in srgb, var(--phos) 45%, transparent)) }
+  50% { translate: -4px 0; opacity: 1; filter: drop-shadow(2px 2px 0 #05080e) drop-shadow(0 0 7px var(--phos)) drop-shadow(0 0 12px color-mix(in srgb, var(--fire) 75%, transparent)) }
+}
+@media (prefers-reduced-motion: reduce) { .gal-ways__arrow { animation: none; filter: drop-shadow(2px 2px 0 #05080e) drop-shadow(0 0 5px color-mix(in srgb, var(--phos) 70%, transparent)) } }
 .gal__head .gal-ways { margin-top: 18px }
 @media (max-width: 480px) { .gal-ways .btn { min-height: 44px } }
 .gal-demo { margin: 0 0 22px; padding: 12px 14px; border: 1px dashed var(--ember); background: #140c02; color: var(--mist); font-size: 14px; text-wrap: pretty }

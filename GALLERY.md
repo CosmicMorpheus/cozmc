@@ -2,7 +2,7 @@
 
 A page where visitors browse featured collections and their artwork, with no wallet needed: **Community › Gallery**, at `#/community/gallery`.
 
-It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service. The Zodiac collection and each of its artworks have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser.
+It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service. Every collection and each artwork have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser.
 
 ## Where things are
 
@@ -75,6 +75,7 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
 ## Everyday changes
 
 - **Edit text or an image:** change `name`, `description`, `title`, `alt` or `src`. To replace a picture, overwrite the file or point `src` at a new one (and remake its smaller copies, below, or delete them). Not the Zodiac pictures: see the next point.
+- **The Holo Studio follows the gallery.** After adding, changing, hiding or reordering anything outside the Zodiac collection, run `npm run holo:catalogs` and commit what it writes (`public/holo/<collection>/catalog.json` and `src/holo/artworks.json`); `npm test` fails until you do. Its pictures must be WebP files in `public/gallery/<collection-id>/`. A new collection also needs its credit in `scripts/holo-catalogs.ts` (cards say "Art by …") and its address in `HOLO_CATALOGS` (`src/config.ts`). The large view shows a picture up to about 740 pixels wide, more on sharp screens, so use an original of at least 1000. **The glow of the eyes** needs their places on the picture, in `src/holo/eyes.json` (x, y, half width and half height in parts of the picture's longer side, and the turn): an artwork without a line there has no "Eye glow" in the Studio. After replacing a picture with another crop, measure them again; `npm run test:browser -- holo-studio` looks whether each place is an eye.
 - **The Zodiac pictures stay as they are.** Don't replace, rename or remove anything in `public/gallery/zodiac-starprints/`, `public/artists/bex/` or `public/holo/`: BEX approved the pictures and the mark, the Holo Studio draws its cards with these files, and its catalog holds their checksums. A changed picture is a new artwork, with files and an id of its own. `npm test` fails as soon as a picture, the mark or the card renderer changes.
 - **Smaller copies (optional, for big pictures):** phones load a picture wider than about 800 pixels much faster from a narrower copy. Save copies 480, 720 and 960 pixels wide as WebP at about 82% quality next to the original (`cozmc-og-480.webp` and so on), then list them with the original's width:
 
@@ -92,7 +93,7 @@ While `content.ts` is empty, the live page says **"Gallery coming soon."**
 
   Covers and the grid then pick the smallest copy that is sharp on each screen; the enlarged view always shows the original. Every copy must be narrower than the original, and `npm test` checks that each one is listed with a width. Copies of a picture narrower than 800 pixels save little, so skip them.
 - **Reorder:** change `order`. Lower numbers come first; equal numbers sort by name or title.
-- **Hide:** set `visible: false`. The item disappears from the page and its direct links show "not available". (The Holo Studio and the menu's search don't know about it: to take the Zodiac artworks off the site, take those two entries out as well.) Hiding a collection hides all its artwork. Hidden entries are still in the site's code and their image files can still be opened by address, so for anything that must stay private, leave it out of the repository.
+- **Hide:** set `visible: false`. The item disappears from the page and its direct links show "not available". (Then run `npm run holo:catalogs`, which takes it out of the Holo Studio. The Studio and the menu's search don't know about a hidden Zodiac artwork: to take those off the site, take those two entries out as well.) Hiding a collection hides all its artwork. Hidden entries are still in the site's code and their image files can still be opened by address, so for anything that must stay private, leave it out of the repository.
 - **Remove:** delete the entry and its image files (never those of a Zodiac artwork: see above). Keep an id unchanged once it's live, because links use it.
 - **Collections:** start with one to three. Any number works.
 

@@ -197,7 +197,8 @@ export const KNOWN_ACCOUNTS: Record<string, { label: string; exclude?: boolean; 
   'Y27FN6OVUZH7JRMEEMWPHQDFEXM73A6BXSN7BSDR6JBA7YAZYVK7A7EBDA': { label: 'Pact pool app', exclude: true },
 }
 
-/** The catalogs whose artworks can be tried in the Holo Studio, in the order shown (src/holo/HoloStudio.tsx). Another
-    collection: its catalog and pictures under public/, one more line here, and its entries in the list of what is on the cards
-    (src/holo/artworks.json). */
-export const HOLO_CATALOGS = ['/holo/zodiac-starprints/catalog.json']
+/** The catalogs whose artworks can be tried in the Holo Studio, in the order shown (src/holo/HoloStudio.tsx). The
+    catalogs other than the Zodiac's are made from the gallery's content by `npm run holo:catalogs`, which also writes their
+    entries in the list of what is on the cards (src/holo/artworks.json). Another collection: its credit in
+    scripts/holo-catalogs.ts, and one more address here (all on one line). */
+export const HOLO_CATALOGS = ['/holo/zodiac-starprints/catalog.json', '/holo/cozmc-originals/catalog.json', '/holo/six-paths/catalog.json']

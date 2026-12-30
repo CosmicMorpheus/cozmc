@@ -10,5 +10,17 @@
   {"id": "bex-v31-sagittarius", "title": "The Wanderer", "sign": "sagittarius", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 3240366054, "seed2": 4246},
   {"id": "bex-v31-capricorn", "title": "The Builder", "sign": "capricorn", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 3258656797, "seed2": 4247},
   {"id": "bex-v31-aquarius", "title": "The Visionary", "sign": "aquarius", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1854574209, "seed2": 4248},
-  {"id": "bex-v31-pisces", "title": "The Dreamer", "sign": "pisces", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1953115718, "seed2": 4249}
+  {"id": "bex-v31-pisces", "title": "The Dreamer", "sign": "pisces", "artist": "BEX", "cardLine": "Zodiac - Starprints", "seed": 1953115718, "seed2": 4249},
+  {"id": "cozmc-og", "title": "COZMC OG", "artist": "COZMC", "cardLine": "COZMC Originals", "seed": 563502016, "seed2": 2675694368},
+  {"id": "cozmc-og-rise", "title": "COZMC OG RISE", "artist": "COZMC", "cardLine": "COZMC Originals", "seed": 4139664274, "seed2": 3106810241},
+  {"id": "cozmc-og-roots", "title": "COZMC OG ROOTS", "artist": "COZMC", "cardLine": "COZMC Originals", "seed": 3855522162, "seed2": 70905461},
+  {"id": "cozmc-og-shaman", "title": "COZMC OG SHAMAN", "artist": "COZMC", "cardLine": "COZMC Originals", "seed": 3865530422, "seed2": 2629412112},
+  {"id": "cozmc-og-respect", "title": "COZMC OG RESPECT", "artist": "COZMC", "cardLine": "COZMC Originals", "seed": 1510646520, "seed2": 2195242078},
+  {"id": "cozmc-og-binary", "title": "COZMC OG BINARY", "artist": "COZMC", "cardLine": "COZMC Originals", "seed": 3211088169, "seed2": 1069360772},
+  {"id": "starrunner", "title": "The Starrunner", "artist": "COZMC", "cardLine": "The Six Paths", "seed": 3032904056, "seed2": 2053547181},
+  {"id": "skywatcher", "title": "The Skywatcher", "artist": "COZMC", "cardLine": "The Six Paths", "seed": 1687628458, "seed2": 599917611},
+  {"id": "starsmith", "title": "The Starsmith", "artist": "COZMC", "cardLine": "The Six Paths", "seed": 4242151921, "seed2": 4227904355},
+  {"id": "nebula-warden", "title": "The Nebula Warden", "artist": "COZMC", "cardLine": "The Six Paths", "seed": 3783245609, "seed2": 464079893},
+  {"id": "beaconcaller", "title": "The Beaconcaller", "artist": "COZMC", "cardLine": "The Six Paths", "seed": 790420537, "seed2": 113482056},
+  {"id": "glitchbreaker", "title": "The Glitchbreaker", "artist": "COZMC", "cardLine": "The Six Paths", "seed": 4009187745, "seed2": 1700768252}
 ]

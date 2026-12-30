@@ -39,7 +39,7 @@ export interface PublicCatalogSignature {
 }
 
 export interface PublicCatalogVariant {
-  /** Exactly `/gallery/<collection.id>/<artwork.id>-<width>.webp`. */
+  /** Exactly `/gallery/<collection.id>/<artwork.id>-<width>.webp`; in an `open` collection any plain `.webp` file name in that folder. */
   src: string
   width: number
   height: number
@@ -78,7 +78,8 @@ export interface PublicCatalog {
   schema: 'cozmc-public-catalog/1'
   schemaVersion: 1
   collection: PublicCatalogCollection
-  signature: PublicCatalogSignature
+  /** `null`: the card says ART BY and the artist's name in letters. */
+  signature: PublicCatalogSignature | null
   holo: { format: 'cozmc-galaxy-v1'; effects: Required<HoloEffects> }
   artworks: PublicCatalogArtwork[]
 }
