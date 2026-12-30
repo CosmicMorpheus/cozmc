@@ -47,9 +47,8 @@ Waiting for that deploy: the Minted cards page (`#/arcade/minted-cards`) is stil
 1. **The first MainNet Starprint.** Keep one and mint it from Mark's own wallet, check it on the explorer (supply 1,
    unit STAR, manager `32QP…AAP56M`, no freeze or clawback, the 0.01 ALGO fee, the COZMC burned), then raise
    `COZMC_STARPRINT_DAILY_CAP` to 20 and redeploy.
-2. **Do Cozmlings come back with Starprint minting, or separately?** CLAUDE.md hides them "until live Starprint minting
-   is ready". Minting itself doesn't need them: the Starprints tab has its own mint panel ("Steps to go live", step 0,
-   in STARPRINT-NFT-REVIEW.md).
+2. **When do the Cozmlings come down completely?** That they do, and are rebuilt later, is Mark's wish of 30 Dec ("Later" below). So they
+   don't come back with Starprint minting.
 3. **People and roles**, still open in WEBSITE-REVIEW.md and SIX-PATHS.md:
    - Is "The host confirms each seat" right, and who is the host?
    - Who answers support, handles account deletion and pays late prizes when Mark is away?
@@ -110,6 +109,17 @@ These dates are in the code; nothing needs deploying.
 
 ## Later
 
+- **The Cozmlings come down completely, and are rebuilt later** (Mark, 30 Dec: a note, nothing started). cozmc.live already leaves
+  them out, so this breaks nothing there, if it is done as a change of its own, tested, and not together with a launch.
+  - Goes: their pages, stories and creatures; the server functions only they use (`cozmling-account`, `community-hatch`,
+    `star-reading`); their tab on the test sites; the giveaway's bonus ticket for check-ins (`src/lib/giveaway.ts`,
+    `src/components/GiveawayStrip.tsx`).
+  - Stays, although it stands in the same folders: what Starprints, player cards and signing in are built on. In `src/cozmling/`
+    that is `account`, `celestial`, `domain/starprint`, `types` and `flags`; `netlify/cozmling/` is the server for sign-in, minting
+    and the database. Deleting the folders as they are would break all of that.
+  - Stays: every player's saved Cozmling and wallet account, on the server and in their browser, and the code that carries progress
+    over from cozmc.us (`src/move/`). They are never deleted.
+  - The code as it is today stays in this repository's history, for the rebuild.
 - **Forwarding cozmc.us at the server**, not before March 2027 ("Later" in MOVE-TO-COZMC-LIVE.md). Never let cozmc.us
   lapse.
 - **Enforcing the content policy.** Do it once a deploy shows no warnings while connecting each wallet, playing music
