@@ -85,6 +85,7 @@ export const moonBounce: ArcadeGame = {
     ctx.imageSmoothingEnabled = false
 
     let raf = 0, last = 0, t0 = 0, running = false, dying = 0, freeze = 0
+    let clock = 0                                         // seconds played: it stands still with the game (in a hidden tab), as t0 doesn't
     let score = 0, combo = 0, best = 0, level = 1, spawnT = 0
     const p = { x: W / 2, y: FLOOR - 24, vx: 0, vy: 0, look: 1, sx: 1, sy: 1 }
     let prevY = p.y, dipX = W / 2, dip = 0, jumpBuf = -1, shake = 0
@@ -110,6 +111,7 @@ export const moonBounce: ArcadeGame = {
       if (!keys.has(k) && (k === ' ' || k === 'arrowup' || k === 'w')) jumpBuf = performance.now()
       keys.add(k)
     }
+    const letGo = () => keys.clear()                      // another window took the keyboard: it gets the keyup, not this one
     const jumpHeld = () => held(' ', 'arrowup', 'w')
 
     const burst = (x: number, y: number, n: number, colors: string[], speed = 42) => {
@@ -167,7 +169,7 @@ export const moonBounce: ArcadeGame = {
       if (!running) return
       frameDt = dt || frameDt
       if (freeze > 0) { freeze -= dt; draw(); return }
-      const elapsed = (now - t0) / 1000
+      const elapsed = clock += dt
 
       bits.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 132 * dt; b.life -= dt })
       bits = bits.filter(b => b.life > 0)
@@ -287,7 +289,7 @@ export const moonBounce: ArcadeGame = {
       ctx.restore()
     }
 
-    addEventListener('keydown', onKey); addEventListener('keyup', onKey)
+    addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('blur', letGo)
     if (import.meta.env.DEV) (window as any).__bounce = { p, foes: () => foes, combo: () => combo, best: () => best, score: () => score, dying: () => dying }
     let resting = true                                    // the picture before a run is showing, not the last one of a run
     const idle = () => { resting = true; if (fx) { art.idle(ctx, skin); return } ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); sky(ctx, bg); ground(ctx, W / 2, 0); astronaut(ctx, W / 2, FLOOR - R, 1, 1, 1, skin, 0) }
@@ -304,10 +306,10 @@ export const moonBounce: ArcadeGame = {
         trail.length = 0
         foes = []; pops = []; bits = []; score = 0; combo = 0; best = 0; level = 1; spawnT = 1.2; dying = 0; freeze = 0; shake = 0
         p.x = W / 2; p.y = FLOOR - 30; p.vx = 0; p.vy = 0; p.sx = p.sy = 1; keys.clear()
-        t0 = last = performance.now(); running = true
+        t0 = last = performance.now(); clock = 0; running = true
         sfx.runStart(); hud()
       },
-      destroy() { sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey) },
+      destroy() { sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; art.destroy(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('blur', letGo) },
       setMuted(m) { sfx.setMuted(m) },
       setSkin(id) { skin = id; if (!running) idle() },
       command(name) { view.command(name); const on = fxCommand(name); if (on !== null) { fx = on; if (!running) idle() } },

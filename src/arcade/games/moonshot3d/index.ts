@@ -50,8 +50,9 @@ const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', i
 const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
 /** Needed only for hazards (LATER), and so fetched while the first picture is being built, not before it. */
 const forLater = (name: string) => name.startsWith('hazard/')
-/** How long (ms) the first picture's maps are waited for before those still on their way are drawn instead. */
-const FETCH = 2000
+/** How long (ms) the first picture's maps are waited for. Where they haven't come by then the original picture stays for this visit (Premade.late); on the
+    next one the browser has them. */
+const FETCH = 15_000
 const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
 
 /** What the picture tools use to look at one part up close. The game never touches it. */
@@ -221,18 +222,24 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<MoonFrame> & {
       const mapsDone = () => { sheetsOf(details).rest(); unspare() }
       await say('light')
       /* The maps made beforehand: those the first picture needs are fetched and decoded now (off the page's own thread, all at once), and nothing
-         waits for the others: the hazards' come in meanwhile, another suit's when it is chosen. What does not come is drawn as it always was. */
+         waits for the others: the hazards' come in meanwhile, another suit's when it is chosen. */
       const wear = o.look && Object.keys(list).some(k => k.startsWith(`hero/${o.look}/`)) ? o.look : 'classic'
-      /* On a slow connection drawing a map is quicker than fetching it, and the stage gives 3D up after a few seconds of waiting: so the site waits
-         only so long (FETCH), and goes on with what has come. A page that wants everything built first (the tools) waits for all of it. */
+      /* The site waits only so long (FETCH), and never draws a map that hasn't come (Premade.late says why). A page that wants everything built first
+         (the tools) waits for all of it. */
       const within = (p: Promise<unknown>, ms: number) => (lazy ? Promise.race([p, new Promise<void>(go => setTimeout(go, ms))]) : p)
       const hazardMaps = maps.load(forLater)
-      let hazardsHere = false
-      void within(hazardMaps, FETCH * 2).then(() => { hazardsHere = true })
+      let hazardsAsked = false
+      void hazardMaps.then(() => { hazardsAsked = true })
+      const forFirst = (name: string) => !forLater(name) && (!name.startsWith('hero/') || name.startsWith(`hero/${wear}/`))
       // the tools also change suits and draw at once: every suit is kept at hand for them
-      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(name => !forLater(name) && (!name.startsWith('hero/') || name.startsWith(`hero/${wear}/`))), lazy ? undefined : hazardMaps, brand.ready]), FETCH)
+      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(forFirst), lazy ? undefined : hazardMaps, brand.ready]), FETCH)
+      if (lazy && maps.late(forFirst)) throw new Error('the pictures of the maps did not come in time')
       await pause()
-      if (lazy) todo.push(hurry => hurry || hazardsHere)                  // not held up for them: a shot fired before they are here has them drawn instead
+      if (lazy) todo.push(hurry => {                                      // not held up for them: a shot fired before they are here goes on in the original picture
+        if (!maps.late(forLater)) return true
+        if (hurry || hazardsAsked) throw new Error('the pictures of the hazards did not come in time')
+        return false
+      })
       await run(() => {
         const size = tier.layered ? 1024 : 512, { sheets, bare } = backdropShaders(maps, tier)
         const all = [...maps.shaders(), ...(suitPremade(maps, size, wear) ? [] : mapShaders()), ...(detailsPremade(maps, tier.textures, layerSize(tier)) ? [] : detailShaders()), ...sheets, ...terrainShaders(maps, tier)]

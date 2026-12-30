@@ -97,7 +97,7 @@ export async function fetchPactFarms(): Promise<PactFarm[]> {
       .map(f => ({
         id: Number(f.farmId), name: f.name as string, stakes: Number(f.state.inputAssets.find((a: unknown) => ours.includes(String(a)))),
         status: f.status as string, apr: typeof f.aprFraction === 'number' ? f.aprFraction : null,
-        tvlUsd: typeof f.tvlUsd === 'number' ? f.tvlUsd : null, rewards: (f.outputs ?? []).map((o: any) => o.symbol as string),
+        tvlUsd: typeof f.tvlUsd === 'number' ? f.tvlUsd : null, rewards: (f.outputs ?? []).map((o: any) => o?.symbol).filter((s: unknown): s is string => typeof s === 'string' && !!s),
       }))
     if (farms.length) return farms.sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || (b.tvlUsd ?? 0) - (a.tvlUsd ?? 0))
   } catch { /* Pact's API is down: fall back to the farms we know */ }
@@ -133,12 +133,12 @@ async function fetchFarmStakes(farm: number): Promise<Map<string, number>> {
 export async function fetchHolders(): Promise<Holder[]> {
   const [rows, lpRows, pool, farms] = await Promise.all([
     paginate<any>(`/v2/assets/${ASA_ID}/balances?currency-greater-than=0`, 'balances'),
-    paginate<any>(`/v2/assets/${PACT_LP_ASSET}/balances?currency-greater-than=0`, 'balances').catch(() => []),
-    fetchPactPool().catch(() => null),
+    paginate<any>(`/v2/assets/${PACT_LP_ASSET}/balances?currency-greater-than=0`, 'balances'),
+    fetchPactPool(),
     fetchPactFarms(),
   ])
-  const stakes = await Promise.all(farms.map(f => fetchFarmStakes(f.id).then(m => ({ f, m }), () => ({ f, m: new Map<string, number>() }))))
-  const perLp = pool?.cozmcPerLp ?? 0
+  const stakes = await Promise.all(farms.map(f => fetchFarmStakes(f.id).then(m => ({ f, m }), e => { if (e?.status !== 404) throw e; return { f, m: new Map<string, number>() } })))
+  const perLp = pool.cozmcPerLp
   const by = new Map<string, Holder>()
   const row = (address: string, since = 0) => {
     let h = by.get(address)

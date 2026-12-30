@@ -40,6 +40,10 @@ function commit(next: Profile) {
   subs.forEach(f => f())
 }
 
+// what another tab of the site saved counts here too: otherwise the next save from this tab would undo it
+const again = () => { state = load(); subs.forEach(f => f()) }
+if (typeof addEventListener === 'function') { addEventListener('storage', e => { if (e.key === KEY || e.key === null) again() }); addEventListener('pageshow', e => { if (e.persisted) again() }) }
+
 export const getProfile = () => state
 export function useProfile() {
   return useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => state, () => state)

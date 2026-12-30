@@ -42,8 +42,9 @@ const LATER: ReadonlySet<string> = new Set(['foes', 'fx'])
    code, fetched only when wanted; a page built as one file carries them inside itself. The aliens have no maps of their own. */
 const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', import: 'default', eager: true })
 const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
-/** How long (ms) the first picture's maps are waited for before those still on their way are drawn instead. */
-const FETCH = 2000
+/** How long (ms) the first picture's maps are waited for. Where they haven't come by then the original picture stays for this visit (Premade.late); on the
+    next one the browser has them. */
+const FETCH = 15_000
 const SUN = new Vector3(...TO_SUN).normalize(), SHADOW_BOX = 250
 
 /** What the picture tools use to look at one part up close. The game never touches it. */
@@ -203,13 +204,15 @@ export function create(rules: BounceRules, o: BuildOptions): Renderer3D<BounceFr
       const mapsDone = () => { sheetsOf(details).rest(); unspare() }
       await say('light')
       /* The maps made beforehand: those the first picture needs are fetched and decoded now (off the page's own thread, all at once), and nothing
-         waits for the others: another suit's come when it is chosen. What does not come is drawn as it always was. */
+         waits for the others: another suit's come when it is chosen. */
       const wear = o.look && Object.keys(list).some(k => k.startsWith(`hero/${o.look}/`)) ? o.look : 'classic'
-      /* On a slow connection drawing a map is quicker than fetching it, and the stage gives 3D up after a few seconds of waiting: so the site waits
-         only so long (FETCH), and goes on with what has come. A page that wants everything built first (the tools) waits for all of it. */
+      /* The site waits only so long (FETCH), and never draws a map that hasn't come (Premade.late says why). A page that wants everything built first
+         (the tools) waits for all of it. */
+      const forFirst = (name: string) => !name.startsWith('hero/') || name.startsWith(`hero/${wear}/`)
       const within = (p: Promise<unknown>, ms: number) => (lazy ? Promise.race([p, new Promise<void>(go => setTimeout(go, ms))]) : p)
       // the tools also change suits and draw at once: every suit is kept at hand for them
-      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(name => !name.startsWith('hero/') || name.startsWith(`hero/${wear}/`)), brand.ready]), FETCH)
+      await within(Promise.all([lazy ? undefined : maps.load(name => name.startsWith('hero/'), true), maps.load(forFirst), brand.ready]), FETCH)
+      if (lazy && maps.late(forFirst)) throw new Error('the pictures of the maps did not come in time')
       await pause()
       await run(() => {
         const size = tier.layered ? 512 : 256                               // the suit's maps here: a quarter of Moonshot's
