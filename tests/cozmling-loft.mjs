@@ -277,7 +277,8 @@ const RGB = { moon: '246,240,216', cyan: '89,230,255', pink: '255,138,216', purp
 await scenario('the original Cozmling, recovered: a new adventurer is the pixel creature in the Cosmic Grove, drawn in code with no image files at all', async () => {
   // with reduced motion the room holds still and the Cozmling stands in the middle, so the pixels checked are the scene's own
   const p = await profile({ blockArt: true, reducedMotion: 'reduce' })
-  await p.ctx.route(/\.(png|webp|jpe?g|gif)(\?.*)?$/, r => r.abort())                                 // no image file loads at all
+  // no image file loads at all (the dev server also has scripts under such addresses, which only name a picture: without them no page starts)
+  await p.ctx.route(/\.(png|webp|jpe?g|gif)(\?.*)?$/, r => r.request().resourceType() === 'script' ? r.fallback() : r.abort())
   const page = await p.open()
   await adopt(page, { birthday: '2026-03-30', skin: 'Sky', name: 'Moss' })                            // an Aries: fire
   await sceneIs(page, 'scene', 'original'); await sceneIs(page, 'home', 'grove'); await sceneIs(page, 'stage', 'egg')
