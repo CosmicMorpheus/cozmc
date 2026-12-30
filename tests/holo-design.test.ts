@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addSecondLayer, cardSettings, CONTROLS, designText, MAX_GLOWS, readDesign, sameDesign, secondLayer, startingDesign, stillAt } from '../src/holo/design.mjs'
+import { addSecondLayer, cardSettings, CONTROLS, designText, firstLayer, MAX_GLOWS, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from '../src/holo/design.mjs'
+import { createSky, hasSky, SKY } from '../src/holo/sky.mjs'
+
+const NO_SKY = { nebula: 0, currents: 0, starlight: 0, aurora: 0, stardust: 0, comets: 0 }
 
 const glow = { x: .45321, y: .30339, radius: .055, color: '#149AFF' }
 test('a design is stored exactly as it must be, or refused whole', () => {
   const start = startingDesign()
-  assert.deepEqual(readDesign(start), { foil: 66, sparkle: 200, pulse: 0, tilt: 6, glows: [] })
+  assert.deepEqual(readDesign(start), { foil: 66, sparkle: 200, pulse: 0, tilt: 6, ...NO_SKY, glows: [] })
   assert.deepEqual(readDesign({ ...start, glows: [glow] })!.glows, [{ x: .4532, y: .3034, radius: .055, color: '#149aff' }])
   for (const [name, { min, max }] of Object.entries(CONTROLS)) {
     for (const ok of [min, max]) assert.ok(readDesign({ ...start, [name]: ok }), `${name} ${ok}`)
     for (const bad of [min - 1, max + 1, 1.5, NaN, Infinity, '50', null, undefined, [50]]) assert.equal(readDesign({ ...start, [name]: bad }), null, `${name} ${bad}`)
   }
-  for (const bad of [null, undefined, 'x', [], {}, { ...start, title: 'mine' }, { ...start, art: 'https://x' }, { foil: 1 }]) assert.equal(readDesign(bad), null)
+  for (const bad of [null, undefined, 'x', [], {}, { ...start, title: 'mine' }, { ...start, art: 'https://x' }, { foil: 1 }, { ...start, comets: undefined }, (({ comets, ...rest }) => rest)(start)]) assert.equal(readDesign(bad), null)
   assert.ok(readDesign({ ...start, glows: Array(MAX_GLOWS).fill(glow) })); assert.equal(readDesign({ ...start, glows: Array(MAX_GLOWS + 1).fill(glow) }), null)
   for (const bad of [{ x: -.1 }, { x: 1.1 }, { y: NaN }, { y: '0.5' }, { radius: .009 }, { radius: .151 }, { color: 'red' }, { color: '#fff' }, { note: 'hi' }])
     assert.equal(readDesign({ ...start, glows: [{ ...glow, ...bad }] }), null, JSON.stringify(bad))
@@ -19,9 +22,9 @@ test('a design is stored exactly as it must be, or refused whole', () => {
 })
 test('the same design always gives the same line, and another one another', () => {
   const a = { ...startingDesign(), glows: [glow] }
-  assert.equal(designText(a), '[66,200,0,6,[[0.4532,0.3034,0.055,"#149aff"]]]')
-  assert.ok(sameDesign(a, { glows: [{ color: '#149aff', radius: .055, y: .30341, x: .45319 }], tilt: 6, pulse: 0, sparkle: 200, foil: 66 }))
-  assert.ok(!sameDesign(a, { ...a, foil: 67 })); assert.throws(() => designText({} as never))
+  assert.equal(designText(a), '[66,200,0,6,[[0.4532,0.3034,0.055,"#149aff"]],[0,0,0,0,0,0]]')
+  assert.ok(sameDesign(a, { glows: [{ color: '#149aff', radius: .055, y: .30341, x: .45319 }], tilt: 6, pulse: 0, sparkle: 200, foil: 66, ...NO_SKY }))
+  assert.ok(!sameDesign(a, { ...a, foil: 67 })); assert.ok(!sameDesign(a, { ...a, aurora: 1 })); assert.throws(() => designText({} as never))
 })
 test('sparkle over 100 is a second layer; the rest goes to the renderer, with nothing of its sky', () => {
   const s = cardSettings({ ...startingDesign(), sparkle: 150 })
@@ -32,6 +35,31 @@ test('sparkle over 100 is a second layer; the rest goes to the renderer, with no
   addSecondLayer(win, seed => seed === 7 ? { seed: 42, amount: () => amount } : null)
   const g = win.CozmcGalaxy(7); g.draw(null, { foil: .5, stars: 1, time: 2 }); amount = .5; g.draw(null, { foil: .5, stars: 1, time: 2 }); g.destroy(); win.CozmcGalaxy(8).draw(null, { foil: 1 })
   assert.deepEqual(drawn, [[7, { foil: .5, stars: 1, time: 2 }], [7, { foil: .5, stars: 1, time: 2 }], [42, { foil: 0, stars: .5, time: 2 }], 'end 7', 'end 42', [8, { foil: 1 }]])
+})
+test('a look kept before the sky was added is read as it was, with no sky', () => {
+  const old = { foil: 40, sparkle: 120, pulse: 60, tilt: 9, glows: [glow] }
+  assert.deepEqual(readDesign(old), { ...readDesign({ ...startingDesign(), ...old })!, ...NO_SKY })
+  assert.equal(readDesign({ ...old, nebula: 50 }), null, 'some of the sky and not the rest')
+})
+test('the sky starts off; with one the renderer is told of a sparkle even when there is none, and its own nebula stays off', () => {
+  assert.deepEqual(Object.keys(NO_SKY), [...SKY]); assert.deepEqual(skyLevels(startingDesign()), NO_SKY); assert.equal(hasSky(startingDesign()), false)
+  const plain = { ...startingDesign(), foil: 0, sparkle: 0 }
+  assert.equal(cardSettings(plain).stars, 0)
+  for (const name of SKY) {
+    const d = { ...plain, [name]: 1 }, s = cardSettings(d)
+    assert.ok(hasSky(d), name); assert.deepEqual([s.stars, firstLayer(d), s.nebula, s.twinkle, s.energy, s.flow], [1, 0, 0, 0, 0, 0], name)
+  }
+  assert.deepEqual([0, 50, 100, 200].map(sparkle => [cardSettings({ ...plain, sparkle, comets: 9 }).stars, firstLayer({ ...plain, sparkle })]), [[1, 0], [50, .5], [100, 1], [100, 1]])
+})
+test('the galaxy tells its layer before anything is drawn and after the sparkles, and draws the first layer as strongly as the layer says', () => {
+  const drawn: unknown[] = [], win = { CozmcGalaxy: (seed: number) => ({ draw: (_c: unknown, o: { stars: number }) => drawn.push(`${seed}: ${o.stars}`), destroy() {} }) }
+  addSecondLayer(win, () => ({ seed: 2, amount: () => .5, stars: () => 0, under: () => drawn.push('under'), over: () => drawn.push('over') }))
+  win.CozmcGalaxy(1).draw(null as never, { stars: .01 })
+  assert.deepEqual(drawn, ['under', '1: 0', '2: 0.5', 'over'])
+})
+test('a sky with nothing in it draws nothing, and asks for nothing', () => {
+  const sky = createSky({ get document(): never { throw Error('asked for the page') } } as never, 1)
+  sky.draw(null as never, { time: 0, foil: 0, stars: 0, art: { x: 0, y: 0, size: 1 } }, NO_SKY); sky.destroy()
 })
 test('a card that stays still is shown when the pulse is brightest, or at the start without one', () => {
   assert.deepEqual([0, 1, 60, 100].map(pulse => stillAt({ ...startingDesign(), pulse })), [0, 2, 2, 2])

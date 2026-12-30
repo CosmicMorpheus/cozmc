@@ -42,8 +42,8 @@
 .holo-studio__artwork { display: grid; gap: 7px; padding: 14px var(--pad) 4px }
 .holo-studio__artwork label { font-size: 14px; font-weight: 500; color: #d5deeb }
 .holo-studio__artwork select { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid #a5bed96b; border-radius: 9px; background: #060c16; color: var(--text); font: 500 16px var(--sans); text-overflow: ellipsis }
-.holo-studio [role="tablist"] { display: flex; gap: 22px; padding: 0 var(--pad); border-bottom: 1px solid var(--hair) }
-.holo-studio [role="tab"] { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 54px; color: var(--fog); font: 500 15px var(--sans) }
+.holo-studio [role="tablist"] { display: flex; gap: clamp(6px, 2vw, 16px); padding: 0 var(--pad); border-bottom: 1px solid var(--hair) }
+.holo-studio [role="tab"] { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 54px; color: var(--fog); font: 500 15px var(--sans); white-space: nowrap }
 .holo-studio [role="tab"]:hover { color: #fff }
 .holo-studio [role="tab"][aria-selected="true"] { color: var(--mint) }
 .holo-studio [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--mint); box-shadow: 0 -2px 12px #9af9d530 }
@@ -51,6 +51,7 @@
 .holo-studio fieldset { min-width: 0; border: 0 }
 .holo-studio :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px }
 
+.holo-studio__about { margin-bottom: 14px; color: #c5cfe1; text-wrap: pretty }
 .holo-studio__sliders { display: grid; gap: 12px; padding-bottom: 14px }
 .holo-studio__sliders label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 11px; row-gap: 2px; color: #ebeff6; font-size: 15px; font-weight: 460 }
 .holo-studio__sliders .holo-icon { color: #afbdd3 }
@@ -111,9 +112,9 @@
   .holo-studio__stage > :not(canvas) { position: relative }
   @media (max-height: 559px) { .holo-studio__stage:not(:popover-open) { --card: min(60%, max(140px, 58svh)) } }
   @media (min-height: 560px) {
-    .holo-studio__edit[data-tab="effects"] > .holo-studio__stage:not(:popover-open) { position: sticky; top: 66px }
+    .holo-studio__edit:not([data-tab="glows"]) > .holo-studio__stage:not(:popover-open) { position: sticky; top: 66px }
     /* what the keyboard goes to comes to stand below the card, not behind it */
-    .holo-studio__edit[data-tab="effects"] > .holo-studio__panel :is(select, button, input) { scroll-margin-top: calc(160px + 1.4 * min(78vw, 32svh, 420px)) }
+    .holo-studio__edit:not([data-tab="glows"]) > .holo-studio__panel :is(select, button, input) { scroll-margin-top: calc(160px + 1.4 * min(78vw, 32svh, 420px)) }
   }
 }
 @media (min-width: 860px) {

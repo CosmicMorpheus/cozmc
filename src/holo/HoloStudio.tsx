@@ -9,14 +9,17 @@
    - The artworks come from the catalogs in HOLO_CATALOGS (config.ts), joined by id with the list of what is on their cards
      (looks.ts). A new collection is one more catalog there: nothing here counts artworks or expects a zodiac sign.
    - The card is drawn by the supplied renderer, with the card's lettering (lettering.ts). Sparkle over 100 is a second layer of
-     sparkles, which design.mjs adds to it here, before the first card is made. */
+     sparkles, which design.mjs adds to it here, before the first card is made.
+   - The Cosmos tab's moving light over the picture (nebula, currents, starlight, aurora, stardust, comets) is the sky of sky.mjs,
+     drawn with the sparkles in the same way. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 import { HOLO_CATALOGS } from '../config'
 import { galleryHref } from '../gallery/model'
 import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './cardStage'
-import { CONTROLS, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, readDesign, sameDesign, secondLayer, startingDesign, stillAt } from './design.mjs'
-import type { ControlName, Design, Glow } from './design.mjs'
+import { CONTROLS, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
+import type { ControlName, Design, Glow, Layer } from './design.mjs'
+import { createSky } from './sky.mjs'
 import { createPreviewPreset } from './holo-adapter.mjs'
 import type { PublicCatalog, PublicCatalogArtwork } from './holo-adapter.mjs'
 import { loadLettering, useLettering } from './lettering'
@@ -31,8 +34,8 @@ type Drawn = HTMLElement & { configure(patch: object): unknown; poseAt(seconds: 
 
 /* ---------------- the renderer ---------------- */
 
-/** The second layer of sparkles for the next card that is made; the renderer asks for it by itself (addSecondLayer). */
-let nextLayer: { seed: number; amount(): number } | null = null
+/** The second layer of sparkles, and the sky, for the next card that is made; the renderer asks for them by itself (addSecondLayer). */
+let nextLayer: Layer | null = null
 let kit: Promise<boolean> | null = null
 /** The renderer with its second layer and its lettering: true when cards can be made. */
 const loadStudioKit = () => kit ??= Promise.all([loadKit(), loadLettering()]).then(([loaded]) => {
@@ -66,6 +69,10 @@ const ICONS = {
   sliders: <><path d="M3 7h4m5 0h9M3 17h9m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="14.5" cy="17" r="2.5" /></>,
   target: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2" /><path d="M12 1v5m0 12v5M1 12h5m12 0h5" /></>,
   foil: <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />, sparkle: <path d="M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Zm9-3v6m-3-3h6m-3 13v4m-2-2h4" />,
+  nebula: <path d="M6.5 19a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.2A4 4 0 0 1 17.5 19z" />, currents: <path d="M2 8q5-5 10 0t10 0M2 16q5-5 10 0t10 0" />,
+  starlight: <path d="M12 2q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z" />, aurora: <path d="M3 6q3 3 6 0t6 0 6 0M5 10v8m5-9v12m5-11v9m4-9v6" />,
+  stardust: <><circle cx="6" cy="7" r="1.6" /><circle cx="16" cy="5" r="1" /><circle cx="12" cy="13" r="2.2" /><circle cx="19" cy="16" r="1.4" /><circle cx="6" cy="18" r="1" /></>,
+  comets: <><circle cx="7" cy="17" r="3.5" /><path d="M10 14.5 21 3M13 17l6-6M7 11l6-6" /></>,
   pulse: <path d="M2 12h5l3-9 4 18 3-9h5" />, tilt: <path d="m9 2 10 3-4 15-10-3zM2 11q-3 7 19 2m-3-3 4 3-3 4" />,
   reset: <path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6" />,
 }
@@ -74,6 +81,12 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="holo-ic
 const EFFECTS: { name: ControlName; label: string; unit: string }[] = [
   { name: 'foil', label: 'Foil intensity', unit: '%' }, { name: 'sparkle', label: 'Foil sparkle', unit: '%' },
   { name: 'pulse', label: 'Portrait pulse', unit: '%' }, { name: 'tilt', label: 'Tilt range', unit: '°' },
+]
+/** The Cosmos tab: light that moves over the picture (sky.mjs). Each starts at 0, which is off. */
+const COSMOS: typeof EFFECTS = [
+  { name: 'nebula', label: 'Nebula clouds', unit: '%' }, { name: 'currents', label: 'Energy currents', unit: '%' },
+  { name: 'starlight', label: 'Starlight', unit: '%' }, { name: 'aurora', label: 'Aurora', unit: '%' },
+  { name: 'stardust', label: 'Stardust', unit: '%' }, { name: 'comets', label: 'Comets', unit: '%' },
 ]
 /** What the pulse is set to when the first glow is placed without one, and by "Turn the pulse on". */
 const PULSE_ON = 60
@@ -90,7 +103,7 @@ const filled = (value: number, { min, max }: { min: number; max: number }) => ({
 
 /** How wide the plain picture shows while the card is on its way (holo-studio.css). */
 const IMAGE_SIZES = '(max-width: 859px) 72vw, 500px'
-type Tab = 'effects' | 'glows'
+type Tab = 'effects' | 'cosmos' | 'glows'
 /** A step that Undo takes back: the glows before it, what it was, and whether it turned the pulse on. */
 type Step = { glows: Glow[]; what: string; lit: boolean }
 /** Numbers the steps, on and on: also after another tab or artwork, no two of them have the same name. */
@@ -186,12 +199,16 @@ export function HoloStudio() {
   /* the card on the stage */
   const look = useMemo(() => piece && lookOf(piece, listed), [piece, listed])
   const seed2 = listed?.seed2 ?? otherSeed(look?.seed ?? 0)
-  const bare = useMemo(() => ({ ...design, glows: [] }), [design.foil, design.sparkle, design.pulse, design.tilt])
+  const bare = useMemo(() => ({ ...design, glows: [] }), Object.keys(CONTROLS).map(name => design[name as ControlName]))
   const onCard = held ? bare : design   // (the same one, however the glows change meanwhile: the card isn't drawn again)
   const now = useRef({ design: onCard, look, seed2, paused, stillOnly, held })
   now.current = { design: onCard, look, seed2, paused, stillOnly, held }
   const maker = {
-    before() { nextLayer = { seed: now.current.seed2, amount: () => secondLayer(now.current.design) } },
+    before() {
+      const sky = createSky(window, now.current.seed2)
+      nextLayer = { seed: now.current.seed2, amount: () => secondLayer(now.current.design), stars: () => firstLayer(now.current.design),
+        under: (c, o) => sky.see(c, o), over: (c, o) => sky.draw(c, o, skyLevels(now.current.design)) }
+    },
     made: (card: HTMLElement) => dress(card as Drawn),
   }
   const stands = useRef<{ card: Drawn; at: number } | null>(null)   // the card that stands still, and at which moment
@@ -248,7 +265,8 @@ export function HoloStudio() {
     if (canGoBack) { setBefore(null); return change(before!.design) }
     if (!untouched) { setBefore({ id: chosen, design }); steps.current[chosen] = []; change(null) }
   }
-  const TABS: { id: Tab; label: string; icon: keyof typeof ICONS }[] = [{ id: 'effects', label: 'Effects', icon: 'sliders' }, { id: 'glows', label: 'Glows', icon: 'target' }]
+  const TABS: { id: Tab; label: string; icon: keyof typeof ICONS }[] = [{ id: 'effects', label: 'Effects', icon: 'sliders' }, { id: 'cosmos', label: 'Cosmos', icon: 'nebula' }, { id: 'glows', label: 'Glows', icon: 'target' }]
+  const cosmosOn = COSMOS.filter(({ name }) => design[name] > 0).length
   const goToTab = (id: Tab) => { setTab(id); tabs.current?.querySelectorAll('button')[TABS.findIndex(t => t.id === id)].focus() }
   const moveTab = (e: KeyboardEvent) => {
     const at = TABS.findIndex(t => t.id === tab), to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1
@@ -296,14 +314,15 @@ export function HoloStudio() {
                 </select>
               </div>
               <div role="tablist" aria-label="What to change" ref={tabs} onKeyDown={moveTab}>
-                {TABS.map(t => <button key={t.id} type="button" role="tab" id={`holo-tab-${t.id}`} aria-selected={t.id === tab} aria-controls="holo-tab-panel" tabIndex={t.id === tab ? 0 : -1} onClick={() => setTab(t.id)}><Icon name={t.icon} />{t.label}{t.id === 'glows' && design.glows.length > 0 && ` (${design.glows.length})`}</button>)}
+                {TABS.map(t => <button key={t.id} type="button" role="tab" id={`holo-tab-${t.id}`} aria-selected={t.id === tab} aria-controls="holo-tab-panel" tabIndex={t.id === tab ? 0 : -1} onClick={() => setTab(t.id)}><Icon name={t.icon} />{t.label}{t.id === 'glows' && design.glows.length > 0 && ` (${design.glows.length})`}{t.id === 'cosmos' && cosmosOn > 0 && ` (${cosmosOn})`}</button>)}
               </div>
               <div role="tabpanel" id="holo-tab-panel" aria-labelledby={`holo-tab-${tab}`}>
                 <fieldset>
-                  <legend className="sr-only">{tab === 'effects' ? 'Effects' : 'Glows'}</legend>
-                  {tab === 'effects' ? (
+                  <legend className="sr-only">{TABS.find(t => t.id === tab)!.label}</legend>
+                  {tab === 'cosmos' && <p className="small holo-studio__about" id="holo-cosmos-help">Light that moves over the picture, like a nebula. Each one starts off: raise it to add it. The picture’s bright parts stay clear.</p>}
+                  {tab !== 'glows' ? (
                     <div className="holo-studio__sliders">
-                      {EFFECTS.map(({ name, label, unit }) => (
+                      {(tab === 'effects' ? EFFECTS : COSMOS).map(({ name, label, unit }) => (
                         <label key={name}>
                           <Icon name={name} /><span>{label}</span><output>{design[name]}{unit}</output>
                           <input type="range" min={CONTROLS[name].min} max={CONTROLS[name].max} step={1} value={design[name]} aria-label={label} aria-valuetext={`${design[name]}${unit}`}

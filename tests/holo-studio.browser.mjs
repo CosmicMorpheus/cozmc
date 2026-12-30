@@ -21,7 +21,8 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const origin = 'https://holo.test'
 const CATALOG = JSON.parse(readFileSync(join(root, 'public/holo/zodiac-starprints/catalog.json'), 'utf8'))
 const { artworks } = CATALOG, [first, second] = artworks
-const START = { foil: 66, sparkle: 200, pulse: 0, tilt: 6, glows: [] }
+const NO_SKY = { nebula: 0, currents: 0, starlight: 0, aurora: 0, stardust: 0, comets: 0 }
+const START = { foil: 66, sparkle: 200, pulse: 0, tilt: 6, ...NO_SKY, glows: [] }
 const seedOf = a => Number.parseInt(a.masterSha256.slice(0, 8), 16)
 /** The list of what is on the cards, as the page has it built in: with second seeds of the test's own, and another line for the third. */
 const LISTED = JSON.parse(readFileSync(join(root, 'src/holo/artworks.json'), 'utf8')).map((a, i) => ({ ...a, seed2: 5000 + i, ...(i === 2 && { cardLine: 'Another line' }) }))
@@ -132,8 +133,7 @@ await check('the Studio opens on the starting look, under its own title, in its 
   assert.deepEqual(await page.getByRole('slider').evaluateAll(all => all.map(e => [e.getAttribute('aria-label'), e.min, e.max, e.value, e.getAttribute('aria-valuetext')])),
     [['Foil intensity', '0', '100', '66', '66%'], ['Foil sparkle', '0', '200', '200', '200%'], ['Portrait pulse', '0', '100', '0', '0%'], ['Tilt range', '0', '18', '6', '6°']])
   assert.equal(await page.locator('.holo-studio input:not([type=range]), .holo-studio textarea').count(), 0, 'nothing to type or upload')
-  // (without the artworks' titles: one Guardian is The Nebula Warden)
-  assert.doesNotMatch((await page.locator('.holo-studio').innerText()).replaceAll('The Nebula Warden', ''), /nebula|upload|signature|export|preset/i)
+  assert.doesNotMatch(await page.locator('.holo-studio').innerText(), /upload|signature|export|preset/i)
   assert.match(await page.locator('.holo-studio__head').innerText(), /holo studio\s+try a holo look for free\. no wallet needed\./i)
   assert.match(await page.locator('.holo-studio__intro').innerText(), /^Your look\s+Change it as you like\. It stays in this browser\.$/i)
   await shot(page, '1280')
@@ -248,9 +248,42 @@ await check('glows by mouse: tap to add, choose, colour, size, drag, remove, und
   assert.ok(lit[0] - dark[0] > 25, `${lit} against ${dark}`)
   await s.close()
 })
+await check('the Cosmos tab: six kinds of light over the picture, each off at the start; one that is raised is drawn, kept, counted on its tab, and moves even without sparkles', async () => {
+  const old = { foil: 0, sparkle: 0, pulse: 0, tilt: 6, glows: [] }   // a look kept before the sky was added
+  const s = await open({ kept: { [`cozmc-holo-design:${first.id}`]: JSON.stringify(old) } }), { page } = s
+  assert.deepEqual([(await onCard(page)).stars, (await onCard(page)).sky], [0, 0])
+  assert.equal(await tab(page, 'Cosmos').innerText(), 'Cosmos')
+  await tab(page, 'Cosmos').click()
+  assert.deepEqual(await page.getByRole('slider').evaluateAll(all => all.map(e => [e.getAttribute('aria-label'), e.min, e.max, e.value, e.getAttribute('aria-valuetext')])),
+    ['Nebula clouds', 'Energy currents', 'Starlight', 'Aurora', 'Stardust', 'Comets'].map(name => [name, '0', '100', '0', '0%']))
+  const still = async at => { await card(page).evaluate((c, at) => c.poseAt(at), at); return pixels(page) }
+  const plain = await still(0)
+  let last = plain
+  for (const [name, key] of [['Nebula clouds', 'nebula'], ['Energy currents', 'currents'], ['Starlight', 'starlight'], ['Aurora', 'aurora'], ['Stardust', 'stardust'], ['Comets', 'comets']]) {
+    await slider(page, name).fill('80')
+    await soon(async () => (await design(page))?.[key] === 80)
+    // the renderer's own nebula stays off; it is told of one sparkle so that it draws and moves, and draws none
+    const on = await onCard(page); assert.deepEqual([on.stars, on.sky], [1, 0], name)
+    const now = await still(0); assert.notEqual(now, last, `${name} is drawn`); last = now
+    if (key !== 'comets') assert.notEqual(await still(1), now, `${name} moves`)
+  }
+  assert.deepEqual(await design(page), { ...START, ...old, nebula: 80, currents: 80, starlight: 80, aurora: 80, stardust: 80, comets: 80 })
+  assert.deepEqual((await layers(page)).map(l => l[1]), [0, null], 'no sparkle is drawn: the first layer at nothing, the second never')
+  assert.equal(await tab(page, 'Cosmos').innerText(), 'Cosmos (6)')
+  assert.equal(await still(0), last, 'a still card is the same picture each time')
+  await card(page).evaluate(c => c.configure({ paused: false }))
+  const before = await card(page).evaluate(c => c._time); await pause(900); assert.notEqual(await card(page).evaluate(c => c._time), before, 'the card keeps moving')
+  await shot(page, 'cosmos')
+  await button(page, 'Reset to the starting look').click()
+  await soon(async () => (await onCard(page)).stars === 100)
+  assert.equal(await tab(page, 'Cosmos').innerText(), 'Cosmos'); assert.equal(await design(page), null)
+  await s.close()
+})
 await check('glows by keyboard: add, move with the arrow keys, remove; the keyboard’s place is never lost; twelve at most', async () => {
   const s = await open(), { page } = s, active = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)
   await tab(page, 'Effects').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'holo-tab-cosmos')
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'holo-tab-glows')
   assert.equal(await tab(page, 'Glows').getAttribute('aria-selected'), 'true')
