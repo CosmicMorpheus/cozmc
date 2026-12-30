@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 29 Dec 2026**, against `main` 2ce80b67, Netlify and the live site.
+**Last checked 30 Dec 2026**, against `main` 7478e3ce, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -18,7 +18,8 @@ before trusting this page.
 deploy of `main`, once the work in progress is finished and Mark gives the go-ahead. Which work that covers isn't
 recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the rest (deploy `6b33f1ab`, which also
 took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`), and on 30 Dec the 3D arcade's "arcade after dark" look with its new covers,
-and with it everything then in `main`, and the same morning the corrected Holders and Token pages (deploy `6b347ee1`). The hold still covers any other items of
+and with it everything then in `main`, the same morning the corrected Holders and Token pages (deploy `6b347ee1`), and later that day
+the Zodiac gallery with the Holo Studio (deploy `6b34b89c`). The hold still covers any other items of
 his; remove this note once they are live.
 
 COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals, went live on 30 Dec. Its file is only 256 px
@@ -28,7 +29,7 @@ wide, so a larger original would look sharper.
 
 | Part | State | Details |
 |---|---|---|
-| The site | Since 30 Dec cozmc.live runs `main` with bright neon bricks in Brick by Brick's 3D picture (Mark's call, from a phone recording). The deploy before it was `6b3491e3` (`main` a35b483f): the three 3D games start in 3D for everyone, with "Use original" one press away. Before that: `6b347ee1` (`main` bbab5f8d), with the 3D arcade's "arcade after dark" look, its three new covers, COZMC OG BINARY, and the corrected Holders and Token pages: 32QP…AP56M is the team's main wallet (Mark, 30 Dec), no pool contract, and what it holds and has staked counts as the team's (25 %, not under 0.1 %). Before that: `6b347d19` (`main` d9e28006). `npm run check:live` passes. | CLAUDE.md |
+| The site | Since 30 Dec, 07:55 UTC, cozmc.live runs `main` 7478e3ce (Netlify deploy `6b34b89c`): BEX's twelve Zodiac artworks in the gallery, and the free Holo Studio. The deploy before it was `6b349743` (`main` a410a7e4), with bright neon bricks in Brick by Brick's 3D picture (Mark's call, from a phone recording). Before that: `6b3491e3` (`main` a35b483f): the three 3D games start in 3D for everyone, with "Use original" one press away. Before that: `6b347ee1` (`main` bbab5f8d), with the 3D arcade's "arcade after dark" look, its three new covers, COZMC OG BINARY, and the corrected Holders and Token pages: 32QP…AP56M is the team's main wallet (Mark, 30 Dec), no pool contract, and what it holds and has staked counts as the team's (25 %, not under 0.1 %). Before that: `6b347d19` (`main` d9e28006). `npm run check:live` passes. | CLAUDE.md |
 | Music | 44 songs since 29 Dec (`MUSIC_IDS` in `src/config.ts`; 31 are Mark's picks that day). The new ones haven't been played through on the live site yet. Eleven look like fan uploads, which may be taken down; the player skips a missing video. | README.md |
 | Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
@@ -36,7 +37,7 @@ wide, so a larger original would look sharper.
 | Starprint NFTs | **Minting on MainNet since 27 Dec**, at most 1 a day to start (`COZMC_STARPRINT_DAILY_CAP=1`). Mark's calls on 27 Dec: the same issuer (`ZWLM…UJCS4`) and manager (`32QP…AAP56M`) as player cards, the birth chart picture as it is now, metadata at `cozmc.live/api/starprint-meta/N`, and no TestNet rehearsal. No Starprint minted yet. TestNet minting stays at cozmc-preview.netlify.app. | STARPRINT-NFT-REVIEW.md |
 | Player card NFTs | Minting on MainNet since 24 Dec: one card per wallet a week, at most 50 a day. 2 minted so far, both on 24 Dec. A public Minted cards page went live on 28 Dec and was taken off again on 29 Dec; its code is kept in git (docs/minting-notes.md). Since 27 Dec its issuer also mints Starprints: 7.7 ALGO to spend on 27 Dec, enough for about 75 mints of either kind at 0.102 ALGO each. | STARPRINT-NFT-REVIEW.md, "Player card NFTs" |
 | Cozmlings | Hidden since 21 Dec (`COZMLINGS_ON_LIVE = false`); `#/cozmling` opens Starprints. Since 25 Dec, the `VITE_COZMLING_WALLET_ACCOUNT=1` that c0zmc sets no longer changes the live build. Saved Cozmlings and wallet accounts are kept. | CLAUDE.md, README.md |
-| Zodiac artworks and Holo Studio | Finished on 30 Dec, waiting for the next deploy. In the gallery: BEX's twelve Zodiac artworks (Zodiac - Starprints), each with BEX's meaning of the sign, shown with BEX's written permission. From there the free Holo Studio, where anyone tries looks on them without a wallet. Not tried on real phones or in Safari yet. | GALLERY.md; README.md |
+| Zodiac artworks and Holo Studio | Live since 30 Dec (deploy `6b34b89c`). In the gallery: BEX's twelve Zodiac artworks (Zodiac - Starprints), each with BEX's meaning of the sign, shown with BEX's written permission. From there the free Holo Studio, where anyone tries looks on them without a wallet. Not tried on real phones or in Safari yet. | GALLERY.md; README.md |
 | Holo Studio: the whole gallery | Built on 30 Dec on `claude/funny-carson-3ygfs8`, not merged: the six COZMC Originals and the six Guardians can be tried too, and each has its button in the gallery. Their cards say "Art by COZMC" (Mark to confirm the credit). COZMC OG BINARY (256 px), RESPECT (400) and SHAMAN (512) are small files and look soft on a card: larger originals would help. | GALLERY.md |
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
