@@ -197,7 +197,7 @@ try {
       await go(page, `${zodiac}/${leo}`)
       assert.equal(await dialog(page).count(), 1)
       assert.deepEqual(await page.locator('.gal-ways a').evaluateAll(all => all.map(a => `${a.textContent} ${a.getAttribute('href')}`)),
-        ['Try the Holo Studio #/holo-studio', `Try it in the Holo Studio #/holo-studio?artwork=${leo}`])
+        ['Try the Holo Studio #/holo-studio?artwork=bex-v31-aries', `Try it in the Holo Studio #/holo-studio?artwork=${leo}`])
       assert.equal(await dialog(page).locator('.kicker').innerText().then(t => t.toLowerCase()), 'zodiac - starprints · leo')
       assert.equal(await page.locator(`[data-artwork="${leo}"]`).getAttribute('aria-label'), 'The Radiant Heart, Leo: open larger view')
       assert.equal(await page.locator('.gal-tile__sign').count(), 12, 'each tile names its sign')
@@ -213,6 +213,16 @@ try {
       await page.goForward(); await cardDrawn(page); await page.evaluate(() => scrollTo(0, 150))
       await page.getByRole('button', { name: 'Show the card large' }).click(); await go(page, 'about')
       assert.deepEqual(await page.evaluate(() => [scrollY, document.documentElement.style.overflow, document.querySelectorAll('[inert]').length]), [0, '', 0])
+    })
+    await check('production: from each collection the Holo Studio opens with an artwork of that collection: the one last chosen there, or its first', async () => {
+      const own = await open(), { page } = own, chosen = page.locator('#holo-page-artwork'), firsts = { [zodiac]: 'bex-v31-aries' }
+      const enter = async at => { await go(page, at); await page.getByRole('link', { name: 'Try the Holo Studio' }).click(); await cardDrawn(page); return chosen.inputValue() }
+      for (const at of ['six-paths', 'cozmc-originals', 'zodiac-starprints'].map(id => `community/gallery/${id}`)) {
+        await go(page, at); await page.locator('.gal-tile').first().waitFor(); const ids = await page.locator('.gal-tile').evaluateAll(all => all.map(e => e.dataset.artwork))
+        const first = await enter(at); assert.equal(first, firsts[at] ?? ids[0], at)
+        const another = ids.at(-1); await chosen.selectOption(another); assert.equal(await enter(at), another, `${at}: chosen last`)
+      }
+      await own.context.close()
     })
     await check(`production, on a phone: nothing is wider than the screen in the gallery and the Studio`, async () => {
       for (const width of [390, 360, 320]) {

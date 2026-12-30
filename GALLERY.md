@@ -2,7 +2,7 @@
 
 A page where visitors browse featured collections and their artwork, with no wallet needed: **Community › Gallery**, at `#/community/gallery`.
 
-It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service. Every collection and each artwork have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser.
+It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service. Every collection and each artwork have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser. From a collection the Studio opens with the artwork of it that was chosen there last, or with its first.
 
 ## Where things are
 

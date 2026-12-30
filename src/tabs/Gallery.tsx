@@ -22,14 +22,24 @@ const CARDS = new Map((listedCards as ListedArtwork[]).map(c => [c.id, c]))
 const signOf = (art: GalleryArtwork) => { const sign = CARDS.get(art.id)?.sign; return sign ? sign[0].toUpperCase() + sign.slice(1) : undefined }
 /** On the Zodiac page, points at the button beside it (Mark's call, 30 Dec 2026): a phosphor-green head and a fire-orange tail. Only to look at. */
 const ARROW = ['....g............', '...gg............', '..ggg............', '.gggggg.eee.ff.f.', 'ggggggg.eee.ff.ff', '.gggggg.eee.ff.f.', '..ggg............', '...gg............', '....g............']
+/** The artwork the Holo Studio opens with from a collection: the one last chosen there (HoloStudio.tsx keeps it), if it is one of these,
+    otherwise the first of them that the Studio has. */
+const forStudio = (artworks: GalleryArtwork[]) => {
+  const had = artworks.filter(a => CARDS.has(a.id)); let last: string | null = null
+  try { last = localStorage.getItem('cozmc-holo-artwork') } catch { /* private window */ }
+  return had.find(a => a.id === last) ?? had[0]
+}
 /** The way on from the artworks of a collection, or from one of them (its larger view): the Holo Studio, where anybody can try
     looks on every artwork in its list. */
-const waysOn = (artworks: GalleryArtwork[], one = false) => artworks.some(a => CARDS.has(a.id)) && (
-  <div className="gal-ways">
-    <a className="btn btn--ghost btn--sm" href={`#/holo-studio${one ? `?artwork=${artworks[0].id}` : ''}`}>{one ? 'Try it in the Holo Studio' : 'Try the Holo Studio'}</a>
-    {!one && signOf(artworks[0]) && <PixelArt className="gal-ways__arrow" rows={ARROW} palette={{ g: 'var(--phos)', e: 'var(--ember)', f: 'var(--fire)' }} size={68} />}
-  </div>
-)
+const waysOn = (artworks: GalleryArtwork[], one = false) => {
+  const opens = forStudio(artworks)
+  return opens && (
+    <div className="gal-ways">
+      <a className="btn btn--ghost btn--sm" href={`#/holo-studio?artwork=${opens.id}`}>{one ? 'Try it in the Holo Studio' : 'Try the Holo Studio'}</a>
+      {!one && signOf(artworks[0]) && <PixelArt className="gal-ways__arrow" rows={ARROW} palette={{ g: 'var(--phos)', e: 'var(--ember)', f: 'var(--fire)' }} size={68} />}
+    </div>
+  )
+}
 
 /** BEX's meanings of the twelve Zodiac artworks: a file of its own, fetched only once one of them is opened (openId). Until it is there, and
     if it can't be fetched, the larger view has no text; the next artwork that is opened asks for it again. */

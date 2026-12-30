@@ -48,6 +48,7 @@ const lookOf = ({ catalog, art }: Piece, listed?: ListedArtwork) => ({ ...create
 
 /* ---------------- what is kept in this browser ---------------- */
 
+// (the gallery's buttons read the second: Gallery.tsx, forStudio)
 const KEPT = 'cozmc-holo-design:', CHOSEN = 'cozmc-holo-artwork'
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const keep = (key: string, value: string | null) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value) } catch { /* private window: it lasts as long as the page */ } }
