@@ -1,0 +1,236 @@
+{
+  "schema": "cozmc-public-catalog/1",
+  "schemaVersion": 1,
+  "collection": {
+    "id": "cozmc-originals",
+    "name": "COZMC Originals",
+    "series": "COZMC Originals",
+    "version": "V1",
+    "kind": "open",
+    "artist": "COZMC",
+    "artistId": "cozmc"
+  },
+  "signature": null,
+  "holo": {
+    "format": "cozmc-galaxy-v1",
+    "effects": {
+      "foil": 72,
+      "stars": 68,
+      "tilt": 12
+    }
+  },
+  "artworks": [
+    {
+      "id": "cozmc-og",
+      "title": "COZMC OG",
+      "artist": "COZMC",
+      "masterSha256": "21965bc09f7bdb208c80f6ec638e15145ea20075756978bc511edb263253d879",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/cozmc-originals/cozmc-og.webp",
+        "width": 1439,
+        "alt": "A forest warrior with a golden, bark-carved skull face and glowing electric-blue eyes. A green infinity mark glows on the forehead and green energy lines run across the face. Root-like dreadlocks with moss fall over dark armor with bronze buckles and a charcoal scarf, against a blurred space background with a planet and a bright star.",
+        "smaller": [
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 53336,
+          "sha256": "523a57e8a739fb616e04a47f042c0c3af7aea75d97cba54cef3cf6dfe8159bd9"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-720.webp",
+          "width": 720,
+          "height": 721,
+          "bytes": 102430,
+          "sha256": "ae5a19427439c15acabb5a20393bbe392979614174e3f873f67b60472e64affe"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-960.webp",
+          "width": 960,
+          "height": 961,
+          "bytes": 149990,
+          "sha256": "161530739938a0e77d1ff9c040b857fe9057b87f435f4b6ad53b8a61ba2f07ca"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og.webp",
+          "width": 1439,
+          "height": 1440,
+          "bytes": 291688,
+          "sha256": "21965bc09f7bdb208c80f6ec638e15145ea20075756978bc511edb263253d879"
+        }
+      ]
+    },
+    {
+      "id": "cozmc-og-rise",
+      "title": "COZMC OG RISE",
+      "artist": "COZMC",
+      "masterSha256": "f6be4392b92e2981a4208c39cf43ff7585c3532fdd0851095a6d6f51281f6c42",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/cozmc-originals/cozmc-og-rise.webp",
+        "width": 840,
+        "alt": "A forest warrior raising a clenched fist high, with a bark-carved skull face, glowing electric-blue eyes and a green infinity mark on the forehead. Green energy cracks run across the face and the raised forearm. Root-like dreadlocks with moss fall over a charcoal cloak, worn metal shoulder plates and a chest strap with a bronze compass medallion, against a black background.",
+        "smaller": [
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-rise-480.webp",
+            "width": 480
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-rise-480.webp",
+          "width": 480,
+          "height": 462,
+          "bytes": 49176,
+          "sha256": "3953e4336e47be8a31493065e5bea7700bb8a6369ec8aec067b05d6e18915a7f"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-rise.webp",
+          "width": 840,
+          "height": 808,
+          "bytes": 193228,
+          "sha256": "f6be4392b92e2981a4208c39cf43ff7585c3532fdd0851095a6d6f51281f6c42"
+        }
+      ]
+    },
+    {
+      "id": "cozmc-og-roots",
+      "title": "COZMC OG ROOTS",
+      "artist": "COZMC",
+      "masterSha256": "e5ce99720439ee75c2d378993be0496a8e21d05cdf098dc94a9c5e02774369ae",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/cozmc-originals/cozmc-og-roots.webp",
+        "width": 1254,
+        "alt": "An illustrated forest warrior with arms crossed, a bark-carved skull face, glowing electric-blue eyes and a green infinity mark on the forehead, with green energy lines across the face. Root-like dreadlocks dotted with small yellow flowers fall over a charcoal scarf, dark clothes, bronze shoulder plates and forearm bands, and a strap with a bronze sun medallion.",
+        "smaller": [
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-roots-480.webp",
+            "width": 480
+          },
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-roots-720.webp",
+            "width": 720
+          },
+          {
+            "src": "/gallery/cozmc-originals/cozmc-og-roots-960.webp",
+            "width": 960
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-roots-480.webp",
+          "width": 480,
+          "height": 480,
+          "bytes": 53032,
+          "sha256": "f2a5ca2ee631b82365ebc119814cf8225f4fb7521b2c65a26d973ede3f4e5ceb"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-roots-720.webp",
+          "width": 720,
+          "height": 720,
+          "bytes": 99954,
+          "sha256": "40a4f35e1dc7536b06cc07071bbb8fbcfbbe3e16e883a749da4363c5f864e745"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-roots-960.webp",
+          "width": 960,
+          "height": 960,
+          "bytes": 157386,
+          "sha256": "289578c7b8e7457834faa1bde1ceaf76ffca6448902806a390a9df64cf3fa2c8"
+        },
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-roots.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 334530,
+          "sha256": "e5ce99720439ee75c2d378993be0496a8e21d05cdf098dc94a9c5e02774369ae"
+        }
+      ]
+    },
+    {
+      "id": "cozmc-og-shaman",
+      "title": "COZMC OG SHAMAN",
+      "artist": "COZMC",
+      "masterSha256": "e66750369cb9a5107032057f7371cf7e7a86f2a83404b07aaa1ae3fd6e5a1ff2",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/cozmc-originals/cozmc-og-shaman.webp",
+        "width": 512,
+        "alt": "An illustrated forest shaman with a bark-carved skull face, glowing electric-blue eyes, a green infinity mark on the forehead and a long white beard, wearing a pointed green wizard hat. One hand holds a twisted wooden staff topped with a green crystal; the other holds a smoking pipe. Root-like dreadlocks dotted with small yellow flowers fall over a green cloak embroidered with golden ferns.",
+        "smaller": []
+      },
+      "variants": [
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-shaman.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 103054,
+          "sha256": "e66750369cb9a5107032057f7371cf7e7a86f2a83404b07aaa1ae3fd6e5a1ff2"
+        }
+      ]
+    },
+    {
+      "id": "cozmc-og-respect",
+      "title": "COZMC OG RESPECT",
+      "artist": "COZMC",
+      "masterSha256": "5a0aa2f882d8bc5e90157f961a27a741e3e6ebcae7d578585161436364585033",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/cozmc-originals/cozmc-og-respect.webp",
+        "width": 400,
+        "alt": "An illustrated forest warrior raising a clenched fist, with a bark-carved skull face, glowing electric-blue eyes, a green infinity mark on the forehead and green energy lines across the face. Root-like dreadlocks dotted with small yellow flowers fall over a charcoal scarf, a bronze shoulder plate and a strap with a bronze sun medallion.",
+        "smaller": []
+      },
+      "variants": [
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-respect.webp",
+          "width": 400,
+          "height": 400,
+          "bytes": 172174,
+          "sha256": "5a0aa2f882d8bc5e90157f961a27a741e3e6ebcae7d578585161436364585033"
+        }
+      ]
+    },
+    {
+      "id": "cozmc-og-binary",
+      "title": "COZMC OG BINARY",
+      "artist": "COZMC",
+      "masterSha256": "bf6551293fbd2684ae5274c2a16ca3733b1941f18b5017961a90b0812816b225",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/cozmc-originals/cozmc-og-binary.webp",
+        "width": 256,
+        "alt": "An illustrated portrait of a forest warrior with a bark-carved skull face, glowing blue eyes, a green infinity mark on the forehead and green energy lines across the face. Long auburn hair with braids and green leaves carries glowing binary digits: 0100110, 0101 and 1010. A green crystal earring hangs above a charcoal scarf and a leaf-patterned bronze collar.",
+        "smaller": []
+      },
+      "variants": [
+        {
+          "src": "/gallery/cozmc-originals/cozmc-og-binary.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 85796,
+          "sha256": "bf6551293fbd2684ae5274c2a16ca3733b1941f18b5017961a90b0812816b225"
+        }
+      ]
+    }
+  ]
+}

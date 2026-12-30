@@ -14,7 +14,7 @@
    - Reorder:           change `order` (lower numbers first).
    - Hide:              set `visible: false`. It disappears from the page and its direct links stop working.
                         Hidden entries are still in the site's code, so keep anything secret out of this file.
-   - Remove:            delete the entry (and its image files).
+   - Remove:            delete the entry (and its image files; not those of the Zodiac artworks: GALLERY.md).
 
    Never invent an ASA ID or explorer link: leave them out until they are verified.
    `npm test` checks this file (ids, links, alt text, collections that exist).
@@ -47,14 +47,17 @@
      },
 */
 import { paths, stage, status } from '../six-paths/paths'
+import { ZODIAC_STARPRINTS_ARTWORK, ZODIAC_STARPRINTS_COLLECTION } from './additions/zodiac-starprints'
 import type { GalleryArtwork, GalleryCollection, GalleryContent } from './types'
 
 export const COLLECTIONS: GalleryCollection[] = [
+  // a different artwork as the cover on each visit, cropped from the top so horns and halos stay whole (Mark's call, 29 Dec 2026)
+  { ...ZODIAC_STARPRINTS_COLLECTION, randomCover: true, coverFocus: 'top' },
   {
     id: 'six-paths', name: 'The Six Paths',
     description: 'Six Guardians, a planned collection on Algorand. Each one is a way to help an indie game grow. Guardian NFTs are planned as a free way to recognize accepted Playtest Lab members; they aren’t live yet. Playtest Lab · ' + status + '. ' + stage,
     cover: { src: paths[0].thumb, alt: paths[0].alt },
-    visible: true, order: 2,
+    visible: true, order: 3,
   },
   {
     id: 'cozmc-originals',
@@ -76,6 +79,7 @@ export const COLLECTIONS: GalleryCollection[] = [
 ]
 
 export const ARTWORK: GalleryArtwork[] = [
+  ...ZODIAC_STARPRINTS_ARTWORK,
   ...paths.map(p => ({
     id: p.id, collection: 'six-paths', title: p.name, description: p.story,
     image: { src: p.src, alt: p.alt }, visible: true, order: Number(p.number),

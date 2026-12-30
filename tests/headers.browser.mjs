@@ -26,7 +26,7 @@ if (!existsSync(join(dist, 'index.html'))) { console.error('No dist/index.html: 
 const TYPES = {
   '.html': 'text/html; charset=UTF-8', '.js': 'application/javascript; charset=UTF-8', '.css': 'text/css; charset=UTF-8',
   '.json': 'application/json', '.txt': 'text/plain; charset=UTF-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm',
+  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.ttf': 'font/ttf',
 }
 
 // ---- the stand-in for Netlify: the built files, each with its headers
@@ -183,12 +183,15 @@ await check('another site can\'t show the pages in a frame', async () => {
 // ---- the site under the policy
 const ROUTES = ['', 'cozmling', 'arcade', 'arcade/stardust-run', 'arcade/nightshift-salvage', 'arcade/adrift', 'arcade/playtest-lab', 'arcade/boards', 'arcade/prizes',
   'arcade/giveaway', 'arcade/card', 'arcade/how-to-play', 'community/holders', 'community/bonfire', 'community/wisdom',
-  'community/gallery', 'community/token', 'about']
+  'community/gallery', 'community/token', 'about',
+  'community/gallery/zodiac-starprints/bex-v31-leo', 'holo-studio']
 
 async function throughEveryPage(page) {
   for (const route of ROUTES) {
     await page.evaluate(r => { location.hash = `#/${r}` }, route)
     await pause(500)
+    // the Holo Studio, until its card is drawn: only then has it asked for everything it needs
+    if (route === 'holo-studio') await page.locator('[data-holo-status="holo"]').waitFor({ timeout: 20_000 })
     // to the bottom and back, so whatever loads when it comes into view does
     await page.evaluate(async () => {
       for (let y = 0; y < document.documentElement.scrollHeight; y += 700) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)) }

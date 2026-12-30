@@ -260,6 +260,8 @@ export const brickByBrick: ArcadeGame = {
       if (k === ' ') hardDrop()
       if (k === 'c' || k === 'shift') doHold()
     }
+    /** Another window took the keyboard: it gets the keyup, not this one. */
+    const letGo = () => { keys.clear(); dir = 0; soft = false }
 
     // touch: tap = rotate, drag sideways = move, flick down = hard drop
     let touch: { x: number; y: number; t: number; cell: number; moved: boolean } | null = null
@@ -363,7 +365,7 @@ export const brickByBrick: ArcadeGame = {
       })
     }
 
-    addEventListener('keydown', onKey); addEventListener('keyup', onKey)
+    addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('blur', letGo)
     canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove)
     canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp)
     if (import.meta.env.DEV) (window as any).__bricks = { board: () => board, cur: () => cur, score: () => score, lines: () => lines, over: () => overT }
@@ -390,7 +392,7 @@ export const brickByBrick: ArcadeGame = {
       },
       destroy() {
         sfx.leave(); view.destroy(); cancelAnimationFrame(raf); running = false; closeArt()
-        removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
+        removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('blur', letGo)
         canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove)
         canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp)
       },

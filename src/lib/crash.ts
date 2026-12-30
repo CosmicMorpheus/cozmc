@@ -27,4 +27,4 @@ export function reportCrash(area: string, error: unknown) {
 
 /** A part of the site that couldn't be downloaded (offline, or an older copy after an update). */
 export const isLoadFailure = (error: unknown) =>
-  /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(String((error as { message?: unknown })?.message ?? error))
+  /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk|Unable to preload CSS/i.test(String((error as { message?: unknown })?.message ?? error))

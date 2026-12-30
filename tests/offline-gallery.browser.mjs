@@ -3,7 +3,8 @@
      SITE=http://localhost:5200 node tests/offline-gallery.browser.mjs        (PW_CHROMIUM may point at an installed Chrome/Chromium)
    The images under /gallery/ are not precached (they are megabytes). The service worker keeps each one that a page it
    controls has shown, and fetches it again on every visit, since their names carry no hash. One visit online to the
-   arcade floor (the Six Paths thumbnail), the Playtest Lab (the six Guardians) and the Gallery's COZMC Originals, then:
+   arcade floor (the Six Paths thumbnail), the Playtest Lab (the six Guardians), the Gallery's COZMC Originals and its front
+   page (where the Zodiac cover is another one on each visit), then:
    - a deploy: the worker's cache becomes an older version's, a new worker takes over, clears it out, and keeps the
      gallery images;
    - offline, with the browser's own cache emptied, each of those pages shows every image again, from the worker;
@@ -18,7 +19,7 @@ import { createRequire } from 'node:module'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const SITE = process.env.SITE || 'http://localhost:5200'
-const PAGES = ['arcade', 'arcade/playtest-lab', 'community/gallery/cozmc-originals']
+const FRONT = 'community/gallery', PAGES = ['arcade', 'arcade/playtest-lab', 'community/gallery/cozmc-originals', FRONT]
 const UNSEEN = '/gallery/six-paths/COZMC-001-The-Wanderer.webp'      // a Guardian's full portrait: none of PAGES shows it
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 try {
@@ -34,6 +35,7 @@ try {
   async function shown(where) {
     const imgs = page.locator('img[src^="/gallery/"]:visible')
     await imgs.first().waitFor({ timeout: 8000 }).catch(() => assert.fail(`${where}, the page shows a gallery image`))
+    await page.waitForFunction(() => ![...document.querySelectorAll('.gal-pic')].some(p => p.matches('.is-loading, .is-failed') && p.getBoundingClientRect().top < innerHeight), null, { timeout: 4000 }).catch(() => {})   // a cover that can't load gives way to another
     const found = []
     for (const img of await imgs.all()) {
       await img.scrollIntoViewIfNeeded()
@@ -98,7 +100,7 @@ try {
   // offline, with the browser's own cache emptied: only the worker can show them
   await context.setOffline(true)
   await (await context.newCDPSession(page)).send('Network.clearBrowserCache')
-  for (const hash of PAGES) {
+  for (const hash of [...PAGES, FRONT, FRONT, FRONT, FRONT]) {
     await fresh(hash)
     const offline = await shown(`offline, #/${hash}`)
     for (const { src, width } of offline) assert.ok(width > 0, `offline, #/${hash} shows ${src}`)

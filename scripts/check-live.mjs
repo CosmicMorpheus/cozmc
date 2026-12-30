@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* After a deploy: does the live site still have the wallet fixes that older copies of the code lack, are Cozmlings
-   hidden or shown as COZMLINGS_ON_LIVE in src/config.ts says, and does the page's description offer Starprints?
+   hidden or shown as COZMLINGS_ON_LIVE in src/config.ts says, does the page's description offer Starprints, and are the
+   Zodiac artworks and the Holo Studio's files there?
    npm run check:live            (checks https://cozmc.live)
    npm run check:live -- <url>   (checks another deploy, e.g. a permalink)
    Exits 1 if anything is missing, which usually means the deploy came from an out-of-date copy. */
@@ -65,6 +66,17 @@ const missing = [['x-frame-options', 'deny'], ['x-content-type-options', 'nosnif
 if (!home.headers.get('content-security-policy') && !home.headers.get('content-security-policy-report-only')) missing.push('content-security-policy')
 check('the security headers are sent (framing, file types, referrer, content policy)', missing.length === 0,
   `missing or different: ${missing.join(', ')}: netlify.toml lacks the [[headers]] for "/*"`)
+
+// the Zodiac artworks (Community, Gallery) and the free Holo Studio live from these files, which older copies lack
+const needed = ['/gallery/zodiac-starprints/bex-v31-leo-960.webp', '/artists/bex/bex-raven-gold.webp', '/holo/zodiac-starprints/catalog.json',
+  ...['cozmc-card.js', 'galaxy.js', 'nebula.js', 'assets/cozmc-logo-seamed.png'].map(f => `/holo/kit/${f}`), '/holo/frame/cozmc-holographic-card.webp', '/holo/fonts/Gelasio-Regular.ttf']
+const wrong = (await Promise.all(needed.map(async path => {
+  try {
+    const answer = await fetch(new URL(path, site), { signal: AbortSignal.timeout(30_000) }), bytes = Buffer.from(await answer.arrayBuffer())
+    return answer.ok && bytes.equals(readFileSync(new URL(`../public${path}`, import.meta.url))) ? null : `${path} is missing or different`
+  } catch (e) { return `${path} didn't come (${e.name})` }
+}))).filter(Boolean)
+check('the Zodiac artworks and the Holo Studio have their files', wrong.length === 0, `${wrong.join('; ')}. A file that is missing or different: the deploy came from an older copy. One that didn't come: try again`)
 
 const failed = results.filter(r => !r.ok).length
 console.log(failed ? `\n${failed} check(s) failed on ${site}. Redeploy from the latest main.` : `\nAll checks passed on ${site}.`)

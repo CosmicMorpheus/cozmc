@@ -52,9 +52,9 @@ for(const width of [1366,390,320]){
    await button.focus()
    await page.keyboard.press('Enter')
    await el('.sp-bridge a').waitFor()
-   // the enlarged view: one line about the Guardian and one way on, not the Lab's whole page again
+   // the enlarged view: one line about the Guardian and the ways on (the Holo Studio, the Lab), not the Lab's whole page again
    assert.equal(await el('.gal-view .sp-brief').count(),0)
-   assert.equal(await el('.gal-view__info a').count(),1)
+   assert.deepEqual((await el('.gal-view__info a').evaluateAll(all=>all.map(a=>a.getAttribute('href')))).sort(),['#/holo-studio?artwork='+id,lab+'/'+id].sort())
    assert.equal(await el('.sp-bridge a').getAttribute('href'),lab+'/'+id)
    if(id==='skywatcher')await shot('Skywatcher')
    await el('.sp-bridge a').click()

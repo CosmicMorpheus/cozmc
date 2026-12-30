@@ -30,7 +30,7 @@ test('the reporter gets only the area, error name and scrubbed message, and can 
 
 test('a part of the site that could not be downloaded is told apart from a page that broke', () => {
   for (const m of ['Failed to fetch dynamically imported module: https://cozmc.live/static/Prizes-x.js',
-    'Importing a module script failed.', 'error loading dynamically imported module', 'ChunkLoadError: Loading chunk 7 failed.'])
+    'Importing a module script failed.', 'error loading dynamically imported module', 'ChunkLoadError: Loading chunk 7 failed.', 'Unable to preload CSS for /static/HoloStudio-x.css'])
     assert.equal(isLoadFailure(new TypeError(m)), true, m)
   assert.equal(isLoadFailure(new TypeError('Cannot read properties of undefined')), false)
 })

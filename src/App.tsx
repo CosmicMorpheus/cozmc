@@ -49,12 +49,15 @@ const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
 // Starprints: a birth chart of a chosen birthday, kept in a verified wallet and minted as an NFT (src/starprints/)
 const Starprints = lazy(() => import('./starprints/StarprintsPage').then(m => ({ default: m.StarprintsPage })))
+// the free Holo Studio (#/holo-studio), reached from the Zodiac artworks in the gallery and by the menu's search: no tab or footer entry
+const HoloStudio = lazy(() => import('./holo/HoloStudio').then(m => ({ default: m.HoloStudio })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
 const CozmlingV2 = COZMLING_V2 && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
 const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about'
+/** The header's tabs, and the Holo Studio, which TABS and the footer leave out. */
+export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about' | 'holo-studio'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -112,7 +115,8 @@ const MOVED: Record<string, string> = { leaderboard: 'arcade/boards', giveaway: 
 function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   let [t, sub, extra] = location.hash.replace(/^#\/?/, '').split('/')
   if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
-  const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
+  t = t.replace(/^holo-studio\?.*/, 'holo-studio')   // #/holo-studio?artwork=<id>: the Studio reads which one itself
+  const tab = (TABS.some(x => x.id === t) || t === 'holo-studio' ? t : 'home') as TabId
   // the Minted cards page was taken off the site (the founder's call, 28 Dec 2026): its link opens My player card
   if (tab === 'arcade' && sub === 'minted-cards') { history.replaceState(null, '', '#/arcade/card'); return { tab, sub: 'card', extra: null } }
   if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
@@ -210,6 +214,7 @@ export function App() {
   useEffect(() => {
     if (route.tab === 'community' && route.sub === 'gallery') return   // the gallery names its own collections
     const game = route.tab === 'arcade' && route.sub ? GAMES.find(g => g.id === route.sub) : null
+    if (route.tab === 'holo-studio') return   // named by the page
     const page = SECTIONS[route.tab]?.find(s => s.id && s.id === route.sub)
     const label = page?.label ?? TABS.find(t => t.id === route.tab)?.label
     document.title = game ? `${game.title} | COZMC Arcade` : route.tab === 'arcade' && route.sub === 'adrift' ? 'Adrift | COZMC Arcade' : route.tab === 'home' ? 'COZMC: community & philosophy on Algorand' : `${label} | COZMC`
@@ -308,6 +313,7 @@ export function App() {
           : <Holders />
         )}
         {route.tab === 'about' && <About />}
+        {route.tab === 'holo-studio' && <HoloStudio />}
         </Recovery>
         </div>
         </Suspense>

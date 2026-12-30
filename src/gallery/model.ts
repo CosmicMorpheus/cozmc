@@ -29,6 +29,13 @@ export function galleryView(content: GalleryContent): GalleryView {
   }
 }
 
+/** The cover to show: the collection's own, or, with `randomCover`, the picture of one of its visible artworks.
+    `pick` is a number from 0 up to 1, the same one for a whole visit, so the cover doesn't change while browsing. */
+export function coverOf(collection: GalleryCollection, artwork: readonly GalleryArtwork[], pick: number): GalleryImage {
+  if (!collection.randomCover || !artwork.length) return collection.cover
+  return artwork[Math.min(artwork.length - 1, Math.max(0, Math.floor(pick * artwork.length)))].image
+}
+
 /** Only https:// links are ever rendered. */
 export function isHttpsUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false
@@ -70,6 +77,8 @@ export function validateGallery(content: GalleryContent): string[] {
     if (!isImageSrc(c.cover?.src)) problems.push(`${at}: the cover image must be "/gallery/…" or an https:// address`)
     if (!text(c.cover?.alt)) problems.push(`${at}: the cover image needs alt text`)
     problems.push(...copyProblems(c.cover, at, 'the cover image'))
+    if (c.randomCover !== undefined && typeof c.randomCover !== 'boolean') problems.push(`${at}: randomCover must be true or false`)
+    if (c.coverFocus !== undefined && c.coverFocus !== 'top') problems.push(`${at}: coverFocus can only be 'top'`)
     if (c.link !== undefined && !isHttpsUrl(c.link.url)) problems.push(`${at}: the link must start with https://`)
     if (typeof c.visible !== 'boolean') problems.push(`${at}: visible must be true or false`)
     if (!Number.isFinite(c.order)) problems.push(`${at}: order must be a number`)

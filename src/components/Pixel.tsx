@@ -1,4 +1,3 @@
-import type { ReactElement } from 'react'
 import { TIERS, type Tier } from '../lib/tiers'
 import { ARCADE_ROWS, COZMLING_ROWS, FLAME, FLAME_PAL } from '../lib/pixelIcons'
 
@@ -9,14 +8,14 @@ export function PixelArt({ rows, palette, size = 22, className, title }: {
   rows: string[]; palette: Record<string, string>; size?: number; className?: string; title?: string
 }) {
   const w = Math.max(...rows.map(r => r.length)), h = rows.length
-  const rects: ReactElement[] = []
+  const paths: Record<string, string> = {}
   rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch !== '.' && palette[ch]) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={palette[ch]} />)
+    if (ch !== '.' && palette[ch]) paths[ch] = (paths[ch] ?? '') + `M${x} ${y}h1.02v1.02h-1.02z`
   }))
   return (
     <svg className={className} width={size} height={size * (h / w)} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
       {title && <title>{title}</title>}
-      {rects}
+      {Object.entries(paths).map(([ch, d]) => <path key={ch} d={d} fill={palette[ch]} />)}
     </svg>
   )
 }

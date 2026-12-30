@@ -25,7 +25,7 @@ let assets: Promise<{ mark: HTMLImageElement; card: HTMLImageElement }> | null =
 const img = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src })
 async function ready() {
   await Promise.all([`700 40px ${PIXEL}`, `400 40px ${PIXEL}`, `800 60px ${SANS}`, `500 30px ${MONO}`].map(f => document.fonts.load(f).catch(() => null)))
-  assets ??= Promise.all([img('/assets/cozmc-wordmark-v2-408.webp'), img('/assets/card-face.webp')]).then(([mark, card]) => ({ mark, card }))
+  assets ??= Promise.all([img('/assets/cozmc-wordmark-v2-408.webp'), img('/assets/card-face.webp')]).then(([mark, card]) => ({ mark, card }), e => { assets = null; throw e })
   return assets
 }
 
