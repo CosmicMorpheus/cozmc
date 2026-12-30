@@ -18,7 +18,7 @@ Each of the three cabinets has a button in its top bar, beside "Sound on" (`src/
 | Use 3D | the classic pixel picture is drawing | asks for 3D |
 | 3D loading… | 3D is being prepared; the classic picture shows meanwhile | goes back to classic |
 | 3D from the next run | 3D was asked for during a run that began in classic and is not ready yet | goes back to classic |
-| 3D not available here | this browser or computer cannot draw it, or it was too slow last time | tries again, at Low quality |
+| 3D not available here | this browser or computer cannot draw it, or it was too slow or ended badly last time | tries again, at Low quality |
 
 - The games start in 3D (the founder's call, 30 Dec 2026). Start pressed while 3D is loading holds the run ("Loading 3D") and begins it
   by itself when 3D is ready, or in classic if it can't be; "Play in original graphics" begins that run in classic at once.
@@ -43,6 +43,11 @@ under the game's canvas; the game's canvas keeps the keys, the touches and the s
   service worker like every other file of the site, so 3D works offline after that.
 - The graphics card is taken away (another tab, a sleeping laptop): classic at once, 3D built again when no run is on;
   a second time ends it for the visit.
+- 3D ended more than itself last time (all of the browser's graphics, or the whole tab): one tier lower at the next start, and
+  after Low the classic picture for the rest of that day (UTC). A page that ends so is not asked first, so the stage leaves a note before
+  it asks for the graphics (`cozmc-arcade-3d-note` = the tier) and takes it away once that tier has shown a whole run, when the game is
+  left, and when the page is closed or put in the background; a start that still finds it knows (`heed` in `choice.ts`). Graphics
+  taken away before that first run are noted for good. Where the browser's storage is blocked or full there is no note.
 - Any error while drawing: classic within the same picture, and the run goes on.
 - Too slow, see the next section.
 
