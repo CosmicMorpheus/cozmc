@@ -7,8 +7,8 @@
    found by its own name), and from its old address #/starprints/new; its birth chart and the mint panel; removing; the
    limit; making paused; the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
    seven days; a sign-in that runs out while a page is open; signing in with a phone that doesn't answer; who is named
-   when signing in fails (the wallet only when it was the wallet); and going back from one Starprint straight to another.
-   Nothing reaches Algorand or a database. */
+   when signing in fails (the wallet only when it was the wallet); going back from one Starprint straight to another; and
+   trying again after a lost answer, with and without a change. Nothing reaches Algorand or a database. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -50,7 +50,7 @@ const { castStarprint } = await import(`data:text/javascript;base64,${Buffer.fro
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 let last = null
-const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false, minting: 200, signIns: [] }
+const state = { starprints: [], limit: 10, open: true, session: true, mints: [], holds: false, minting: 200, signIns: [], lose: 0 }
 /** The sign-in server: a message to sign, and the session once it has come back signed. */
 const signIn = body => {
   state.signIns.push(body.action === 'verify' ? `verify ${body.token}` : body.action)
@@ -81,10 +81,10 @@ async function open(hash, { visitor = false, width = 1280, clock = false, init =
       const body = req.postDataJSON()
       if (body.action === 'create') {
         if (state.starprints.length >= state.limit) return route.fulfill({ status: 409, json: { error: 'starprint_limit' } })
-        const made = castStarprint(body.starprint, Date.now())
+        const made = state.starprints.find(s => s.starprintId === body.starprint.starprintId) ?? castStarprint(body.starprint, Date.now())   // a repeat of a request gets the same one back
         assert.ok(made, 'the page sends what the server can cast')
-        state.starprints.push(made)
-        return route.fulfill({ json: { starprint: made } })
+        if (!state.starprints.includes(made)) state.starprints.push(made)
+        return state.lose-- > 0 ? route.fulfill({ status: 504, body: '' }) : route.fulfill({ json: { starprint: made } })
       }
       if (body.action === 'remove') { state.starprints = state.starprints.filter(s => s.starprintId !== body.starprintId); return route.fulfill({ json: { removed: body.starprintId } }) }
     }
@@ -372,6 +372,24 @@ try {
   assert.equal(await t.p.getByRole('heading', { name: 'Plain’s birth sky' }).count(), 1, 'the page still stands')
   assert.deepEqual(t.errors, [])
   await t.close()
+
+  // 14. the answer to making one is lost. Pressing again makes the same one, never two; with the birthday corrected first, it
+  //     makes the corrected one, not the first version again
+  for (const corrected of [false, true]) {
+    state.starprints = []; state.lose = 1
+    t = await open('#/starprints')
+    await t.p.getByLabel('Name').fill('Mum'); await t.p.getByLabel('Birthday').fill('1994-08-01')
+    const again = t.p.getByRole('button', { name: 'Make this Starprint' })
+    await again.click()
+    await t.p.locator('.sp-form [role=alert]').waitFor()
+    if (corrected) await t.p.getByLabel('Birthday').fill('1964-08-01')
+    await again.click()
+    await t.p.getByRole('heading', { name: 'Mum’s birth sky' }).waitFor()
+    assert.match(await t.p.locator('.sp-when').textContent(), corrected ? /August 1, 1964/ : /August 1, 1994/)
+    assert.deepEqual(state.starprints.map(s => s.birthday), corrected ? ['1994-08-01', '1964-08-01'] : ['1994-08-01'])
+    assert.deepEqual(t.errors, [])
+    await t.close()
+  }
   state.starprints = before
   console.log('Starprints page: all checks passed')
 } catch (e) {
