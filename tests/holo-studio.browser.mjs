@@ -21,7 +21,10 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const origin = 'https://holo.test'
 const CATALOG = JSON.parse(readFileSync(join(root, 'public/holo/zodiac-starprints/catalog.json'), 'utf8'))
 const { artworks } = CATALOG, [first, second] = artworks
-const START = { foil: 66, sparkle: 200, pulse: 0, tilt: 6, glows: [] }
+const START = { foil: 66, sparkle: 200, pulse: 0, tilt: 6, speed: 2, glows: [], eyes: { color: '#149aff', power: 0, size: 100 } }
+/** Every artwork that can be tried, with its picture (the whole size) and where its eyes are. */
+const EYES = JSON.parse(readFileSync(join(root, 'src/holo/eyes.json'), 'utf8'))
+const PICTURES = ['zodiac-starprints', 'cozmc-originals', 'six-paths'].flatMap(c => JSON.parse(readFileSync(join(root, `public/holo/${c}/catalog.json`), 'utf8')).artworks).map(a => { const p = a.variants.find(v => v.src === a.image.src), side = Math.max(p.width, p.height); return { id: a.id, art: p.src, eyes: EYES[a.id], left: (1 - p.width / side) / 2, top: (1 - p.height / side) / 2 } })
 const seedOf = a => Number.parseInt(a.masterSha256.slice(0, 8), 16)
 /** The list of what is on the cards, as the page has it built in: with second seeds of the test's own, and another line for the third. */
 const LISTED = JSON.parse(readFileSync(join(root, 'src/holo/artworks.json'), 'utf8')).map((a, i) => ({ ...a, seed2: 5000 + i, ...(i === 2 && { cardLine: 'Another line' }) }))
@@ -97,7 +100,7 @@ const figure = page => page.locator('figure[data-holo-status="holo"]')
 const card = page => page.locator('.holo-studio__stage cozmc-card')
 /** What is on the card. While a glow is changed its glows are a layer over it (LiveGlows), read here the same way. */
 const settings = async page => { const [it, live] = await Promise.all([page.locator('.holo-studio__card').evaluate(e => { const l = e.querySelector('.holo-studio__live'); return l && [...l.children].map(g => ({ x: parseFloat(g.style.left) / 100, y: parseFloat(g.style.top) / 100, radius: Math.round(parseFloat(g.style.width) * 50) / 10000, color: g.style.getPropertyValue('--glow') })) }), onCard(page)].reverse()); return live ? { ...it, points: live, paused: false } : it }
-const onCard = page => card(page).evaluate(c => { const { foil, stars, pulse, tilt, points, paused, nebula, twinkle, energy, flow, character, collection, seed } = c.settings; return { foil, stars, pulse, tilt, points, paused, sky: nebula + twinkle + energy + flow, character, collection, seed } })
+const onCard = page => card(page).evaluate(c => { const { foil, stars, pulse, tilt, points, paused, nebula, twinkle, energy, flow, character, collection, seed, speed, eyes } = c.settings; return { speed, eyes: eyes && { color: eyes.color, power: eyes.power, size: eyes.size, count: eyes.at.length }, foil, stars, pulse, tilt, points, paused, sky: nebula + twinkle + energy + flow, character, collection, seed } })
 const slider = (page, name) => page.getByRole('slider', { name })
 const tab = (page, name) => page.getByRole('tab', { name })
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -128,10 +131,11 @@ async function check(name, fn) {
 await check('the Studio opens on the starting look, under its own title, in its own words, and leaves out what isn’t the visitor’s to change', async () => {
   const s = await open(), { page } = s
   assert.equal(await page.title(), 'Holo Studio | COZMC')
-  assert.deepEqual(await settings(page), { foil: 66, stars: 100, pulse: 0, tilt: 6, points: [], paused: false, sky: 0, character: first.title, collection: 'Zodiac - Starprints', seed: seedOf(first) })
+  assert.deepEqual(await settings(page), { speed: 2, eyes: null, foil: 66, stars: 100, pulse: 0, tilt: 6, points: [], paused: false, sky: 0, character: first.title, collection: 'Zodiac - Starprints', seed: seedOf(first) })
   assert.deepEqual(await page.getByRole('slider').evaluateAll(all => all.map(e => [e.getAttribute('aria-label'), e.min, e.max, e.value, e.getAttribute('aria-valuetext')])),
-    [['Foil intensity', '0', '100', '66', '66%'], ['Foil sparkle', '0', '200', '200', '200%'], ['Portrait pulse', '0', '100', '0', '0%'], ['Tilt range', '0', '18', '6', '6°']])
-  assert.equal(await page.locator('.holo-studio input:not([type=range]), .holo-studio textarea').count(), 0, 'nothing to type or upload')
+    [['Foil intensity', '0', '100', '66', '66%'], ['Foil sparkle', '0', '200', '200', '200%'], ['Tilt range', '0', '18', '6', '6°'],
+      ['Eye glow brightness', '0', '100', '0', 'Off'], ['Eye glow size', '20', '200', '100', '100%'], ['Pulse speed', '1', '8', '2', 'every 4 s']])
+  assert.equal(await page.locator('.holo-studio input:not([type=range]):not([type=color]), .holo-studio textarea').count(), 0, 'nothing to type or upload')
   // (without the artworks' titles: one Guardian is The Nebula Warden)
   assert.doesNotMatch((await page.locator('.holo-studio').innerText()).replaceAll('The Nebula Warden', ''), /nebula|upload|signature|export|preset/i)
   assert.match(await page.locator('.holo-studio__head').innerText(), /holo studio\s+try a holo look for free\. no wallet needed\./i)
@@ -144,10 +148,10 @@ await check('each slider changes the card at once; sparkle over 100 is a second 
   await soon(async () => JSON.stringify(await layers(page)) === JSON.stringify([[seedOf(first), 1, .66], [5000, 1, 0]]))
   await slider(page, 'Foil sparkle').fill('150')
   await slider(page, 'Foil intensity').fill('10')
-  await slider(page, 'Portrait pulse').fill('30')
+  await slider(page, 'Pulse speed').fill('4')
   await slider(page, 'Tilt range').fill('18')
   const now = await settings(page)
-  assert.deepEqual([now.foil, now.stars, now.pulse, now.tilt], [10, 100, 30, 18])
+  assert.deepEqual([now.foil, now.stars, now.speed, now.tilt], [10, 100, 4, 18])
   await soon(async () => JSON.stringify(await layers(page)) === JSON.stringify([[seedOf(first), 1, .1], [5000, .5, 0]]))
   assert.equal(await page.locator('.holo-studio__sliders output').first().innerText(), '10%')
   await slider(page, 'Foil sparkle').fill('80')
@@ -190,18 +194,16 @@ await check('glows by mouse: tap to add, choose, colour, size, drag, remove, und
   const [one] = (await settings(page)).points
   assert.ok(Math.abs(one.x - .25) < .005 && Math.abs(one.y - .5) < .005, JSON.stringify(one))
   assert.deepEqual([one.color, one.radius], ['#149aff', .05])
-  // glows light only with the pulse: the first one turns it on, and that is said
-  await page.getByText('Glows light with the portrait pulse, so the pulse was set to 60%.').waitFor()
+  // the first one turns their light on
+  assert.equal(await slider(page, 'Brightness of all glows').inputValue(), '60')
   assert.equal((await settings(page)).pulse, 60)
   await button(page, 'Undo').click()
   assert.deepEqual([(await settings(page)).points, (await settings(page)).pulse], [[], 0], 'and Undo takes both back')
   await map.click({ position: { x: width * .25, y: height * .5 } })
-  await tab(page, 'Effects').click(); await slider(page, 'Portrait pulse').fill('0')
-  await page.getByText('Glows breathe with the portrait pulse, and that is off, so they can’t be seen.').waitFor()
-  await button(page, 'Turn the pulse on').click()
-  assert.equal((await settings(page)).pulse, 60)
+  const shows = () => page.locator('.holo-studio__map .holo-studio__glow').evaluate(e => Number(getComputedStyle(e).opacity))
+  await slider(page, 'Brightness of all glows').fill('0'); assert.deepEqual([(await settings(page)).pulse, await shows()], [0, 0])
+  await slider(page, 'Brightness of all glows').fill('60'); assert.deepEqual([(await settings(page)).pulse, await shows()], [60, .564], 'the picture shows them as bright as the card')
   await tab(page, 'Glows (1)').click(); await marks(page).nth(0).click()
-  assert.equal(await page.getByText('that is off').count(), 0)
   // the glow just added is the chosen one
   await page.getByLabel('Color of glow 1').fill('#ff8800')
   await slider(page, 'Size of glow 1').fill('12')
@@ -473,15 +475,10 @@ await check('no catalog, no renderer, a card file that fails: said plainly, and 
   assert.deepEqual((await layers(s.page)).map(l => l[0]), [seedOf(first), 5000])
   await s.close()
 })
-await check('the way back to the gallery; the frame comes as the lighter picture; and with a pulse but no glow the page says what is missing', async () => {
+await check('the way back to the gallery, and the frame comes as the lighter picture', async () => {
   const asked = [], s = await open({ files: path => { asked.push(path); return null } }), { page } = s
   assert.equal(await page.getByRole('link', { name: 'Back to the gallery' }).getAttribute('href'), '#/community/gallery/zodiac-starprints')
   assert.deepEqual(asked.filter(p => /holographic-card/.test(p)), ['/holo/frame/cozmc-holographic-card.webp'])
-  const missing = page.getByText('The pulse lights the glows you place on the picture, and there are none yet.')
-  assert.equal(await missing.count(), 0)
-  await slider(page, 'Portrait pulse').fill('40'); await missing.waitFor()
-  await button(page, 'Place a glow').click()
-  assert.equal(await tab(page, 'Glows').getAttribute('aria-selected'), 'true'); assert.equal(await missing.count(), 0)
   await s.close()
 })
 await check('in a window as wide as a tablet, what the keyboard goes to is never behind the card', async () => {
@@ -489,7 +486,7 @@ await check('in a window as wide as a tablet, what the keyboard goes to is never
     const s = await open({ viewport }), { page } = s
     await page.evaluate(() => { document.body.style.paddingTop = '110px' })   // (the site's header stands there)
     await page.locator('#holo-page-artwork').focus(); await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 9999) }); await button(page, 'Show the card large').focus()
-    for (const name of ['holo-page-artwork', 'holo-tab-effects', 'Foil intensity', 'Foil sparkle', 'Portrait pulse', 'Tilt range', 'Reset']) {
+    for (const name of ['holo-page-artwork', 'holo-tab-effects', 'Foil intensity', 'Foil sparkle', 'Tilt range', 'Eye glow brightness', 'Eye glow size', 'Pulse speed', 'Eye glow color', 'Reset']) {
       await page.keyboard.press('Tab')
       const [at, top, bottom, card, high] = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return [e.id || e.getAttribute('aria-label') || e.textContent, r.top, r.bottom, document.querySelector('.holo-studio__stage').getBoundingClientRect().bottom, innerHeight] })
       assert.ok(at.startsWith(name), `${at}, not ${name}`)
@@ -524,16 +521,15 @@ await check('on a phone nothing moves when another artwork’s card arrives, and
   assert.ok(Math.abs(Number(await knob.inputValue()) - 200) > 20, 'and a finger that moves along the slider still sets it')
   await s.close()
 })
-await check('Undo takes back one step at a time, also after a look at the other tab or another artwork, and leaves a pulse set by hand', async () => {
+await check('Undo takes back one step at a time, also after a look at the other tab or another artwork, and leaves a brightness set by hand', async () => {
   const s = await open(), { page } = s, count = async () => (await settings(page)).points.length, pulse = async () => (await settings(page)).pulse
   await tab(page, 'Glows').click()
   for (let n = 1; n <= 4; n++) { await button(page, 'Add a glow').click(); assert.equal(await count(), n); await tab(page, 'Effects').click(); await tab(page, 'Glows').click() }
   await page.selectOption('#holo-page-artwork', second.id); await figure(page).waitFor(); await page.selectOption('#holo-page-artwork', first.id); await figure(page).waitFor()
   await button(page, 'Add a glow').click(); assert.equal(await count(), 5)
   for (let n = 4; n >= 1; n--) { await button(page, 'Undo').click(); assert.deepEqual([await count(), await pulse()], [n, 60]) }
-  await button(page, 'Undo').click(); assert.deepEqual([await count(), await pulse()], [0, 0], 'the first one had turned the pulse on')
-  await tab(page, 'Effects').click(); await slider(page, 'Portrait pulse').fill('30'); await tab(page, 'Glows').click()
-  await button(page, 'Add a glow').click(); await tab(page, 'Effects').click(); await slider(page, 'Portrait pulse').fill('80'); await tab(page, 'Glows').click()
+  await button(page, 'Undo').click(); assert.deepEqual([await count(), await pulse()], [0, 0], 'the first one had turned their light on')
+  await slider(page, 'Brightness of all glows').fill('30'); await button(page, 'Add a glow').click(); await slider(page, 'Brightness of all glows').fill('80')
   await button(page, 'Undo').click(); assert.deepEqual([await count(), await pulse()], [0, 80])
   await s.close()
 })
@@ -554,11 +550,7 @@ await check('nothing slips away from under the pointer: the buttons beside the w
     await s.close()
   }
 })
-await check('a hint’s button takes the keyboard to the tab it is about; a finger that scrolls over the size leaves it', async () => {
-  const s = await open(), { page } = s, focused = () => page.evaluate(() => document.activeElement?.textContent)
-  await slider(page, 'Portrait pulse').fill('40'); await button(page, 'Place a glow').focus(); await page.keyboard.press('Enter'); assert.equal(await focused(), 'Glows')
-  await button(page, 'Add a glow').click(); await tab(page, 'Effects').click(); await slider(page, 'Portrait pulse').fill('0')
-  await button(page, 'Turn the pulse on').focus(); await page.keyboard.press('Enter'); assert.equal(await focused(), 'Effects'); await s.close()
+await check('a finger that scrolls over the size of a glow leaves it', async () => {
   const t = await open({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }), size = slider(t.page, 'Size of glow 1')
   await tab(t.page, 'Glows').tap(); await button(t.page, 'Add a glow').tap(); await size.evaluate(e => e.scrollIntoView({ block: 'center' })); await pause(200)
   const cdp = await t.context.newCDPSession(t.page), box = await size.boundingBox(), x = box.x + box.width * .85, y = box.y + box.height / 2, from = await t.page.evaluate(() => scrollY)
@@ -569,15 +561,65 @@ await check('a hint’s button takes the keyboard to the tab it is about; a fing
   await button(t.page, 'Undo').tap(); assert.equal((await settings(t.page)).points.length, 0, 'and there is no empty step to take back')
   await t.close()
 })
+/** A card of its own beside the page's, to look at its pictures: draw(settings, seconds) gives its picture's pixels, 882 across. */
+const pictures = page => page.evaluate(() => { const c = document.createElement('cozmc-card'); c.style.cssText = 'position:absolute;width:400px;opacity:0'; document.body.append(c)
+  window.draw = async (set, seconds) => { c.configure({ signature: '', character: 'X', collection: 'Y', foil: 0, stars: 0, tilt: 0, pulse: 0, points: [], paused: true, ...set }); await c.ready; const img = await createImageBitmap(await c.toPNG(1000, seconds)), x = new OffscreenCanvas(882, 882).getContext('2d'); x.drawImage(img, -59, -228); return x.getImageData(0, 0, 882, 882).data }
+  window.lightAt = (d, x, y, r = 3) => { let sum = 0, n = 0; for (let v = Math.round(y * 882) - r; v <= y * 882 + r; v++) for (let u = Math.round(x * 882) - r; u <= x * 882 + r; u++) { const i = 4 * (v * 882 + u); sum += d[i] + d[i + 1] + d[i + 2]; n++ } return sum / n / 3 } })
+await check('the eyes of every artwork glow by themselves, exactly where they are painted, and nothing else of the picture changes', async () => {
+  const s = await open(), { page } = s; await pictures(page); assert.deepEqual([PICTURES.length, PICTURES.map(a => a.id).sort()], [24, Object.keys(EYES).sort()])
+  for (const a of PICTURES) {
+    assert.equal(a.eyes.length, a.id === 'bex-v31-gemini' ? 4 : 2, a.id)
+    const [blue, up, far] = await page.evaluate(async ({ art, eyes: at, left, top }) => {
+      const plain = await draw({ art, eyes: null }, 2), lit = await draw({ art, speed: 2, eyes: { at, color: '#149aff', size: 100, power: 80 } }, 2), eyes = at.map(([x, y, ...more]) => [x + left, y + top, ...more])   // (a picture that isn't square stands in the middle)
+      const blue = eyes.map(([x, y, w, h]) => { const sum = [0, 0, 0]; let n = 0; for (let v = Math.round((y - .7 * h) * 882); v <= (y + .7 * h) * 882; v++) for (let u = Math.round((x - .7 * w) * 882); u <= (x + .7 * w) * 882; u++) { const i = 4 * (v * 882 + u); n++; for (const k of [0, 1, 2]) sum[k] += plain[i + k] } return sum.map(c => Math.round(c / n)) }), up = eyes.map(([x, y, , b]) => lightAt(lit, x, y + b) - lightAt(plain, x, y + b))
+      let far = 0   // the largest change more than six times an eye's size away from every eye
+      for (let i = 0; i < plain.length; i += 4) { const x = i / 4 % 882 / 882, y = (i / 4 / 882 | 0) / 882; if (Math.abs(lit[i] - plain[i]) + Math.abs(lit[i + 1] - plain[i + 1]) + Math.abs(lit[i + 2] - plain[i + 2]) > 6 && eyes.every(e => Math.hypot(x - e[0], y - e[1]) > 6 * e[2])) far++ }
+      return [blue, up, far]
+    }, a)
+    for (const [r, g, b] of blue) assert.ok(b > 170 && b > r + 60 && b > g + 20, `${a.id}: an eye is painted bright blue, not ${r},${g},${b}`)
+    for (const n of up) assert.ok(n > 45, `${a.id}: an eye gets only ${n.toFixed(0)} brighter`)
+    assert.equal(far, 0, `${a.id}: ${far} points away from the eyes changed`)
+  }
+  await s.close()
+})
+await check('the glow of the eyes rises and falls evenly, as often as it is set to, without a break where the card’s time begins again; its color, size and brightness are its own', async () => {
+  const s = await open(), { page } = s, a = PICTURES[0]; await pictures(page)
+  const at = (eyes, times, speed = 2) => page.evaluate(async ({ a, eyes, times, speed }) => { const out = []; for (const t of times) { const d = await draw({ art: a.art, speed, eyes: { at: a.eyes, color: '#149aff', size: 100, power: 100, ...eyes } }, t), [x, y, , b] = a.eyes[0], i = 4 * (Math.round((y + b) * 882) * 882 + Math.round(x * 882)); out.push({ light: lightAt(d, x, y + b), around: lightAt(d, x, y - .055), rgb: [d[i], d[i + 1], d[i + 2]] }) } return out }, { a, eyes, times, speed })
+  const beat = (await at({}, [0, .4, .8, 1.2, 1.6, 2, 2.4, 2.8, 3.2, 3.6, 4, 7.99, 8])).map(d => d.light)
+  for (let i = 1; i <= 5; i++) assert.ok(beat[i] > beat[i - 1], `it rises: ${beat.map(n => n.toFixed(0))}`)
+  for (let i = 6; i <= 10; i++) assert.ok(beat[i] < beat[i - 1], `it falls: ${beat.map(n => n.toFixed(0))}`)
+  assert.ok(beat[5] > beat[0] + 90, 'plain to see'); assert.ok(Math.abs(beat[11] - beat[0]) < 2 && Math.abs(beat[12] - beat[0]) < 2 && Math.abs(beat[10] - beat[0]) < 2, 'and begins again without a jump')
+  for (const speed of [1, 3, 8]) { const [low, high, low2] = (await at({}, [0, 4 / speed, 8 / speed], speed)).map(d => d.light); assert.ok(high > low + 90 && Math.abs(low2 - low) < 2, `speed ${speed}: ${[low, high, low2].map(n => n.toFixed(0))}`) }
+  const [[weak], [strong], [small], [big], [red], [redAtRest]] = await Promise.all([[{ power: 20 }], [{}], [{ size: 40 }], [{ size: 200 }], [{ color: '#ff2010' }], [{ color: '#ff2010' }, [0]]].map(([e, t = [2]]) => at(e, t)).reduce((p, c) => { p.push((p.at(-1) ?? Promise.resolve()).then(() => c)); return p }, []))
+  assert.ok(strong.light > weak.light + 40); assert.ok(big.around > small.around + 8, `${small.around} and ${big.around}`)
+  for (const { rgb: [r, , b] } of [red, redAtRest]) assert.ok(r > b + 25, `red, also at rest: ${r} against ${b}`)
+  await s.close()
+})
+await check('the eyes’ controls: something set while they are off turns them on; the card stands at the brightest moment while one is pulled, but moves on with the speed; a look from before still opens', async () => {
+  const s = await open(), { page } = s, eyes = async () => (await onCard(page)).eyes
+  assert.equal(await eyes(), null)
+  await page.getByLabel('Eye glow color').fill('#ff2010'); assert.deepEqual(await eyes(), { color: '#ff2010', power: 80, size: 100, count: 2 })
+  await slider(page, 'Eye glow size').fill('150'); await slider(page, 'Pulse speed').fill('8'); assert.deepEqual([await eyes(), (await onCard(page)).speed], [{ color: '#ff2010', power: 80, size: 150, count: 2 }, 8]); await page.getByText('every 1 s').waitFor()
+  assert.deepEqual((await design(page)).eyes, { color: '#ff2010', power: 80, size: 150 })
+  const pull = async name => { const b = await slider(page, name).boundingBox(); await page.mouse.move(b.x + b.width * .5, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width * .62, b.y + b.height / 2, { steps: 4 }); const is = await card(page).evaluate(c => [c.settings.paused, c._time]); await page.mouse.up(); return is }
+  const still = await pull('Eye glow brightness'); assert.deepEqual(still, [true, .5], 'half a second into a beat of one second'); await soon(async () => !(await onCard(page)).paused)
+  assert.equal((await pull('Pulse speed'))[0], false)
+  await slider(page, 'Eye glow brightness').fill('0'); assert.equal(await eyes(), null); assert.equal((await onCard(page)).pulse, 0, 'the glows are another matter')
+  await page.selectOption('#holo-page-artwork', artworks[2].id); await figure(page).waitFor(); await slider(page, 'Eye glow brightness').fill('50'); assert.equal((await eyes()).count, 4, 'the twins’ eyes')
+  await s.close()
+  const { eyes: _, speed: __, ...before } = { ...START, foil: 12, pulse: 40, glows: [{ x: .5, y: .5, radius: .05, color: '#149aff' }] }
+  const t = await open({ kept: { [`cozmc-holo-design:${first.id}`]: JSON.stringify(before) } }), now = await onCard(t.page)
+  assert.deepEqual([now.foil, now.pulse, now.points.length, now.speed, now.eyes], [12, 40, 1, 2, null]); await t.close()
+})
 await check('a marker hides nothing of its glow; without the markers glows are chosen, moved and added all the same', async () => {
   const glows = [{ x: .555, y: .345, radius: .02, color: '#149aff' }, { x: .3, y: .7, radius: .1, color: '#ff8800' }]
   const s = await open({ kept: { [`cozmc-holo-design:${first.id}`]: JSON.stringify({ ...START, pulse: 60, glows }) } }), { page } = s, map = page.locator('.holo-studio__map')
   await tab(page, 'Glows (2)').click(); await map.locator('img').evaluate(i => i.decode()); await map.evaluate(e => e.scrollIntoView({ block: 'center' })); await marks(page).nth(0).click(); await page.mouse.move(2, 2)
   // the middle of each marker, 10 pixels across, with the markers and without them
-  const middles = async () => { const out = []; for (const i of [0, 1]) { const b = await marks(page).nth(i).boundingBox(); out.push((await page.screenshot({ clip: { x: b.x + b.width / 2 - 5, y: b.y + b.height / 2 - 5, width: 10, height: 10 } })).toString('base64')) } return out }
-  const seen = async () => (await map.screenshot()).toString('base64')
+  const middles = async () => { const out = []; await map.evaluate(e => e.scrollIntoView({ block: 'center' })); for (const i of [0, 1]) { const b = await marks(page).nth(i).boundingBox(); out.push((await page.screenshot({ clip: { x: b.x + b.width / 2 - 5, y: b.y + b.height / 2 - 5, width: 10, height: 10 } })).toString('base64')) } return out }
+  const seen = async () => { await map.evaluate(e => e.scrollIntoView({ block: 'center' })); return (await map.screenshot()).toString('base64') }
   await pause(1200); const withMarks = await middles(), all = await seen()
-  await page.getByLabel('Show markers').uncheck(); await page.mouse.move(2, 2)
+  await page.getByLabel('Show markers').uncheck(); await page.mouse.move(2, 2); await pause(200)
   assert.deepEqual(await middles(), withMarks, 'the glow itself looks the same'); assert.notEqual(await seen(), all, 'the markers were there, and are gone')
   assert.equal(await map.locator('svg').evaluateAll(l => l.filter(e => e.getClientRects().length).length), 0)
   const box = await map.boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
@@ -591,18 +633,19 @@ await check('a marker hides nothing of its glow; without the markers glows are c
   await s.close()
 })
 await check('while a glow is moved or resized it shows on the card at once and at its brightest, the card isn’t drawn for it, and afterwards the card looks the same', async () => {
-  const s = await open({ kept: { [`cozmc-holo-design:${first.id}`]: JSON.stringify({ ...START, pulse: 100, glows: [{ x: .4, y: .4, radius: .04, color: '#ffffff' }] }) } }), { page } = s, map = page.locator('.holo-studio__map'), live = page.locator('.holo-studio__live')
-  await tab(page, 'Glows (1)').click(); await map.evaluate(e => e.scrollIntoView({ block: 'center' })); assert.equal(await live.count(), 0)
+  const s = await open({ kept: { [`cozmc-holo-design:${first.id}`]: JSON.stringify({ ...START, pulse: 60, eyes: { color: '#ff2010', power: 70, size: 100 }, glows: [{ x: .4, y: .4, radius: .04, color: '#ffffff' }, ...[1, 2, 3].map(() => ({ x: .75, y: .75, radius: .08, color: '#ff8800' }))] }) } }), { page } = s, map = page.locator('.holo-studio__map'), live = page.locator('.holo-studio__live')
+  await tab(page, 'Glows (4)').click(); await map.evaluate(e => e.scrollIntoView({ block: 'center' })); assert.equal(await live.count(), 0)
   await page.evaluate(() => { const c = document.querySelector('cozmc-card'), paint = c._paint; window.__drawn = 0; c._paint = function (...a) { window.__drawn++; return paint.apply(this, a) } })
   const box = await map.boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+  await soon(async () => !(await onCard(page)).paused); await page.evaluate(() => document.querySelector('cozmc-card')._stop()); const rest = await page.evaluate(() => window.__drawn)
   await page.mouse.move(...at(.4, .4)); await page.mouse.down(); await page.mouse.move(...at(.42, .4)); await live.waitFor()
-  const before = await page.evaluate(() => window.__drawn)
+  const before = await page.evaluate(() => window.__drawn); assert.equal(before - rest, 1, 'drawn once, to stand still')
   await page.mouse.move(...at(.6, .5), { steps: 12 }); await pause(1100)   // (longer than it stands still after a change: the pointer is still down)
-  assert.equal(await page.evaluate(() => window.__drawn), before, 'not once'); assert.equal(await live.locator('span').evaluate(e => Number(e.style.opacity)), .94)
+  assert.equal(await page.evaluate(() => window.__drawn), before, 'not once'); assert.equal(await live.locator('span').first().evaluate(e => Number(e.style.opacity)), .564)
   const [p] = (await settings(page)).points; assert.ok(Math.abs(p.x - .6) < .01 && Math.abs(p.y - .5) < .01, JSON.stringify(p))
   const shotOf = async () => (await page.locator('.holo-studio__card').screenshot()).toString('base64'), during = await shotOf()
   await page.mouse.up(); await soon(async () => await live.count() === 0)
-  assert.deepEqual((await onCard(page)).points.map(q => [q.x.toFixed(2), q.y.toFixed(2), q.radius, q.color]), [['0.60', '0.50', .04, '#ffffff']], 'then the glow is the card’s own')
+  assert.deepEqual((await onCard(page)).points.slice(0, 1).map(q => [q.x.toFixed(2), q.y.toFixed(2), q.radius, q.color]), [['0.60', '0.50', .04, '#ffffff']], 'then the glow is the card’s own')
   assert.equal((await onCard(page)).paused, false, 'and the card goes on')
   await page.evaluate(() => document.querySelector('cozmc-card').poseAt(2)); await pause(150)
   const far = await page.evaluate(async two => { const [a, b] = await Promise.all(two.map(async u => { const i = new Image(); i.src = 'data:image/png;base64,' + u; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data })); let most = 0; for (let n = 0; n < a.length; n++) most = Math.max(most, Math.abs(a[n] - b[n])); return most }, [during, await shotOf()])
@@ -611,7 +654,7 @@ await check('while a glow is moved or resized it shows on the card at once and a
   await tab(page, 'Effects').click(); const foil = await slider(page, 'Foil intensity').boundingBox(), y = foil.y + foil.height / 2
   await page.mouse.move(foil.x + 9 + (foil.width - 18) * .66, y); await page.mouse.down(); await page.mouse.move(foil.x + foil.width * .3, y, { steps: 6 }); await pause(1100)
   const pulled = await onCard(page); assert.equal(pulled.paused, true); assert.equal(pulled.foil, Number(await slider(page, 'Foil intensity').inputValue())); assert.ok(pulled.foil < 40)
-  await page.mouse.up(); await soon(async () => !(await onCard(page)).paused); await tab(page, 'Glows (1)').click()
+  await page.mouse.up(); await soon(async () => !(await onCard(page)).paused); await tab(page, 'Glows (4)').click()
   // by the slider and the keyboard too
   await slider(page, 'Size of the next glow').count() && await marks(page).nth(0).click()
   await slider(page, 'Size of glow 1').focus(); await page.keyboard.press('ArrowRight'); await live.waitFor(); await soon(async () => await live.count() === 0); assert.equal((await onCard(page)).points[0].radius, .05)
@@ -620,9 +663,10 @@ await check('while a glow is moved or resized it shows on the card at once and a
 await check('every slider follows the mouse all the way, whatever comes and goes below it; a right click or another window doesn’t leave the card standing', async () => {
   const s = await open(), { page } = s, runs = async () => !(await onCard(page)).paused
   const pull = async (name, from, to, let_go = true) => { const l = slider(page, name); await l.evaluate(e => e.scrollIntoView({ block: 'center' })); const b = await l.boundingBox(), x = p => b.x + 9 + (b.width - 18) * p, y = b.y + b.height / 2; await page.mouse.move(x(from), y); await page.mouse.down(); for (let n = 1; n <= 24; n++) { await page.mouse.move(x(from + (to - from) * n / 24), y); await pause(8) } if (let_go) await page.mouse.up(); return Number(await l.inputValue()) }
-  for (const [name, from, to, most] of [['Portrait pulse', 0, .8, 100], ['Foil intensity', .66, .2, 100], ['Foil sparkle', 1, .3, 200], ['Tilt range', .33, .9, 18]]) assert.ok(Math.abs(await pull(name, from, to) - to * most) <= most * .03 + 1, name)
-  assert.ok(await pull('Portrait pulse', .8, 0) <= 2); assert.ok(Math.abs(await pull('Portrait pulse', 0, .6) - 60) <= 3, 'down to nothing and up again')
-  await tab(page, 'Glows').click(); await button(page, 'Add a glow').click(); await tab(page, 'Effects').click(); await pull('Portrait pulse', .6, 0); assert.ok(Math.abs(await pull('Portrait pulse', 0, .7) - 70) <= 3, 'with a glow placed too')
+  for (const [name, from, to, most] of [['Eye glow brightness', 0, .8, 100], ['Foil intensity', .66, .2, 100], ['Foil sparkle', 1, .3, 200], ['Tilt range', .33, .9, 18]]) assert.ok(Math.abs(await pull(name, from, to) - to * most) <= most * .03 + 1, name)
+  assert.equal(await pull('Pulse speed', 1 / 7, 1), 8); assert.ok(await pull('Eye glow size', 80 / 180, 1) >= 198)
+  assert.ok(await pull('Eye glow brightness', .8, 0) <= 2); assert.ok(Math.abs(await pull('Eye glow brightness', 0, .6) - 60) <= 3, 'down to nothing and up again')
+  await tab(page, 'Glows').click(); await button(page, 'Add a glow').click(); await pull('Brightness of all glows', .6, 0); assert.ok(Math.abs(await pull('Brightness of all glows', 0, .7) - 70) <= 3, 'the glows’ too'); assert.ok(Math.abs(await pull('Size of glow 1', 4 / 14, 1) - 15) <= 1); await tab(page, 'Effects').click()
   await soon(runs); await slider(page, 'Foil intensity').click({ button: 'right' }); await pause(1200); assert.equal(await runs(), true, 'a right click')
   await pull('Foil intensity', .2, .5, false); assert.equal(await runs(), false); await page.evaluate(() => dispatchEvent(new Event('blur'))); await soon(runs); await page.mouse.up()
   // taken beside its middle, a glow goes as far as the pointer, not further; and several on one spot look on the layer as on the card
@@ -630,6 +674,23 @@ await check('every slider follows the mouse all the way, whatever comes and goes
   await page.mouse.move(m.x + 28, m.y + 17); await page.mouse.down(); await page.mouse.move(m.x + 31, m.y + 17); await page.mouse.up()
   const [is] = (await settings(page)).points; assert.ok(Math.abs((is.x - was.x) * map.width - 3) < 1 && Math.abs(is.y - was.y) * map.height < 1, `${(is.x - was.x) * map.width} pixels instead of 3`)
   await s.close()
+})
+await check('of glows that lie close together the nearest one is taken, and it is always said which one is meant; by finger a glow is chosen first, then dragged, and else the page scrolls', async () => {
+  const glows = [{ x: .5, y: .4, radius: .03, color: '#149aff' }, { x: .53, y: .4, radius: .03, color: '#ff8800' }, { x: .56, y: .4, radius: .03, color: '#22ff66' }], kept = { [`cozmc-holo-design:${first.id}`]: JSON.stringify({ ...START, pulse: 60, glows }) }
+  const s = await open({ kept }), { page } = s, map = page.locator('.holo-studio__map'), which = page.locator('.holo-studio__which')
+  await tab(page, 'Glows (3)').click(); await map.evaluate(e => e.scrollIntoView({ block: 'center' })); assert.equal(await which.innerText(), 'Next glow')
+  const box = await map.boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+  for (const [i, g] of glows.entries()) { await page.mouse.click(...at(g.x, g.y)); assert.equal(await which.innerText(), `Glow ${i + 1} of 3`); assert.equal(await marks(page).nth(i).getAttribute('aria-pressed'), 'true') }
+  await page.mouse.move(...at(.5, .4)); await page.mouse.down(); await page.mouse.move(...at(.3, .3), { steps: 5 }); await page.mouse.up()
+  const points = (await settings(page)).points; assert.ok(Math.abs(points[0].x - .3) < .01 && Math.abs(points[0].y - .3) < .01, JSON.stringify(points[0])); assert.deepEqual(points.slice(1).map(p => p.x), [.53, .56])
+  assert.equal((await settings(page)).points.length, 3, 'none was added'); await s.close()
+  const t = await open({ kept, viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }), cdp = await t.context.newCDPSession(t.page), area = t.page.locator('.holo-studio__map')
+  await tab(t.page, 'Glows (3)').tap(); await area.evaluate(e => e.scrollIntoView({ block: 'center' })); await pause(200)
+  const swipe = async (dx, dy) => { const b = await area.boundingBox(), x = b.x + b.width * .5, y = b.y + b.height * .4; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y: y + dy * i / 8 }] }); await pause(16) } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pause(300) }
+  const from = await t.page.evaluate(() => scrollY); await marks(t.page).nth(2).evaluate(e => e.blur())
+  await swipe(0, 70); assert.ok(await t.page.evaluate(() => scrollY) < from - 30, 'the page scrolled'); assert.deepEqual((await settings(t.page)).points.map(p => p.x), [.5, .53, .56])
+  await area.evaluate(e => e.scrollIntoView({ block: 'center' })); await pause(200); await swipe(0, 0); await swipe(-60, 40)
+  const [moved] = (await settings(t.page)).points; assert.ok(moved.x < .4 && moved.y > .45, `the chosen one is dragged: ${JSON.stringify(moved)}`); await t.close()
 })
 await check('by touch: a tap places a glow, a finger moves it, and the card stays in sight above the sliders on a phone', async () => {
   const s = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), { page } = s
