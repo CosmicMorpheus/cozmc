@@ -618,9 +618,12 @@ await check('a marker hides nothing of its glow; without the markers glows are c
   // the middle of each marker, 10 pixels across, with the markers and without them
   const middles = async () => { const out = []; await map.evaluate(e => e.scrollIntoView({ block: 'center' })); for (const i of [0, 1]) { const b = await marks(page).nth(i).boundingBox(); out.push((await page.screenshot({ clip: { x: b.x + b.width / 2 - 5, y: b.y + b.height / 2 - 5, width: 10, height: 10 } })).toString('base64')) } return out }
   const seen = async () => { await map.evaluate(e => e.scrollIntoView({ block: 'center' })); return (await map.screenshot()).toString('base64') }
+  /** How far two small pictures are apart, 0 to 255 (the page may stand half a pixel further when it is scrolled back). */
+  const apart = (a, b) => page.evaluate(async two => { const [x, y] = await Promise.all(two.map(async t => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${t}`)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data })); return x.reduce((sum, v, n) => sum + Math.abs(v - y[n]), 0) / x.length }, [a, b])
   await pause(1200); const withMarks = await middles(), all = await seen()
   await page.getByLabel('Show markers').uncheck(); await page.mouse.move(2, 2); await pause(200)
-  assert.deepEqual(await middles(), withMarks, 'the glow itself looks the same'); assert.notEqual(await seen(), all, 'the markers were there, and are gone')
+  const without = await middles(); for (const i of [0, 1]) { const far = await apart(without[i], withMarks[i]); assert.ok(far < 4, `the glow itself looks the same: ${far.toFixed(1)}`) }
+  assert.notEqual(await seen(), all, 'the markers were there, and are gone')
   assert.equal(await map.locator('svg').evaluateAll(l => l.filter(e => e.getClientRects().length).length), 0)
   const box = await map.boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
   await page.mouse.move(...at(.3, .7)); await page.mouse.down(); await page.mouse.move(...at(.5, .6), { steps: 4 }); await page.mouse.up()
