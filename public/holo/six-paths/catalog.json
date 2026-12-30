@@ -1,0 +1,228 @@
+{
+  "schema": "cozmc-public-catalog/1",
+  "schemaVersion": 1,
+  "collection": {
+    "id": "six-paths",
+    "name": "The Six Paths",
+    "series": "The Six Paths",
+    "version": "V1",
+    "kind": "open",
+    "artist": "COZMC",
+    "artistId": "cozmc"
+  },
+  "signature": null,
+  "holo": {
+    "format": "cozmc-galaxy-v1",
+    "effects": {
+      "foil": 72,
+      "stars": 68,
+      "tilt": 12
+    }
+  },
+  "artworks": [
+    {
+      "id": "starrunner",
+      "title": "The Starrunner",
+      "artist": "COZMC",
+      "masterSha256": "b4c671787a66a4adc7728fd0e345ef08dbd655147f1d31eeb6dfec74b324ff6d",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/six-paths/COZMC-001-The-Wanderer.webp",
+        "width": 1254,
+        "alt": "A hooded Guardian follows a gold star above a winding mountain trail.",
+        "smaller": [
+          {
+            "src": "/gallery/six-paths/wanderer-small.webp",
+            "width": 640
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/six-paths/wanderer-small.webp",
+          "width": 640,
+          "height": 640,
+          "bytes": 94244,
+          "sha256": "b300f71fbe281bf98059942fb8d135662694942f9c4d227621d1e53335bf2cf4"
+        },
+        {
+          "src": "/gallery/six-paths/COZMC-001-The-Wanderer.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 331588,
+          "sha256": "b4c671787a66a4adc7728fd0e345ef08dbd655147f1d31eeb6dfec74b324ff6d"
+        }
+      ]
+    },
+    {
+      "id": "skywatcher",
+      "title": "The Skywatcher",
+      "artist": "COZMC",
+      "masterSha256": "64972aaa23c2042bdd16d1fd2de78c5bdbd14c7653279dfba37720a4e2741453",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/six-paths/COZMC-002-The-Observer.webp",
+        "width": 1254,
+        "alt": "A silver-armored Guardian watches a drop fall toward ripples on a blue lake.",
+        "smaller": [
+          {
+            "src": "/gallery/six-paths/observer-small.webp",
+            "width": 640
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/six-paths/observer-small.webp",
+          "width": 640,
+          "height": 640,
+          "bytes": 121596,
+          "sha256": "20f5753640fb6f19af09d1493ab5a671fe9751a4dc5b0a9c5a73930938c17031"
+        },
+        {
+          "src": "/gallery/six-paths/COZMC-002-The-Observer.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 497118,
+          "sha256": "64972aaa23c2042bdd16d1fd2de78c5bdbd14c7653279dfba37720a4e2741453"
+        }
+      ]
+    },
+    {
+      "id": "starsmith",
+      "title": "The Starsmith",
+      "artist": "COZMC",
+      "masterSha256": "fcda19f1fc00b36394943bded18e84707e601e8fecba475ff8f04003dc70c227",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/six-paths/COZMC-003-The-Builder.webp",
+        "width": 1254,
+        "alt": "A Guardian lays a glowing fireclay brick beneath a half-built arch.",
+        "smaller": [
+          {
+            "src": "/gallery/six-paths/builder-small.webp",
+            "width": 640
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/six-paths/builder-small.webp",
+          "width": 640,
+          "height": 640,
+          "bytes": 132184,
+          "sha256": "18d10a998a9591ef3d574ea53d9d45eda666a201bb19e6018e639fed7314ef14"
+        },
+        {
+          "src": "/gallery/six-paths/COZMC-003-The-Builder.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 513564,
+          "sha256": "fcda19f1fc00b36394943bded18e84707e601e8fecba475ff8f04003dc70c227"
+        }
+      ]
+    },
+    {
+      "id": "nebula-warden",
+      "title": "The Nebula Warden",
+      "artist": "COZMC",
+      "masterSha256": "e17fbf291ba94c1590f32d3eee40f50f2f2eb6298db91f74db34508e890022a0",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/six-paths/COZMC-004-The-Keeper.webp",
+        "width": 1254,
+        "alt": "A leafy Guardian turns a small seedling on one shoulder toward the forest light.",
+        "smaller": [
+          {
+            "src": "/gallery/six-paths/keeper-small.webp",
+            "width": 640
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/six-paths/keeper-small.webp",
+          "width": 640,
+          "height": 640,
+          "bytes": 142222,
+          "sha256": "6caa1cb9a6d6dd1ae042f736f133bfa25c71894776b132f9efc72544ad4b05cf"
+        },
+        {
+          "src": "/gallery/six-paths/COZMC-004-The-Keeper.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 515112,
+          "sha256": "e17fbf291ba94c1590f32d3eee40f50f2f2eb6298db91f74db34508e890022a0"
+        }
+      ]
+    },
+    {
+      "id": "beaconcaller",
+      "title": "The Beaconcaller",
+      "artist": "COZMC",
+      "masterSha256": "2f1cdc3906c39948a234ca0a7750e1edf3ff5558ac5bc3d7fdb398738e49bfc7",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/six-paths/COZMC-005-The-Lightbearer.webp",
+        "width": 1254,
+        "alt": "A white-cloaked Guardian holds a glowing lotus above an open palm.",
+        "smaller": [
+          {
+            "src": "/gallery/six-paths/lightbearer-small.webp",
+            "width": 640
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/six-paths/lightbearer-small.webp",
+          "width": 640,
+          "height": 640,
+          "bytes": 134652,
+          "sha256": "d1dcb86f94a2af880997c8c62ea0b757789b24f6535749dc16e7e41c6e91a1c8"
+        },
+        {
+          "src": "/gallery/six-paths/COZMC-005-The-Lightbearer.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 508860,
+          "sha256": "2f1cdc3906c39948a234ca0a7750e1edf3ff5558ac5bc3d7fdb398738e49bfc7"
+        }
+      ]
+    },
+    {
+      "id": "glitchbreaker",
+      "title": "The Glitchbreaker",
+      "artist": "COZMC",
+      "masterSha256": "eef759a1655fa9fce6fcad5956d48682eb799c3a38729823a58340d205b3dc47",
+      "faces": 1,
+      "image": {
+        "src": "/gallery/six-paths/COZMC-006-The-Ascendant.webp",
+        "width": 1254,
+        "alt": "A violet-armored Guardian stands among floating peaks under an eclipsed moon.",
+        "smaller": [
+          {
+            "src": "/gallery/six-paths/ascendant-small.webp",
+            "width": 640
+          }
+        ]
+      },
+      "variants": [
+        {
+          "src": "/gallery/six-paths/ascendant-small.webp",
+          "width": 640,
+          "height": 640,
+          "bytes": 129216,
+          "sha256": "a0e2a8c74fd31b52c7913b5804398f34ece5d164a5818edc30c361b5de64a783"
+        },
+        {
+          "src": "/gallery/six-paths/COZMC-006-The-Ascendant.webp",
+          "width": 1254,
+          "height": 1254,
+          "bytes": 491892,
+          "sha256": "eef759a1655fa9fce6fcad5956d48682eb799c3a38729823a58340d205b3dc47"
+        }
+      ]
+    }
+  ]
+}

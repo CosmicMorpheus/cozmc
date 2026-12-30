@@ -1,7 +1,7 @@
 /* Loading and showing a Holo card, for the Holo Studio (HoloStudio.tsx). Everything a card needs comes from this site:
-     public/holo/zodiac-starprints/catalog.json   the catalog: each artwork's words, pictures and checksums
-     public/gallery/zodiac-starprints/            the pictures the catalog names (the gallery's own files)
-     public/artists/                              the artist's signature
+     public/holo/<collection>/catalog.json        the catalogs: each artwork's words, pictures and checksums
+     public/gallery/<collection>/                 the pictures the catalogs name (the gallery's own files)
+     public/artists/                              the artist's signature, where a catalog has one
      public/holo/kit/                             the supplied card renderer (cozmc-card.js with one local repair: a picture
                                                   that failed can be loaded again): three plain scripts, added to the page here
    The adapter (holo-adapter.mjs) checks the catalog strictly, shows the plain picture with its title and credit first,

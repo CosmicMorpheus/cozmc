@@ -1,5 +1,5 @@
-/* Community › Gallery: browse featured collections and their artwork. No wallet, nothing to buy, no live data. The Zodiac collection
-   and each of its artworks link to the free Holo Studio (src/holo/HoloStudio.tsx). Everything comes from src/gallery/content.ts (approved) or, in local work and the
+/* Community › Gallery: browse featured collections and their artwork. No wallet, nothing to buy, no live data. Each collection
+   and each artwork in the Studio's list link to the free Holo Studio (src/holo/HoloStudio.tsx). Everything comes from src/gallery/content.ts (approved) or, in local work and the
    gallery preview only, the demonstration placeholders in src/gallery/demo.ts; the text below a Zodiac artwork from
    src/gallery/additions/zodiac-symbolism.ts.
      #/community/gallery                          every visible collection

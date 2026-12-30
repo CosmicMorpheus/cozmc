@@ -24,7 +24,7 @@ Five tabs: **Home · Starprints · Arcade · Community · About**. On cozmc.live
 | | Bonfire | Everything burned, the community goal, the latest wishes and the top burners |
 | | Wisdom | Daily wisdom: a CRT that types out a new quote every day (philosophers, poets, proverbs), tap for another, plus the six COZMC principles |
 | | Gallery | Featured collections and their artwork, no wallet needed. Content lives in `src/gallery/content.ts`; until something is approved it says "Gallery coming soon." See [GALLERY.md](GALLERY.md) |
-| | Holo Studio | `#/holo-studio`, reached from the Zodiac artworks in the gallery: anyone tries holo looks (foil, sparkle, pulse, tilt, glows) on BEX's twelve Zodiac artworks, free and without a wallet. It calls no server; the look being tried stays in the visitor's browser. Code in `src/holo/`, the card renderer in `public/holo/kit/` |
+| | Holo Studio | `#/holo-studio`, reached from the gallery's artworks: anyone tries holo looks (foil, sparkle, pulse, tilt, glows) on every artwork in the gallery (BEX's twelve Zodiac artworks, the COZMC Originals and the six Guardians), free and without a wallet. It calls no server; the look being tried stays in the visitor's browser. Code in `src/holo/`, the card renderer in `public/holo/kit/` |
 | **About** | | About us, values, the ecosystem (Haystack and Pact), facts, the world map, how it started, the FAQ and official channels |
 
 The fire strip across the top of every tab opens the burn dialog and shows the **community burn goal**. Under the header, a **live ticker** scrolls the latest burns, posted runs and new holders.

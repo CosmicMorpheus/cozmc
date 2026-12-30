@@ -14,8 +14,8 @@ const FORMAT = 'cozmc-galaxy-v1'
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const ID_LIMIT = 64
 const HASH = /^[a-f0-9]{64}$/
-/** A signature's file name, with no folder, and never a dot segment. */
-const SIGNATURE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/
+/** A file name with no folder, and never a dot segment: a signature's, or a picture's in an open collection. */
+const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/
 const SIGNS = Object.freeze(['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio',
   'sagittarius', 'capricorn', 'aquarius', 'pisces'])
 const KINDS = Object.freeze(['zodiac-12', 'open'])
@@ -102,13 +102,15 @@ function readCollection(value) {
   return { id: c.id, name: c.name, kind: c.kind, artist: c.artist, artistId: c.artistId }
 }
 
+/** The artist's mark, or null: the card then says ART BY and the artist's name in letters. */
 function readSignature(value, artistId) {
+  if (value === null) return null
   const s = record(value, ['id', 'src', 'mediaType', 'width', 'height', 'bytes', 'sha256'], [], CATALOG_CODES)
   checkId(s.id)
   const folder = `/artists/${artistId}/`
   const file = typeof s.src === 'string' && s.src.startsWith(folder) ? s.src.slice(folder.length) : ''
   const type = /\.(webp|png)$/.exec(file)
-  assert(SIGNATURE_FILE.test(file) && type, 'invalid_signature_path')
+  assert(FILE_NAME.test(file) && type, 'invalid_signature_path')
   assert(s.mediaType === `image/${type[1]}`, 'invalid_image_type')
   checkInteger(s.width, 1, MAX_SIDE, 'invalid_image_size')
   checkInteger(s.height, 1, MAX_SIDE, 'invalid_image_size')
@@ -125,13 +127,18 @@ function readHolo(value) {
   return { foil: effects.foil, stars: effects.stars, tilt: effects.tilt }
 }
 
-function readVariant(value, folder, artworkId) {
+/** Whether `src` is a picture of the artwork. A zodiac collection's files are named after their artwork and width. An open
+    collection shows the gallery's own files under the names they have: a plain .webp file name in the collection's folder. */
+const isPicture = (src, width, folder, artworkId, open) => src === `${folder}${artworkId}-${width}.webp`
+  || (open && typeof src === 'string' && src.startsWith(folder) && src.endsWith('.webp') && FILE_NAME.test(src.slice(folder.length)))
+
+function readVariant(value, folder, artworkId, open) {
   const v = record(value, ['src', 'width', 'height', 'bytes', 'sha256'], [], CATALOG_CODES)
   checkInteger(v.width, 1, MAX_SIDE, 'invalid_image_size')
   checkInteger(v.height, 1, MAX_SIDE, 'invalid_image_size')
   checkInteger(v.bytes, 1, Number.MAX_SAFE_INTEGER, 'invalid_image_size')
-  // The one accepted address, rebuilt from validated parts: anything else (remote, relative, query, ..) differs.
-  assert(v.src === `${folder}${artworkId}-${v.width}.webp`, 'invalid_image_path')
+  // Only a file of the collection's own folder: anything else (remote, relative, query, ..) is refused.
+  assert(isPicture(v.src, v.width, folder, artworkId, open), 'invalid_image_path')
   checkHash(v.sha256)
   return { src: v.src, width: v.width, height: v.height, bytes: v.bytes, sha256: v.sha256 }
 }
@@ -152,8 +159,8 @@ function readArtwork(value, collection) {
   checkHash(a.masterSha256)
   checkInteger(a.faces, 1, 4, 'invalid_faces')
 
-  const folder = `/gallery/${collection.id}/`
-  const variants = list(a.variants, MAX_VARIANTS, 'invalid_catalog').map(item => readVariant(item, folder, a.id))
+  const folder = `/gallery/${collection.id}/`, open = collection.kind === 'open'
+  const variants = list(a.variants, MAX_VARIANTS, 'invalid_catalog').map(item => readVariant(item, folder, a.id, open))
   assert(variants.length > 0, 'invalid_catalog')
   // Ascending widths, so the last variant is the primary one.
   assert(variants.every((v, index) => index === 0 || v.width > variants[index - 1].width), 'invalid_image_size')
@@ -167,9 +174,10 @@ function readArtwork(value, collection) {
   const smaller = list(image.smaller, MAX_VARIANTS, 'invalid_catalog').map(item => {
     const s = record(item, ['src', 'width'], [], CATALOG_CODES)
     checkInteger(s.width, 1, MAX_SIDE, 'invalid_image_size')
-    assert(s.src === `${folder}${a.id}-${s.width}.webp`, 'invalid_image_path')
     // A smaller copy must be one of the hashed variants, and not the primary again.
-    assert(s.width !== primary.width && variants.some(v => v.width === s.width), 'invalid_image_size')
+    const variant = variants.find(v => v.width === s.width)
+    assert(s.width !== primary.width && variant, 'invalid_image_size')
+    assert(s.src === variant.src, 'invalid_image_path')
     return { src: s.src, width: s.width }
   })
   checkUnique(smaller.map(s => s.width), 'invalid_image_size')
@@ -224,7 +232,7 @@ function websitePreset(data, artwork, levels) {
       collection: data.collection.name,
       artist: data.collection.artist,
       art: artwork.primary.src,
-      signature: data.signature.src,
+      signature: data.signature?.src ?? '',
       foil: levels.foil,
       stars: levels.stars,
       tilt: levels.tilt,

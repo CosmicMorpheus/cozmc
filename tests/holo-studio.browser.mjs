@@ -132,7 +132,8 @@ await check('the Studio opens on the starting look, under its own title, in its 
   assert.deepEqual(await page.getByRole('slider').evaluateAll(all => all.map(e => [e.getAttribute('aria-label'), e.min, e.max, e.value, e.getAttribute('aria-valuetext')])),
     [['Foil intensity', '0', '100', '66', '66%'], ['Foil sparkle', '0', '200', '200', '200%'], ['Portrait pulse', '0', '100', '0', '0%'], ['Tilt range', '0', '18', '6', '6°']])
   assert.equal(await page.locator('.holo-studio input:not([type=range]), .holo-studio textarea').count(), 0, 'nothing to type or upload')
-  assert.doesNotMatch(await page.locator('.holo-studio').innerText(), /nebula|upload|signature|export|preset/i)
+  // (without the artworks' titles: one Guardian is The Nebula Warden)
+  assert.doesNotMatch((await page.locator('.holo-studio').innerText()).replaceAll('The Nebula Warden', ''), /nebula|upload|signature|export|preset/i)
   assert.match(await page.locator('.holo-studio__head').innerText(), /holo studio\s+try a holo look for free\. no wallet needed\./i)
   assert.match(await page.locator('.holo-studio__intro').innerText(), /^Your look\s+Change it as you like\. It stays in this browser\.$/i)
   await shot(page, '1280')
@@ -301,7 +302,7 @@ await check('the design in progress is kept for each artwork, survives a reload,
   await page.selectOption('#holo-page-artwork', first.id)
   await soon(async () => (await settings(page)).foil === 12)
   assert.deepEqual(s.asked, [], 'the site’s API is never asked')
-  const files = /^GET \/($|site\.css$|[\w-]+\.(js|css)$|holo\/(kit|frame|fonts|zodiac-starprints)\/[\w./-]+$|gallery\/zodiac-starprints\/[\w-]+\.webp$|artists\/bex\/[\w-]+\.webp$)/
+  const files = /^GET \/($|site\.css$|[\w-]+\.(js|css)$|holo\/(kit|frame|fonts|zodiac-starprints|cozmc-originals|six-paths)\/[\w./-]+$|gallery\/zodiac-starprints\/[\w-]+\.webp$|artists\/bex\/[\w-]+\.webp$)/
   assert.deepEqual(s.got.filter(g => !files.test(g)), [], 'and nothing but this page’s own files, without a word added to an address')
   await s.close()
 })
@@ -436,6 +437,20 @@ await check('another collection needs its catalog and its place in the list: oth
   const t = await open({ which: 'two', files: path => path === SECOND ? { json: { artworks: 'x' } } : null })
   assert.equal(await t.page.locator('#holo-page-artwork option').count(), 12)
   await t.close()
+})
+await check('the COZMC Originals and the Guardians: each one opens as a card with its own title, crediting COZMC, with no signature', async () => {
+  const s = await open(), { page } = s
+  assert.deepEqual(await page.locator('#holo-page-artwork optgroup').evaluateAll(all => all.map(g => g.label)), ['Zodiac - Starprints', 'COZMC Originals', 'The Six Paths'])
+  for (const of of ['cozmc-originals', 'six-paths']) {
+    const { collection, artworks } = JSON.parse(readFileSync(join(root, `public/holo/${of}/catalog.json`), 'utf8'))
+    for (const a of artworks) {
+      await page.selectOption('#holo-page-artwork', a.id)
+      await soon(async () => await card(page).count() === 1 && (await settings(page)).character === a.title)
+      await figure(page).waitFor()
+      assert.deepEqual(await card(page).evaluate(c => [c.settings.collection, c.settings.artist, c.settings.signature, c.settings.art]), [collection.name, 'COZMC', '', a.image.src], a.id)
+    }
+  }
+  await s.close()
 })
 await check('no catalog, no renderer, a card file that fails: said plainly, and Try again brings the card with its design', async () => {
   const none = await open({ ready: false, files: path => path.endsWith('catalog.json') ? 'missing' : null })

@@ -10,6 +10,7 @@
     "build:gallery-demo": "tsc --noEmit && vite build --mode gallery-demo",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
+    "holo:catalogs": "tsx scripts/holo-catalogs.ts",
     "check:live": "node scripts/check-live.mjs",
     "test:move": "node scripts/test-move.mjs",
     "test:browser": "node scripts/test-browser.mjs",
