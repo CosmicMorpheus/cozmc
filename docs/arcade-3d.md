@@ -4,7 +4,8 @@ Three arcade games can draw their picture in 3D: Moonshot, Moon Bounce and Brick
 same game: the rules, the scores, the Daily seed and the keys are untouched, and only the picture changes. The classic
 pixel picture is always one press away, and it is what the game falls back to whenever 3D cannot run.
 
-Status: on the branch `feature/arcade-3d` for the founder's review. Not on cozmc.live.
+Status: on cozmc.live since 28 Dec 2026 with the first theme. The after-dark look (below) is on the branch
+`feature/arcade-3d-after-dark`; the founder approved it on 29 Dec 2026. It is not live: it waits for the merge and the next deploy.
 
 ## The switch
 
@@ -76,9 +77,9 @@ loads with the page imports `three`.
 |---|---|---|
 | The cabinet opens, 3D on and possible | `three` (shared with Nightshift Salvage, which precaches it) | 589 KB (149 KB compressed) |
 | | the shared 3D code and the game's own | 0.4 to 0.9 MB (0.2 to 0.6 MB compressed) |
-| | the pictures of the tier in use | Moonshot 2.2 to 4.8 MB, Moon Bounce 1.1 to 1.8 MB, Brick by Brick 1.3 to 2.6 MB |
+| | the pictures of the tier in use | Moonshot 1.8 to 4.0 MB, Moon Bounce 1.1 to 1.8 MB, Brick by Brick 1.3 to 2.5 MB |
 | | the COZMC marks (the icon; in Moonshot also the wordmark) | 22 KB and 35 KB (19 KB on Low) |
-| Another suit is chosen (Moonshot, Moon Bounce) | that suit's pictures | 0.1 to 0.9 MB |
+| Another suit is chosen (Moonshot, Moon Bounce) | that suit's pictures | 0.2 to 0.8 MB |
 
 The pictures are only ever fetched from the site itself, so the content policy in `netlify.toml` needed no change.
 
@@ -90,10 +91,10 @@ light all round) is the same on every visit. So each is drawn once, by a tool, a
 `src/arcade/gfx/premade.ts` copies each picture into the place the drawing would have filled. A picture that is
 missing, has another size or does not decode is simply drawn as before.
 
-- 345 files, 22.1 MB in the repository. Some are the same picture in two or three games' folders (the light, the
-  surfaces, the soil and fabric, many of the suits): 4.8 MB. They are left in each game's folder, because
-  each tool run writes a whole folder, git stores a repeated file once, and the build stores it once too (183 picture
-  files, 17.2 MB, in `dist`; 39 tiny ones go inside the code).
+- 324 files, 18.7 MB in the repository. Some are the same picture in two or three games' folders (the light, the
+  surfaces, the soil and fabric, many of the suits): 4.6 MB. They are left in each game's folder, because
+  each tool run writes a whole folder, git stores a repeated file once, and the build stores it once too (168 picture
+  files, 14.0 MB, in `dist`; 37 tiny ones go inside the code).
 - Brick by Brick's builder wears suits painted the same way, kept as six sheets inside
   `brick3d/crewMapsData.ts` (0.5 MB).
 
@@ -122,7 +123,151 @@ page loads, such a build also draws 3D on a computer without a graphics card, wh
 The other tools used while the three games were made (picture sheets, replays against the original game, forced
 failures, the founder's preview pages) are not in the repository.
 
-## The COZMC theme
+## Arcade after dark (the look since 29 Dec 2026)
+
+The founder found the first theme ("clear but still realistic", the next section) too subtle and chose "full arcade-after-dark". So the
+three games are now one neon night: **the sky and the ground are the black canvas, and light does the work.** Nothing of it changes how a
+game plays. The next section still describes the marks, their rules and the shared pieces of the first theme; where the two differ, this one
+is right.
+
+### What each colour is for
+
+| Colour | Job |
+|---|---|
+| Phosphor `#8dff6a` | machine edges, the grid on the ground, calm lamps, "good" |
+| Fire: a tube is `#ff7a1f` with `#ffc040` in its middle | the COZMC sign's frame, the gun's mouth, the bonfire, the horizon. Plain `#ff5a1f` reads as danger red once it glows: keep a fire tube's hue between 18 and 35 degrees |
+| Violet `#b06bff` | ridge lines, back light, quiet frames |
+| Cyan `#59e6ff` | the pad, the bounce deck, the monitor |
+| Gold `#f2c45c` and foil | coins, chains, rewards |
+| **Blood `#ff2d2d`** | **only what ends a run. Never decoration** |
+
+Colour is never the only danger signal: every arrow, "!", tooth, stake and shape is as it was. `tests/arcade-after-dark.test.ts` keeps the rules
+that can be read off the code.
+
+### The shared pieces (`src/arcade/gfx/`)
+
+| File | What it gives |
+|---|---|
+| `night.ts` | `NIGHT` (the cool moonlight and the violet light from behind on the right, for each game's `index.ts`), `TUBE` (what tubes wear), `KEPT_SUN` and `litBy()` (**whatever the game tests for a hit keeps the sunlight it had**: the world goes dark, hazards and pick-ups do not), `RIDGE_GLSL` (a neon line along a mountain's crest, found from the hills' own picture), `GRID_GLSL`, `NEBULA_GLSL` (the site's cloud: emerald, gold heart, violet) |
+| `neon.ts` | `createNeon()`, `neonFrame()`: straight tubes of light, two triangles each, one draw call a set, one shader, no map. The halo is worked out in the shader, so a tube glows on Low too, which has no glow pass. `power()` and `tint()` change numbers only |
+| `brand.ts` | `PlateSpec.band`: only the middle of the icon's picture, so that the infinity can be large on a low board |
+| `cosmos.ts` | the zodiac figures, galaxies and veils are brighter |
+
+The suit all three wear: the rings at the wrists, the neck, the belt and the boots glow steadily in the suit's own lamp colour; the shoulder patch is
+plain cloth and the pack has a plain stripe, because a mark there could never reach the brand guide's 32 px. A suit's shader must not
+blink the seams with the lamps: they glow under `LAMP` (`heroBody.ts`).
+
+**Behind play, at most** (of 255, in the finished picture): the nebula's 99th percentile 64, the sky below row 50 a mean of 26, the hills a mean of 18, a
+ridge line 170, a hair line 75. Where a word is hard to read, darken the sky there; the words are not touched.
+Moonshot does so behind "TAP TO SET ANGLE" and "TAP TO FIRE!" (`WORDS` and `HUSH` in `moonshot3d/backdrop.ts`): the cloud keeps a fifth of its light
+there and has all of it back once the camera has gone 70 units, so no picture in flight is changed.
+
+### Moonshot
+
+| What | Now |
+|---|---|
+| Sky | the site's nebula; its gold heart is over the launch site. A black hole swallows the cloud round it, so it stands on black as before. A low fire glow behind the hills |
+| Hills, ground | nearly black violet; both ridges' crests are violet lines (a green one looks like the flight's trail); a phosphor grid, 16 by 8 units, that begins 9 units in front of the landing line |
+| Pit (ends the run) | a blood-red lip round the opening, drawn in the pit's own shader |
+| Octopus (ends the run) | its wet edge is a light blood pink |
+| Rock, satellite (knock you about) | a cool white edge all the way round |
+| Coins, can, bonfire, pad | their halos are stronger; pick-ups are the only things on the course with one |
+| Gun | near-black paint; two phosphor tubes along the barrel that brighten as the power is set, two of fire at the mouth, one along the carriage. Its small lamps and icons are gone |
+| Launch sign | a fire tube round it, outside the mark's clear space, its lower side dimmer than the landing line. No work lamps. On a narrow canvas the infinity is 18.7 units wide (33 px on a canvas of 343) |
+| Flags | black cloth with a lit hem, phosphor every 100 m and gold every 1000 m; no icon |
+| Trail, moments | the trail has a white-hot middle; a ring of fire opens once at the launch, two cyan rings at a bounce, more foil at a coin and a bonfire. All off with reduced motion, but the trail |
+| Roadside boards | one quiet phosphor tube round each, always at half the face's light. A board now also gives way to the words the game writes (it could be hard to read "BONFIRE HEAT!" over one); with reduced motion its one light is 0.2 (it was 0.3) |
+
+**Checked for Moonshot** (29 Dec 2026, a browser without a graphics card, so no timing here says anything about a real computer):
+
+- Gameplay unchanged: the bot's runs replayed with 3D on are the same in every frame (different: 0): Medium seeds 1 and 2 with both ways of
+  starting, Low, High and reduced motion seed 1, and Medium seed 1 on a canvas 400 px wide, where the boards show. The shapes of every hazard and
+  pick-up are the same corner for corner (only the flag's cloth was cut anew, and nothing tests it). Classic pictures: 57 compared, none different.
+- Every hazard and pick-up alone, in three places of the course, against the 6 units round it, un-themed and now: the difference in mean brightness
+  is at least what it was, on Medium and Low, but for the black hole (1 to 2 of 255 less, of 88). The brightest twentieth is too, but for the black hole
+  (1 to 2 less, of 200) and, on Low, the bonfire (1 to 3 less, of 109 to 124; its mean is 12 to 15 more).
+- The landing line: about 129, at least 80 brighter than the rows above it and 38 than those below, everywhere on the course; 57 under the launch sign
+  (its two upright tubes are not counted: a line across is not lost behind them). The hills' old limit of 58 no longer holds: the ridge lines, thin
+  and far behind play, reach 94.
+- The busiest moving picture (seeds 17, 22 and 31): High 58,095 triangles of 60,000 and 46 draw calls, Medium 23,521 of 24,000 and 39, Low 13,619 of
+  14,000 and 30; a roadside board in it adds 46. Seed 31 was not measured before: with two octopuses it gave 61,191 on High, over the limit. High's
+  boulders are coarser now, which is what paid. Shaders alive: 41, 38 and 36, one more than before, the same number all through a run.
+- "TAP TO SET ANGLE" against the cloud behind it (the brightest hundredth, single stars aside; its dim beat, which is the harder one): 5.1:1 on all three
+  tiers. It was 3.1:1 before the cloud was darkened there, and 5.8:1 un-themed. The bright beat has 15:1.
+- Texture memory (maps and shadow map): High 63.96 MB (it was 74.58; 64 aimed at), Medium 31.72, Low 22.89, as before. High now uses
+  Medium's hills and soil pictures (at 1280 px a mean difference of 0.4 of 255) and Medium's helmet pictures (see "Texture memory of Moonshot and
+  Moon Bounce").
+- Every forced failure of 3D still ends in the classic picture.
+
+Not checked: a real graphics card, phones, Safari, Firefox, how the glow feels in motion, a person playing.
+
+### Moon Bounce
+
+A neon court under the site's nebula.
+
+| What | Now |
+|---|---|
+| Sky | the nebula, its gold heart at about x 62, row 72, dark behind the chain counter. The cloud thins round the astronaut and every live alien, so what is in play stands on near-black. The planet's ring is foil |
+| Hills, ground | dark violet hills with one violet crest and a low fire glow behind them; a phosphor grid on black soil |
+| COZMC sign (new, `sign.ts`) | the infinity, 18.7 units wide (33 px on a canvas of 343) in a tube of fire on two lit legs, 43 units behind the court, at every width. The site marker and the leg badges are gone |
+| Deck | a phosphor tube under the front rail: it swells once at a landing, is gold from a chain of 5 and foil from 7; steady green with reduced motion |
+| Aliens, astronaut | more sunlight than before the night (the aliens `KEPT_SUN` times 1.25), a white upper rim (0.70, never over 0.75) and a redder belly on the aliens: the white top is safe, the red belly is not |
+| Giving way (new, `giveway.ts`) | the sign and the billboard lose their light for the astronaut, a live alien or a word. With reduced motion they may not change, so they hold one low light: 0.02 and 0.05 (both 0.1 at first) |
+| Billboard | a quiet phosphor tube, always at half the face's light |
+
+**Checked** (29 Dec 2026, no graphics card): replays Medium seeds 1 and 2 with both ways of starting, Low, High and reduced motion seed 1, and Medium
+seed 1 on a canvas 480 px wide with the billboard in view: different: 0. Aliens and astronaut the same corner for corner on Medium and Low; 108
+classic pictures, none different. The busiest made-up picture: High 59,851 triangles and 52 draw calls, Medium 23,857 and 45, Low 13,778 and 33; shaders
+alive 35, 32 and 29. Texture memory (maps and shadow map, counted as Moonshot's): 39.72 MB on High, 26.56 and 21.48. Contrast of the aliens and the astronaut against
+un-themed: no worse, but for the astronaut over the lit sign (2 less in the mean on Medium, 4 on Low), the UFO's brightest part over the sign or the board on
+Low (3 to 4 less) and, with reduced motion, where the sign may not dim for what passes: the astronaut over the sign on every tier (mean 64 where it was 67
+on Medium, 63 of 68 on Low, 65 of 66 on High) and the UFO's brightest part over the sign on Low and High (5 to 6 less, its mean 7 to 9 more). At the first level of
+0.1 that was 6 of 30 cases on Medium (an earlier count here said 5), the worst the astronaut over the sign at 55; it is 1 now, and 2 on Low and High. The strip of hills measured has a mean of 30, over the 18 above: it has the lit crest in it.
+
+### Brick by Brick
+
+The rig is a neon cabinet.
+
+| What | Now |
+|---|---|
+| Tubes (new, `tubes.ts`; one draw call) | phosphor round HOLD and NEXT, violet round LINES, along the arms and down the rails, cyan round the monitor. All stand outside the well. **None near the well is of fire: it would look like the danger lamps** |
+| What they do | they swell once at one to three lines, run once through the foil at four, drop to 14 to 25% in danger so that red wins, and go out panel by panel at the top-out; steady with reduced motion |
+| COZMC sign (`site.ts`) | the infinity (33 px on a canvas of 343) in a tube of fire on two posts behind the builder, the Bonfire below it. The flag and the truss badges are gone; no stance of the builder covers the infinity |
+| World | the shared nebula, violet ridge and night lights; a phosphor grid that fades with distance |
+| Bricks | they keep their sunlight through `litBy()` |
+| The hanging plate | a short phosphor tube at each end, at half its light |
+
+**Checked** (29 Dec 2026, no graphics card): replays Medium seeds 1 and 2 with both ways of starting, Low, High and reduced motion seed 1, and Medium
+seed 2 drawn 576 px wide, where the plate shows: different: 0. 90 classic pictures, none different. No brick, ghost or small piece has less contrast than
+un-themed, on any tier, in any suit. The danger lamps have less margin against the HOLD tube, because a tube now stands there; the red strips and
+arrows are as clear as before. In play: High 34,752 triangles and 43 draw calls (55,110 and 82 in the still picture after a run), Medium 17,448
+and 36, Low 11,694 and 28; shaders alive 30, 27 and 25. Texture memory 37.2 MB (it was 39.7), 22.9 and 13.6.
+
+### One family, after dark
+
+- The COZMC sign's frame is the same tube of fire in all three (`TUBE.fire`, `TUBE.fireCore`, 0.6 wide, light 1.5). Its halo is narrower in Moonshot, because
+  the wordmark's clear space begins just inside the board.
+- A standing billboard has the same phosphor tube (0.42 wide, light 0.9, always at half the face's light) in Moonshot and Moon Bounce; Brick by
+  Brick's small plate has only its two ends.
+- One nebula, one violet crest, one pair of lights. The grid's strength is set by eye for each game's ground: 0.15, 0.17 and 0.22.
+- The word COZMC stands in one place only, Moonshot's launch sign on a canvas 591 px wide or more; the other
+  signs carry the infinity, about 18 units wide (33 px on a canvas of 343).
+
+`tests/arcade-after-dark.test.ts` holds the first two and the lights.
+
+**Checked on the three together** (29 Dec 2026): replays Medium seeds 1 and 2 with both ways of starting and Low seed 1, for each game, and Moonshot 400 px wide
+with its boards in view: different: 0. `prebake.mjs` run again for all three, and `crew-suits.mjs`, gave the same files byte for byte; the marks are the
+same as in `public/`. The browser tests `headers`, `site` and `offline-arcade` pass.
+
+**Checked again after the founder's approval** (29 Dec 2026, no graphics card), with the darker cloud behind Moonshot's aiming words, the dimmer signs of
+Moon Bounce's reduced motion, the smaller helmet maps on High and the `main` of that day merged in: replays of each game on Medium seeds 1 and 2 with both ways of
+starting, Low, High and reduced motion seed 1: different: 0. Triangles, draw calls and shaders are the figures above. The pictures made beforehand are fresh for all three
+games and the builder's suits; Brick by Brick's pictures are the same in every pixel, and so are Moonshot's in flight
+(two moments) and Moon Bounce's with motion on (three). `npm test`, the wallet sign-in test and the browser tests `headers`, `site` and `offline-arcade` pass.
+
+Not checked for either: a real graphics card, phones, Safari, Firefox, how the glow, the deck's swell or the thinning cloud feel in motion, a person playing.
+
+## The COZMC theme (the first one, 27 Dec 2026)
 
 The three games keep their realistic Moon, suit and machines; COZMC is added on top as real things in the world, so that a
 game reads as COZMC at a glance: lamps in the brand's colours that light what is near them, the brand's marks painted,
@@ -244,7 +389,7 @@ In a browser without a graphics card (the processor drawing), on the build of th
 - Texture memory: the two marks add 0.4 MB (0.3 MB on Low). Counted as Brick by Brick's tool counts, with the site's
   own start, Moonshot's maps were 72.2 MB on High, 41.8 MB on Medium and 31.7 MB on Low; they were 71.8, 41.4 and 31.4 MB
   before the theme, so High and Medium were over the 64 and 32 MB aimed at before it. (They have been brought down since:
-  see "Moonshot's texture memory".)
+  see "Texture memory of Moonshot and Moon Bounce".)
 - The sky's additions, measured in the start picture (numbers of 255): a hair line 30 at most (27 in the middle of
   the range), a galaxy's middle 34, a veil 23, a figure's brightest star 169 where the sky's own brightest was 201. With
   the glow pass on and off the sky is the same pixel for pixel, and so is the wordmark.
@@ -276,7 +421,7 @@ timing here says anything about a real computer):
 - Texture memory, of the 64 MB (High) and 32 MB (others) aimed at: Moon Bounce 72.9, 28.4 and 20.3 MB; Brick by Brick
   60.6, 27.6 and 16.8 MB; Moonshot 72.2, 41.8 and 31.7 MB (measured before the three were joined). The theme adds 0.2 to
   0.4 MB. Moonshot's High and Medium and Moon Bounce's High were over before the theme. Moonshot's Medium and Low are inside
-  now and its High is nearer (see "Moonshot's texture memory"); Moon Bounce's High is still over.
+  now, and since 29 Dec so is its High (see "Texture memory of Moonshot and Moon Bounce"); Moon Bounce's High never was over, counted rightly.
 - `npm test` (the test that keeps `three` out of the page's first load among them), the wallet sign-in test, and the
   browser tests `headers`, `site.browser` and `offline-arcade` pass.
 
@@ -305,8 +450,8 @@ never moves, and gives its light up when something of the game comes near.
 
 | Game | Where | Size on screen (of 192 across) | Its light | Not shown |
 |---|---|---|---|---|
-| Moonshot | a matt black board on two tall posts, 38 units behind the play plane, as the launch site's sign stands. Its face is rows 79.5 to 102.5: above everything that lies on the ground (pads and their arrows, rocks, the flags' numbers). Every 300 m from 250 m on (`firstRoadsideX` 520, `roadsideSpacing` 600), midway between two distance flags each time. The boards stand further apart than the picture is wide, so one board is built and stood wherever the camera is nearest | 46 by 23 (it was 64 by 32) | 0.8 of the face's own; down to a twentieth of that as the astronaut or anything on the course (but a crater) comes within 7 pixels of its edge, all of it back from 26 pixels on (the astronaut counts 8 pixels larger). With reduced motion: one light, 0.3 | under 95 px wide (a canvas under 397 px) |
-| Moon Bounce | a plain black board on one mast, 43 units behind the court at its right edge, in front of the ridge (rows 101.4 to 123.4, x 139 to 183) | 44 by 22 (it was 52 by 26) | 0.7; down to 0.04 of that as the astronaut or a live alien comes within 8 pixels, all of it back from 26 pixels on. With reduced motion: one light, 0.2 | under 95 px wide (a canvas under 415 px, so phones held upright) |
+| Moonshot | a matt black board on two tall posts, 38 units behind the play plane, as the launch site's sign stands. Its face is rows 79.5 to 102.5: above everything that lies on the ground (pads and their arrows, rocks, the flags' numbers). Every 300 m from 250 m on (`firstRoadsideX` 520, `roadsideSpacing` 600), midway between two distance flags each time. The boards stand further apart than the picture is wide, so one board is built and stood wherever the camera is nearest | 46 by 23 (it was 64 by 32) | 0.8 of the face's own; down to a twentieth of that as the astronaut or anything on the course (but a crater) comes within 7 pixels of its edge, all of it back from 26 pixels on (the astronaut counts 8 pixels larger); a word the game writes: dark at 4 pixels, all of it back from 14. With reduced motion: one light, 0.2 | under 95 px wide (a canvas under 397 px) |
+| Moon Bounce | a plain black board on one mast, 43 units behind the court at its right edge, in front of the ridge (rows 101.4 to 123.4, x 139 to 183) | 44 by 22 (it was 52 by 26) | 0.7; down to 0.04 of that as the astronaut or a live alien comes within 8 pixels, all of it back from 26 pixels on. With reduced motion: one light, 0.05 | under 95 px wide (a canvas under 415 px, so phones held upright) |
 | Brick by Brick | a plate hung in the gap between the hold rack and the lines board (rows 45.6 to 53.2, x 11.9 to 46.1), between the two rods the lines board hangs on. **Always there.** It is the one place on the cabinet where nothing of the game is ever drawn and two lines can be read; it covers the little Earth that showed through that gap. The monitor at the right foot is what it was before the signs: its meter, and the messages | 34.2 by 7.6 | 0.8; 0.22 in danger and after the top-out, when the red lamps must be the brightest thing on the rig. With reduced motion: one light, 0.4 | under 95 px wide (a canvas under 534 px) |
 
 **No free space in Brick by Brick, honestly.** The cabinet is full: the well, HOLD, NEXT, LINES with COMBO under it, the monitor and the
@@ -342,12 +487,12 @@ What it costs, measured (software drawing; the figures are counts, not speed):
 
 | | Moonshot | Moon Bounce | Brick by Brick |
 |---|---|---|---|
-| Triangles while the sign is in the picture | 38 (board, two posts, face) | 26 (board, mast, face) | 12 (backing, face) |
-| Draw calls | 2 | 2 | 2 |
+| Triangles while the sign is in the picture | 46 (board, two posts, face, the tube round it) | 26 (board, mast, face) | 12 (backing, face) |
+| Draw calls | 3 | 2 | 2 |
 | Shaders | none | none | none |
 | Picture memory | 0.38 MB (Low 0.17 MB) | 0.38 MB (Low 0.17 MB) | 0.21 MB (Low 0.09 MB) |
 | Busiest picture, High / Medium / Low | 59,209 / 23,769 / 13,811, as before (the limit is 60,000 / 24,000 / 14,000). The tool's canvas is too narrow for a board; one on top of the busiest picture adds 38 | 59,855 / 23,861 / 13,782, as before the move (before the signs: 59,829 / 23,835 / 13,756) | 34,720 / 17,428 / 11,662 (before the signs: 34,708 / 17,416 / 11,650), the sign in every one |
-| Texture memory, High / Medium / Low | 70.58 / 30.72 / 22.89 MB of maps (see "Moonshot's texture memory") | 73.4 / 28.9 / 20.5 MB as its own tool counts, which counts the smaller copies twice | 58.8 / 27.8 / 16.9 with the shadow map and the screen-sized targets (before the signs: 60.6 / 27.6 / 16.8; High lost its large Earth, 2.0 MB) |
+| Texture memory, High / Medium / Low | 59.96 / 30.72 / 22.89 MB of maps (see "Texture memory of Moonshot and Moon Bounce") | 35.72 / 25.56 / 20.48 MB of maps, counted the same way | 58.8 / 27.8 / 16.9 with the shadow map and the screen-sized targets (before the signs: 60.6 / 27.6 / 16.8; High lost its large Earth, 2.0 MB) |
 
 All of it is inside the triangle limits (60,000 / 24,000 / 14,000).
 
@@ -411,7 +556,7 @@ was shown only by the stand-in tests, not in the browser. The limiter and the he
 Not checked: how any of it sounds. Loudness, the rise at the start of each note, the limiter under a real pile of sounds, and whether the
 cues still feel right need a person with speakers or headphones; so do Safari and phones, where the "interrupted" state comes from.
 
-## Moonshot's texture memory
+## Texture memory of Moonshot and Moon Bounce
 
 Aimed at: 64 MB on High, 32 MB on Medium and Low, for the maps and the shadow map together (as Brick by Brick counts: `ground.ts`).
 Measured with `mem-theme.mjs` (the site's own start, after one whole run, a picture 768 px wide; software WebGL), in MB:
@@ -419,7 +564,9 @@ Measured with `mem-theme.mjs` (the site's own start, after one whole run, a pict
 | | Maps | Shadow map | Maps and shadow map | Screen-sized targets | All |
 |---|---|---|---|---|---|
 | High, before | 72.58 | 4.00 | 76.58 | 19.12 | 95.70 |
-| High, now | 70.58 | 4.00 | 74.58 | 19.12 | 93.70 |
+| High, 28 Dec | 70.58 | 4.00 | 74.58 | 19.12 | 93.70 |
+| High, 29 Dec (Medium's hills and soil) | 65.96 | 4.00 | 69.96 | 19.12 | 89.08 |
+| **High, now** (the helmet at 512) | 59.96 | 4.00 | **63.96** | 19.12 | 83.08 |
 | Medium, before | 42.22 | 1.00 | 43.22 | 4.93 | 48.15 |
 | Medium, now | 30.72 | 1.00 | 31.72 | 4.93 | 36.65 |
 | Low, before | 31.89 | 1.00 | 32.89 | 3.33 | 36.22 |
@@ -445,15 +592,28 @@ most 163 of 442,368 pixels more than 4 apart (worst 28: the sky, by one step, an
 all, at most 32 more than 4 apart (worst 16), and the picture with no ground in it the same in every pixel. High was not compared: only its
 Earth changed.
 
-**Where it stands.** Low is inside (22.89 of 32 MB), also with the screen-sized targets counted (26.22). Medium's maps and shadow map
-are inside (31.72 of 32 MB); with the screen-sized targets it is 36.65. **High is still over: 74.58 MB of 64, by 10.58 MB**
-(93.70 with its five screen-sized targets, which are 19 MB by themselves). What is left on High is what its pictures are made of: the
-astronaut's maps at 1024 (about 19 MB), the surfaces' arrays at 256 (10.7 MB), the ground at 2048 by 512 (5.3 MB), the hills (5.3 MB),
-the light all round (4.0 MB), the hazards' own maps. Halving the arrays there too would save 8 MB and still leave it over; on High's 1280 px
-picture a 16-unit tile is 107 px, and 128 texels a tile could begin to show, so it was not done. Meeting 64 MB on High needs a decision
-about what High may lose (the astronaut's maps at 512, say), and a real graphics card to look at it on.
+And on 29 Dec, on High only: **the helmet's two maps are 512 by 256** (they were 1024 by 512): 6.0 MB less. The helmet is about 75 px across on
+High's 1280 px picture and shows half the way round, so that is still over three texels a pixel. Eleven High pictures 1280 px wide, all six suits in them,
+before against after: a mean difference of at most 0.004 of 255, at most 317 of 1,228,800 pixels more than 4 apart, all on the helmet and what it
+mirrors; side by side and enlarged no difference was seen. Medium's and Low's pictures are the same in every pixel. `prebake.mjs` run
+again left the 18 large helmet pictures out and gave every other file the same byte for byte.
 
-Moon Bounce's High (73.4 MB by its own tool, of 64) was not worked on.
+**Where it stands.** All three tiers are inside for the maps and the shadow map: High 63.96 of 64 MB (0.04 MB to spare: a new map on High needs
+something else to go), Medium 31.72 of 32, Low 22.89 of 32. With the screen-sized targets they are 83.08, 36.65 and 26.22. What is left on High: the
+suit's two maps at 1024 (10.7 MB), the surfaces' arrays at 256 (10.7 MB), the ground and the hills, the light all round (4.0 MB), the
+hazards' own maps.
+
+**Moon Bounce**, counted the same way (MB):
+
+| | Maps | Shadow map | Maps and shadow map | Screen-sized targets | All |
+|---|---|---|---|---|---|
+| High | 35.72 | 4.00 | 39.72 | 19.12 | 58.84 |
+| Medium | 25.56 | 1.00 | 26.56 | 4.93 | 31.49 |
+| Low | 20.48 | 1.00 | 21.48 | 3.33 | 24.81 |
+
+It was never over. The 73.4 MB these pages gave for its High came from its own tool, which counted the smaller copies of many maps twice, added the
+screen-sized targets, and used the tools' start, which keeps more suits' pictures at hand than the site does. Nothing was taken away from it. (The figures of 72.9, 73.4, 28.x and 20.x MB for Moon Bounce in the
+older lists on this page were counted that way.)
 
 ## What was checked, and what was not
 

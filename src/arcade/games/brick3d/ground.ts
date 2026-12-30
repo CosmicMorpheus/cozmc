@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, type MeshStandardMaterial, Quaternion, Vector2, Vector3, Vector4 } from 'three'
 import type { Tier } from '../../gfx/contract'
 import { assemble, dress } from '../../gfx/materials'
+import { GRID_GLSL, PHOSPHOR_LIGHT } from '../../gfx/night'
 import { bake } from '../moonshot3d/backdrop'
 import { type CreatePart, DIST } from './contract'
 
@@ -90,12 +91,12 @@ export const createGround: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   heightMap?.dispose()
 
   const uniforms = { shape: { value: shape.texture }, spots: { value: Array.from({ length: 12 }, () => new Vector4()) }, spotCount: { value: 0 } }
-  const m: MeshStandardMaterial = keep(mats.surface({ color: '#525459', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
+  const m: MeshStandardMaterial = keep(mats.surface({ color: '#2c2b3c', rough: 0.97, detail: 'soil', normal: 0.55, world: true }).clone())      // a copy: the shader below is this part's own
   m.envMapIntensity = 0.12; if (!tier.shadows) m.defines = { ...m.defines, NO_SUN_SHADOWS: '' }
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;')
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; float sunny, away;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform sampler2D shape; uniform vec4 spots[12]; uniform int spotCount; float sunny, away;' + GRID_GLSL)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 at = vec2(vAt.x, ${Z0}.0 - vAt.z); away = at.y;
         float far = smoothstep(90.0, 620.0, away); vec4 soil = texture2D(shape, at / ${TILE}.0), wide = texture2D(shape, at / ${TILE * WIDE}.0 + vec2(0.37, 0.21));
@@ -118,7 +119,8 @@ export const createGround: CreatePart = ({ scene, mats, tier, gl, maps }) => {
           float reach1 = spots[i].w * 1.85; outgoingLight *= 1.0 - 0.92 * clamp(to.y * 1.4 / sqrt(d2), 0.0, 1.0) * min(1.0, reach1 * reach1 / d2);
         }
         outgoingLight += vec3(0.0009, 0.0011, 0.0022) * (1.0 - min(1.0, sunny));     // shade is lit by the Earth alone
-        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.112, 5.0), 0.2);      // never brighter than what stands on it
+        outgoingLight /= pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.022, 5.0), 0.2);      // the ground is the black canvas: far darker than what stands on it
+        outgoingLight += ${PHOSPHOR_LIGHT} * 0.22 * neonGrid(vAt.xz / 14.0) * exp(-away / 260.0) * smoothstep(${Z0}.0 - 24.0, ${Z0}.0 - 10.0, away);      // a phosphor grid, 14 units a cell, that fades with distance
         #include <opaque_fragment>`)
   }
 
@@ -156,7 +158,7 @@ export const createGround: CreatePart = ({ scene, mats, tier, gl, maps }) => {
   }
   const real = mats.real({ world: true, own: 'stones', patch: shader => {     // like the soil: never brighter than what stands on it
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      if (vShine.a == 0.0) outgoingLight *= vec3(0.92, 0.98, 1.10) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.100, 5.0), 0.2);
+      if (vShine.a == 0.0) outgoingLight *= vec3(0.62, 0.62, 0.88) / pow(1.0 + pow(max(outgoingLight.r, outgoingLight.g) / 0.060, 5.0), 0.2);
       #include <opaque_fragment>`)
   } })
   // their shadows are in the soil's picture already, so none of them throws one: pebbles are a few flat faces, the rest rounder

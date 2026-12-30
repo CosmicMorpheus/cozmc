@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, InstancedBufferAttribute, InstancedMesh, Matrix4, NearestFilter, Object3D, RGBAFormat } from 'three'
 import { type Kit, type MoonFrame, pin, subject, Y } from './contract'
+import { KEPT_SUN, litBy } from '../../gfx/night'
 import { map, type Painter, type Patch, patched, shadowOf } from './hazards-bake'
 import { ball } from './hazards-rock'
 
@@ -178,10 +179,12 @@ vec3 flesh(float v) {
     float shut = smoothstep(0.05, 0.75, open); reflectedLight.indirectDiffuse *= open * 0.6; reflectedLight.indirectSpecular *= open * open; reflectedLight.directDiffuse *= mix(0.30, 1.0, shut); reflectedLight.directSpecular *= shut;
     #if NUM_DIR_LIGHTS > 0
       // light soaks into flesh and comes out red just past the edge of the shade
-      float sunny = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.16, 0.12) * directionalLights[0].color * 0.11 * smoothstep(-0.55, 0.05, sunny) * smoothstep(0.55, 0.0, sunny) * open * (1.0 - eye);
+      float sunny = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.16, 0.12) * directionalLights[0].color * ${KEPT_SUN} * 0.11 * smoothstep(-0.55, 0.05, sunny) * smoothstep(0.55, 0.0, sunny) * open * (1.0 - eye);
     #endif`,
   emissivemap_fragment: `totalEmissiveRadiance += iris * eye * amber * vT.y * 1.35;
-    { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2); totalEmissiveRadiance += vec3(0.50, 0.42, 0.52) * rim * open * smoothstep(-0.3, 0.7, normal.y + 0.3 * normal.x) * 0.55; }      // a pale wet edge: it stands out from the hills by light alone`,
+    { float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.2); totalEmissiveRadiance += vec3(1.0, 0.34, 0.36) * rim * open * smoothstep(-0.5, 0.5, normal.y + 0.3 * normal.x) * 0.95; }      // a wet edge in the red of what ends a run, light enough to stand out by brightness too
+  `,
+  lights_fragment_begin: litBy(),
 }
 
 /** One body and eight tubes. Arm corners: x = along it, y = round it. */

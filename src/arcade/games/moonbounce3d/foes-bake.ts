@@ -1,6 +1,7 @@
 import { BufferAttribute, type BufferGeometry, CatmullRomCurve3, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LatheGeometry, type Matrix4, type MeshStandardMaterial, type Scene, SphereGeometry, SplineCurve, TubeGeometry, Vector2, Vector3 } from 'three'
 import type { Materials } from '../../gfx/contract'
 import { assemble, dress, type Dress, type StuffName } from '../../gfx/materials'
+import { KEPT_SUN, litBy } from '../../gfx/night'
 import { subject } from './contract'
 
 /* ============================================================
@@ -17,11 +18,13 @@ import { subject } from './contract'
      act    the kind's own
    Models are measured from the middle of the box the game tests,
    y up, facing +x.
-   All four catch a cool rim light along their upper edges (RIM): the
-   planet's light from behind, so that a dark hide stands off the black
-   sky. It is a sheen on the surface itself: it adds no halo, changes no
-   colour and no outline, stays under the glow pass, and leaves the red
-   underside alone.
+   All four have the sunlight they had before the night (litBy, in
+   gfx/night.ts) and a quarter more, because the sky behind them is
+   brighter now; and they catch a cool white rim light along their upper
+   edges (RIM). With the red-hot underside that says the game's rule at a
+   glance: white top is safe, red belly is not. The rim is a sheen on the
+   surface itself: it adds no halo, changes no outline, stays under the
+   glow pass, and leaves the red underside alone.
    ============================================================ */
 export const MOST = 16
 export type Move = number | ((x: number, y: number, z: number) => number)
@@ -64,15 +67,15 @@ export function tube(points: readonly (readonly [number, number, number])[], r0:
   return g
 }
 
-/** The rim light: its colour (cool white, not one of the game's signal colours) and strength. Never more than 0.5: the glow pass starts at 0.9. */
+/** The rim light: its colour (cool white, not one of the game's signal colours) and strength. Never more than 0.75: the glow pass starts at 0.9, and above that a pale hull washes out. */
 const RIM = /* glsl */`
-{ float rim_ = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 2.0) * smoothstep(-0.55, 0.25, geometryNormal.y);
-  reflectedLight.directSpecular += vec3(0.50, 0.66, 0.90) * (0.50 * rim_ * (1.0 - vInst.y)); }`
+{ float rim_ = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 2.8) * smoothstep(-0.55, 0.25, geometryNormal.y);
+  reflectedLight.directSpecular += vec3(0.50, 0.66, 0.90) * (0.70 * rim_ * (1.0 - vInst.y)); }`
 const LIT = /* glsl */`
 { float alive = 1.0 - vInst.y, safe = max(vInst.z, 0.0), fatal = max(-vInst.z, 0.0); int t = int(vTag.x + 0.5); vec3 e = totalEmissiveRadiance; float l = dot(e, vec3(0.4));
   if (t == 1) e = mix(e, l * vec3(1.0, 0.30, 0.05) * 1.5, vInst.x);                 // lamps: orange on the game's blink
   if (t == 1 || t == 4) e = mix(e, l * vec3(0.22, 1.0, 0.28) * 1.7, safe);          // safe to land on: green
-  if (t == 3) e *= 0.80 + 0.20 * sin(vInst.w * 7.0) + 1.5 * fatal;                  // the underside: it kills
+  if (t == 3) e *= 1.04 + 0.26 * sin(vInst.w * 7.0) + 1.95 * fatal;                  // the underside: it kills
   totalEmissiveRadiance = e * alive; diffuseColor.rgb *= 1.0 - (t == 0 ? 0.6 : 0.92) * vInst.y; }`
 
 /** The lit material of one kind. `move`: shader lines that may change `transformed`, reading tag.y, inst and act. */
@@ -80,7 +83,7 @@ export function skinOf(mats: Materials, name: string, move = ''): MeshStandardMa
   return mats.real({ own: `foe ${name}`, patch: s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 tag; attribute vec4 inst, act; varying vec2 vTag; varying vec4 vInst;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTag = tag; vInst = inst;\n${move}`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTag; varying vec4 vInst;').replace('#include <lights_physical_fragment>', `${LIT}\n#include <lights_physical_fragment>`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${RIM}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTag; varying vec4 vInst;').replace('#include <lights_physical_fragment>', `${LIT}\n#include <lights_physical_fragment>`).replace('#include <lights_fragment_begin>', litBy(`${KEPT_SUN} * 1.25`)).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${RIM}`)
   } })
 }
 

@@ -5,7 +5,7 @@ import { type CreatePart, R, WRAP, Y, subject } from './contract'
 /* ============================================================
    SPARKS AND FLASHES: everything without a surface. The game's own
    sparks (v.bits) as short hot streaks along their flight, a hard
-   flash with a thin pressure ring where an alien is stomped (larger
+   flash with a pressure ring, and a fainter echo behind it, where an alien is stomped (larger
    at chains of 5, 10 and 15; COZMC's phosphor green for a plain stomp,
    gold from a chain of 5, and from 7 the ring is holographic foil, its
    colours running round it), and a white flash where the astronaut
@@ -44,7 +44,7 @@ export const createFx: CreatePart = ({ scene }) => {
           light = (exp(-r * r * 9.0) * 2.6 + exp(-r * 3.2) * 0.5 * smoothstep(1.0, 0.6, r) + ray * 1.5 * smoothstep(1.0, 0.7, r)) * fade; c = mix(vec3(1.0), c, smoothstep(0.0, 0.5, r));
         } else {                                                         // a pressure ring: thin, running outwards, flattened as if seen from the side
           float r = length(at), at_ = 0.25 + 0.70 * (1.0 - (1.0 - age) * (1.0 - age)), thin = 0.035 + 0.05 * age;
-          light = exp(-pow((r - at_) / thin, 2.0)) * (1.0 - age) * 1.3;
+          light = exp(-pow((r - at_) / thin, 2.0)) * (1.0 - age) * 1.95;
           if (kind > 2.5) c = mix(c, cozmcFoil(atan(at.y, at.x) / 6.2831853 + age * 0.9), 0.85);      // foil: its colours run round the ring
         }
         gl_FragColor = vec4(c * light * vTint.a, 0.0);
@@ -84,6 +84,7 @@ export const createFx: CreatePart = ({ scene }) => {
         const k = stomp.big, age = since / (STOMP * 1.6), tint_ = k > 1 ? GOLD : GREEN
         if (since < STOMP) { put(stomp.x, stomp.y, BEHIND, 4.6 * k, 4.6 * k, 0, FLASH, since / STOMP, tint_, 1); w.light(2, stomp.x, stomp.y + 2, 5, '#bff2ff', 260 * k * (1 - since / STOMP) ** 2) }
         put(stomp.x, stomp.y, BEHIND, 3.6 * k, 11 * k, 0, stomp.foil ? FOIL : RING, age, tint_, 0.9)
+        if (age > 0.22) put(stomp.x, stomp.y, BEHIND, 2.7 * k, 8.2 * k, 0, stomp.foil ? FOIL : RING, (age - 0.22) / 0.78, tint_, 0.4)      // its echo, a moment later and smaller
       }
       const gone = (f.now - hit.at) / 1000
       if (!alive && gone >= 0 && gone < HIT) { put(hit.x, hit.y, BEHIND, 9, 9, 0, FLASH, gone / HIT, WHITE, 0.85); w.light(3, hit.x, hit.y, 7, '#fff0e0', 620 * (1 - gone / HIT) ** 2) }

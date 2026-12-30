@@ -1,6 +1,8 @@
-import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, Mesh, type MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three'
-import { BRAND } from '../../gfx/brand'
+import { BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, Mesh, type MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, Vector4 } from 'three'
+import { BRAND, FOIL_STOPS } from '../../gfx/brand'
 import { assemble, dress, type Dress, type StuffName } from '../../gfx/materials'
+import { createNeon } from '../../gfx/neon'
+import { TUBE } from '../../gfx/night'
 import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } from './contract'
 
 /* ============================================================
@@ -9,8 +11,11 @@ import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } fr
    rails that stand on titanium legs, one every 16 units where the
    classic picture has its posts.
    COZMC's green is in the frame: a phosphor marker lamp on each front
-   post and a thin phosphor light strip under the front rail, so the
-   deck has a green glowing lower edge. The fibres and the landing
+   post and one phosphor neon tube under the front rail, the whole width
+   of the picture: the court's lit edge. It swells once at a landing,
+   turns gold with a chain of 5 and runs slowly through the foil from 7,
+   as the stomp ring does, until the chain ends (steady green with
+   reduced motion). The fibres and the landing
    light stay cyan: the hoppers are green and stand on the net.
    The membrane's top is the game's net: netY() in the contract, for
    every Z, bent on the graphics card. It also dips where the
@@ -24,8 +29,10 @@ import { type CreatePart, NET, NET_BACK, NET_FRONT, W, WRAP, shown, subject } fr
 
 /** What is built: a little more than the screen, for the shake. The cloth itself ends HEM short of the rails; springs bridge the gap. */
 const X0 = -16, X1 = W + 16, HEM = 1.4, RAIL = 0.55, RAIL_Y = NET - 0.62, FRONT = NET_FRONT + 0.5, BACK = NET_BACK - 0.5, STEP = 16, FIRST = 6
-/** The light strip under the front rail: how far below the rail's middle, how tall, how bright. */
-const STRIP = { down: 0.52, high: 0.3, glow: 1.6 } as const
+/** The tube under the front rail: how far below the rail's middle and in front of it. Its halo stays small, or it would hide the landing light right above it. */
+const EDGE = { down: 0.55, out: 0.72, wide: 0.5, halo: 2.6, glow: 1.25 } as const
+/** At a landing it swells to SWELL times its light, once, and is back after this many seconds. FOIL_ROUND: seconds for one slow run through the foil. */
+const SWELL = 1.6, SWELLS = 0.35, FOIL_ROUND = 3
 /** The same bend as sag() in the contract, at the bounce and one screen-wrap to each side of it. */
 const SAG = /* glsl */`uniform vec4 dip;
 float sagAt(float x, float at) { float d = max(0.0, 1.0 - abs(x - at) / 26.0); return d * d; }
@@ -73,7 +80,7 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
         float run = near(p.x, dip.x), ring = exp(-pow((run - pulse.x) / 1.5, 2.0)) * pulse.y;
         diffuseColor.rgb *= (1.0 - 0.5 * smoothstep(0.9, 0.1, edge)) * (1.0 - 0.55 * ends) * (1.0 + 0.7 * fibre);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.32, 0.31), 0.30 * smoothstep(3.0, 0.0, edge) * (0.6 + 0.4 * sin(p.x * 0.9 + 3.0 * sin(p.x * 0.23))));      // dust drifts in from the edges
-        netGlow = vec3(0.10, 0.62, 0.80) * (0.30 * fibre * (1.0 - 0.8 * ends) + 0.035) + vec3(0.16, 0.85, 1.0) * ring * (0.5 + fibre) + vec3(0.20, 0.82, 1.0) * lit * (0.85 + 1.4 * fibre) + vec3(0.75, 0.97, 1.0) * lit * lit * lit * 0.9;
+        netGlow = vec3(0.10, 0.62, 0.80) * (0.30 * fibre * (1.0 - 0.8 * ends) + 0.035) + vec3(0.16, 0.85, 1.0) * ring * (0.5 + fibre) + vec3(0.25, 1.02, 1.25) * lit * (0.85 + 1.4 * fibre) + vec3(0.94, 1.21, 1.25) * lit * lit * lit * 0.9;
         netShade = 1.0;
         for (int i = 0; i < 12; i++) {                                     // soft dark where something is close above the net
           if (i >= spotCount) break;
@@ -102,8 +109,6 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
   for (const z of [FRONT, BACK]) {
     const front = z > 0, out = front ? 1 : -1
     parts.push(rod(X0, RAIL_Y, z, X1, RAIL_Y, z, RAIL, fine ? 10 : 6, 'carbon', { wrap: 'x', size: 3.2, dust: 0.3, wear: 0.4, rough: 0.34 }))
-    // the light strip: under the front rail, the whole width (the collars of the posts stand in front of it)
-    if (front) parts.push(block((X0 + X1) / 2, RAIL_Y - STRIP.down, z + 0.42, X1 - X0, STRIP.high, 0.16, 'lamp', { color: BRAND.phosphor, glow: STRIP.glow }))
     for (let x = FIRST - STEP; x <= X1; x += STEP) {
       const lx = x + 0.5, foot = z + out * 0.35
       // a leg, leaning out a little, on a dusty pad; a collar where it meets the rail
@@ -136,7 +141,10 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
     } })), false)
     springs.frustumCulled = false
   }
-  scene.add(frame, net); if (springs) scene.add(springs)
+  /* ---- the court's lit edge ---- */
+  const tube = createNeon([{ a: [X0, RAIL_Y - EDGE.down, FRONT + EDGE.out], b: [X1, RAIL_Y - EDGE.down, FRONT + EDGE.out], color: TUBE.green, wide: EDGE.wide, halo: EDGE.halo, glow: EDGE.glow }])
+  const gold = new Color(TUBE.gold), foil = FOIL_STOPS.map(c => new Color(c)), now = new Color()
+  scene.add(frame, net, tube.mesh); if (springs) scene.add(springs)
 
   let was = 0, since = -1e9
   return {
@@ -149,11 +157,16 @@ export const createTrampoline: CreatePart = ({ scene, mats, tier }) => {
       was = v.dip
       const age = (f.now - since) / 1000, on = !f.calm && f.now > 0 && age >= 0 && age < 0.4
       uniforms.pulse.value.set(3 + age * 130, on ? (1 - age / 0.4) ** 1.5 * 1.3 : 0, 0, 0)
+      const swell = !f.calm && f.now > 0 && age >= 0 && age < SWELLS ? Math.sin(Math.PI * Math.sqrt(age / SWELLS)) : 0
+      tube.power(0, 1 + (SWELL - 1) * swell)
+      if (f.calm || v.combo < 5) tube.tint(0, null)
+      else if (v.combo < 7) tube.tint(0, gold)
+      else { const t = ((f.now / 1000 / FOIL_ROUND) % 1) * foil.length, i = Math.floor(t); tube.tint(0, now.copy(foil[i]).lerp(foil[(i + 1) % foil.length], t - i)) }
       const c = w.contacts.data, n = Math.min(12, w.contacts.count)
       uniforms.spotCount.value = n
       for (let i = 0; i < n; i++) uniforms.spots.value[i].set(c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3])
     },
     showAll() { frame.visible = net.visible = true; if (springs) springs.visible = true },
-    dispose() { for (const o of junk) o.dispose() },
+    dispose() { tube.dispose(); for (const o of junk) o.dispose() },
   }
 }
