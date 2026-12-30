@@ -108,8 +108,8 @@ function Floor({ onPlay }: { onPlay: (id: string, daily?: boolean) => void }) {
                 {g.subtitle && <p className="cab__subtitle">{g.subtitle}</p>}
                 <p>{g.tagline}</p>
                 <dl className="cab__stats">
-                  <div><dt>High score</dt><dd>{top ? <><b>{fmt(top.score)}</b> <Addr address={top.player} /></> : 'Nobody yet. Take the crown.'}</dd></div>
-                  <div><dt>Today’s daily</dt><dd>{dTop ? <><b>{fmt(dTop.score)}</b> <Addr address={dTop.player} /></> : 'Wide open'}{mine != null && <span className="muted"> · you {fmt(mine)}</span>}</dd></div>
+                  <div><dt>High score</dt><dd>{top ? <><b>{fmt(top.score)}</b> <Addr address={top.player} /></> : scores.data ? 'Nobody yet. Take the crown.' : '…'}</dd></div>
+                  <div><dt>Today’s daily</dt><dd>{dTop ? <><b>{fmt(dTop.score)}</b> <Addr address={dTop.player} /></> : scores.data ? 'Wide open' : '…'}{mine != null && <span className="muted"> · you {fmt(mine)}</span>}</dd></div>
                 </dl>
                 <div className="row">
                   <button className="btn btn--phos" onClick={() => onPlay(g.id)}><Icon name="play" size={10} /> Free play</button>
@@ -430,7 +430,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         else if (e.key !== 'ArrowRight') start()
         return
       }
-      if ((e.key === 'Enter' || e.key === ' ') && phase !== 'play' && !waiting && performance.now() - overAt.current > 900 && tag !== 'BUTTON' && tag !== 'A' && !notForTheGame(e)) { e.preventDefault(); start() }
+      // (a key still held from the run doesn't begin the next one: its result would be gone before it could be posted)
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && phase !== 'play' && !waiting && performance.now() - overAt.current > 900 && tag !== 'BUTTON' && tag !== 'A' && !notForTheGame(e)) { e.preventDefault(); start() }
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
@@ -574,7 +575,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
               <ol className="mini-board">
                 {board.slice(0, 3).map((r, i) => <li key={r.player} className={r.player === activeAddress ? 'me' : ''}><span className="mb__rank">{i + 1}</span><Addr address={r.player} you={r.player === activeAddress} /><span className="mb__score">{fmt(r.score)}</span></li>)}
               </ol>
-            ) : <p className="muted small">{boardDay != null ? 'Nobody’s posted today’s run yet. First on the board wins the morning.' : 'Nobody’s on the board yet.'}</p>}
+            ) : !scores.data ? <p className="muted small">{scores.error ? 'Couldn’t load the scores.' : 'Loading the scores…'}</p> : <p className="muted small">{boardDay != null ? 'Nobody’s posted today’s run yet. First on the board wins the morning.' : 'Nobody’s on the board yet.'}</p>}
           </aside>
           {Buddy && <Optional><Suspense fallback={null}><Buddy owner={activeAddress ?? null} last={cheer} /></Suspense></Optional>}
           <SkinPicker game={game} current={skin} tierIdx={tierIdx} disabled={phase === 'play'} onPick={id => saveSkin(game.id, id)} />

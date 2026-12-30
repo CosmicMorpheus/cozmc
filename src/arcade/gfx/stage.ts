@@ -62,7 +62,7 @@ export interface GfxHook {
   /** the last build: what each slice was and when it began, in ms from the start of the build */
   timeline?: [string, number][]
 }
-const hook = (): GfxHook | undefined =>
+export const hook = (): GfxHook | undefined =>
   (import.meta.env.DEV || import.meta.env.VITE_GFX_TEST === '1' ? (window as unknown as { __gfx?: GfxHook }).__gfx : undefined)
 
 /* ---------------- the governor ---------------- */
@@ -109,7 +109,7 @@ export const viewOf = <F>(ctx: CanvasRenderingContext2D): View<F> | undefined =>
 let live: { retire(): void } | null = null                                // one 3D view per page
 
 /** Some browsers hand out WebGL that the processor draws, without counting it as a "major performance caveat". */
-const drawnByProcessor = (gl: WebGL2RenderingContext) => {
+export const drawnByProcessor = (gl: WebGL2RenderingContext) => {
   const info = gl.getExtension('WEBGL_debug_renderer_info')
   return !!info && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
 }

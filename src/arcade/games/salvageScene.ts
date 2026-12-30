@@ -10,6 +10,8 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mark, whenSettled } from '../gfx/compile'
+import { drawnByProcessor, hook } from '../gfx/stage'
 import { CARGO_RADIUS, GATE_RADIUS, HAZARD_RADIUS, LANE, MODULES, PULSES, STEER, ahead, type Hazard, type SalvageState } from './salvageEngine'
 import { CAM, H, MARKERS, MARKER_X, W, covering, ferryPose, moduleAhead, solidity, type View } from './salvageArt'
 import { SUN, VIEW_AHEAD, createLook, mapBySize, type Look } from './salvageLook'
@@ -22,6 +24,8 @@ export interface SalvageScene {
   canvas: HTMLCanvasElement
   /** the device has taken the graphics away (phones do, in the background): nothing can be drawn until it gives them back */
   lost(): boolean
+  /** they were taken away at some time: what was painted there is gone, so it all has to be made again, even once they are given back */
+  taken(): boolean
   /** can this device draw the full picture at all? */
   full: boolean
   /** which picture, and for the full one how many pixels tall the screen shows it */
@@ -165,8 +169,29 @@ function ferryModel(look: Look): Object3D {
 const ROWS = 13, STEP = 40   // the lane's lights: rows, and how far apart
 const SIDES = 6, RINGS = 13  // the tether, as a thin tube
 
-export function createScene(coarse = false): SalvageScene {
-  const renderer = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' })
+/** Makes the scene a little at a time, while the flat view plays: `pause` is asked wherever the page may draw, and ends the work by throwing. Every
+ * shader goes to the graphics card first, all together, and is waited for without holding the page up; nothing is drawn before they are finished
+ * (gfx/compile.ts says why). `wanted` is the picture it will be asked for, and `start` the lane it will show. Fails where there is no WebGL, and
+ * where the processor draws it: the game would crawl. */
+export async function createScene(coarse: boolean, wanted: Picture, start: SalvageState, pause: () => Promise<void>): Promise<SalvageScene> {
+  const renderer = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' }), gl = renderer.getContext() as WebGL2RenderingContext
+  let taken = false; renderer.domElement.addEventListener('webglcontextlost', () => { taken = true })
+  try {
+    if (drawnByProcessor(gl) && !hook()?.software) throw new Error('drawn by the processor')
+    const made = await make(renderer, coarse, wanted, start, pause)
+    if (gl.isContextLost()) throw new Taken()
+    return Object.assign(made, { lost: () => gl.isContextLost(), taken: () => taken })
+  } catch (e) {
+    // told to drop a shader that is still being made, the browser stands still, every tab of it, until that is finished: so wait, then give it all back
+    void whenSettled(renderer, async () => {}, 60_000).then(() => { renderer.dispose(); renderer.forceContextLoss() })
+    throw taken || gl.isContextLost() ? new Taken() : e
+  }
+}
+/** The graphics were taken away while the scene was being made. */
+export class Taken extends Error {}
+
+async function make(renderer: WebGLRenderer, coarse: boolean, wanted: Picture, start: SalvageState, pause: () => Promise<void>): Promise<Omit<SalvageScene, 'lost' | 'taken'>> {
+  const gl = renderer.getContext() as WebGL2RenderingContext
   renderer.setPixelRatio(1); renderer.setSize(320, 240, false)
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE   // for the classic picture; the full one has its own last step
@@ -177,6 +202,7 @@ export function createScene(coarse = false): SalvageScene {
   const sun = new DirectionalLight(0xffeccf, 4.2); sun.castShadow = true; scene.add(sun, sun.target)
   Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 260 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.5; sun.shadow.mapSize.set(1024, 1024)
   const pipeline = createPipeline(renderer, scene, camera, look.shared)
+  await pause()
 
   /* the far things, which keep their place around the camera: the sky, Earth low in the frame, and stars */
   const far = new Group(); scene.add(far); far.add(...look.far)
@@ -203,12 +229,13 @@ export function createScene(coarse = false): SalvageScene {
   let markers: Object3D[] = []
   let pace = createPace(coarse ? 2 : 0)
   const lane = new Group(); scene.add(lane)
-  function build(s: SalvageState) {
+  /** The lane of one run, a model at a time. */
+  function* lay(s: SalvageState) {
     lane.traverse(o => (o as Mesh).geometry?.dispose()); lane.clear()
-    hazards = s.hazards.map((h, i) => hazardModel(look, h, i))
+    hazards = []; for (const h of s.hazards) { hazards.push(hazardModel(look, h, hazards.length)); yield }
     // the pieces of every asteroid that can be split are made now, so splitting one never holds up a frame
     halves = s.hazards.filter(h => h.kind === 'marked').flatMap((h, i) => [0, 1].map(k => hazardModel(look, { ...h, kind: 'half', vx: k ? 1 : -1 }, 20 + i * 2 + k)))
-    halves.forEach(o => { o.visible = false })
+    halves.forEach(o => { o.visible = false }); yield
     markers = MARKERS.flatMap(([, colour]) => Array.from({ length: MODULES }, () => { const p = new Parts(), glow = look.glow(new Color(colour).getHex(), 2.4); for (const side of [-1, 1]) p.add(glow, box(0.8, 12, 0.8, 0.2), side * MARKER_X, 0, 0, 0, 0, 0, 0); return p.build(false) }))
     gates = s.gates.map(() => {
       const p = new Parts(), metal = look.surface('metal', 0x8f97ab), paint = look.surface('paint', 0x4f6fa8)
@@ -220,9 +247,10 @@ export function createScene(coarse = false): SalvageScene {
     lane.add(...hazards, ...halves, ...gates, ...modules, ...markers)
     built = s.seed; first = s.hazards.length; pipeline.cut()
   }
+  function build(s: SalvageState) { for (const _ of lay(s)) { /* all at once */ } }
 
-  const tug = tugModel(look); scene.add(tug.group)
-  const ferry = ferryModel(look); scene.add(ferry)
+  const tug = tugModel(look); scene.add(tug.group); await pause()
+  const ferry = ferryModel(look); scene.add(ferry); await pause()
   /* the laser's shots, and the bits of what it breaks */
   const pulses = new InstancedMesh(new CapsuleGeometry(0.16, 1.7, 4, 8).rotateX(Math.PI / 2), look.glow(0x8dff6a, 5), 24), bolt = new InstancedMesh(new CapsuleGeometry(0.55, 3.4, 6, 12).rotateX(Math.PI / 2), look.glow(0x8dffbc, 7), 2)
   const bitsHot = new InstancedMesh(new BoxGeometry(0.5, 0.5, 0.5), look.glow(0xffb45c, 4), 80), bitsGreen = new InstancedMesh(new BoxGeometry(0.3, 0.3, 0.3), look.glow(0x74ffb0, 4), 40)
@@ -241,10 +269,29 @@ export function createScene(coarse = false): SalvageScene {
   }
   function shadow(n: number) { if (sun.shadow.mapSize.x === n) return; sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null }
 
+  /* everything is there now, and nothing has been drawn */
+  for (const _ of lay(start)) await pause()
+  // a load in front of the tug is see-through, with shaders of its own: they are made now too, and not in the middle of the first tow
+  const ghosts = new Group(); scene.add(ghosts)
+  modules[0].traverse(o => { const m = o as Mesh; if (m.isMesh) { const g = new Mesh(m.geometry, look.ghost(m.material as Material)); g.layers.set(1); ghosts.add(g) } })
+  const best = wanted === 'full' && full, shadowsDrawn = pipeline.handOver(best); await pause()
+  // while the graphics card makes them all, the maps are worked out
+  let from = performance.now(); for (const _ of look.work()) if (performance.now() - from > 8) { await pause(); from = performance.now() }
+  await whenSettled(renderer, pause, 60_000)   // (the flat view plays, so there is no hurry; a browser that never says they are finished gets 3D all the same)
+  /** Until the graphics card has done what it was asked for: asked for more meanwhile, the page would wait for both. */
+  const caughtUp = async () => { for (const there = mark(gl, 30_000); !there();) { await new Promise(go => setTimeout(go, 8)); await pause() } }
+  for (const _ of look.paint()) await caughtUp()
+  /* One small picture of everything there is, out of sight: the first use of each shader, map and shape costs the graphics card time, which no picture of a run should have to wait for. */
+  const all: [Object3D, boolean, boolean][] = []; scene.traverse(o => { all.push([o, o.visible, o.frustumCulled]) })
+  for (const [o] of all) { o.visible = true; o.frustumCulled = false }
+  camera.position.set(0, CAM.up, CAM.back); camera.rotation.set(-CAM.pitch, 0, 0); pipeline.setSize(64, 48, true); shadow(512)
+  if (best) pipeline.render({ still: false, time: 0 }); else pipeline.plain()
+  for (const [o, visible, culled] of all) { o.visible = visible; o.frustumCulled = culled }
+  scene.remove(ghosts); shadowsDrawn(); pipeline.cut(); await caughtUp()
+
   return {
     canvas: renderer.domElement, full,
     get lines() { return lines },
-    lost: () => renderer.getContext().isContextLost(),
     setPicture(p, l) { if (p === 'full' && picture !== 'full') pace = createPace(coarse ? 2 : 0); picture = p === 'full' && !full ? 640 : p; limit = l; size() },
     pace(ms) { if (picture !== 'full') return ''; const said = pace.frame(ms); if (said === 'down' || said === 'back') size(); return said },
     cut() { pipeline.cut() },

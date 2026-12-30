@@ -157,6 +157,15 @@ export function BurnModal({ open, onClose }: { open: boolean; onClose: () => voi
   const refreshWallet = useRef(refresh)
   useLayoutEffect(() => { refreshWallet.current = refresh }, [refresh])
 
+  // COZMC bought or received since the page opened counts too: look again each time the dialog opens or the visitor comes back to it
+  useEffect(() => {
+    if (!open) return
+    const look = () => { if (!document.hidden) refreshWallet.current() }
+    look()
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [open])
+
   // Abandon an unsigned request on close or account change, including a late wallet reply.
   // A group already submitted cannot be cancelled. Keep its ID until confirmation settles.
   useLayoutEffect(() => {

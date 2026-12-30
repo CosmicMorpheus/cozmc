@@ -52,6 +52,8 @@ const TESTS = {
   'six-paths.browser.mjs': ['dist'],
   'recovery.browser.mjs': ['dist'],
   'translated.browser.mjs': ['dist'],
+  'arcade-play.browser.mjs': ['dist'],
+  'bad-day.browser.mjs': ['dist'],
   'first-visit.browser.mjs': ['dist'],
   'holo-studio.browser.mjs': ['node'],
   'headers.browser.mjs': ['dist'],

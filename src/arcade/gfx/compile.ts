@@ -53,4 +53,13 @@ export function handOver(r: WebGLRenderer, materials: readonly Material[], bare:
   r.setRenderTarget(was); to.dispose(); plain.dispose()
 }
 
+/** Goes through a piece of drawing without drawing: each time three would draw, it prepares instead, with everything bound as it will be. So every
+    shader the piece needs is handed to the graphics card, and is the very one the real drawing will ask for. What three uses of its own accord is
+    not reached: a scene's overrideMaterial, and the shadow pass (shadow.ts: earlyShadows). */
+export function rehearse(r: WebGLRenderer, piece: () => void) {
+  const draw = r.render, was = r.getRenderTarget()
+  r.render = (scene, camera) => { r.compile(scene, camera) }
+  try { piece() } finally { r.render = draw; r.setRenderTarget(was) }
+}
+
 export { mark } from './mark'                                          // its own file: stage.ts needs it without three

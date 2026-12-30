@@ -35,7 +35,7 @@ export type ChainKey = SlotKey | 'round'
 type ReloadWhat = 'holders' | 'burns' | 'scores' | 'giveaway' | 'all'
 /** After a burn the holders change too; 'all' is everything. */
 const RELOADS: Record<ReloadWhat, SlotKey[]> = {
-  holders: ['holders'], burns: ['burns', 'burned', 'holders'], scores: ['scores'], giveaway: ['tickets', 'prizes', 'pets', 'payouts'], all: SLOT_KEYS,
+  holders: ['holders'], burns: ['burns', 'burned', 'holders'], scores: ['scores', 'burns'], giveaway: ['tickets', 'prizes', 'pets', 'payouts'], all: SLOT_KEYS,
 }
 
 export interface ChainData extends Slots {
@@ -75,7 +75,7 @@ export function createChainLoader(
     const m = meta[key]
     if (m.busy) return
     if (m.at === 0 || m.stale) load(key, false)
-    else if (now - m.at >= EVERY[key]) load(key, m.hasData)
+    else if (now - m.at >= (m.hasData ? EVERY[key] : Math.min(EVERY[key], 45_000))) load(key, m.hasData)
   }
 
   function startRound() {
@@ -142,7 +142,7 @@ export function ChainDataProvider({ children }: { children: ReactNode }) {
   // A paid score only counts once the burn in its transaction group is found (see joinScoresAndBurns).
   const { scores: rawScores, burns: rawBurns } = slots
   const [scores, burns] = useMemo((): [Slots['scores'], Slots['burns']] => {
-    if (!rawScores.data || !rawBurns.data) return [{ ...rawScores, data: rawBurns.data || rawBurns.loading ? null : rawScores.data?.filter(x => x.legacy) ?? null }, rawBurns]
+    if (!rawScores.data || !rawBurns.data) return [{ data: null, error: rawScores.error ?? rawBurns.error, loading: rawScores.loading || rawBurns.loading }, rawBurns]
     const j = joinScoresAndBurns(rawScores.data, rawBurns.data)
     return [{ ...rawScores, data: j.scores }, { ...rawBurns, data: j.burns }]
   }, [rawScores, rawBurns])

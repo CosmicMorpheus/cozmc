@@ -163,8 +163,8 @@ export const createHero: CreatePart = ({ scene, mats, tier, rules, gl, maps: pre
   function dress(skin: string, drawn = false) {                            // drawn: its maps are painted already
     const id = LOOKS[skin] ? skin : 'classic'; if (id === painted) return
     /* Another suit: its maps are pictures that must be fetched and decoded first (a moment; the player is choosing a suit, not flying). The old suit
-       is worn until they are here. Where one does not come, it is no longer listed, and the map is drawn as it always was. */
-    if (!drawn && painted && !maps.ready(id) && maps.listed(id)) {
+       is worn until they are here, and on the site for good where one does not come (Premade.late); the tools draw that map as it always was. */
+    if (!drawn && painted && !maps.ready(id) && (maps.listed(id) || premade.late(n => n.startsWith(`hero/${id}/`)))) {
       if (awaited !== id) { awaited = id; void premade.load(n => n.startsWith(`hero/${id}/`)).then(() => again?.()) }
       return
     }
