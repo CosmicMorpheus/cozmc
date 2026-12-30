@@ -45,7 +45,7 @@ wide, so a larger original would look sharper.
 | COZMC Billiards | Named Cosmic Pool until 29 Dec (Mark's call); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "COZMC Billiards" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
-| Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
+| Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. On the branch `claude/great-thompson-9qzqk7`, not live yet: a picture replaced under the same file name shows on a visitor's first visit after the deploy, even when no code changed (README.md). | `public/sw.js`; GALLERY.md, "Offline" |
 | Security headers | Sent on every page; the content policy is report-only for now. | README.md, "Security headers" |
 
 ## Waiting on Mark

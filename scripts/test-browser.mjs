@@ -57,6 +57,7 @@ const TESTS = {
   'first-visit.browser.mjs': ['dist'],
   'holo-studio.browser.mjs': ['node'],
   'headers.browser.mjs': ['dist'],
+  'updates.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],
   'cosmic-pool.browser.mjs': ['preview'],
   'offline-arcade.browser.mjs': ['preview', 'hidden'],

@@ -78,7 +78,7 @@ its pictures so that the page still answers (`public/holo/kit/cozmc-card.js`). T
 
 To rebuild the `dist` folder yourself after edits: `npm install`, then `npm run build`.
 
-Visitors who already have the site open pick up a new deploy on their next visit (the app's offline cache updates itself).
+Visitors who already have the site open pick up a new deploy on their next visit (the app's offline cache updates itself). A picture in `public/assets/` or `public/icons/` replaced under the same file name shows on that visit too, even when nothing else changed: the service worker asks the server first and uses its kept copy only offline or when the server is slow (`public/sw.js`). Gallery pictures show from the visit after (GALLERY.md, "Offline"). Tests: `tests/release-version.test.ts` and `npm run test:browser -- updates`.
 
 ## Edit the basics: `src/config.ts`
 
