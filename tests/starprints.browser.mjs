@@ -6,8 +6,9 @@
    making a Starprint on the front page (the live preview, an unknown time, the default birthplace, a postcode and a city
    found by its own name), and from its old address #/starprints/new; its birth chart and the mint panel; removing; the
    limit; making paused; the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
-   seven days; a sign-in that runs out while a page is open; signing in with a phone that doesn't answer; and who is named
-   when signing in fails (the wallet only when it was the wallet). Nothing reaches Algorand or a database. */
+   seven days; a sign-in that runs out while a page is open; signing in with a phone that doesn't answer; who is named
+   when signing in fails (the wallet only when it was the wallet); and going back from one Starprint straight to another.
+   Nothing reaches Algorand or a database. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -349,6 +350,29 @@ try {
     await t.close()
   }
   state.session = true
+
+  // 13. Back, held down, goes from one Starprint straight to another. What was chosen on the first chart (its last shape) may
+  //     not be on the second: the page shows the second chart from its start
+  const cast = (n, name, birthday) => castStarprint({ starprintId: `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`, name, birthday, birthTime: '14:05', birthplace: state.starprints[0].birthplace }, Date.now())
+  const shapes = s => s.chart.patterns.length
+  const skies = Array.from({ length: 40 }, (_, i) => cast(1, 'Plain', `${1960 + i}-03-09`)).sort((a, b) => shapes(a) - shapes(b))
+  const plain = skies[0], rich = cast(2, 'Rich', skies.at(-1).birthday), before = state.starprints
+  assert.ok(shapes(plain) < shapes(rich), 'two charts, one with more shapes than the other')
+  state.starprints = [plain, rich]; state.mints = []
+  t = await open('#/starprints')
+  for (const [name, next] of [['Plain', '← Your Starprints'], ['Rich', null]]) {
+    await t.p.locator('a.sp-card', { hasText: name }).click()
+    await t.p.getByRole('heading', { name: `${name}’s birth sky` }).waitFor()
+    if (next) await t.p.getByRole('link', { name: next }).click()
+  }
+  await t.p.locator('.sk-o5 li button').nth(shapes(rich) - 1).click()
+  await t.p.evaluate(() => history.go(-2))
+  await t.p.getByRole('heading', { name: 'Plain’s birth sky' }).waitFor()
+  await new Promise(r => setTimeout(r, 300))
+  assert.equal(await t.p.getByRole('heading', { name: 'Plain’s birth sky' }).count(), 1, 'the page still stands')
+  assert.deepEqual(t.errors, [])
+  await t.close()
+  state.starprints = before
   console.log('Starprints page: all checks passed')
 } catch (e) {
   if (last) {

@@ -94,7 +94,8 @@ function WalletStarprints({ address, sub, extra, draft, onDraft, onKept }: {
     if (!loaded) return <div className="sp-page"><Back />{problem ? <Retry problem={problem} retry={retry} /> : <p className="state state--load" role="status">Loading your Starprints…</p>}</div>
     const s = loaded.list.find(x => x.starprintId === sub)
     if (!s) return <div className="sp-page"><Back /><p className="panel sp-note" role="status">That Starprint isn’t in this wallet. <a className="link" href="#/starprints">See your Starprints</a></p></div>
-    return <StarprintView starprint={s} wallet={wallet} week={extra === 'week'} onRemoved={removed} onSignedOut={session.invalidate} />
+    // (a fresh view for each Starprint: what was chosen on one chart may not be on the next)
+    return <StarprintView key={s.starprintId} starprint={s} wallet={wallet} week={extra === 'week'} onRemoved={removed} onSignedOut={session.invalidate} />
   }
 
   // the front page: anyone can choose a moment and see its sky; keeping it needs the verified wallet's list
