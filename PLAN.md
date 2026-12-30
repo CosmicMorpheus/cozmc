@@ -3,7 +3,7 @@
 This page shows where the project stands. Every session reads it at the start (CLAUDE.md). Update it whenever a
 deploy, a merge, a switch or a decision changes something here. The details stay in the documents each line links to.
 
-**Last checked 30 Dec 2026**, against `main` ab476589, Netlify and the live site.
+**Last checked 30 Dec 2026**, against `main` d9d50ca1, Netlify and the live site.
 
 **Who decides.** Mark, the founder, decides:
 - what goes live, and when;
@@ -19,7 +19,7 @@ deploy of `main`, once the work in progress is finished and Mark gives the go-ah
 recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the rest (deploy `6b33f1ab`, which also
 took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`), and on 30 Dec the 3D arcade's "arcade after dark" look with its new covers,
 and with it everything then in `main`, the same morning the corrected Holders and Token pages (deploy `6b347ee1`), and later that day
-the Zodiac gallery with the Holo Studio (deploy `6b34b89c`), then the Studio's glowing eyes with the whole gallery in it (deploy `6b352761`), and in the evening the crash repairs (deploy `6b354ce6`). The hold still covers any other items of
+the Zodiac gallery with the Holo Studio (deploy `6b34b89c`), then the Studio's glowing eyes with the whole gallery in it (deploy `6b352761`), and in the evening the crash repairs (deploy `6b354ce6`), then a second round of them with Nightshift Salvage's (deploy `6b359687`). The hold still covers any other items of
 his; remove this note once they are live.
 
 COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals, went live on 30 Dec. Its file is only 256 px
@@ -29,7 +29,7 @@ wide, so a larger original would look sharper.
 
 | Part | State | Details |
 |---|---|---|
-| The site | Since 30 Dec, 18:28 UTC, cozmc.live runs `main` ab476589 (Netlify deploy `6b354ce6`): the crash repairs (README.md, "When a page fails"). The deploy before it, `6b352761` (`main` 1536248e): in the Holo Studio the eyes glow, every artwork of the gallery can be tried there, and an arrow points at its button on the Zodiac page. Before that: `6b34b89c` (`main` 7478e3ce), brought BEX's twelve Zodiac artworks and the free Holo Studio. Before that: `6b349743` (`main` a410a7e4), with bright neon bricks in Brick by Brick's 3D picture (Mark's call, from a phone recording). Before that: `6b3491e3` (`main` a35b483f): the three 3D games start in 3D for everyone, with "Use original" one press away. Before that: `6b347ee1` (`main` bbab5f8d), with the 3D arcade's "arcade after dark" look, its three new covers, COZMC OG BINARY, and the corrected Holders and Token pages: 32QP…AP56M is the team's main wallet (Mark, 30 Dec), no pool contract, and what it holds and has staked counts as the team's (25 %, not under 0.1 %). Before that: `6b347d19` (`main` d9e28006). `npm run check:live` passes. | CLAUDE.md |
+| The site | Since 30 Dec, 23:42 UTC, cozmc.live runs `main` d9d50ca1 (Netlify deploy `6b359687`): the second round of repairs. 3D games on a slow line no longer freeze the browser (their premade pictures are waited for, or the game opens in its original picture), Nightshift Salvage opens without a standstill, held keys and wrong or empty boards on a bad connection, and a first page that never stays black. The deploy before it, `6b354ce6` (`main` ab476589, 18:28 UTC): the first crash repairs (README.md, "When a page fails"). Before that, `6b352761` (`main` 1536248e): in the Holo Studio the eyes glow, every artwork of the gallery can be tried there, and an arrow points at its button on the Zodiac page. Before that: `6b34b89c` (`main` 7478e3ce), brought BEX's twelve Zodiac artworks and the free Holo Studio. Before that: `6b349743` (`main` a410a7e4), with bright neon bricks in Brick by Brick's 3D picture (Mark's call, from a phone recording). Before that: `6b3491e3` (`main` a35b483f): the three 3D games start in 3D for everyone, with "Use original" one press away. Before that: `6b347ee1` (`main` bbab5f8d), with the 3D arcade's "arcade after dark" look, its three new covers, COZMC OG BINARY, and the corrected Holders and Token pages: 32QP…AP56M is the team's main wallet (Mark, 30 Dec), no pool contract, and what it holds and has staked counts as the team's (25 %, not under 0.1 %). Before that: `6b347d19` (`main` d9e28006). `npm run check:live` passes. | CLAUDE.md |
 | Music | 44 songs since 29 Dec (`MUSIC_IDS` in `src/config.ts`; 31 are Mark's picks that day). The new ones haven't been played through on the live site yet. Eleven look like fan uploads, which may be taken down; the player skips a missing video. | README.md |
 | Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
@@ -45,7 +45,7 @@ wide, so a larger original would look sharper.
 | COZMC Billiards | Named Cosmic Pool until 29 Dec (Mark's call); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "COZMC Billiards" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
-| Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. | `public/sw.js`; GALLERY.md, "Offline" |
+| Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. On the branch `claude/great-thompson-9qzqk7`, not live yet: a picture replaced under the same file name shows on a visitor's first visit after the deploy, even when no code changed (README.md). | `public/sw.js`; GALLERY.md, "Offline" |
 | Security headers | Sent on every page; the content policy is report-only for now. | README.md, "Security headers" |
 
 ## Waiting on Mark

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -107,12 +108,28 @@ const NOT_PRECACHED = ['/src/cozmling/celestial/ui/media/nebula-720.', '/src/coz
 const leftOut = (a: { type: string; originalFileNames?: string[] } | undefined) =>    // (its source names are relative: src/…)
   a?.type === 'asset' && !!a.originalFileNames?.some(f => NOT_PRECACHED.some(src => `/${f}`.includes(src)))
 
+/** Names a release for the service worker, which installs again and clears its older cache when this changes. It covers
+    every precached file's name (they carry a hash) and what is inside public/assets and public/icons, whose names don't:
+    replacing a picture alone is a new release too. */
+export function releaseVersion(files: string[], publicDir: string) {
+  const hash = createHash('sha256').update(JSON.stringify(files))
+  for (const folder of ['assets', 'icons']) {
+    const dir = join(publicDir, folder)
+    if (!existsSync(dir)) continue
+    const inside = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).sort()
+    for (const file of inside) hash.update(`\0${file.slice(publicDir.length)}\0`).update(createHash('sha256').update(readFileSync(file)).digest())
+  }
+  return hash.digest('hex').slice(0, 20)
+}
+
 /** Writes sw-manifest.js: the built files the service worker precaches so the arcade and the Cozmling page work offline.
     That's the app shell (main.tsx and the app it starts, boot.tsx) plus PRECACHED_ON_DEMAND; wallet SDKs are left out (connecting needs the network anyway). */
 function precacheManifest(): Plugin {
+  let publicDir = ''
   return {
     name: 'cozmc-precache-manifest',
     apply: 'build',
+    configResolved(config) { publicDir = config.publicDir },
     generateBundle(_, bundle) {
       const files = new Set<string>()
       const visit = (name: string) => {
@@ -127,7 +144,7 @@ function precacheManifest(): Plugin {
       }
       Object.values(bundle).forEach(c => { if (c.type === 'chunk' && c.isEntry) visit(c.fileName) })
       const list = [...files].sort().map(f => `/${f}`)
-      const version = list.map(f => f.replace(/^.*-([\w-]{8})\.\w+$/, '$1')).join('').slice(0, 64)
+      const version = releaseVersion(list, publicDir)
       this.emitFile({ type: 'asset', fileName: 'sw-manifest.js', source: `self.__BUILD = ${JSON.stringify({ version, files: list })}\n` })
     },
   }

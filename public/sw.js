@@ -1,6 +1,8 @@
 /* COZMC service worker: the arcade works offline; chain data always comes live.
    - the built app (listed in sw-manifest.js at build time): precached on install
-   - other built files and images: cache-first
+   - other built files (/static/, their names carry a hash): cache-first
+   - pictures and icons (/assets/, /icons/): the server's copy, so a file replaced under the same name shows on the first
+     visit after a deploy; the kept copy when offline, or when the server takes longer than ASSET_WAIT
    - pages: network-first, falling back to the cached shell
    - gallery images (/gallery/): stale-while-revalidate, each kept once a page has shown it. Not precached (megabytes);
      their names carry no hash, so every visit checks for a replaced image, and the next visit shows it
@@ -33,6 +35,28 @@ async function cacheFirst(req) {
   // copy it now: once the page starts reading the response, it can't be copied any more
   if (cacheable(req, res)) { const copy = res.clone(); caches.open(SHELL).then(c => c.put(req, copy)) }
   return res
+}
+
+/* A file whose name carries no hash. Netlify answers "unchanged" (304) when it is, so asking costs little. The copy is
+   taken before the page gets the response, and stored only if the file is new. A slow answer is still stored. */
+const ASSET_WAIT = 2500
+async function newestFirst(e) {
+  const req = e.request
+  const kept = await caches.match(req, { ignoreVary: true })
+  const fresh = fetch(req).then(res => {
+    const tag = res.headers.get('etag')
+    if (cacheable(req, res) && !(kept && tag && tag === kept.headers.get('etag'))) {
+      const copy = res.clone()
+      e.waitUntil(caches.open(SHELL).then(c => c.put(req, copy)).catch(() => {}))
+    }
+    return res
+  })
+  if (!kept) return fresh
+  e.waitUntil(fresh.catch(() => {}))
+  return Promise.race([
+    fresh.then(res => (res.ok ? res : kept), () => kept),
+    new Promise(done => setTimeout(done, ASSET_WAIT, kept)),
+  ])
 }
 
 async function networkFirst(req) {
@@ -69,9 +93,10 @@ self.addEventListener('fetch', e => {
   if (url.origin === self.location.origin) {
     if (req.mode === 'navigate') return e.respondWith(networkFirst(req))
     if (url.pathname === '/assets/cozmc-brick-by-brick-v2-rain.webp') {
-      return e.respondWith(cacheFirst(req).catch(async () => (await caches.match('/assets/cozmc-brick-by-brick-v2-still.webp')) || Response.error()))
+      return e.respondWith(newestFirst(e).catch(async () => (await caches.match('/assets/cozmc-brick-by-brick-v2-still.webp')) || Response.error()))
     }
-    if (/^\/(static|assets|icons)\//.test(url.pathname) && !url.pathname.endsWith('.mp4')) return e.respondWith(cacheFirst(req))
+    if (url.pathname.startsWith('/static/') && !url.pathname.endsWith('.mp4')) return e.respondWith(cacheFirst(req))
+    if (/^\/(assets|icons)\//.test(url.pathname) && !url.pathname.endsWith('.mp4')) return e.respondWith(newestFirst(e))
     if (url.pathname.startsWith('/gallery/') && !url.pathname.endsWith('.mp4') && !req.headers.has('range')) {
       return e.respondWith(staleWhileRevalidate(e, GALLERY, imageKept))
     }
