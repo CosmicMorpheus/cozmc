@@ -3,7 +3,8 @@
      node tests/starprint.browser.mjs            (PW_CHROMIUM may point at an installed Chrome/Chromium)
    Covers: the fee and privacy wording on TestNet and MainNet, each state (new, paying, minting, ready to
    receive, delivered), that Mint asks the wallet to sign exactly the 0.01 fee with this mint's note, and one a week:
-   until then the button says when the next can be minted (one already paid for still finishes).
+   until then the button says when the next can be minted (one already paid for still finishes); and that a paid mint or a
+   transfer that was held up goes on by itself, without a press.
    Nothing reaches Algorand: every outside request is answered or blocked here. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -35,7 +36,9 @@ const fee = { network: 'testnet', receiver: issuer, amountMicro: 10000, note: 'c
 const row = (over = {}) => ({ companionId: 'c-1', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: null, feeTxid: null, delivery: null, fee, ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-async function open({ network = 'testnet', mints = [], onPost, paused = false, nextMintAt = null, postStatus = 200 } = {}) {
+/** answer(method, body): { status, json } for a request to the mint service, or nothing for the usual answer. clock: the
+    page's clock stands still but for pass(). */
+async function open({ network = 'testnet', mints = [], onPost, paused = false, nextMintAt = null, postStatus = 200, answer = () => null, clock = false } = {}) {
   const context = await browser.newContext()
   const posts = []
   await context.route('**/*', async route => {
@@ -43,6 +46,8 @@ async function open({ network = 'testnet', mints = [], onPost, paused = false, n
     if (url.origin === origin && url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html })
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
     if (url.pathname === '/api/starprint-mint') {
+      const own = answer(route.request().method(), route.request().postDataJSON())
+      if (own) { if (route.request().method() === 'POST') posts.push(route.request().postDataJSON()); return route.fulfill(own) }
       if (route.request().method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused, nextMintAt, mints } })
       const body = route.request().postDataJSON(); posts.push(body)
       if (postStatus !== 200) return route.fulfill({ status: postStatus, json: onPost(body) })
@@ -57,11 +62,15 @@ async function open({ network = 'testnet', mints = [], onPost, paused = false, n
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   if (process.env.DEBUG) page.on('console', m => console.log('console:', m.text())), page.on('requestfailed', r => console.log('failed:', r.url()))
+  if (clock) await page.clock.install()
   await page.goto(origin + '/')
   await page.locator('summary').click()
   return { page, posts, errors, close: () => context.close() }
 }
 const text = page => page.locator('.sl-mint').innerText()
+/** That many seconds go by on the page, with time for its requests to be answered. */
+const pass = async (page, seconds) => { for (let s = 0; s < seconds; s += 2) { await page.clock.runFor(2000); await new Promise(r => setTimeout(r, 25)) } }
+const refused = { status: 503, json: { error: 'temporarily_unavailable' } }
 
 try {
   // 1. TestNet, nothing minted yet: live minting is coming shortly, the fee (same 0.01 as MainNet), what goes public, the name opt-in
@@ -151,6 +160,34 @@ try {
     await page.getByRole('alert').waitFor()
     assert.match(await page.getByRole('alert').innerText(), /^You can mint one Starprint a week\. Your next one can be minted from /)
     assert.equal(await page.getByRole('button', { name: /^Next Starprint from / }).isDisabled(), true)
+    await close()
+  }
+  // 8. paid for, then held up by a refused request: the page itself asks for it again until it has gone on, with no press
+  //    and no payment, even when the service fails in between
+  {
+    const minted = row({ status: 'confirmed', assetId: 7123, delivery: { status: 'awaiting_optin', txid: null }, fee: undefined })
+    const sending = { ...minted, delivery: { status: 'sending', txid: 'X' } }, delivered = { ...minted, delivery: { status: 'delivered', txid: 'X' } }
+    const queued = row({ status: 'queued', fee: undefined, feeTxid: 'F'.repeat(52) })
+    for (const [held, answers, asks, says] of [
+      [queued, [refused, minted], { companionId: 'c-1' }, 'It’s ready to send to your wallet.'],
+      [sending, [refused, sending, delivered], { companionId: 'c-1', action: 'deliver' }, 'It’s in your wallet.'],
+    ]) {
+      let looked = 0, asked = 0
+      const { page, posts, errors, close } = await open({ clock: true, network: 'mainnet',
+        // looking (GET) never moves it on; one look fails as well
+        answer: method => method === 'GET' ? (++looked === 2 ? refused : { json: { network: 'mainnet', issuer, feeMicro: 10000, paused: false, nextMintAt: null, mints: [held] } })
+          : (a => a === refused ? a : { json: { mint: a } })(answers[asked++] ?? answers.at(-1)) })
+      await pass(page, 40)
+      assert.match(await text(page), new RegExp(says.replace('.', '\\.')), `${held.status}, ${held.delivery?.status}: went on by itself`)
+      assert.deepEqual(posts, answers.map(() => asks), 'asked for again until it went on, and then no more')
+      assert.equal(await page.evaluate(() => window.__signRequests.length), 0, 'the wallet isn’t asked for anything')
+      assert.deepEqual(errors, [])
+      await close()
+    }
+    // the wallet has given the asset up before it arrived: it can accept it again
+    const { page, close } = await open({ clock: true, mints: [sending], postStatus: 409, onPost: () => ({ error: 'not_opted_in' }) })
+    await pass(page, 6)
+    assert.equal(await page.getByRole('button', { name: 'Receive in my wallet' }).isEnabled(), true)
     await close()
   }
   console.log('Starprint panel browser test passed.')

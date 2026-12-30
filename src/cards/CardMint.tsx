@@ -135,6 +135,8 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const [paused, setPaused] = useState(info.paused)
   const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one card a week: when the next may be minted
   const live = useRef<AbortController | null>(null)
+  const known = useRef(mints)
+  known.current = mints
   const net = info.net
   const T = net === 'testnet' ? 'TestNet ' : ''
   const fee = (info.feeMicro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
@@ -151,19 +153,44 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     } catch (error) {
       if (task.signal.aborted) return
       if (error instanceof AccountRequestError && error.status === 401) signedOut.current()
+      else if (known.current) setMints([...known.current])      // what is known stays, and is asked after again (below)
       else { setMints([]); setNote(reason(error, net)) }
     }
   }, [wallet, net])
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
 
   const put = (m: CardMint) => setMints(list => [...(list ?? []).filter(x => x.companionId !== m.companionId), m].sort((a, b) => a.serial - b.serial))
-  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it
-  const moving = (mints ?? []).some(m => m.status === 'submitted' || m.status === 'queued' || m.delivery?.status === 'sending')
+  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it (after a minute
+  // without news, less often)
+  const moving = (mints ?? []).filter(m => m.status === 'submitted' || m.status === 'queued' || m.delivery?.status === 'sending')
+  const looks = useRef(0)
+  useEffect(() => { looks.current = 0 }, [moving.map(m => m.companionId + m.status).join()])
   useEffect(() => {
-    if (!moving || step) return
-    const timer = setTimeout(() => { void refresh() }, 4000)
+    if (!moving.length || step) return
+    const timer = setTimeout(() => { looks.current++; void carryOn() }, looks.current < 15 ? 4000 : 20_000)
     return () => clearTimeout(timer)
-  }, [moving, step, mints, refresh])
+  }, [mints, step, paused, refresh])
+
+  /** A card still queued, or a transfer still on its way, was held up (the network didn't answer): looking at it never moves
+      it on, asking for it again does. That is safe any number of times: the server never makes or sends a second one. */
+  async function carryOn() {
+    const held = paused ? [] : moving.filter(m => m.status !== 'submitted')
+    let look = held.length < moving.length
+    if (held.length) {
+      live.current?.abort()
+      const task = new AbortController(); live.current = task
+      for (const m of held) {
+        try { put(await (m.status === 'queued' ? mintCard(wallet, m.companionId, {}, task.signal) : deliverCard(wallet, m.companionId, task.signal))) }
+        catch (error) {
+          if (task.signal.aborted) return
+          // the wallet has given the asset up meanwhile: it can accept it again
+          if (code(error) === 'not_opted_in') put({ ...m, delivery: { status: 'awaiting_optin', txid: null } })
+          else look = true
+        }
+      }
+    }
+    if (look) await refresh()
+  }
 
   async function chain() {
     const algosdk = (await import('algosdk')).default

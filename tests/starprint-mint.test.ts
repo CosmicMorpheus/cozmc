@@ -118,15 +118,18 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     assert.equal(settled.status, 'confirmed'); assert.equal(settled.txid, pending.txid, 'the same transaction, not a new one')
     assert.equal(n3.created.length, 1)
 
-    // 4. the send never arrives and its window closes: only then is a fresh transaction signed
+    // 4. the send never arrives and its window closes: a fresh transaction is signed only once an indexer that has read
+    // past that window says it isn't there (noIndexer has read nothing, so it proves nothing)
     const n4 = fakeNode({ lose: 1 })
-    const s4 = createMintService({ db, origin, algod: n4, indexer: noIndexer, dailyCap: 10, feeMicro: 0 })
+    const s4 = createMintService({ db, origin, algod: n4, indexer: n4.indexer, dailyCap: 10, feeMicro: 0 })
     const fourth = await companion(addr())
     const fourthOwner = await ownerOf(fourth)
     const lost = await s4.mint(fourthOwner, fourth)
     assert.equal(lost.status, 'submitted')
     n4.pool.clear()                              // nothing reached the node
     n4.advance(45)                               // past its 40-round window
+    const unproven = await createMintService({ db, origin, algod: n4, indexer: noIndexer, dailyCap: 10, feeMicro: 0 }).mint(fourthOwner, fourth)
+    assert.deepEqual([unproven.status, unproven.txid], ['submitted', lost.txid], 'no proof: not signed again')
     const again = await s4.mint(fourthOwner, fourth)
     assert.notEqual(again.txid, lost.txid)
     n4.advance(3)
@@ -279,6 +282,106 @@ test('real PostgreSQL: one asset per Starprint through repeats, races, timeouts 
     await admin.end()
   }
 })
+
+/** A schema of its own with the site's tables, for one test. keep(wallet): the id of a new Starprint that wallet keeps. */
+async function onDatabase(run: (db: any, keep: (wallet: string) => Promise<string>) => Promise<void>) {
+  const { default: pg } = await import('pg')
+  const { SCHEMA } = await import('../netlify/cozmling/schema.mjs')
+  const namespace = `starprint_${randomUUID().replaceAll('-', '')}`
+  const admin = new pg.Pool({ connectionString: testDb })
+  await admin.query(`CREATE SCHEMA ${namespace}`)
+  const url = new URL(testDb!); url.searchParams.set('options', `-c search_path=${namespace}`)
+  const db = new pg.Pool({ connectionString: url.toString() })
+  try {
+    await db.query(SCHEMA)
+    await run(db, async wallet => {
+      const id = randomUUID()
+      await db.query('INSERT INTO starprints (starprint_id, wallet_address, record) VALUES ($1, $2, $3)', [id, wallet,
+        { starprintId: id, name: 'Orbi', chart: { companionId: id }, sun: 'aries', moon: 'leo', rising: null, element: 'fire', archetype: 'Pathfinder' }])
+      return id
+    })
+  } finally {
+    await db.end()
+    await admin.query(`DROP SCHEMA ${namespace} CASCADE`)
+    await admin.end()
+  }
+}
+/** A node or an indexer that refuses the calls named in `refuse`, as the public service does once its daily quota is used up. */
+function moody(client: any) {
+  const refuse = new Set<string>()
+  const refusal: any = new Proxy({}, { get: (_, name) => name === 'do'
+    ? async () => { throw Object.assign(new Error('Network request error. Received status 403 (Forbidden)'), { status: 403 }) } : () => refusal })
+  return { refuse, client: new Proxy(client, { get: (c, name) => typeof name === 'string' && refuse.has(name) ? () => refusal : c[name] }) }
+}
+const send = async (node: any, who: algosdk.Account, txn: algosdk.Transaction) => { await node.sendRawTransaction(txn.signTxn(who.sk)).do(); node.advance(3); return txn.txID() }
+const payFee = async (node: any, from: algosdk.Account, fee: any) => send(node, from, algosdk.makePaymentTxnWithSuggestedParamsFromObject({
+  sender: from.addr, receiver: fee.receiver, amount: fee.amountMicro, note: new TextEncoder().encode(fee.note), suggestedParams: await node.getTransactionParams().do() }))
+const transfer = async (node: any, from: algosdk.Account, to: string, asset: number, amount: number) => send(node, from, algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
+  sender: from.addr, receiver: to, assetIndex: asset, amount, suggestedParams: await node.getTransactionParams().do() }))
+
+test('real PostgreSQL: one fee makes one asset, whatever the node and the indexer fail to answer', { skip: !testDb }, () => onDatabase(async (db, keep) => {
+  // minted, but nobody heard: the function was cut off while it waited for the block. Then the node forgets it.
+  const player = algosdk.generateAccount(), wallet = player.addr.toString()
+  const node = fakeNode(), algod = moody(node), indexer = moody(node.indexer)
+  const mints = createMintService({ db, origin, algod: algod.client, indexer: indexer.client, dailyCap: 100 })
+  const id = await keep(wallet)
+  const paid = await payFee(node, player, (await mints.mint(wallet, id)).fee)
+  algod.refuse.add('statusAfterBlock')
+  const unheard = await mints.mint(wallet, id, { feeTxid: paid })
+  algod.refuse.clear(); node.advance(3)
+  assert.deepEqual([unheard.status, node.created.length], ['submitted', 1], 'on the chain, and the server doesn’t know')
+  node.advance(1200); node.forget()
+
+  const asIs = async (why: string) => {
+    assert.equal((await mints.list(wallet)).mints[0].status, 'submitted', `${why}: the list leaves it as it is`)
+    assert.equal((await mints.mint(wallet, id)).status, 'submitted', `${why}: so does asking to mint`)
+    assert.equal(node.created.length, 1, `${why}: no second asset`)
+  }
+  indexer.refuse.add('lookupTransactionByID').add('searchForTransactions')
+  await asIs('the indexer refuses to answer')
+  indexer.refuse.clear(); node.lag(1230)
+  await asIs('the indexer is far behind and has never heard of it')
+  node.lag(0); algod.refuse.add('status').add('pendingTransactionInformation'); indexer.refuse.add('lookupTransactionByID')
+  await asIs('the node refuses')
+  algod.refuse.clear(); indexer.refuse.clear()
+  const found = await mints.mint(wallet, id)
+  assert.deepEqual([found.status, found.assetId], ['confirmed', node.created[0]], 'found again: the asset that was made first')
+  assert.equal(node.created.length, 1)
+}))
+
+test('real PostgreSQL: a paid Starprint held up by one refused request goes on when it is asked for again', { skip: !testDb }, () => onDatabase(async (db, keep) => {
+  const player = algosdk.generateAccount(), wallet = player.addr.toString()
+  const node = fakeNode(), algod = moody(node)
+  const mints = createMintService({ db, origin, algod: algod.client, indexer: node.indexer, dailyCap: 100 })
+  const id = await keep(wallet)
+  const paid = await payFee(node, player, (await mints.mint(wallet, id)).fee)
+  // the fee is taken, then the node refuses: queued, and no look at the list moves it on
+  algod.refuse.add('getTransactionParams')
+  await assert.rejects(mints.mint(wallet, id, { feeTxid: paid }))
+  algod.refuse.clear()
+  assert.equal((await mints.list(wallet)).mints[0].status, 'queued')
+  const minted = await mints.mint(wallet, id)
+  assert.deepEqual([minted.status, node.created.length], ['confirmed', 1], 'asked for again, without its payment: minted')
+
+  // the delivery. A node that doesn't answer is never taken for a wallet that hasn't accepted the asset
+  await assert.rejects(mints.deliver(wallet, id), /not_opted_in/)
+  algod.refuse.add('accountAssetInformation')
+  await assert.rejects(mints.deliver(wallet, id), /temporarily_unavailable/)
+  algod.refuse.clear()
+  await transfer(node, player, wallet, minted.assetId, 0)
+  algod.refuse.add('sendRawTransaction')
+  assert.equal((await mints.deliver(wallet, id)).delivery.status, 'sending', 'the transfer was refused once')
+  algod.refuse.clear(); algod.refuse.add('accountAssetInformation')
+  assert.equal((await mints.deliver(wallet, id)).delivery.status, 'sending', 'on its way as far as anybody knows')
+  algod.refuse.clear()
+  assert.equal((await mints.list(wallet)).mints[0].delivery.status, 'sending', 'a look at the list doesn’t send it')
+  await mints.deliver(wallet, id); node.advance(3)                                     // sent again, the same transfer
+  // it arrived, and its owner passed it on before anybody asked: it still counts as delivered, not as on its way for good
+  const friend = algosdk.generateAccount(); await transfer(node, friend, friend.addr.toString(), minted.assetId, 0)
+  await transfer(node, player, friend.addr.toString(), minted.assetId, 1)
+  assert.equal((await mints.deliver(wallet, id)).delivery.status, 'delivered')
+  assert.equal(node.created.length, 1)
+}))
 
 test('the report script uses the same MainNet addresses as the site', async () => {
   const { readFile } = await import('node:fs/promises')

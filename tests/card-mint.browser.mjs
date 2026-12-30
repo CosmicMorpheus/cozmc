@@ -4,7 +4,8 @@
    Covers: nothing shows where card minting is off; the TestNet and MainNet wording; Mint sends the card as the page
    shows it and asks the wallet to sign exactly the 0.01 fee with this card's note; a card waiting for its fee is carried
    on, not doubled; minted editions are listed with their state; one card a week: until then the button says when the
-   next can be minted, and a refusal says so too. Nothing reaches Algorand. */
+   next can be minted, and a refusal says so too; a paid card or a transfer that was held up goes on by itself. Nothing
+   reaches Algorand. */
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -45,7 +46,9 @@ const fee = (ref = 'a') => ({ network: 'testnet', receiver: issuer, amountMicro:
 const row = (over = {}) => ({ companionId: '11111111-1111-4111-8111-111111111111', serial: 7, status: 'awaiting_fee', assetId: null, txid: null, explorer: null, publicName: 'cozmc.algo', feeTxid: null, delivery: null, fee: fee(), ...over })
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
-async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, indexerStatus = 404, stored = null, nextMintAt = null, postStatus = 200 } = {}) {
+/** answer(method, body): { status, json } for a request to the mint service, or nothing for the usual answer. clock: the
+    page's clock stands still but for pass(). */
+async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, indexerStatus = 404, stored = null, nextMintAt = null, postStatus = 200, answer = () => null, clock = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 640, height: 900 } })
   const posts = []
   await context.route('**/*', async route => {
@@ -55,6 +58,8 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost, s
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
     if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
     if (url.pathname === '/api/card-mint') {
+      const own = answer(req.method(), req.postDataJSON())
+      if (own) { if (req.method() === 'POST') posts.push(req.postDataJSON()); return route.fulfill(own) }
       if (!enabled) return route.fulfill({ status: 404, json: { error: 'disabled' } })
       if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn, nextMintAt, mints: signedIn ? mints : [] } })
       const body = req.postDataJSON(); posts.push(body)
@@ -72,10 +77,14 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost, s
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  if (clock) await page.clock.install()
   await page.goto(origin + '/')
   return { page, posts, errors, close: () => context.close() }
 }
 const text = page => page.locator('.pcard-mint').innerText()
+/** That many seconds go by on the page, with time for its requests to be answered. */
+const pass = async (page, seconds) => { for (let s = 0; s < seconds; s += 2) { await page.clock.runFor(2000); await new Promise(r => setTimeout(r, 25)) } }
+const refused = { status: 503, json: { error: 'temporarily_unavailable' } }
 
 try {
   // 1. off here: nothing at all
@@ -193,6 +202,29 @@ try {
     await page.getByRole('alert').waitFor()
     assert.match(await page.getByRole('alert').innerText(), /^You can mint one card a week\. Your next card can be minted from /)
     assert.ok(await page.getByRole('button', { name: /^Next card from / }).isDisabled())
+    await close()
+  }
+  // 9. paid for, then held up by a refused request (one card in the mint, another in its delivery): the page itself asks for
+  //    both again until they have gone on, with no press and no payment, even when the service fails in between
+  {
+    const queued = row({ companionId: '88888888-8888-4888-8888-888888888888', serial: 20, status: 'queued', fee: undefined, feeTxid: 'F'.repeat(52) })
+    const sending = row({ companionId: '99999999-9999-4999-8999-999999999999', serial: 21, status: 'confirmed', assetId: 9005, delivery: { status: 'sending', txid: 'X' }, fee: undefined })
+    let looked = 0, asked = 0, cards = [queued, sending]
+    const { page, posts, errors, close } = await open({ clock: true, network: 'mainnet', answer: (method, body) => {
+      // looking (GET) never moves them on; one look fails as well
+      if (method === 'GET') return ++looked === 3 ? refused : { json: { network: 'mainnet', issuer, feeMicro: 10000, paused: false, signedIn: true, nextMintAt: null, mints: cards } }
+      if (body.action !== 'deliver' && ++asked < 3) return refused
+      const mint = body.action === 'deliver' ? { ...sending, delivery: { status: 'delivered', txid: 'X' } } : { ...queued, status: 'confirmed', assetId: 9004, delivery: { status: 'awaiting_optin', txid: null } }
+      cards = cards.map(m => m.companionId === mint.companionId ? mint : m)
+      return { json: { mint } }
+    } })
+    await pass(page, 40)
+    assert.match(await text(page), /Player Card #20 asset 9004\s+Receive in my wallet/i)
+    assert.match(await text(page), /Player Card #21 asset 9005\s+In your wallet/i)
+    const again = { cardId: queued.companionId }
+    assert.deepEqual(posts, [again, { cardId: sending.companionId, action: 'deliver' }, again, again], 'asked for again until they went on, and then no more; one doesn’t hold up the other')
+    assert.equal(await page.evaluate(() => window.__signRequests.length), 0, 'the wallet isn’t asked for anything')
+    assert.deepEqual(errors, [])
     await close()
   }
   console.log('Player card mint panel browser test passed.')

@@ -132,7 +132,9 @@ birthday, birth time or anything about the player. A test checks this.
 
 - **One asset per Starprint**: repeated requests, two at once, a lost answer from the node, a send that never
   arrived and a closed validity window all still give one asset. The signed transaction is saved before it is
-  sent and re-sent within its window; a new one is only signed once the old one can no longer confirm.
+  sent and re-sent within its window; a new one is only signed once Algorand's records, read past that window, show
+  that the old one never confirmed. While they can't be read, the mint waits. The page asks for a paid mint or a
+  transfer that was held up again by itself, until it has gone on.
 - **The fee**: nothing is minted before a confirmed payment of at least 0.01 from that wallet, with that
   mint's note, to the right receiver. On MainNet the same group must also burn COZMC in the Bonfire. Each
   payment pays for one mint only.

@@ -71,6 +71,8 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
   const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
   const [note, setNote] = useState('')
   const live = useRef<AbortController | null>(null)
+  const known = useRef(mint)
+  known.current = mint
   const id = companion.companionId
   const T = net === 'testnet' ? 'TestNet ' : ''
 
@@ -84,17 +86,38 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
       setPaused(info.paused === true)
       setNextMintAt(typeof info.nextMintAt === 'string' ? info.nextMintAt : null)
       setMint(info.mints.find(m => m.companionId === id) ?? null)
-    } catch (error) { if (!task.signal.aborted) { setMint(null); setNote(reason(error, net)) } }
+    } catch (error) {
+      if (task.signal.aborted) return
+      if (known.current) setMint({ ...known.current })          // what is known stays, and is asked after again (below)
+      else { setMint(null); setNote(reason(error, net)) }
+    }
   }, [wallet, id, net])
 
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
   useEffect(() => { if (mint !== undefined) onMint?.(mint, net) }, [mint, net, onMint])
-  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it
+  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it (after a minute
+  // without news, less often)
+  const looks = useRef(0)
+  useEffect(() => { looks.current = 0 }, [mint?.status, mint?.delivery?.status])
   useEffect(() => {
-    if (mint?.status !== 'submitted' && mint?.status !== 'queued' && mint?.delivery?.status !== 'sending') return
-    const timer = setTimeout(() => { void refresh() }, 4000)
+    if (step || (mint?.status !== 'submitted' && mint?.status !== 'queued' && mint?.delivery?.status !== 'sending')) return
+    const timer = setTimeout(() => { looks.current++; void (paused || mint.status === 'submitted' ? refresh() : carryOn(mint)) }, looks.current < 15 ? 4000 : 20_000)
     return () => clearTimeout(timer)
-  }, [mint, refresh])
+  }, [mint, step, paused, refresh])
+
+  /** A mint still queued, or a transfer still on its way, was held up (the network didn't answer): looking at it never moves
+      it on, asking for it again does. That is safe any number of times: the server never makes or sends a second one. */
+  async function carryOn(m: StarprintMint) {
+    live.current?.abort()
+    const task = new AbortController(); live.current = task
+    try { setMint(await (m.status === 'queued' ? mintStarprint(wallet, id, {}, task.signal) : deliverStarprint(wallet, id, task.signal))) }
+    catch (error) {
+      if (task.signal.aborted) return
+      // the wallet has given the asset up meanwhile: it can accept it again
+      if (code(error) === 'not_opted_in') setMint({ ...m, delivery: { status: 'awaiting_optin', txid: null } })
+      else await refresh()
+    }
+  }
 
   async function chain() {
     const algosdk = (await import('algosdk')).default
