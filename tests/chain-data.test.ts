@@ -70,6 +70,18 @@ test('what is on screen is fetched again after its rhythm, quietly; what is not,
   } finally { mock.timers.reset() }
 })
 
+test('the very same data again changes nothing, so nothing is worked out or drawn again', async () => {
+  mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  try {
+    const h = harness(), list = [1, 2]
+    h.loader.subscribe(['tickets']); await h.answer('tickets', list); const before = h.slots()
+    mock.timers.tick(EVERY.tickets); h.loader.refresh(); await h.answer('tickets', list)
+    assert.equal(h.slots(), before)
+    mock.timers.tick(EVERY.tickets); h.loader.refresh(); await h.answer('tickets', [1, 2, 3])
+    assert.deepEqual(h.slots().tickets.data, [1, 2, 3])
+  } finally { mock.timers.reset() }
+})
+
 test('reload fetches what is on screen now and marks the rest for when it is next shown', async () => {
   const h = harness()
   h.loader.subscribe(['burned'])

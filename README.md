@@ -80,6 +80,10 @@ To rebuild the `dist` folder yourself after edits: `npm install`, then `npm run 
 
 Visitors who already have the site open pick up a new deploy on their next visit (the app's offline cache updates itself). A picture in `public/assets/` or `public/icons/` replaced under the same file name shows on that visit too, even when nothing else changed: the service worker asks the server first and uses its kept copy only offline or when the server is slow (`public/sw.js`). Gallery pictures show from the visit after (GALLERY.md, "Offline"). Tests: `tests/release-version.test.ts` and `npm run test:browser -- updates`.
 
+Each page can also be typed by its name: `cozmc.live/arcade` opens `#/arcade` and `cozmc.live/gallery` the gallery (`netlify.toml`; the names are in `src/App.tsx`, `TABS` and `MOVED`, and `tests/typed-addresses.test.ts` holds the two together). Any other address that isn't there gets `public/404.html`, with ways on.
+
+An open page asks the chain again every 45 seconds, but only for what is new since: it reads the histories (burns, scores, prizes) whole just once (`history` in `src/lib/chain.ts`).
+
 ## Edit the basics: `src/config.ts`
 
 - `SOCIAL`: your X, Discord, Telegram and email links. Empty ones show as "coming soon".

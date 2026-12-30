@@ -4,6 +4,7 @@ import { defly } from '@txnlab/use-wallet-defly'
 import { exodus } from '@txnlab/use-wallet-exodus'
 import { lute } from '@galaxypay/use-wallet-lute'
 import { ALGOD, TESTNET_ALGOD } from '../config'
+import { isLoadFailure } from './crash'
 import { envelopeOf, setQuantum } from './pq'
 import { SLINGSHOT_LOCAL, SLINGSHOT_TESTNET } from '../slingshot/config'
 import { localTestWallet } from '../slingshot/devWallet'
@@ -41,6 +42,28 @@ function noteAccountTypes(state: State) {
 }
 manager.subscribe(noteAccountTypes)
 noteAccountTypes(manager.store.state)
+
+/* A returning visitor's wallet is picked up by its own code, which is downloaded only then. When that download fails (a bad line, or offline), the
+   adapters take it for a wallet that is gone, and forget the connection for good. So what was saved is put back, and tried again: after a moment, and
+   as soon as the browser is online. Whatever else goes wrong there is still the adapter's to say. */
+const AGAIN_AFTER = [3_000, 15_000, 60_000]
+for (const wallet of manager.wallets) {
+  const resume = wallet.resumeSession, key = wallet.walletKey
+  wallet.resumeSession = async () => {
+    const { wallets: { [key]: saved }, activeWallet: active } = manager.store.state
+    const attempt = async (tries: number): Promise<void> => {
+      try { await resume() } catch (error) {
+        if (!saved || !isLoadFailure(error)) throw error
+        // (unless another wallet was connected, or this one signed out, meanwhile)
+        manager.store.setState(s => ({ ...s, wallets: { ...s.wallets, [key]: saved }, activeWallet: s.activeWallet ?? active }))
+        if (tries >= AGAIN_AFTER.length) return
+        const next = () => { clearTimeout(timer); removeEventListener('online', next); if (manager.store.state.wallets[key]) void attempt(tries + 1).catch(() => {}) }
+        const timer = setTimeout(next, AGAIN_AFTER[tries]); addEventListener('online', next)
+      }
+    }
+    await attempt(0)
+  }
+}
 
 /* Pera's first connect is slow: after the click it downloads its SDK, then fetches its bridge
    config (uncached, 1–2 s from Pera's server), and only then shows the QR. Both start here as

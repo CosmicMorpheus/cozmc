@@ -91,6 +91,31 @@ await check('COZMC bought while the page was open: the burn dialog sees it when 
   await pause(1200); await open(); await soon(async () => /doesn.t hold COZMC yet/i.test(await dialog.innerText()), 'none yet'); await page.keyboard.press('Escape')
   bought = true; await open(); await soon(async () => /250,000/.test(await dialog.innerText()) && !/doesn.t hold COZMC yet/i.test(await dialog.innerText()), 'now there is some'); assert.deepEqual(stopped, []); await context.close()
 })
+await check('the wallet’s own code can’t be downloaded once: the visitor stays connected, now and on the next visit', async () => {
+  const me = people(12)[3], plain = new Set(), js = u => /^\/static\/[\w.-]+\.js$/.test(u.pathname)
+  const without = await visit('about', { before: c => c.on('request', r => plain.add(new URL(r.url()).pathname)) }); await pause(1500); await without.context.close()
+  for (const which of ['lute', 'pera']) {
+    let fail = true; const refused = new Set(), came = new Set(), account = { name: 'Account 1', address: me }
+    const { context, page, stopped } = await visit('about', { before: async c => {
+      await c.addInitScript(s => { if (!localStorage.getItem('@txnlab/use-wallet:v5')) localStorage.setItem('@txnlab/use-wallet:v5', s) }, JSON.stringify({ wallets: { [which]: { accounts: [account], activeAccount: account } }, activeWallet: which, activeNetwork: 'mainnet', customNetworkConfigs: {} }))
+      await c.route(u => js(u) && !plain.has(u.pathname), r => { const { pathname } = new URL(r.request().url()); if (fail) { refused.add(pathname); return r.abort() } came.add(pathname); return r.fallback() })
+    } })
+    const signedIn = () => page.locator('.top .acct__btn').isVisible(), kept = () => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('@txnlab/use-wallet:v5')); return `${s.activeWallet} ${Object.keys(s.wallets)}` })
+    await soon(async () => refused.size > 0, `${which}: its code was asked for`); await pause(500)
+    assert.equal(await signedIn(), true, `${which}: still connected`); assert.equal(await kept(), `${which} ${which}`); assert.deepEqual(stopped, [])
+    fail = false; await page.evaluate(() => dispatchEvent(new Event('online')))
+    if (which === 'lute') {   // (Pera then looks for the session in its own memory, and there is none in this browser)
+      await soon(async () => came.size > 0, 'asked for again as soon as the browser is online'); await page.reload(); await soon(signedIn, 'and connected on the next visit')
+    }
+    await context.close()
+  }
+})
+await check('an open page asks the chain only for what is new, every 45 seconds', async () => {
+  const asked = [], { context, page, stopped } = await visit('home', { before: c => c.clock.install(), change: (part, _body, _arg, url) => { if (part === 'burns' || part === 'scores') asked.push([part, Number(url.searchParams.get('min-round'))]) } })
+  await page.clock.runFor(8000); await soon(async () => asked.length === 2, 'the whole history once'); const [first] = asked; assert.ok(first[1] < 70_000_000)
+  await page.clock.runFor(60_000); await soon(async () => asked.length === 4, 'and again')
+  assert.deepEqual(asked.slice(2).map(([, from]) => from), [data.status['last-round'] - 100, data.status['last-round'] - 100], 'from where it had read to'); assert.deepEqual(stopped, []); await context.close()
+})
 await browser.close(); server.close()
 console.log(`\n${results.filter(Boolean).length} of ${results.length} passed`)
 if (results.includes(false)) process.exit(1)

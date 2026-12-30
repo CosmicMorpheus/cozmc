@@ -104,3 +104,84 @@
   to = "https://cozmc.live/:splat"
   status = 301
   force = true
+
+# Pages as people type them: cozmc.live/arcade is the page #/arcade (src/App.tsx, TABS and MOVED). Each of these stays on the address the visitor came
+# to: whoever types cozmc.us/arcade is taken along by its page, as above. A file with such an address is still that file. Anything else that isn't
+# there gets public/404.html.
+[[redirects]]
+  from = "/home/*"
+  to = "/#/home/:splat"
+  status = 302
+[[redirects]]
+  from = "/starprints/*"
+  to = "/#/starprints/:splat"
+  status = 302
+[[redirects]]
+  from = "/arcade/*"
+  to = "/#/arcade/:splat"
+  status = 302
+[[redirects]]
+  from = "/event-horizon/*"
+  to = "/#/event-horizon/:splat"
+  status = 302
+[[redirects]]
+  from = "/community/*"
+  to = "/#/community/:splat"
+  status = 302
+[[redirects]]
+  from = "/about/*"
+  to = "/#/about/:splat"
+  status = 302
+[[redirects]]
+  from = "/holo-studio/*"
+  to = "/#/holo-studio/:splat"
+  status = 302
+[[redirects]]
+  from = "/leaderboard/*"
+  to = "/#/leaderboard/:splat"
+  status = 302
+[[redirects]]
+  from = "/giveaway/*"
+  to = "/#/giveaway/:splat"
+  status = 302
+[[redirects]]
+  from = "/prizes/*"
+  to = "/#/prizes/:splat"
+  status = 302
+[[redirects]]
+  from = "/card/*"
+  to = "/#/card/:splat"
+  status = 302
+[[redirects]]
+  from = "/holders/*"
+  to = "/#/holders/:splat"
+  status = 302
+[[redirects]]
+  from = "/philosophy/*"
+  to = "/#/philosophy/:splat"
+  status = 302
+[[redirects]]
+  from = "/playtest-lab/*"
+  to = "/#/playtest-lab/:splat"
+  status = 302
+[[redirects]]
+  from = "/bonfire/*"
+  to = "/#/bonfire/:splat"
+  status = 302
+[[redirects]]
+  from = "/wisdom/*"
+  to = "/#/wisdom/:splat"
+  status = 302
+[[redirects]]
+  from = "/token/*"
+  to = "/#/token/:splat"
+  status = 302
+[[redirects]]
+  from = "/slingshot/*"
+  to = "/#/slingshot/:splat"
+  status = 302
+# (the pictures are in /gallery/, so only the name itself)
+[[redirects]]
+  from = "/gallery"
+  to = "/#/gallery"
+  status = 302

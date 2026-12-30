@@ -24,18 +24,37 @@ const unb64 = (s?: string) => {
   try { return dec.decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))) } catch { return '' }
 }
 
-/** Follow indexer next-tokens until done (or maxPages). */
-async function paginate<T>(path: string, key: string, maxPages = 12): Promise<T[]> {
-  const out: T[] = []
-  let next = ''
+/** Follow indexer next-tokens until done (or maxPages). upTo: the round up to which all of it was read, 0 if there was more than maxPages. */
+async function pages<T>(path: string, key: string, maxPages = 12): Promise<{ items: T[]; upTo: number }> {
+  const items: T[] = []
+  let next = '', upTo = Infinity
   for (let i = 0; i < maxPages; i++) {
     const sep = path.includes('?') ? '&' : '?'
     const d: any = await getJSON(`${INDEXER}${path}${sep}limit=1000${next ? `&next=${next}` : ''}`)
-    out.push(...(d[key] ?? []))
-    next = d['next-token']
-    if (!next || !(d[key] ?? []).length) break
+    items.push(...(d[key] ?? []))
+    next = d['next-token']; upTo = Math.min(upTo, Number(d['current-round'] ?? 0))
+    if (!next || !(d[key] ?? []).length) return { items, upTo }
   }
-  return out
+  return { items, upTo: 0 }
+}
+const paginate = async <T>(path: string, key: string, maxPages?: number) => (await pages<T>(path, key, maxPages)).items
+
+/** So many rounds, about five minutes, are read again each time: the machines behind the indexer's address aren't all equally far. */
+const AGAIN = 100
+/**
+ * What a search finds in the chain's history since a round, each transaction as `read` makes it (null: it isn't ours), the newest first or last.
+ * What stands in a block never changes, so the history is read once, and after that only what came since: an open page asks every 45 seconds, and
+ * reading everything again each time took megabytes. With nothing new the answer is the very same list, so that nothing is worked out again.
+ */
+export function history<T extends { txid: string; round: number }>(search: string, since: number, read: (t: any) => T | null, { maxPages = 12, newestFirst = false } = {}) {
+  let known: readonly T[] = [], upTo = 0
+  return async (): Promise<T[]> => {
+    const from = Math.max(since, upTo - AGAIN), found = await pages<any>(`${search}&min-round=${from}`, 'transactions', maxPages)
+    const had = new Set(known.filter(k => k.round >= from).map(k => k.txid)), fresh = found.items.flatMap(t => read(t) ?? []).filter(t => !had.has(t.txid))
+    if (fresh.length) known = [...known, ...fresh].sort((a, b) => newestFirst ? b.round - a.round : a.round - b.round)
+    upTo = Math.max(upTo, found.upTo)
+    return known as T[]
+  }
 }
 
 /* ---------------- reads ---------------- */
@@ -170,23 +189,11 @@ export async function fetchHolders(): Promise<Holder[]> {
 /** `arcade` is set when this burn paid for a posted score (joined in lib/data.tsx). */
 export interface Burn { txid: string; sender: string; amount: number; round: number; time: number; wish: string; group?: string; arcade?: { game: string; score: number } }
 
-export async function fetchBurns(): Promise<Burn[]> {
-  const txns = await paginate<any>(
-    `/v2/transactions?address=${BONFIRE_ADDRESS}&address-role=receiver&asset-id=${ASA_ID}&tx-type=axfer&min-round=${TOKEN_START_ROUND}`,
-    'transactions')
-  return txns
-    .filter(t => t['asset-transfer-transaction']?.receiver === BONFIRE_ADDRESS && t['asset-transfer-transaction'].amount > 0)
-    .map(t => {
-      const note = unb64(t.note)
-      return {
-        txid: t.id, sender: t.sender, amount: toWhole(t['asset-transfer-transaction'].amount),
-        round: t['confirmed-round'], time: t['round-time'],
-        wish: note.startsWith(NOTE_BURN) ? note.slice(NOTE_BURN.length).trim() : '',
-        group: t.group as string | undefined,
-      }
-    })
-    .sort((a, b) => b.round - a.round)
-}
+export const fetchBurns = history<Burn>(`/v2/transactions?address=${BONFIRE_ADDRESS}&address-role=receiver&asset-id=${ASA_ID}&tx-type=axfer`, TOKEN_START_ROUND, t => {
+  const ax = t['asset-transfer-transaction'], note = unb64(t.note)
+  if (ax?.receiver !== BONFIRE_ADDRESS || !(ax.amount > 0)) return null
+  return { txid: t.id, sender: t.sender, amount: toWhole(ax.amount), round: t['confirmed-round'], time: t['round-time'], wish: note.startsWith(NOTE_BURN) ? note.slice(NOTE_BURN.length).trim() : '', group: t.group as string | undefined }
+}, { newestFirst: true })
 
 /**
  * `day` is set for Daily Challenge runs (UTC day number, see lib/daily.ts).
@@ -201,30 +208,25 @@ export interface ScoreTx {
 export const VAULT_ADDRESS = algosdk.getApplicationAddress(PACT_VAULT_APP).toString()
 const FEE_MICRO = Math.round(SCORE_FEE_ALGO * 1e6)
 
+/** The transactions whose note begins with these words. */
+const noted = (words: string, more: string) => `/v2/transactions?note-prefix=${encodeURIComponent(b64(words))}&${more}`
 /** Every score note posted on-chain: the 0.1 ALGO swap payment of a paid post, or an early free 0-ALGO note. */
-export async function fetchScores(): Promise<ScoreTx[]> {
-  const txns = await paginate<any>(
-    `/v2/transactions?note-prefix=${encodeURIComponent(b64(NOTE_SCORE))}&tx-type=pay&min-round=${ARCADE_START_ROUND}`,
-    'transactions', 20)
-  const out: ScoreTx[] = []
-  for (const t of txns) {
-    const pay = t['payment-transaction']
-    if (!pay) continue
-    const legacy = pay.receiver === t.sender && pay.amount === 0 && t['confirmed-round'] < FREE_SCORES_BEFORE_ROUND
-    const paid = pay.receiver === VAULT_ADDRESS && pay.amount >= FEE_MICRO && !!t.group
-    if (!legacy && !paid) continue
-    try {
-      const j = JSON.parse(unb64(t.note).slice(NOTE_SCORE.length))
-      if (typeof j.g !== 'string' || !Number.isInteger(j.s) || j.s < 0) continue
-      const time = t['round-time'] as number
-      // a daily score only counts for the day it was posted (or just after midnight, for runs that ended at the bell)
-      const txDay = Math.floor(time / 86_400), late = time % 86_400 < 15 * 60
-      const day = Number.isInteger(j.day) && (j.day === txDay || (late && j.day === txDay - 1)) ? (j.day as number) : undefined
-      out.push({ txid: t.id, player: t.sender, game: j.g, score: j.s, ms: Number(j.d) || 0, round: t['confirmed-round'], time, day, group: t.group, legacy })
-    } catch { /* not ours */ }
-  }
-  return out
-}
+export const fetchScores = history<ScoreTx>(noted(NOTE_SCORE, 'tx-type=pay'), ARCADE_START_ROUND, t => {
+  const pay = t['payment-transaction']
+  if (!pay) return null
+  const legacy = pay.receiver === t.sender && pay.amount === 0 && t['confirmed-round'] < FREE_SCORES_BEFORE_ROUND
+  const paid = pay.receiver === VAULT_ADDRESS && pay.amount >= FEE_MICRO && !!t.group
+  if (!legacy && !paid) return null
+  try {
+    const j = JSON.parse(unb64(t.note).slice(NOTE_SCORE.length))
+    if (typeof j.g !== 'string' || !Number.isInteger(j.s) || j.s < 0) return null
+    const time = t['round-time'] as number
+    // a daily score only counts for the day it was posted (or just after midnight, for runs that ended at the bell)
+    const txDay = Math.floor(time / 86_400), late = time % 86_400 < 15 * 60
+    const day = Number.isInteger(j.day) && (j.day === txDay || (late && j.day === txDay - 1)) ? (j.day as number) : undefined
+    return { txid: t.id, player: t.sender, game: j.g, score: j.s, ms: Number(j.d) || 0, round: t['confirmed-round'], time, day, group: t.group, legacy }
+  } catch { return null /* not ours */ }
+}, { maxPages: 20 })
 
 /** Is the Bonfire already opted into COZMC, and can it cover the opt-in's minimum balance itself? */
 export async function bonfireState() {
@@ -402,34 +404,24 @@ export interface FreeTicket { txid: string; address: string; week: number; round
 export interface PrizePayment { txid: string; from: string; to: string; week: number; amount: number; round: number; time: number }
 
 /** Free giveaway entries: 0-ALGO notes {"w":week} sent to yourself during that week. */
-export async function fetchFreeTickets(): Promise<FreeTicket[]> {
-  const txns = await paginate<any>(`/v2/transactions?note-prefix=${encodeURIComponent(b64(NOTE_TICKET))}&tx-type=pay&min-round=${ARCADE_START_ROUND}`, 'transactions', 20)
-  const out: FreeTicket[] = []
-  for (const t of txns) {
-    const pay = t['payment-transaction']
-    if (!pay || pay.receiver !== t.sender || pay.amount !== 0) continue
-    try {
-      const j = JSON.parse(unb64(t.note).slice(NOTE_TICKET.length))
-      if (Number.isInteger(j.w)) out.push({ txid: t.id, address: t.sender, week: j.w, round: t['confirmed-round'], time: t['round-time'] })
-    } catch { /* not ours */ }
-  }
-  return out
-}
+export const fetchFreeTickets = history<FreeTicket>(noted(NOTE_TICKET, 'tx-type=pay'), ARCADE_START_ROUND, t => {
+  const pay = t['payment-transaction']
+  if (!pay || pay.receiver !== t.sender || pay.amount !== 0) return null
+  try {
+    const j = JSON.parse(unb64(t.note).slice(NOTE_TICKET.length))
+    return Number.isInteger(j.w) ? { txid: t.id, address: t.sender, week: j.w, round: t['confirmed-round'], time: t['round-time'] } : null
+  } catch { return null /* not ours */ }
+}, { maxPages: 20 })
 
 /** Prize payouts: COZMC sent from the giveaway wallet with the note {"w":week}. */
-export async function fetchPrizePayments(): Promise<PrizePayment[]> {
-  const txns = await paginate<any>(`/v2/transactions?note-prefix=${encodeURIComponent(b64(NOTE_PRIZE))}&tx-type=axfer&asset-id=${ASA_ID}&min-round=${ARCADE_START_ROUND}`, 'transactions', 10)
-  const out: PrizePayment[] = []
-  for (const t of txns) {
-    const ax = t['asset-transfer-transaction']
-    if (!ax || t.sender !== GIVEAWAY.payer) continue
-    try {
-      const j = JSON.parse(unb64(t.note).slice(NOTE_PRIZE.length))
-      if (Number.isInteger(j.w)) out.push({ txid: t.id, from: t.sender, to: ax.receiver, week: j.w, amount: toWhole(ax.amount), round: t['confirmed-round'], time: t['round-time'] })
-    } catch { /* not ours */ }
-  }
-  return out
-}
+export const fetchPrizePayments = history<PrizePayment>(noted(NOTE_PRIZE, `tx-type=axfer&asset-id=${ASA_ID}`), ARCADE_START_ROUND, t => {
+  const ax = t['asset-transfer-transaction']
+  if (!ax || t.sender !== GIVEAWAY.payer) return null
+  try {
+    const j = JSON.parse(unb64(t.note).slice(NOTE_PRIZE.length))
+    return Number.isInteger(j.w) ? { txid: t.id, from: t.sender, to: ax.receiver, week: j.w, amount: toWhole(ax.amount), round: t['confirmed-round'], time: t['round-time'] } : null
+  } catch { return null /* not ours */ }
+}, { maxPages: 10 })
 
 /**
  * The draw block: the first block stamped at or after `deadlineMs`, with its random seed.
@@ -459,21 +451,15 @@ export async function buildTicketTxn(algod: algosdk.Algodv2, sender: string, wee
 
 /* ---------------- daily prizes ---------------- */
 /** Daily prize payouts: COZMC sent from the prize wallet with the note {"d":day,"r":rank,"g":game}. */
-export async function fetchDailyPayouts(): Promise<DailyPayout[]> {
-  let txns: any[]
-  try { txns = await paginate<any>(`/v2/accounts/${DAILY_PRIZES.payer}/transactions?note-prefix=${encodeURIComponent(b64(NOTE_DAILY_PRIZE))}&tx-type=axfer&asset-id=${ASA_ID}`, 'transactions', 10) }
-  catch (e: any) { if (e.status === 404) return []; throw e }      // the prize wallet hasn't been used yet
-  const out: DailyPayout[] = []
-  for (const t of txns) {
-    const ax = t['asset-transfer-transaction']
-    if (!ax || t.sender !== DAILY_PRIZES.payer || !(ax.amount > 0)) continue
-    try {
-      const j = JSON.parse(unb64(t.note).slice(NOTE_DAILY_PRIZE.length))
-      if (Number.isInteger(j.d) && Number.isInteger(j.r) && typeof j.g === 'string') out.push({ txid: t.id, to: ax.receiver, day: j.d, rank: j.r, game: j.g, amount: toWhole(ax.amount), round: t['confirmed-round'], time: t['round-time'] })
-    } catch { /* not ours */ }
-  }
-  return out
-}
+const payouts = history<DailyPayout & { round: number }>(`/v2/accounts/${DAILY_PRIZES.payer}/transactions?note-prefix=${encodeURIComponent(b64(NOTE_DAILY_PRIZE))}&tx-type=axfer&asset-id=${ASA_ID}`, 0, t => {
+  const ax = t['asset-transfer-transaction']
+  if (!ax || t.sender !== DAILY_PRIZES.payer || !(ax.amount > 0)) return null
+  try {
+    const j = JSON.parse(unb64(t.note).slice(NOTE_DAILY_PRIZE.length))
+    return Number.isInteger(j.d) && Number.isInteger(j.r) && typeof j.g === 'string' ? { txid: t.id, to: ax.receiver, day: j.d, rank: j.r, game: j.g, amount: toWhole(ax.amount), round: t['confirmed-round'], time: t['round-time'] } : null
+  } catch { return null /* not ours */ }
+}, { maxPages: 10, newestFirst: true })
+export const fetchDailyPayouts = (): Promise<DailyPayout[]> => payouts().catch(e => { if (e?.status === 404) return []; throw e })      // (404: the prize wallet hasn't been used yet)
 
 /** Pay one daily prize from the prize wallet. */
 export async function buildDailyPrizeTxn(algod: algosdk.Algodv2, sender: string, winner: string, note: { d: number; r: number; g: string }, amountWhole: number, assetId = ASA_ID) {
@@ -503,19 +489,14 @@ export async function fetchPetNote(address: string): Promise<{ txid: string; rou
 export interface PetNote { txid: string; address: string; round: number; time: number; checkin: boolean }
 
 /** Every wallet's Cozmling notes (saves and daily check-ins), for the giveaway's check-in bonus. */
-export async function fetchPetNotes(): Promise<PetNote[]> {
-  const txns = await paginate<any>(`/v2/transactions?note-prefix=${encodeURIComponent(b64(NOTE_PET))}&tx-type=pay&min-round=${ARCADE_START_ROUND}`, 'transactions', 20)
-  const out: PetNote[] = []
-  for (const t of txns) {
-    const pay = t['payment-transaction']
-    if (!pay || pay.receiver !== t.sender || pay.amount !== 0) continue
-    try {
-      const j = JSON.parse(unb64(t.note).slice(NOTE_PET.length))
-      out.push({ txid: t.id, address: t.sender, round: t['confirmed-round'], time: t['round-time'], checkin: Number.isInteger(j?.d) })
-    } catch { /* not ours */ }
-  }
-  return out
-}
+export const fetchPetNotes = history<PetNote>(noted(NOTE_PET, 'tx-type=pay'), ARCADE_START_ROUND, t => {
+  const pay = t['payment-transaction']
+  if (!pay || pay.receiver !== t.sender || pay.amount !== 0) return null
+  try {
+    const j = JSON.parse(unb64(t.note).slice(NOTE_PET.length))
+    return { txid: t.id, address: t.sender, round: t['confirmed-round'], time: t['round-time'], checkin: Number.isInteger(j?.d) }
+  } catch { return null /* not ours */ }
+}, { maxPages: 20 })
 
 /** Save a Cozmling: a 0-ALGO note to yourself (network fee only). */
 export async function buildPetTxn(algod: algosdk.Algodv2, sender: string, data: object) {

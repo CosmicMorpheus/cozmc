@@ -62,7 +62,8 @@ export function createChainLoader(
     m.busy = true; m.stale = false; m.at = Date.now()
     if (!quiet) setSlots(s => (s[key].loading ? s : { ...s, [key]: { ...s[key], loading: true } }))
     fetchers[key]().then(
-      data => { if (seq !== m.seq) return; m.busy = false; m.hasData = true; setSlots(s => ({ ...s, [key]: { data, error: null, loading: false } })) },
+      // (nothing new: the very same data. Then nothing on the page is worked out or drawn again)
+      data => { if (seq !== m.seq) return; m.busy = false; m.hasData = true; setSlots(s => s[key].data === data && !s[key].error && !s[key].loading ? s : { ...s, [key]: { data, error: null, loading: false } }) },
       (e: unknown) => {
         if (seq !== m.seq) return
         m.busy = false
