@@ -1,4 +1,5 @@
 import { type Chunk, type Progress, type Renderer3D, STEPS, type Step, TIERS, type TierName, type View, type ViewState } from './contract'
+import { ON_KEY, TIER_KEY, resting as slowLately, startIn3D, tooSlow as slowNow } from './choice'
 import { mark } from './mark'                                           // not from compile.ts: that one imports three, and this file loads with the arcade
 import { quiet } from './quiet'
 
@@ -12,13 +13,13 @@ import { quiet } from './quiet'
    Shared by the 3D games: nothing in this file knows which one.
    ============================================================ */
 
-const ON_KEY = 'cozmc-arcade-3d', TIER_KEY = 'cozmc-arcade-3d-tier', TRY_KEY = 'cozmc-arcade-3d-try', FX_KEY = 'cozmc-arcade-fx'
+const TRY_KEY = 'cozmc-arcade-3d-try', FX_KEY = 'cozmc-arcade-fx'
 const here: Record<string, string> = {}                                   // choices, while the browser refuses to save them
 const saved = (key: string) => { try { return here[key] ?? localStorage.getItem(key) } catch { return here[key] ?? null } }
 const save = (key: string, v: string) => { try { localStorage.setItem(key, v); delete here[key] } catch { here[key] = v } }
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 const ORDER: readonly TierName[] = ['low', 'medium', 'high']
-const TIME_TO_READY = 8000                                                // ms of idle time before giving up for this visit
+const TIME_TO_READY = 30_000                                              // ms of idle time before giving up for this visit; the page offers the original picture meanwhile
 
 /** For the tests and the picture tools only (see hook()). The stage fills in the lower half. */
 export interface GfxHook {
@@ -129,11 +130,12 @@ class Unfit extends Error {}                                              // thi
 export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () => void, load: () => Promise<Chunk<F, R>>, wears?: () => string): View<F> {
   const canvas = ctx.canvas, LW = canvas.width, LH = canvas.height
   const test = hook(), gov = governor()
+  if (!test) startIn3D(saved, save)
   let state: ViewState = 'classic', gone = false
   let want = saved(ON_KEY) !== 'off', fx = saved(FX_KEY) !== 'off'
   let tier: TierName = (() => {
     const t = test?.tier ?? saved(TIER_KEY)
-    return ORDER.find(x => x === t) ?? 'medium'                         // never High unasked: a weak computer would start a run with it and have to give it up half way
+    return ORDER.find(x => x === t) ?? (t?.startsWith('classic') ? 'low' : 'medium')                         // never High unasked: a weak computer would start a run with it and have to give it up half way
   })()
   /* A better tier is only ever tried at the start of a visit, on a computer, after two whole runs kept the display's own rate, and kept once a whole run went well with it. 'high' waits to be
      tried; 'high?' is being tried, so finding it here means that the last try never came to an end; 'no' ends the matter. */
@@ -475,7 +477,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (v === 'ok') return
     if (v === 'lower') { tooSlow = true; noUp = true; return }
     if (v !== 'classic') { setStep(Math.min(STEPS.length - 1, step + (v === 'down2' ? 2 : 1)) as Step); return }
-    if (built === 'low') { save(TIER_KEY, 'classic'); fail(new Error('too slow'), 'unavailable'); return }
+    if (built === 'low') { save(TIER_KEY, slowNow(Date.now())); fail(new Error('too slow'), 'unavailable'); return }
     // the preview page: nothing is taken down. Classic to the end of this run; afterRun() then asks for a tier lower (the step is at its last), prepared beside the 3D
     if (kept()) { resting = true; test!.resting = true; undress(); swapping('rest', ORDER[ORDER.indexOf(built!) - 1]); return }
     const lower = ORDER[ORDER.indexOf(built!) - 1]                        // classic for the rest of this run, then one tier down
@@ -487,7 +489,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (!r || !built || test?.governor === false) return
     const at = ORDER.indexOf(built)
     let to = built
-    if (tooSlow && built === 'low') { save(TIER_KEY, 'classic'); fail(new Error('too slow'), 'unavailable'); return }      // between runs, never in the middle of one
+    if (tooSlow && built === 'low') { save(TIER_KEY, slowNow(Date.now())); fail(new Error('too slow'), 'unavailable'); return }      // between runs, never in the middle of one
     if (trying) { trying = false; if (worst === 0 && gov.easy) { save(TIER_KEY, built); save(TRY_KEY, '') } else save(TRY_KEY, 'no') }
     if (worst >= 2) { cleanRuns = 0; noUp = true; to = ORDER[Math.max(0, at - 1)] }
     // steady pictures only show that the display's own rate was met, not that a phone has time to spare: there a better tier is the player's to choose
@@ -588,7 +590,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   }
   views.set(ctx, view as unknown as View<never>)
   if (!want || !fx) announce('classic')
-  else if (saved(TIER_KEY) === 'classic' && !test?.tier) { want = false; announce('unavailable') }
+  else if (slowLately(saved(TIER_KEY), Date.now()) && !test?.tier) { want = false; announce('unavailable') }
   else void build(tier)
   return view
 }
