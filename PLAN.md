@@ -20,8 +20,8 @@ recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the r
 took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`). The hold still covers any other items of
 his; remove this note once they are live.
 
-**Built, waiting for the next deploy:** COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals (branch
-`claude/funny-carson-3ygfs8`, not merged yet). Its file is only 256 px wide, so a larger original would look sharper.
+**In `main`, waiting for the next deploy:** COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals.
+Its file is only 256 px wide, so a larger original would look sharper.
 
 ## Live now
 
