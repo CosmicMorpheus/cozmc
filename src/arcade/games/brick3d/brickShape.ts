@@ -140,17 +140,25 @@ const PAINTED = /* glsl */`
   bShut *= 1.0 - 0.45 * bGroove;
   if (falling) { float seam = front * smoothstep(0.16 + px, 0.06, inner); base *= 1.0 - 0.8 * seam; bShut *= 1.0 - 0.6 * seam; }
   // moon dust: in the lower joint, on what looks up, a little everywhere on what has stood long
-  float settled_ = (falling || lit || sample_) ? 0.35 : 1.0;
+  float settled_ = bDead > 0.5 ? 1.0 : 0.35;
   bDust = clamp((max(uStuffB.y, bDead) * settled_) * (0.9 * smoothstep(1.5, 0.0, d.z) * front * (0.5 + big) + 0.75 * way.z * bevel + 0.55 * way.x * (1.0 - front) + 0.5 * bGroove + 0.04 + 0.25 * bDead) * (0.6 + 0.8 * fine), 0.0, 0.9) * (1.0 - glass * 0.6) * (1.0 - 0.85 * rubble);   // no pale dust on the rubble that fills the gaps: it must stay darker than the stone
   base = mix(base, vec3(0.235, 0.228, 0.215) * (0.85 + 0.3 * fine), bDust); bRough = mix(bRough, 1.0, bDust); bMetal *= 1.0 - bDust;
-  // light of its own
+  // light of its own. neon: the brick's colour at full strength, its weaker parts held back so that it stays a colour and not a pastel
+  vec3 neon = pow(own / max(0.35, max(own.r, max(own.g, own.b))), vec3(1.4));
+  neon = mix(neon, vec3(1.0), 0.16 * smoothstep(0.30, 0.10, dot(neon, vec3(0.2126, 0.7152, 0.0722))));      // blue is the darkest light there is: lifted, or it is lost on a dim screen
   bGlow = vec3(0.0); bRim = 0.0; vec3 hot = mix(own, vec3(1.0), 0.55);
   if (falling) {
     float whiter = max(way.x, way.w) * bevel + front * step(min(d.x, d.w), min(d.y, d.z));           // top and left are the whitest, as in the classic
     bRim = max(bevel * isEdge, front * smoothstep(0.10 + px, 0.02, min(min(mix(9.0, d.x, edge.x), mix(9.0, d.y, edge.y)), min(mix(9.0, d.z, edge.z), mix(9.0, d.w, edge.w)))));
     bGlow += mix(own, vec3(1.0), mix(0.30, 0.72, whiter)) * bRim * mix(0.75, 1.1, whiter);
-    bGlow += own * (0.16 + 0.10 * glass) * front + mix(own, vec3(1.0), 0.35) * 0.9 * bGroove * (1.0 - screw);   // powered: the face is lit from inside, the pressed frame is a line of light
+    bGlow += (neon * 0.55 + own * 0.10) * front + mix(own, vec3(1.0), 0.35) * 0.9 * bGroove * (1.0 - screw);   // powered: the face is lit from inside, the pressed frame is a line of light
     base *= 1.0 - 0.5 * bRim;
+  }
+  // neon at rest: what has landed, and the small pieces, glow in their own colour so that the stack reads at a glance on a dim phone (the founder's call, 30 Dec 2026).
+  // The falling piece stays apart: brighter, and the only one with a white rim round the whole of it
+  if (!falling && !lit && bDead < 0.5) {
+    float tube = max(bevel, front * smoothstep(0.42 + px, 0.16, near));
+    base *= 0.6; bGlow += neon * (0.30 * front + 0.80 * tube) * (1.0 - 0.45 * bGroove) * (1.0 - 0.7 * screw);
   }
   if (glass > 0.0 && !lit) { float edgeLight = bevel + front * smoothstep(0.5, 0.0, near) * 0.6 + bGroove * 0.5; bGlow += own * glass * edgeLight * (falling ? 0.9 : sample_ ? 0.55 : 0.36) + own * glass * front * (falling ? 0.0 : 0.05); }
   if (ember > 0.0 && !lit) bGlow += vec3(1.0, 0.42, 0.10) * ember * (bGroove * 0.45 + bevel * 0.10 * (1.0 - bPower)) * (falling || sample_ ? 1.0 : 0.55);
