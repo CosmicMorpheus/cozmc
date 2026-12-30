@@ -9,7 +9,7 @@ import type { Birthplace, CelestialBirthRecord } from '../cozmling/celestial/typ
 import { bigThree } from '../cozmling/celestial/interpret'
 import { ChartWheel } from '../cozmling/celestial/ui/ChartWheel'
 import { parseBirthday } from '../cozmling/domain/starprint'
-import { createStarprint, problemText } from './api'
+import { createStarprint, errorCode, problemText } from './api'
 import { cleanName, inputProblem, NAME_MAX, parseBirthTime, type StarprintInput, type StarprintRecord } from './model'
 import { PlacePicker } from './PlacePicker'
 
@@ -21,8 +21,9 @@ const loadCaster = () => (casting ??= import('./cast').catch(e => { casting = nu
 export interface Draft { name: string; birthday: string; time: string; timeKnown: boolean; place: Birthplace | null }
 export const NEW_DRAFT: Draft = { name: '', birthday: '', time: '12:00', timeKnown: true, place: ORIGIN_OBSERVATORY }
 
-/** Where a Starprint can be kept: a verified wallet whose Starprints have loaded, with room for one more, while making is open. */
-export interface Keeper { wallet: string; count: number; limit: number; onMade: (s: StarprintRecord) => void }
+/** Where a Starprint can be kept: a verified wallet whose Starprints have loaded, with room for one more, while making is open.
+    onSignedOut: told when the wallet's sign-in has ended (the page then asks to verify it again). */
+export interface Keeper { wallet: string; count: number; limit: number; onMade: (s: StarprintRecord) => void; onSignedOut: () => void }
 
 export function CreateStarprint({ draft, onDraft, keeper, note }: {
   draft: Draft
@@ -52,7 +53,7 @@ export function CreateStarprint({ draft, onDraft, keeper, note }: {
     if (!keeper || !input || why) return
     setBusy(true); setProblem('')
     try { keeper.onMade(await createStarprint(keeper.wallet, input, new AbortController().signal)) }
-    catch (error) { setProblem(problemText(error)) }
+    catch (error) { if (errorCode(error) === 'wallet_required') keeper.onSignedOut(); else setProblem(problemText(error)) }
     finally { setBusy(false) }
   }
 

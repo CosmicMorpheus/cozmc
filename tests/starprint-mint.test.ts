@@ -416,6 +416,25 @@ test('real PostgreSQL: a price is offered only while the server can tell that no
   assert.equal((await live.mint(burnerWallet, star)).feeTxid, group[0].txID())
 }))
 
+test('real PostgreSQL: the list says whether the wallet is still signed in, so an empty one isn’t taken for "nothing minted"', { skip: !testDb }, () => onDatabase(async (db, keep) => {
+  const { default: starprintMint } = await import('../netlify/functions/starprint-mint.mts')
+  const { newSessionToken, sessionHash, walletScope } = await import('../netlify/cozmling/wallet.mjs')
+  const site = 'https://preview.example', wallet = addr(), token = newSessionToken(), id = await keep(wallet)
+  await db.query(`INSERT INTO starprint_mints (network, companion_id, wallet_address, mint_ref, status, traits, asset_id, delivery_status) VALUES ('testnet', $1, $2, $3, 'confirmed', '{}', 4242, 'delivered')`, [id, wallet, 'c'.repeat(24)])
+  await db.query("INSERT INTO cozmc_wallet_session (origin_scope, token_digest, wallet_address, expires_at) VALUES ($1, $2, $3, now() + interval '1 minute')", [walletScope({ origin: site }), sessionHash(token), wallet])
+  const env = { COZMC_ACCOUNT_ENABLED: '1', COZMC_ACCOUNT_ORIGIN: site, COZMC_STARPRINT_MINT: '1', DATABASE_URL: db.options.connectionString }, before = { ...process.env }, realFetch = globalThis.fetch
+  Object.assign(process.env, env); globalThis.fetch = async () => { throw new TypeError('fetch failed') }          // the function asks the node for balances: not here
+  try {
+    const ask = async () => (await starprintMint(new Request(`${site}/api/starprint-mint`, { headers: { cookie: `__Host-cozmc-wallet-v1-session=${token}`, 'X-COZMC-Wallet': wallet } }), { deploy: { context: 'deploy-preview' }, site: {} } as never)).json()
+    assert.deepEqual((({ signedIn, mints }) => [signedIn, mints.map((m: any) => m.assetId)])(await ask()), [true, [4242]])
+    await db.query("UPDATE cozmc_wallet_session SET expires_at = now() - interval '1 second'")
+    assert.deepEqual((({ signedIn, mints }) => [signedIn, mints])(await ask()), [false, []])
+  } finally {
+    globalThis.fetch = realFetch
+    for (const name of Object.keys(env)) if (name in before) process.env[name] = before[name]; else delete process.env[name]
+  }
+}))
+
 test('the report script uses the same MainNet addresses as the site', async () => {
   const { readFile } = await import('node:fs/promises')
   const script = await readFile(new URL('../scripts/starprint-report.mjs', import.meta.url), 'utf8')

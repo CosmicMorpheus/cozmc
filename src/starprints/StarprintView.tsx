@@ -5,7 +5,7 @@ import { ELEMENTS } from '../cozmling/domain/starprint'
 import { StarprintMintPanel } from '../cozmling/account/StarprintMint'
 import type { StarprintMint } from '../cozmling/account/accountClient'
 import { About, BirthSky } from '../cozmling/celestial/ui/ObservatoryScreen'
-import { removeStarprint, problemText } from './api'
+import { errorCode, removeStarprint, problemText } from './api'
 import { dateText, timeText, type StarprintRecord } from './model'
 import { WeeklyChart } from './WeeklyChart'
 
@@ -20,7 +20,8 @@ function Tabs({ id, week }: { id: string; week: boolean }) {
   )
 }
 
-export function StarprintView({ starprint: s, wallet, week, onRemoved }: { starprint: StarprintRecord; wallet: string; week: boolean; onRemoved: (id: string) => void }) {
+/** onSignedOut: told when the wallet's sign-in has ended (the page then asks to verify it again). */
+export function StarprintView({ starprint: s, wallet, week, onRemoved, onSignedOut }: { starprint: StarprintRecord; wallet: string; week: boolean; onRemoved: (id: string) => void; onSignedOut: () => void }) {
   const wheel = useRef<SVGSVGElement>(null)
   const [mint, setMint] = useState<StarprintMint | null | undefined>(undefined)
   const [problem, setProblem] = useState('')
@@ -33,7 +34,7 @@ export function StarprintView({ starprint: s, wallet, week, onRemoved }: { starp
     if (!confirm(`Remove ${s.name}? This can’t be undone.`)) return
     setBusy(true); setProblem('')
     try { await removeStarprint(wallet, s.starprintId, new AbortController().signal); onRemoved(s.starprintId) }
-    catch (error) { setProblem(problemText(error)) }
+    catch (error) { if (errorCode(error) === 'wallet_required') onSignedOut(); else setProblem(problemText(error)) }
     finally { setBusy(false) }
   }
 
@@ -41,13 +42,13 @@ export function StarprintView({ starprint: s, wallet, week, onRemoved }: { starp
     <div className="sk-page sl-page sp-view" style={{ '--o1': o1, '--o2': o2 } as CSSProperties}>
       <p className="sk-back"><a className="link" href="#/starprints">← Your Starprints</a></p>
       {week ? (
-        <div className="sk-stage"><WeeklyChart starprint={s} wallet={wallet} tabs={tabs} /></div>
+        <div className="sk-stage"><WeeklyChart starprint={s} wallet={wallet} tabs={tabs} onSignedOut={onSignedOut} /></div>
       ) : (
         <>
           <p className="sp-when">{dateText(s.birthday)}, {timeText(s.birthTime)} · {s.birthplace.fictional ? 'the Origin Observatory, Mauna Kea' : s.birthplace.place}</p>
           <div className="sk-stage"><BirthSky sky={s.chart} name={s.name} wheel={wheel} tabs={tabs} kicker="Starprint" /></div>
           <section className="sk-more sp-more">
-            <StarprintMintPanel companion={{ companionId: s.starprintId, name: s.name }} wallet={wallet} open onMint={onMint} />
+            <StarprintMintPanel companion={{ companionId: s.starprintId, name: s.name }} wallet={wallet} open onMint={onMint} onSignedOut={onSignedOut} />
             <About sky={s.chart} name={s.name} note={null} />
             {mint === null && (
               <div className="panel sp-remove">

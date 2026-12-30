@@ -53,7 +53,6 @@ const reason = (error: unknown, net: Net | null) => {
   const c = code(error)
   if (c === 'starprint_weekly') return weekly(nextOf(error))
   if (c && REASONS[c]) return REASONS[c]
-  if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
   const text = error instanceof Error ? error.message : ''
   if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
@@ -72,15 +71,20 @@ const weekly = (iso?: string | null) => `You can mint one Starprint a week. Your
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 /** companion: a Starprint (src/starprints/: its id and name), or, on the Cozmling page, a hatched Cozmling.
-    open: shown open (the Starprints page). onMint: told the mint's state whenever it changes (the weekly chart's key). */
-export function StarprintMintPanel({ companion, wallet, open = false, onMint }: {
+    open: shown open (the Starprints page). onMint: told the mint's state whenever it changes (the weekly chart's key).
+    onSignedOut: told when the wallet's sign-in has ended, so the page can ask to verify it again. */
+export function StarprintMintPanel({ companion, wallet, open = false, onMint, onSignedOut }: {
   companion: Pick<AdventurerCompanion, 'companionId' | 'name'>; wallet: string; open?: boolean; onMint?: (mint: StarprintMint | null, network: Net) => void
+  onSignedOut?: () => void
 }) {
   const { activeAddress, signTransactions, algodClient } = useWallet()
   const [mint, setMint] = useState<StarprintMint | null | undefined>(undefined)
   const [net, setNet] = useState<Net | null>(null)   // the network the server mints on: nothing is said of one until it has named it
-  // why the last look brought nothing: minting is switched off, or there was no answer (then the page offers to ask again)
-  const [missed, setMissed] = useState<'' | 'off' | 'unread'>('')
+  // why the last look brought nothing: minting is switched off, the sign-in has ended, or there was no answer (then the
+  // page offers to ask again)
+  const [missed, setMissed] = useState<'' | 'off' | 'signed-out' | 'unread'>('')
+  const signedOut = useRef(onSignedOut)
+  signedOut.current = onSignedOut
   const [feeMicro, setFeeMicro] = useState(10_000)
   const [paused, setPaused] = useState(false)
   const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one a week: when this wallet may mint its next
@@ -99,6 +103,8 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
     setMissed(was => was === 'unread' ? '' : was)
     try {
       const info = await starprintMints(wallet, task.signal)
+      // the sign-in has ended: its list is empty then, which says nothing of what this wallet has minted
+      if (info.signedIn === false) { setMissed('signed-out'); signedOut.current?.(); return }
       setMissed('')
       setNet(info.network === 'mainnet' ? 'mainnet' : 'testnet')
       if (Number.isInteger(info.feeMicro)) setFeeMicro(info.feeMicro!)
@@ -234,6 +240,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
     setNote('')
     try { await task() }
     catch (error) {
+      if (error instanceof AccountRequestError && error.status === 401) { setMissed('signed-out'); signedOut.current?.(); return }   // verify again
       if (code(error) === 'fee_invalid') remember(id, null)
       const next = code(error) === 'starprint_weekly' ? nextOf(error) : undefined
       if (next) setNextMintAt(next)
@@ -280,6 +287,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
       {/* (once the server has said which network it mints on: no flash of this before a MainNet answer) */}
       {mint !== undefined && net === 'testnet' && <p className="sl-fine"><strong>Live minting on Algorand MainNet is in the works and coming shortly.</strong> For now Starprints are minted on TestNet only.</p>}
       {mint === undefined && !missed && <p className="sl-fine" role="status">Checking…</p>}
+      {missed === 'signed-out' && <p className="sl-fine" role="alert">Verify this wallet to continue.</p>}
       {missed === 'unread' && <p className="sl-fine" role="alert">Minting couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => void refresh()}>Try again</button></p>}
 
       {mint?.status === 'confirmed' && (

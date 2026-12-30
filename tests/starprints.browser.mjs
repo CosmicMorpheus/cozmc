@@ -5,8 +5,8 @@
    wallet), for a connected wallet that hasn't verified, and signed in; a wallet connecting halfway keeps what's chosen;
    making a Starprint on the front page (the live preview, an unknown time, the default birthplace, a postcode and a city
    found by its own name), and from its old address #/starprints/new; its birth chart and the mint panel; removing; the
-   limit; making paused; and the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
-   seven days. Nothing reaches Algorand or a database. */
+   limit; making paused; the Weekly Star Chart, locked until the wallet holds the Starprint's NFT and then the next
+   seven days; and a sign-in that runs out while a page is open. Nothing reaches Algorand or a database. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -67,6 +67,7 @@ async function open(hash, { visitor = false, width = 1280 } = {}) {
     if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: state.session ? wallet : null } })     // signed in already, or not
     if (url.pathname === '/api/starprints') {
       assert.equal(req.headers()['x-cozmc-wallet'], wallet)
+      if (!state.session) return route.fulfill({ status: 401, json: { error: 'wallet_required' } })
       if (req.method() === 'GET') return route.fulfill({ json: { starprints: state.starprints, limit: state.limit, open: state.open } })
       const body = req.postDataJSON()
       if (body.action === 'create') {
@@ -79,7 +80,8 @@ async function open(hash, { visitor = false, width = 1280 } = {}) {
       if (body.action === 'remove') { state.starprints = state.starprints.filter(s => s.starprintId !== body.starprintId); return route.fulfill({ json: { removed: body.starprintId } }) }
     }
     if (url.pathname === '/api/starprint-mint' && state.minting !== 200) return route.fulfill({ status: state.minting, json: { error: state.minting === 404 ? 'disabled' : 'temporarily_unavailable' } })
-    if (url.pathname === '/api/starprint-mint') return route.fulfill({ json: { network: 'testnet', issuer: wallet, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused: false, mints: state.mints } })
+    if (url.pathname === '/api/starprint-mint' && req.method() === 'POST' && !state.session) return route.fulfill({ status: 401, json: { error: 'wallet_required' } })
+    if (url.pathname === '/api/starprint-mint') return route.fulfill({ json: { network: 'testnet', issuer: wallet, balanceAlgo: 5, dailyCap: 20, feeMicro: 10000, paused: false, signedIn: state.session, mints: state.session ? state.mints : [] } })
     if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname.startsWith(`/v2/accounts/${wallet}/assets/`)) {
       return state.holds ? route.fulfill({ json: { 'asset-holding': { amount: 1, 'asset-id': 4242 } } }) : route.fulfill({ status: 404, json: { message: 'not found' } })
     }
@@ -259,6 +261,38 @@ try {
   assert.deepEqual(t.errors, [])
   await t.close()
   state.minting = 200
+
+  // 10. the sign-in runs out (after a day) while a page is open. Wherever the page learns of it, it asks to verify the wallet
+  //     again: a minted Starprint never looks as if it could be minted, and nothing says "verify" without a button for it
+  const verify = () => t.p.getByRole('button', { name: 'Verify wallet' })
+  const go = async hash => { await t.p.evaluate(h => { location.hash = h }, hash); await new Promise(r => setTimeout(r, 200)) }
+  const minted = [{ companionId: id, serial: 7, status: 'confirmed', assetId: 4242, txid: 'T', explorer: null, publicName: null, feeTxid: 'F', delivery: { status: 'delivered', txid: 'D' } }]
+  for (const [where, mints] of [['a minted Starprint’s page', minted], ['its week', minted], ['minting', []], ['removing one', []], ['making one', minted]]) {
+    state.session = true; state.mints = mints
+    t = await open('#/starprints')
+    await t.p.getByRole('heading', { name: 'Your Starprints' }).waitFor()
+    if (where === 'minting' || where === 'removing one') {
+      await go(`#/starprints/${id}`)
+      const button = t.p.getByRole('button', { name: where === 'minting' ? /^Mint for / : 'Remove Orbi' })
+      await button.waitFor()
+      state.session = false
+      if (where === 'removing one') t.p.once('dialog', d => d.accept())
+      await button.click()
+    } else if (where === 'making one') {
+      await t.p.getByLabel('Name').fill('Later'); await t.p.getByLabel('Birthday').fill('1994-08-01')
+      state.session = false
+      await t.p.getByRole('button', { name: 'Make this Starprint' }).click()
+    } else {
+      state.session = false
+      await go(`#/starprints/${id}${where === 'its week' ? '/week' : ''}`)
+    }
+    await verify().waitFor()
+    assert.equal(await t.p.getByRole('button', { name: /^Mint/ }).count() + await t.p.getByRole('link', { name: /^Mint/ }).count(), 0, `${where}: nothing to mint is offered`)
+    if (where === 'making one') assert.equal(await t.p.getByLabel('Name').inputValue(), 'Later', 'what was chosen stays')
+    assert.deepEqual(t.errors, [])
+    await t.close()
+  }
+  state.session = true
   console.log('Starprints page: all checks passed')
 } catch (e) {
   if (last) {
