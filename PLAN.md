@@ -18,7 +18,7 @@ before trusting this page.
 deploy of `main`, once the work in progress is finished and Mark gives the go-ahead. Which work that covers isn't
 recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the rest (deploy `6b33f1ab`, which also
 took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`), and on 30 Dec the 3D arcade's "arcade after dark" look with its new covers,
-and with it everything then in `main`. The hold still covers any other items of
+and with it everything then in `main`, and the same morning the corrected Holders and Token pages (deploy `6b347ee1`). The hold still covers any other items of
 his; remove this note once they are live.
 
 COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals, went live on 30 Dec. Its file is only 256 px
@@ -28,7 +28,7 @@ wide, so a larger original would look sharper.
 
 | Part | State | Details |
 |---|---|---|
-| The site | Since 30 Dec cozmc.live runs `main` with the 3D arcade's "arcade after dark" look, its three new covers and COZMC OG BINARY. The deploy before it was `6b33f3ae` (`main` 2ce80b67, 29 Dec). `npm run check:live` passes. | CLAUDE.md |
+| The site | Since 30 Dec, 03:49 UTC, cozmc.live runs `main` bbab5f8d (Netlify deploy `6b347ee1`): the 3D arcade's "arcade after dark" look, its three new covers, COZMC OG BINARY, and the corrected Holders and Token pages: 32QP…AP56M is the team's main wallet (Mark, 30 Dec), no pool contract, and what it holds and has staked counts as the team's (25 %, not under 0.1 %). The deploy before it was `6b347d19` (`main` d9e28006). `npm run check:live` passes. | CLAUDE.md |
 | Music | 44 songs since 29 Dec (`MUSIC_IDS` in `src/config.ts`; 31 are Mark's picks that day). The new ones haven't been played through on the live site yet. Eleven look like fan uploads, which may be taken down; the player skips a missing video. | README.md |
 | Share preview | Since 26 Dec the description leads with the Playtest Lab (the founder's wording) and the share image is the Playtest Lab artwork with the official wordmark (`cozmc-og-v5.jpg`). Sites that cached the old preview show it until they fetch again. | `index.html`; brand/README.md |
 | Address | cozmc.live since 7 Dec; it is Netlify's primary domain. cozmc.us forwards each visitor, with their progress. | MOVE-TO-COZMC-LIVE.md |
