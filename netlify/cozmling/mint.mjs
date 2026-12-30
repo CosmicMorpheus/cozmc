@@ -50,6 +50,9 @@ export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42O
 export const PACT_VAULT_APP = 3656084807
 const VAULT_ADDRESS = algosdk.getApplicationAddress(PACT_VAULT_APP).toString()
 const NAME_BYTES = 32, UNIT_BYTES = 8, URL_BYTES = 96, VALID_ROUNDS = 40
+/** How far (in rounds: about a minute) the indexer may be behind the node and still be believed that nothing has been paid.
+    It usually keeps up to within a block or two. */
+const INDEXER_LAG_ROUNDS = 20
 /** The mint fee: 0.01 ALGO. */
 export const FEE_MICRO = 10_000
 export const feeNote = mintRef => `cozmc:starprint:v1:fee:${mintRef}`
@@ -366,23 +369,28 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     return { state: !t && Number(page?.currentRound) > Number(lastValid) ? 'never' : 'unknown' }
   }
 
+  /** The node's last round, or null if it didn't answer. */
+  async function lastRound() {
+    try { return Number((await algod.status().do()).lastRound) } catch { return null }
+  }
+
   /** The fee payment, as the chain records it: confirmed, from this wallet, enough, with this mint's note, to
       the issuer (TestNet) or to the Pact Vault in a group that burns COZMC in the Bonfire (MainNet).
-      null: not found yet. From the node while it remembers it, otherwise the indexer. */
+      null: not found yet, or not known yet. From the node while it remembers it, otherwise the indexer. */
   async function feePaid(txid, row, receiver) {
     let t = null
     try {
       const p = await algod.pendingTransactionInformation(txid).do()
       if (Number(p.confirmedRound ?? 0) > 0) {
         const x = p.txn.txn
-        t = { type: x.type, sender: String(x.sender), receiver: String(x.payment?.receiver ?? ''), amount: Number(x.payment?.amount ?? 0), note: x.note,
+        t = { id: txid, type: x.type, sender: String(x.sender), receiver: String(x.payment?.receiver ?? ''), amount: Number(x.payment?.amount ?? 0), note: x.note,
           group: x.group ? Buffer.from(x.group).toString('base64') : null, round: Number(p.confirmedRound) }
       }
     } catch { /* gone from the node's memory: ask the indexer */ }
     if (!t) {
       try {
         const x = (await indexer.lookupTransactionByID(txid).do()).transaction
-        if (x?.confirmedRound) t = { type: x.txType, sender: String(x.sender), receiver: String(x.paymentTransaction?.receiver ?? ''), amount: Number(x.paymentTransaction?.amount ?? 0), note: x.note,
+        if (x?.confirmedRound) t = { id: txid, type: x.txType, sender: String(x.sender), receiver: String(x.paymentTransaction?.receiver ?? ''), amount: Number(x.paymentTransaction?.amount ?? 0), note: x.note,
           group: x.group ? Buffer.from(x.group).toString('base64') : null, round: Number(x.confirmedRound) }
       } catch { /* not found yet */ }
     }
@@ -397,8 +405,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   /** The fee for this mint, found on chain by its note, for a player who paid on another device (or whose page
       lost the payment's id): the first confirmed payment from this wallet with this mint's note that passes every
       check feePaid makes. null if there's none yet; undefined if nobody can say (the indexer didn't answer, or not enough
-      to check a payment that is there). Only reads. */
-  async function findFee(row, receiver) {
+      to check a payment that is there; or, asked before a price is offered, it has fallen far behind). Only reads. */
+  async function findFee(row, receiver, { offering = false } = {}) {
     let page
     try {
       page = await indexer.searchForTransactions().address(row.wallet_address).addressRole('sender').txType('pay')
@@ -412,17 +420,21 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       if (paid) return id
       if (paid === null) none = undefined
     }
+    if (offering && page?.currentRound != null && (await lastRound() ?? 0) - Number(page.currentRound) > INDEXER_LAG_ROUNDS) none = undefined
     return none
   }
 
-  /** MainNet: the fee's group also sent COZMC from the player to the Bonfire. */
+  /** MainNet: the fee's group also sent COZMC from the player to the Bonfire. null: not known. The indexer is often a block
+      behind the node, so its answer says that there's no burn only if it has that block: if it holds the payment itself. */
   async function burnedInGroup(t, wallet) {
     if (!t.group) return false
     let page
     try { page = await indexer.searchForTransactions().address(wallet).round(t.round).do() } catch { return null }
-    return (page.transactions ?? []).some(x => x.group && Buffer.from(x.group).toString('base64') === t.group
+    const inBlock = page?.transactions ?? []
+    const burned = inBlock.some(x => x.group && Buffer.from(x.group).toString('base64') === t.group
       && x.txType === 'axfer' && String(x.sender) === wallet && Number(x.assetTransferTransaction?.assetId) === COZMC_ASA
       && String(x.assetTransferTransaction?.receiver) === BONFIRE_ADDRESS && Number(x.assetTransferTransaction?.amount ?? 0) > 0)
+    return burned || (inBlock.some(x => x.id === t.id) ? false : null)
   }
 
   async function markConfirmed(row, c) {
@@ -436,8 +448,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   async function settle(row) {
     const c = await confirmation(row.txid)
     if (c?.assetId) return markConfirmed(row, c)
-    let round
-    try { round = Number((await algod.status().do()).lastRound) } catch { return row }     // no answer: nothing is known
+    const round = await lastRound()
+    if (round == null) return row                                 // no answer: nothing is known
     if (round <= Number(row.last_valid)) {
       if (row.signed_txn) { try { await algod.sendRawTransaction(new Uint8Array(row.signed_txn)).do() } catch { /* already in the pool, or confirmed */ } }
       return row
@@ -485,7 +497,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
     if (row.status === 'awaiting_fee') {
       // no payment named: it may already be on chain (paid on another device), found by this mint's note
-      if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address)
+      if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address, { offering: true })
       if (feeTxid === undefined) throw new CozmlingRequestError('fee_pending', 409)     // nobody can say whether it's paid: never ask for a payment then
       if (!feeTxid) {
         if (kind.weekly) await mustBeAWeekSinceLast(db, kind, row.wallet_address, row.network)   // the last check before the player is asked to pay

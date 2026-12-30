@@ -78,8 +78,8 @@ const indexed = (t: any) => ({
   paymentTransaction: t.txn.payment ? { receiver: String(t.txn.payment.receiver), amount: t.txn.payment.amount } : undefined,
   assetTransferTransaction: t.txn.assetTransfer ? { assetId: t.txn.assetTransfer.assetIndex, receiver: String(t.txn.assetTransfer.receiver), amount: t.txn.assetTransfer.amount } : undefined,
 })
-/** An indexer that has read nothing yet: it has no transaction, and can't say that any never happened. */
+/** An indexer that has nothing and doesn't say how far it has read: it can't prove that any transaction never happened. */
 export const noIndexer = {
   lookupTransactionByID: (id = '') => ({ do: async () => { throw notFound(`no transaction found for transaction id: ${id}`) } }),
-  searchForTransactions: () => { const q: any = { do: async () => ({ currentRound: 0n, transactions: [] }) }; for (const by of ['address', 'round', 'addressRole', 'txid', 'txType', 'notePrefix']) q[by] = () => q; return q },
+  searchForTransactions: () => { const q: any = { do: async () => ({ transactions: [] }) }; for (const by of ['address', 'round', 'addressRole', 'txid', 'txType', 'notePrefix']) q[by] = () => q; return q },
 }
