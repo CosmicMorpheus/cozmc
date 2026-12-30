@@ -1,5 +1,5 @@
 import { type Chunk, type Progress, type Renderer3D, STEPS, type Step, TIERS, type TierName, type View, type ViewState } from './contract'
-import { ON_KEY, TIER_KEY, resting as slowLately, startIn3D, tooSlow as slowNow } from './choice'
+import { NOTE_KEY, ON_KEY, ORDER, TIER_KEY, heed, resting as slowLately, startIn3D, tooSlow as slowNow } from './choice'
 import { mark } from './mark'                                           // not from compile.ts: that one imports three, and this file loads with the arcade
 import { quiet } from './quiet'
 
@@ -17,8 +17,10 @@ const TRY_KEY = 'cozmc-arcade-3d-try', FX_KEY = 'cozmc-arcade-fx'
 const here: Record<string, string> = {}                                   // choices, while the browser refuses to save them
 const saved = (key: string) => { try { return here[key] ?? localStorage.getItem(key) } catch { return here[key] ?? null } }
 const save = (key: string, v: string) => { try { localStorage.setItem(key, v); delete here[key] } catch { here[key] = v } }
+/** The note for the next start (choice.ts): in the browser's own storage or not at all. Where that is blocked or full, all goes on as if there were none. */
+const noted = () => { try { return localStorage.getItem(NOTE_KEY) } catch { return null } }
+const note = (v: string | null) => { try { if (v === null) localStorage.removeItem(NOTE_KEY); else localStorage.setItem(NOTE_KEY, v) } catch { /* as if there were none */ } }
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-const ORDER: readonly TierName[] = ['low', 'medium', 'high']
 const TIME_TO_READY = 30_000                                              // ms of idle time before giving up for this visit; the page offers the original picture meanwhile
 
 /** For the tests and the picture tools only (see hook()). The stage fills in the lower half. */
@@ -131,7 +133,13 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   const canvas = ctx.canvas, LW = canvas.width, LH = canvas.height
   const test = hook(), gov = governor()
   if (!test) startIn3D(saved, save)
+  live?.retire()                                                          // the game before this one, if it is still there: first, for it takes its own note away
   let state: ViewState = 'classic', gone = false
+  /* unproven: the tier the note names, which has still to show a whole run. felled: the graphics were taken away from it, so the note stays, however the
+     game is left. aside: the note is put away while nobody is looking: phones end pages and take graphics away in the background, whatever they show. */
+  let unproven: TierName | null = null, felled = false, aside = false
+  const jot = () => { aside = document.hidden; if (unproven && !aside) note(unproven) }
+  const tidy = () => { if (unproven && !felled && !lost) { note(null); aside = true } }
   let want = saved(ON_KEY) !== 'off', fx = saved(FX_KEY) !== 'off'
   let tier: TierName = (() => {
     const t = test?.tier ?? saved(TIER_KEY)
@@ -139,11 +147,15 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   })()
   /* A better tier is only ever tried at the start of a visit, on a computer, after two whole runs kept the display's own rate, and kept once a whole run went well with it. 'high' waits to be
      tried; 'high?' is being tried, so finding it here means that the last try never came to an end; 'no' ends the matter. */
-  let trying = false
+  let trying = false, barred = false                                      // barred: 3D ended badly at Low, so the original picture for the rest of today
   if (!test?.tier) {
+    const left = noted(), now = heed(left, tier, Date.now()), badly = ORDER.some(x => x === left)
+    if (now.note !== left) note(now.note)
+    if (now.tier === null) barred = true
+    else if (now.tier !== tier) save(TIER_KEY, tier = now.tier)
     const t = saved(TRY_KEY), up = ORDER.find(x => x === t)
     if (t?.endsWith('?')) save(TRY_KEY, 'no')
-    else if (up && !coarse() && ORDER.indexOf(up) > ORDER.indexOf(tier)) { trying = true; tier = up; save(TRY_KEY, `${up}?`) }
+    else if (up && !badly && !barred && !coarse() && ORDER.indexOf(up) > ORDER.indexOf(tier)) { trying = true; tier = up; save(TRY_KEY, `${up}?`) }
   }
   let r: Renderer3D<F> | null = null, glCanvas: HTMLCanvasElement | null = null, gl: WebGL2RenderingContext | null = null, lose: ((e: Event) => void) | null = null
   let built: TierName | null = null, ready = false, lost = false, losses = 0, job = 0
@@ -378,6 +390,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
       await new Promise<void>(go => setTimeout(go))                       // let create() finish and draw its picture
       await pause()
       if (!canvas.parentElement || typeof WebGL2RenderingContext === 'undefined') throw new Unfit()
+      if (!test?.tier) { if (t !== unproven) felled = false; unproven = t; jot() }
       const c = document.createElement('canvas')
       const context = c.getContext('webgl2', {
         alpha: false, depth: false, stencil: false, antialias: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !test?.software,
@@ -428,6 +441,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   function dropped() {
     if (!lost || gone) return
     if (!want || !fx) { job++; strip(); return }                          // nobody is looking at it: build it again if they ask
+    if (unproven && !aside) felled = true
     if (++losses > 1) { fail(new Error('context lost twice')); return }
     const t = built ?? tier, worn = dressed
     trying = false; job++; undress(); strip(); announce('loading'); rebuild = t; repaint(worn)
@@ -484,6 +498,8 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     noUp = true; if (trying) { trying = false; save(TRY_KEY, 'no') }
     save(TIER_KEY, lower); undress(); strip(); tier = rebuild = lower; announce('loading')
   }
+  /** A whole run was shown in 3D: whatever ends badly from now on is not blamed on it. */
+  function proven() { if (unproven) { felled = false; tidy(); unproven = null } }
   /** Between runs: the only time the tier may change. */
   function afterRun() {
     if (!r || !built || test?.governor === false) return
@@ -508,25 +524,28 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
     if (!running) still()
   }) : null
   seen?.observe(canvas)
-  const back = () => { gov.settle(); lastAt = 0; if (dressed && !running && !document.hidden) look() }
-  document.addEventListener('visibilitychange', back)
+  const back = () => {
+    gov.settle(); lastAt = 0; if (dressed && !running && !document.hidden) look()
+    if (document.hidden) tidy(); else later(() => { if (!lost) jot() }, 1000)       // back again, and the graphics were not taken away meanwhile
+  }
+  document.addEventListener('visibilitychange', back); addEventListener('pagehide', tidy)
 
   function stop() {
-    gone = true; job++; if (trying && !lost) save(TRY_KEY, tier)          // left before a run could tell: try again next time
+    tidy(); gone = true; job++; if (trying && !lost) save(TRY_KEY, tier)          // left before a run could tell: try again next time
     timers.forEach(clearTimeout); timers.clear()
     const waiting = openGate; openGate = []; waiting.forEach(f => f()); nudge()       // they wake, see it is over, and stop
-    seen?.disconnect(); document.removeEventListener('visibilitychange', back)
+    seen?.disconnect(); document.removeEventListener('visibilitychange', back); removeEventListener('pagehide', tidy)
     undress(); strip(); announce('classic')
     if (views.get(ctx) === (view as unknown)) views.delete(ctx)
     if (live === me) live = null
   }
   const me = { retire() { if (gone) return; const worn = dressed; stop(); repaint(worn) } }
-  live?.retire(); live = me
+  live = me
 
   /** The only place 2D and 3D are swapped. */
   function choose(idle: boolean): boolean {
     if (!idle) starting = false
-    else if (running && !starting) { running = false; calm = false; lastAt = 0; wake(); afterRun(); open(); nudge(); if (rebuild) later(next, 50) }
+    else if (running && !starting) { running = false; calm = false; lastAt = 0; wake(); if (state === '3d' && !lost) proven(); afterRun(); open(); nudge(); if (rebuild) later(next, 50) }
     if (lost) dropped()
     if (state !== '3d') {
       // everything is built by now, so it may also come on with a run's first picture, or in mid-flight if the player asks
@@ -590,7 +609,7 @@ export function stage<F, R>(ctx: CanvasRenderingContext2D, rules: R, still: () =
   }
   views.set(ctx, view as unknown as View<never>)
   if (!want || !fx) announce('classic')
-  else if (slowLately(saved(TIER_KEY), Date.now()) && !test?.tier) { want = false; announce('unavailable') }
+  else if (barred || (slowLately(saved(TIER_KEY), Date.now()) && !test?.tier)) { want = false; announce('unavailable') }
   else void build(tier)
   return view
 }
