@@ -649,3 +649,7 @@ Not checked, and to be looked at before this goes live:
   bounce or stack in.
 - A slow or broken connection while the pictures are being fetched (the code waits two seconds for them and draws
   what has not come).
+
+## The covers
+
+The three games' cover pictures (`public/assets/<game>/cover.webp`) are stills from these models: `scripts/arcade-covers/README.md` says how to draw them again.
