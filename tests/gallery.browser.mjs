@@ -184,11 +184,20 @@ try {
     })
 
     const zodiac = 'community/gallery/zodiac-starprints', leo = 'bex-v31-leo', cardDrawn = page => page.locator('[data-holo-status="holo"]').waitFor()
+    await check('production: on the Zodiac page an arrow right of the Holo Studio’s button points at it, green head first; not in the larger view, nor in the other collections', async () => {
+      for (const other of ['cozmc-originals', 'six-paths']) { await go(page, `community/gallery/${other}`); await page.getByRole('link', { name: 'Try the Holo Studio' }).waitFor(); assert.equal(await page.locator('.gal-ways__arrow').count(), 0, other) }
+      await go(page, zodiac); const arrow = page.locator('.gal-ways__arrow'); await arrow.waitFor(); assert.equal(await arrow.count(), 1)
+      const [button, points] = await page.locator('.gal__head .gal-ways').evaluate(w => { const r = w.querySelector('a').getBoundingClientRect(), a = w.querySelector('svg'), b = a.getBoundingClientRect(), of = c => { const xs = [...a.querySelectorAll('path')].filter(e => e.getAttribute('fill') === `var(--${c})`).flatMap(e => [...e.getAttribute('d').matchAll(/M(\d+) /g)].map(m => Number(m[1]))); return Math.max(...xs) }; return [{ right: r.right, top: r.top, bottom: r.bottom }, { left: b.left, middle: b.top + b.height / 2, green: of('phos'), orange: of('fire'), hidden: a.getAttribute('aria-hidden'), moves: getComputedStyle(a).animationName }] })
+      assert.ok(points.left > button.right && points.left < button.right + 30 && points.middle > button.top && points.middle < button.bottom, JSON.stringify([button, points]))
+      assert.ok(points.green < points.orange, 'the green head comes first'); assert.deepEqual([points.hidden, points.moves], ['true', 'gal-point'])
+      await page.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(await arrow.evaluate(e => getComputedStyle(e).animationName), 'none', 'still for whoever wants less motion'); await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await go(page, `${zodiac}/${leo}`); assert.deepEqual([await dialog(page).locator('.gal-ways a').count(), await dialog(page).locator('.gal-ways__arrow').count()], [1, 0])
+    })
     await check('production: the Zodiac collection and an artwork lead to the free Holo Studio, which opens with that artwork; Back returns to it', async () => {
       await go(page, `${zodiac}/${leo}`)
       assert.equal(await dialog(page).count(), 1)
       assert.deepEqual(await page.locator('.gal-ways a').evaluateAll(all => all.map(a => `${a.textContent} ${a.getAttribute('href')}`)),
-        ['Try the Holo Studio #/holo-studio', `Try it in the Holo Studio #/holo-studio?artwork=${leo}`])
+        ['Try the Holo Studio #/holo-studio?artwork=bex-v31-aries', `Try it in the Holo Studio #/holo-studio?artwork=${leo}`])
       assert.equal(await dialog(page).locator('.kicker').innerText().then(t => t.toLowerCase()), 'zodiac - starprints · leo')
       assert.equal(await page.locator(`[data-artwork="${leo}"]`).getAttribute('aria-label'), 'The Radiant Heart, Leo: open larger view')
       assert.equal(await page.locator('.gal-tile__sign').count(), 12, 'each tile names its sign')
@@ -204,6 +213,16 @@ try {
       await page.goForward(); await cardDrawn(page); await page.evaluate(() => scrollTo(0, 150))
       await page.getByRole('button', { name: 'Show the card large' }).click(); await go(page, 'about')
       assert.deepEqual(await page.evaluate(() => [scrollY, document.documentElement.style.overflow, document.querySelectorAll('[inert]').length]), [0, '', 0])
+    })
+    await check('production: from each collection the Holo Studio opens with an artwork of that collection: the one last chosen there, or its first', async () => {
+      const own = await open(), { page } = own, chosen = page.locator('#holo-page-artwork'), firsts = { [zodiac]: 'bex-v31-aries' }
+      const enter = async at => { await go(page, at); await page.getByRole('link', { name: 'Try the Holo Studio' }).click(); await cardDrawn(page); return chosen.inputValue() }
+      for (const at of ['six-paths', 'cozmc-originals', 'zodiac-starprints'].map(id => `community/gallery/${id}`)) {
+        await go(page, at); await page.locator('.gal-tile').first().waitFor(); const ids = await page.locator('.gal-tile').evaluateAll(all => all.map(e => e.dataset.artwork))
+        const first = await enter(at); assert.equal(first, firsts[at] ?? ids[0], at)
+        const another = ids.at(-1); await chosen.selectOption(another); assert.equal(await enter(at), another, `${at}: chosen last`)
+      }
+      await own.context.close()
     })
     await check(`production, on a phone: nothing is wider than the screen in the gallery and the Studio`, async () => {
       for (const width of [390, 360, 320]) {

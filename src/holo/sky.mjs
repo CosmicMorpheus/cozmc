@@ -78,7 +78,7 @@ function ray(doc, color) {
 
 const DUST = ['#ffe2a8', '#b9f4ff', '#9af9d5', '#d8c2ff'], CURTAINS = ['#3dff8a', '#27e0d0', '#9a6bff']
 /** The comets: where each starts, which way it goes (radians), how far, when in the 8 seconds it is halfway, and how large.
-    The first is in flight at 0 and the second at 2, where a card that stays still is shown (stillAt in design.mjs). */
+    The first is in flight at 0 and the second at 2, where a card that stays still is mostly shown (stillAt in design.mjs). */
 const COMETS = [[.86, .1, 2.5, .62, 0, 1], [.2, .08, .8, .58, 2, .85], [.95, .42, 2.75, .5, 4.4, .7], [.4, .04, 1.1, .5, 5.7, .8], [.62, .2, 2.3, .44, 7, .6]]
 
 /** The sky of one card. win: the window with the renderer's CozmcSky; seed: the card's, for its clouds and dust. */

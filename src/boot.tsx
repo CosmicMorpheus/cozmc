@@ -9,6 +9,7 @@ import { MeProvider } from './components/Wallet'
 import { ShareProvider } from './components/Share'
 import { manager } from './lib/wallets'
 import { Recovery } from './components/Recovery'
+import { surviveTranslation } from './lib/translated'
 import './styles.css'
 
 // installable + offline arcade (production only: a dev service worker would cache Vite's modules)
@@ -16,6 +17,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const register = () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* site works without it */ }) }
   document.readyState === 'complete' ? register() : addEventListener('load', register)     // this file may load after the page did
 }
+
+surviveTranslation()   // before React makes its first text
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

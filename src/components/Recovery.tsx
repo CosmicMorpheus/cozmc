@@ -2,6 +2,7 @@
    App.tsx wraps each page in one (a new page starts fresh) and boot.tsx wraps the whole site in another. */
 import { Component, type ReactNode } from 'react'
 import { isLoadFailure, reportCrash } from '../lib/crash'
+import { fetchNewVersion } from '../lib/updated'
 import { SOCIAL } from '../config'
 
 interface Props { area: string; whole?: boolean; children: ReactNode }
@@ -9,7 +10,10 @@ interface Props { area: string; whole?: boolean; children: ReactNode }
 export class Recovery extends Component<Props, { error: unknown }> {
   state: { error: unknown } = { error: null }
   static getDerivedStateFromError(error: unknown) { return { error: error ?? new Error('Unknown error') } }
-  componentDidCatch(error: unknown) { reportCrash(this.props.area, error) }
+  componentDidCatch(error: unknown) {
+    reportCrash(this.props.area, error)
+    if (isLoadFailure(error)) void fetchNewVersion()   // the site was updated while this page was open: it gets the new version by itself
+  }
   render() {
     const { error } = this.state
     if (!error) return this.props.children

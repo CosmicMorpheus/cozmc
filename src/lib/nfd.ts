@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react'
 const cache = new Map<string, string | null>()
 const listeners = new Set<() => void>()
 let queue = new Set<string>()
+const asked = new Set<string>()      // on its way: a page that draws again meanwhile doesn't ask again
 let timer: ReturnType<typeof setTimeout> | null = null
 
 async function flush() {
   timer = null
   const batch = [...queue].slice(0, 20)
-  batch.forEach(a => queue.delete(a))
+  batch.forEach(a => { queue.delete(a); asked.add(a) })
   if (queue.size) timer = setTimeout(flush, 50)
   try {
     const qs = batch.map(a => `address=${a}`).join('&')
@@ -33,7 +34,7 @@ export function useNfd(address?: string | null): string | null {
     return () => { listeners.delete(l) }
   }, [])
   if (!address) return null
-  if (!cache.has(address) && !queue.has(address)) {
+  if (!cache.has(address) && !queue.has(address) && !asked.has(address)) {
     queue.add(address)
     if (!timer) timer = setTimeout(flush, 30)
   }

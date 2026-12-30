@@ -8,10 +8,10 @@
   const defaults = Object.freeze({
     character: 'RYZE', collection: 'COZMC', artist: 'BEX', signature: '', art: '',
     foil: 72, stars: 68, pulse: 58, tilt: 12, nebula: 0, seed: 8087, paused: false,
-    twinkle: 78, energy: 70, flow: 50
+    twinkle: 78, energy: 70, flow: 50, speed: 2
   })
   const limits = { foil: 100, stars: 100, pulse: 100, tilt: 18, nebula: 100,
-    twinkle: 100, energy: 100, flow: 100, seed: 4294967295 }
+    twinkle: 100, energy: 100, flow: 100, seed: 4294967295, speed: 8 }
   const portrait = Object.freeze({ x: 59, y: 228, size: 882 })
   const points8087 = [
     [768,542,'#149aff',82], [939,610,'#149aff',63],
@@ -26,13 +26,25 @@
       return {x,y,color,radius}
     })
   }
+  /* The artwork's eyes, which glow with the pulse: { at, color, size, power }. at has one [x, y, a, b, turn] for each eye, its
+     middle, its two half axes (all in parts of the picture's longer side, from its top left) and how it is turned; size and
+     power are percentages. null: the eyes stay as they are painted. */
+  const checkEyes = eyes => {
+    if (eyes === null || eyes === undefined) return null
+    const {at, color, size, power} = eyes
+    if (!Array.isArray(at) || at.length > 8 || !at.every(e => Array.isArray(e) && e.length === 5 && e.every(Number.isFinite) &&
+        e[0]>=0 && e[0]<=1 && e[1]>=0 && e[1]<=1 && e[2]>0 && e[2]<=.2 && e[3]>0 && e[3]<=.2) || !/^#[0-9a-f]{6}$/i.test(color) ||
+        !(size>=0 && size<=200) || !(power>=0 && power<=100)) throw Error('Invalid eyes.')
+    return {at: at.map(e => [...e]), color, size, power}
+  }
   const clean = patch => {
     const settings = {}
     for (const [key,value] of Object.entries(patch)) {
       if (key === 'points') settings.points = checkPoints(value)
+      else if (key === 'eyes') settings.eyes = checkEyes(value)
       else if (Object.hasOwn(limits, key)) {
         if (!Number.isFinite(+value)) throw Error('Invalid ' + key)
-        settings[key] = clamp(Math.round(+value), 0, limits[key])
+        settings[key] = clamp(Math.round(+value), key === 'speed' ? 1 : 0, limits[key])
       } else if (key === 'paused') settings.paused = !!value
       else if (key === 'art' || key === 'signature') settings[key] = String(value || '')
       else if (Object.hasOwn(defaults,key)) settings[key] = String(value ?? '').trim().slice(0,48)
@@ -143,6 +155,35 @@
     g.addColorStop(.55,color+'48'); g.addColorStop(1,color+'00')
     c.fillStyle=g; c.globalAlpha=power; c.fillRect(x-r,y-r,r*2,r*2)
   }
+  /* The eyes' light, inside the clip of the portrait. They keep the chosen color the whole time (as far as it differs from the
+     painted blue). With the beat they dim a little and then blaze up: a bright middle in the shape of each eye, and a soft
+     light around it. */
+  const rgb = color => [1,3,5].map(i => parseInt(color.slice(i,i+2),16))
+  const painted = rgb('#149aff')
+  function lightEyes(c,{at,color,size,power},left,top,side,beat) {
+    const k=rgb(color), ink=(a,white=0)=>'rgba('+k.map(v=>Math.round(v+(255-v)*white)).join()+','+a+')'
+    const other=clamp(Math.hypot(...k.map((v,i)=>v-painted[i]))/115,0,1), s=size/100
+    const spot=([x,y,a,b,turn],rx,ry,stops)=>{
+      c.save()
+      c.translate(left+x*side,top+y*side); c.rotate(turn); c.scale(a*side*rx,b*side*ry)
+      const g=c.createRadialGradient(0,0,0,0,0,1)
+      for (const [o,ink] of stops) g.addColorStop(o,ink)
+      c.fillStyle=g; c.fillRect(-1,-1,2,2)
+      c.restore()
+    }
+    for (const eye of at) {
+      const mean=(eye[2]+eye[3])/2, round=[eye[0],eye[1],eye[2]*.55+mean*.45,eye[3]*.45+mean*.55,eye[4]]
+      if (other) {
+        c.globalCompositeOperation='color'; c.globalAlpha=other*clamp(power/25,0,1)
+        spot(eye,2.15,2.5,[[0,ink(1)],[.5,ink(.96)],[.75,ink(.6)],[1,ink(0)]])
+      }
+      c.globalCompositeOperation='multiply'; c.globalAlpha=(1-beat)*power/100*.55
+      spot(eye,1.9,2.1,[[0,'#101018ff'],[.5,'#101018e0'],[1,'#10101800']])
+      c.globalCompositeOperation='screen'; c.globalAlpha=beat*power/100
+      spot(round,5.4*s,6*s,[[0,ink(.95)],[.15,ink(.72)],[.36,ink(.34)],[.65,ink(.1)],[1,ink(0)]])
+      spot(eye,1+.75*s,1.15+.85*s,[[0,ink(1,.92)],[.32,ink(1,.7)],[.62,ink(.75,.15)],[1,ink(0)]])
+    }
+  }
   function cacheForeground(canvas,cfg,images,exporting=false) {
     const c=canvas.getContext('2d',{willReadFrequently:exporting})
     c.setTransform(canvas.width/1000,0,0,canvas.height/1400,0,0)
@@ -169,17 +210,19 @@
     if (cfg.foil || cfg.stars) galaxy.draw(c, {
       x:pos.x, y:pos.y, time, foil:cfg.foil/100, stars:cfg.stars/100, art:portrait
     })
-    if (cfg.pulse) {
+    const lit=cfg.eyes && cfg.eyes.size>0 && cfg.eyes.power>0
+    if (cfg.pulse || lit) {
       c.save()
       c.globalCompositeOperation='screen'
-      const breath = (.5-.5*Math.cos(time*Math.PI*.5))**2 * cfg.pulse/100
-      glow(c,500,1295,79,'#99ff38',breath*.5)
+      const wave=.5-.5*Math.cos(time*Math.PI/4*cfg.speed), breath=wave**2*cfg.pulse/100   // (speed: beats in 8 seconds)
+      glow(c,500,1295,79,'#99ff38',Math.max(breath,lit?wave**2*cfg.eyes.power/100:0)*.5)
       const {x,y,size} = portrait
       c.beginPath(); c.rect(x,y,size,size); c.clip()
       const w=images.art.width, h=images.art.height, s=size/Math.max(w,h)
       for (const p of cfg.points) {
         glow(c,x+size/2+(p.x-.5)*w*s,y+size/2+(p.y-.5)*h*s,p.radius*size,p.color,breath*.94)
       }
+      if (lit) lightEyes(c,cfg.eyes,x+(size-w*s)/2,y+(size-h*s)/2,size,wave**1.4)
       c.restore()
     }
     c.restore()
@@ -191,11 +234,12 @@
     static get observedAttributes() { return Object.keys(defaults) }
     constructor() {
       super()
-      this._cfg={...defaults,points:CozmcCard.samplePoints}
+      this._cfg={...defaults,points:CozmcCard.samplePoints,eyes:null}
       this._pos={x:0,y:0}
       this._aim={x:0,y:0}
       this._time=0
       this._flowTime=0
+      this._drawn=this._took=this._before=0
       this._ticket=0
       this._reduced=matchMedia('(prefers-reduced-motion: reduce)')
       this.attachShadow({mode:'open'}).innerHTML = `
@@ -220,7 +264,8 @@
     attributeChangedCallback(k,old,v) {
       if (old!==v) this.configure({[k]:k==='paused'?v!==null:v??defaults[k]})
     }
-    configure(patch) {
+    /** seconds: the moment a paused card shows. */
+    configure(patch, seconds) {
       const config=clean(patch)
       const changed=k=>k in config && config[k]!==this._cfg[k]
       const refresh=changed('art') || changed('signature') ||
@@ -232,11 +277,14 @@
       if (!this._connected) return this
       if (seedChanged) this._resetGalaxy()
       if (this._cfg.paused || !this._cfg.tilt) this._resetPose()
+      if (this._cfg.paused && seconds!==undefined) { this._stop(); this._time=seconds%8; this._flowTime=(seconds*this._cfg.flow/50)%8 }
       this._describe()
       if (refresh) this._load()
       else {
         if (rebuild && this._images) this._cache()
-        this._paint()
+        // While it moves, the next picture shows the change: several changes at once are one picture, not one each.
+        if (this._raf && !this._cfg.paused && !this._reduced.matches) this._fresh=true
+        else this._paint()
       }
       return this
     }
@@ -347,6 +395,7 @@
     _stop() {
       cancelAnimationFrame(this._raf)
       this._raf=0; this._last=0
+      this._drawn=this._took=this._before=0; this._fresh=false
     }
     _wake() {
       if (this._connected && this._images && !this._raf && !document.hidden && this._visible &&
@@ -355,16 +404,23 @@
     _tick=now=>{
       this._raf=0
       if (!this._images || this._cfg.paused || this._reduced.matches) return
-      const dt=this._last?Math.min((now-this._last)/1000,.065):.016
+      // How long the device took for the last two pictures: until the page had its next turn. Where that is long, each is
+      // followed by a rest of the same length, so that the page keeps half of its time for taps and scrolling.
+      if (this._drawn) { this._before=this._took; this._took=now-this._drawn; this._drawn=0 }
+      const long=Math.min(this._before,this._took,400), slow=long>40
+      if (slow && now-this._last<2*long) {this._wake();return}
+      const dt=this._last?Math.min((now-this._last)/1000,slow?.8:.065):.016
       const moving=Math.abs(this._aim.x-this._pos.x)+Math.abs(this._aim.y-this._pos.y)>.0005
-      if (!moving && dt<.032 && this._last) {this._wake();return}
+      if (!moving && !this._fresh && dt<.032 && this._last) {this._wake();return}
+      this._fresh=false
       this._last=now; this._time=(this._time+dt)%8
       // Keep a separate clock so dragging Flow speed never jumps to a new position.
       this._flowTime=(this._flowTime+dt*this._cfg.flow/50)%8
       const f=1-Math.exp(-dt*15)
       for(const k of ['x','y']) this._pos[k]=moving?this._pos[k]+(this._aim[k]-this._pos[k])*f:this._aim[k]
-      const {stars,pulse,nebula,twinkle,energy,flow}=this._cfg
-      this._paint(moving || stars>0 || pulse>0 || (nebula>0 && (twinkle>0 || (energy>0 && flow>0))))
+      const {stars,pulse,nebula,twinkle,energy,flow,eyes}=this._cfg
+      this._paint(moving || stars>0 || pulse>0 || eyes?.power>0 || (nebula>0 && (twinkle>0 || (energy>0 && flow>0))))
+      this._drawn=now
     }
     _paint(animate=true) {
       if (!this._images || !this._canvas.width || !this._visible || document.hidden) return

@@ -49,6 +49,10 @@ export interface Premade {
   has(name: string, w: number, h: number): boolean
   /** It is in the list and has not failed: load() may still bring it. */
   listed(name: string, w: number, h: number): boolean
+  /** On the site: one of the maps whose name `pick` accepts should be a picture by now, and isn't (still on its way, or broken). The site then doesn't
+      draw it itself, as the tools do: Windows takes up to minutes to make those shaders ready, and when 3D is given up meanwhile, Chrome's graphics stand
+      still until it has finished, in every tab. Asked before the maps are copied. Always false for the tools (MapTest). */
+  late(pick: (name: string) => boolean): boolean
   /** Copy layer `layer` of the map into `to` (for a cube the side, for an array the layer). False: not there, draw it yourself. Once every layer
       has been copied the pictures are let go; to copy again, load() again. Inside quiet(). */
   put(r: WebGLRenderer, name: string, to: WebGLRenderTarget, layer?: number, level?: number): boolean
@@ -144,6 +148,7 @@ export function createPremade(list: MapList, urls: Record<string, string | undef
     },
     has: (name, w, h) => ready.has(key(name, w, h)),
     listed: (name, w, h) => usable(key(name, w, h)),
+    late: pick => !test && Object.keys(list).some(k => pick(k.slice(0, k.lastIndexOf('@'))) && (list[k].for ?? 'hml').includes(tier[0]) && list[k].files.every(f => !!urls[f]) && !ready.has(k)),
     put(r, name, to, layer = 0, level = 0) {
       const k = key(name, to.width >> level, to.height >> level), x = ready.get(k)
       if (!x || gone) return false

@@ -8,32 +8,40 @@ export const CONTROLS = Object.freeze({
   foil: Object.freeze({ min: 0, max: 100, start: 66 }),
   /** up to 100 is the renderer's own sparkle; what is over 100 is a second layer of sparkles on top */
   sparkle: Object.freeze({ min: 0, max: 200, start: 200 }),
+  /** how bright the placed glows get */
   pulse: Object.freeze({ min: 0, max: 100, start: 0 }),
   /** how far the card tilts, in degrees */
   tilt: Object.freeze({ min: 0, max: 18, start: 6 }),
+  /** how often the eyes and the glows light up in 8 seconds, after which the card's stars are back where they began */
+  speed: Object.freeze({ min: 1, max: 8, start: 2 }),
   /** the sky over the picture (sky.mjs): each starts off, so the starting look is as Mark chose it */
   ...Object.fromEntries(SKY.map(name => [name, Object.freeze({ min: 0, max: 100, start: 0 })])),
 })
+/** The glow of the artwork's own eyes: how bright it gets and how large it is, in percent, and its color (the painted one to start with). */
+export const EYES = Object.freeze({ power: Object.freeze({ min: 0, max: 100, start: 0 }), size: Object.freeze({ min: 20, max: 200, start: 100 }), startColor: '#149aff' })
 export const MAX_GLOWS = 12
 /** A glow: x and y from 0 to 1 across the artwork, its colour, and its radius from 0.01 to 0.15 of the artwork's width. */
 export const GLOW = Object.freeze({ minRadius: 0.01, maxRadius: 0.15, startRadius: 0.05, startColor: '#149aff' })
 
-export const startingDesign = () => ({ ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.start])), glows: [] })
+export const startingDesign = () => ({ ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.start])), glows: [], eyes: { color: EYES.startColor, power: EYES.power.start, size: EYES.size.start } })
 
-const KNOWN = new Set([...Object.keys(CONTROLS), 'glows'])
-/** What a design kept before the sky was added holds: it is read as it was, with no sky. */
-const BEFORE_SKY = ['foil', 'glows', 'pulse', 'sparkle', 'tilt'].join()
+const KEYS = [...Object.keys(CONTROLS), 'glows', 'eyes'].sort().join()
+/** What a look had before there was a glow of the eyes, and what it had before there was a sky: each is read as it was. */
+const EARLIER = 'foil,glows,pulse,sparkle,tilt', BEFORE_SKY = 'eyes,foil,glows,pulse,sparkle,speed,tilt'
+const NO_SKY = Object.fromEntries(SKY.map(name => [name, 0]))
+const COLOR = /^#[0-9a-f]{6}$/i
 const round = (n, places) => { const r = Math.round(n * 10 ** places) / 10 ** places; return r === 0 ? 0 : r }
 
-/** A design exactly as it is stored, or null if anything about it isn't as it must be: nothing is guessed or cut to fit.
-    It holds every control, or (kept before the sky was added) every one but the sky's. */
+/** A design exactly as it is stored, or null if anything about it isn't as it must be: nothing is guessed or cut to fit. */
 export function readDesign(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const keys = Object.keys(value).sort().join(), old = keys === BEFORE_SKY
-  if (!old && (keys !== [...KNOWN].sort().join())) return null
+  const has = Object.keys(value).sort().join()
+  if (has === EARLIER) { const { eyes, speed } = startingDesign(); value = { ...value, eyes, speed, ...NO_SKY } }
+  else if (has === BEFORE_SKY) value = { ...value, ...NO_SKY }
+  else if (has !== KEYS) return null
   const design = {}
   for (const [name, { min, max }] of Object.entries(CONTROLS)) {
-    const n = old && SKY.includes(name) ? 0 : value[name]
+    const n = value[name]
     if (!Number.isInteger(n) || n < min || n > max) return null
     design[name] = n === 0 ? 0 : n
   }
@@ -43,24 +51,33 @@ export function readDesign(value) {
     if (!g || typeof g !== 'object' || Array.isArray(g) || Object.keys(g).sort().join() !== 'color,radius,x,y') return null
     const { x, y, radius, color } = g
     if (![x, y, radius].every(n => typeof n === 'number' && Number.isFinite(n)) || x < 0 || x > 1 || y < 0 || y > 1
-      || radius < GLOW.minRadius || radius > GLOW.maxRadius || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return null
+      || radius < GLOW.minRadius || radius > GLOW.maxRadius || typeof color !== 'string' || !COLOR.test(color)) return null
     design.glows.push({ x: round(x, 4), y: round(y, 4), radius: round(radius, 4), color: color.toLowerCase() })
   }
+  const { eyes } = value
+  if (!eyes || typeof eyes !== 'object' || Array.isArray(eyes) || Object.keys(eyes).sort().join() !== 'color,power,size'
+    || typeof eyes.color !== 'string' || !COLOR.test(eyes.color)) return null
+  for (const name of ['power', 'size']) if (!Number.isInteger(eyes[name]) || eyes[name] < EYES[name].min || eyes[name] > EYES[name].max) return null
+  design.eyes = { color: eyes.color.toLowerCase(), power: eyes.power === 0 ? 0 : eyes.power, size: eyes.size }
   return design
 }
 
-/** One line of text for a design: the same design always gives the same line. */
+/** One line of text for a design: the same design always gives the same line. (The eyes and the speed stand in it only when they
+    were changed, and the sky only when there is one, so that every look from before keeps its line.) */
 export function designText(design) {
   const d = readDesign(design)
   if (!d) throw Error('Not a card design.')
-  return JSON.stringify([d.foil, d.sparkle, d.pulse, d.tilt, d.glows.map(g => [g.x, g.y, g.radius, g.color]), SKY.map(name => d[name])])
+  const { color, power, size } = d.eyes, s = startingDesign(), sky = hasSky(d), more = sky || d.speed !== s.speed || color !== s.eyes.color || power !== s.eyes.power || size !== s.eyes.size
+  return JSON.stringify([d.foil, d.sparkle, d.pulse, d.tilt, d.glows.map(g => [g.x, g.y, g.radius, g.color]), ...(more ? [[color, power, size], d.speed] : []), ...(sky ? [SKY.map(name => d[name])] : [])])
 }
 export const sameDesign = (a, b) => designText(a) === designText(b)
 
-/** The renderer's own settings (cozmc-card.js configure) for a design. Its own nebula stays off: it lies behind the picture,
-    where it can't be seen. The sky is drawn with the sparkles, and the renderer draws and moves those only when it has some to
-    draw: so with a sky and no sparkle it is told 1, and firstLayer says how much it really is. */
-export const cardSettings = design => ({ foil: design.foil, stars: Math.max(hasSky(design) ? 1 : 0, Math.min(100, design.sparkle)), pulse: design.pulse, tilt: design.tilt,
+/** The renderer's own settings (cozmc-card.js configure) for a design. eyes: where the artwork's eyes are (eyes.json); without
+    them they stay as they are painted. Its own nebula stays off: it lies behind the picture, where it can't be seen. The sky
+    is drawn with the sparkles, and the renderer draws and moves those only when it has some to draw: so with a sky and no
+    sparkle it is told 1, and firstLayer says how much it really is. */
+export const cardSettings = (design, eyes) => ({ foil: design.foil, stars: Math.max(hasSky(design) ? 1 : 0, Math.min(100, design.sparkle)), pulse: design.pulse, tilt: design.tilt, speed: design.speed,
+  eyes: eyes?.length && design.eyes.power > 0 ? { at: eyes, ...design.eyes } : null,
   nebula: 0, twinkle: 0, energy: 0, flow: 0, points: design.glows.map(g => ({ x: g.x, y: g.y, radius: g.radius, color: g.color })) })
 /** How strong the renderer's own sparkles are, 0 to 1. */
 export const firstLayer = design => Math.min(100, design.sparkle) / 100
@@ -90,5 +107,6 @@ export function addSecondLayer(win, layer) {
   }
 }
 
-/** The moment at which a card that stays still is shown, in seconds: glows light only with the pulse, which is brightest at 2. */
-export const stillAt = design => design.pulse > 0 ? 2 : 0
+/** The moment at which a card that stays still is shown, in seconds: in the middle of the first beat the eyes and
+    the glows are at their brightest. */
+export const stillAt = design => design.pulse > 0 || design.eyes.power > 0 ? 4 / design.speed : 0

@@ -17,20 +17,21 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode 
 import { HOLO_CATALOGS } from '../config'
 import { galleryHref } from '../gallery/model'
 import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './cardStage'
-import { CONTROLS, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
-import type { ControlName, Design, Glow, Layer } from './design.mjs'
-import { createSky } from './sky.mjs'
+import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
+import type { Design, EyeGlow, Glow, Layer } from './design.mjs'
+import { SKY, createSky } from './sky.mjs'
+import type { SkyName } from './sky.mjs'
 import { createPreviewPreset } from './holo-adapter.mjs'
 import type { PublicCatalog, PublicCatalogArtwork } from './holo-adapter.mjs'
 import { loadLettering, useLettering } from './lettering'
-import { listedArtwork } from './looks'
+import { eyesOf, listedArtwork } from './looks'
 import type { ListedArtwork } from './looks'
 import './holo-studio.css'
 
 /** An artwork that can be chosen, with the catalog it is in. */
 type Piece = { catalog: PublicCatalog; art: PublicCatalogArtwork }
 /** The renderer's card, as far as the Studio needs it (public/holo/kit/cozmc-card.js). */
-type Drawn = HTMLElement & { configure(patch: object): unknown; poseAt(seconds: number, x?: number, y?: number): void }
+type Drawn = HTMLElement & { configure(patch: object, seconds?: number): unknown; poseAt(seconds: number, x?: number, y?: number): void }
 
 /* ---------------- the renderer ---------------- */
 
@@ -51,6 +52,7 @@ const lookOf = ({ catalog, art }: Piece, listed?: ListedArtwork) => ({ ...create
 
 /* ---------------- what is kept in this browser ---------------- */
 
+// (the gallery's buttons read the second: Gallery.tsx, forStudio)
 const KEPT = 'cozmc-holo-design:', CHOSEN = 'cozmc-holo-artwork'
 const read = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
 const keep = (key: string, value: string | null) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value) } catch { /* private window: it lasts as long as the page */ } }
@@ -78,18 +80,17 @@ const ICONS = {
 }
 const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="holo-icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>
 
-const EFFECTS: { name: ControlName; label: string; unit: string }[] = [
+const EFFECTS: { name: 'foil' | 'sparkle' | 'tilt'; label: string; unit: string }[] = [
   { name: 'foil', label: 'Foil intensity', unit: '%' }, { name: 'sparkle', label: 'Foil sparkle', unit: '%' },
-  { name: 'pulse', label: 'Portrait pulse', unit: '%' }, { name: 'tilt', label: 'Tilt range', unit: '°' },
+  { name: 'tilt', label: 'Tilt range', unit: '°' },
 ]
 /** The Cosmos tab: light that moves over the picture (sky.mjs). Each starts at 0, which is off. */
-const COSMOS: typeof EFFECTS = [
-  { name: 'nebula', label: 'Nebula clouds', unit: '%' }, { name: 'currents', label: 'Energy currents', unit: '%' },
-  { name: 'starlight', label: 'Starlight', unit: '%' }, { name: 'aurora', label: 'Aurora', unit: '%' },
-  { name: 'stardust', label: 'Stardust', unit: '%' }, { name: 'comets', label: 'Comets', unit: '%' },
+const COSMOS: { name: SkyName; label: string }[] = [
+  { name: 'nebula', label: 'Nebula clouds' }, { name: 'currents', label: 'Energy currents' }, { name: 'starlight', label: 'Starlight' },
+  { name: 'aurora', label: 'Aurora' }, { name: 'stardust', label: 'Stardust' }, { name: 'comets', label: 'Comets' },
 ]
-/** What the pulse is set to when the first glow is placed without one, and by "Turn the pulse on". */
-const PULSE_ON = 60
+/** How bright the glows are once the first one is placed, and the eyes once something else about their glow is set. */
+const PULSE_ON = 60, EYES_ON = 80
 /** How long the card still stands after the last change, in ms. */
 const STANDS = 900
 /** Where the picture is on a card, in parts of the card's width and height (public/holo/kit/cozmc-card.js, portrait). */
@@ -115,14 +116,12 @@ export function HoloStudio() {
   const [chosen, setChosen] = useState('')                                             // the artwork
   const [designs, setDesigns] = useState<Record<string, Design | null>>({})            // changed on this visit; null: reset
   const [before, setBefore] = useState<{ id: string; design: Design } | null>(null)    // what the last reset replaced
-  const [lit, setLit] = useState('')                                                   // where the first glow has just set the pulse
   const [tab, setTab] = useState<Tab>('effects')
   const [paused, setPaused] = useState(false)
   const [large, setLarge] = useState(false)
   const [marks, setMarks] = useState(true)                                             // whether the glows' markers show
   const [held, setHeld] = useState(false)                                              // something is being changed
   const stillOnly = useStillOnly()
-  const touched = useRef<Design | null>(null)                                          // the look when a slider was last touched
   const steps = useRef<Record<string, Step[]>>({})                                     // for Undo, by artwork
   const stage = useRef<HTMLElement>(null), tabs = useRef<HTMLDivElement>(null), known = useRef(pieces)
   known.current = pieces
@@ -161,11 +160,12 @@ export function HoloStudio() {
     setDesigns(all => ({ ...all, [chosen]: next }))
     keep(KEPT + chosen, next && !sameDesign(next, START) ? JSON.stringify(next) : null)
   }
-  const change = (next: Design | null) => {
+  /** moving: the card goes on meanwhile (its speed and its tilt can't be seen while it stands). */
+  const change = (next: Design | null, moving = false) => {
     const checked = next && readDesign(next)
     if (next && !checked) return
-    setLit('')
     put(checked)
+    if (!moving) hold()
   }
   /** Changes the glows, so that Undo can take it back. what: changes of the same thing in a row are one step, and none if they
       end where they began. Glows light only with the pulse: the first one turns it on if it is off. */
@@ -174,8 +174,6 @@ export function HoloStudio() {
     if (last?.what !== what) mine.push({ glows: design.glows, what, lit: lights })
     else if (JSON.stringify(glows) === JSON.stringify(last.glows)) mine.pop()
     change({ ...design, glows, ...(lights && { pulse: PULSE_ON }) })
-    if (lights) setLit(chosen)
-    hold()
   }
   const undo = () => { const last = steps.current[chosen]?.pop(); if (last) change({ ...design, glows: last.glows, ...(last.lit && design.pulse === PULSE_ON && { pulse: 0 }) }) }
 
@@ -189,6 +187,8 @@ export function HoloStudio() {
     if (!pressed.current) release.current = setTimeout(setHeld, STANDS, false)
   }
   const press = () => { pressed.current = true; hold() }
+  /** Whoever comes to the card wants to tilt it. */
+  const goOn = () => { if (!pressed.current) { clearTimeout(release.current); setHeld(false) } }
   useEffect(() => {
     const letGo = () => { if (pressed.current) { pressed.current = false; hold() } }
     const ENDS = ['pointerup', 'pointercancel', 'blur', 'contextmenu']   // (let go over another window or tab, nothing else says so)
@@ -199,10 +199,14 @@ export function HoloStudio() {
   /* the card on the stage */
   const look = useMemo(() => piece && lookOf(piece, listed), [piece, listed])
   const seed2 = listed?.seed2 ?? otherSeed(look?.seed ?? 0)
-  const bare = useMemo(() => ({ ...design, glows: [] }), Object.keys(CONTROLS).map(name => design[name as ControlName]))
+  const { color, power, size } = design.eyes
+  const bare = useMemo(() => ({ ...design, glows: [] }), [design.foil, design.sparkle, design.pulse, design.tilt, design.speed, color, power, size, ...SKY.map(name => design[name])])
   const onCard = held ? bare : design   // (the same one, however the glows change meanwhile: the card isn't drawn again)
-  const now = useRef({ design: onCard, look, seed2, paused, stillOnly, held })
-  now.current = { design: onCard, look, seed2, paused, stillOnly, held }
+  const eyes = eyesOf(chosen)
+  /** Sets something about the eyes' glow; what is set while it is off turns it on, or nothing would be seen of it. */
+  const setEyes = (more: Partial<EyeGlow>) => change({ ...design, eyes: { ...design.eyes, ...(!power && { power: EYES_ON }), ...more } })
+  const now = useRef({ design: onCard, eyes, look, seed2, paused, stillOnly, held })
+  now.current = { design: onCard, eyes, look, seed2, paused, stillOnly, held }
   const maker = {
     before() {
       const sky = createSky(window, now.current.seed2)
@@ -211,21 +215,19 @@ export function HoloStudio() {
     },
     made: (card: HTMLElement) => dress(card as Drawn),
   }
-  const stands = useRef<{ card: Drawn; at: number } | null>(null)   // the card that stands still, and at which moment
   function dress(card: Drawn) {
-    const { design, look, paused, stillOnly, held } = now.current
-    const still = stillOnly || held, at = stillAt(design)
-    card.configure({ ...look, ...cardSettings(design), paused: paused || still })
-    if (!still) stands.current = null
-    else if (stands.current?.card !== card || stands.current.at !== at) { card.poseAt(at); stands.current = { card, at } }   // as its still picture
+    const { design, eyes, look, paused, stillOnly, held } = now.current
+    const still = stillOnly || held, lit = design.pulse > 0 || design.eyes.power > 0
+    // at its brightest moment; with no glow at all it just stops where it is
+    card.configure({ ...look, ...cardSettings(design, eyes), paused: paused || still }, still && (stillOnly || lit) ? stillAt(design) : undefined)
   }
   const { host, shown, awaitingCard, problem, card, tryAgain } = useHoloCard(piece?.catalog, chosen, kitLoaded, IMAGE_SIZES, maker)
   const drawn = useRef(onCard)
   useLayoutEffect(() => {   // (before the page is painted: the layer of glows comes and goes with it)
     const it = card() as Drawn | null
     if (it) dress(it)
-    // paused between two breaths, a glow or a pulse that is being set couldn't be seen
-    if (it && paused && !held && onCard.pulse && drawn.current !== onCard) it.poseAt(stillAt(onCard))
+    // paused between two beats, a glow that is being set couldn't be seen
+    if (it && paused && !held && (onCard.pulse || onCard.eyes.power) && drawn.current !== onCard) it.poseAt(stillAt(onCard))
     drawn.current = onCard
   }, [onCard, look, paused, stillOnly, held])
 
@@ -287,7 +289,7 @@ export function HoloStudio() {
         <div className="holo-studio__edit" data-tab={tab}>
           <section className="holo-studio__stage" ref={stage} aria-label="The card">
             <Sky />
-            <div className="holo-studio__card">
+            <div className="holo-studio__card" onPointerEnter={goOn}>
               <div className="holo-page__stage" ref={host} data-awaiting-card={awaitingCard ? '' : undefined} />
               {held && shown === 'holo' && piece && <LiveGlows piece={piece} design={design} />}
             </div>
@@ -322,27 +324,22 @@ export function HoloStudio() {
                   {tab === 'cosmos' && <p className="small holo-studio__about" id="holo-cosmos-help">Light that moves over the picture, like a nebula. Each one starts off: raise it to add it. The picture’s bright parts stay clear.</p>}
                   {tab !== 'glows' ? (
                     <div className="holo-studio__sliders">
-                      {(tab === 'effects' ? EFFECTS : COSMOS).map(({ name, label, unit }) => (
-                        <label key={name}>
-                          <Icon name={name} /><span>{label}</span><output>{design[name]}{unit}</output>
-                          <input type="range" min={CONTROLS[name].min} max={CONTROLS[name].max} step={1} value={design[name]} aria-label={label} aria-valuetext={`${design[name]}${unit}`}
-                            style={filled(design[name], CONTROLS[name])} onChange={e => change({ ...design, [name]: Number(e.target.value) })}
-                            // a finger that lands on a slider to scroll the page moves it first: the browser then cancels the touch, and the slider goes back
-                            onPointerDown={e => { touched.current = design; if (!e.button) press() }} onPointerCancel={() => { if (touched.current) change(touched.current) }} />
-                        </label>
-                      ))}
+                      {/* (the card goes on moving while the sky is set: how it moves is what there is to see) */}
+                      {tab === 'cosmos' && COSMOS.map(({ name, label }) => <Slider key={name} icon={name} label={label} value={design[name]} of={CONTROLS[name]} text={design[name] ? `${design[name]}%` : 'Off'} set={n => change({ ...design, [name]: n }, true)} />)}
+                      {tab === 'effects' && EFFECTS.map(({ name, label, unit }) => <Slider key={name} icon={name} label={label} value={design[name]} of={CONTROLS[name]} text={`${design[name]}${unit}`} set={n => change({ ...design, [name]: n }, name === 'tilt')} press={name === 'tilt' ? undefined : press} />)}
+                      {tab === 'effects' && eyes && (
+                        <div className="holo-studio__eyes" role="group" aria-labelledby="holo-eyes">
+                          <h3 id="holo-eyes"><Icon name="pulse" />Eye glow</h3>
+                          <p className="small">The eyes light up and fade in an even beat.</p>
+                          <Slider label="Brightness" name="Eye glow brightness" value={power} of={EYES.power} text={power ? `${power}%` : 'Off'} set={n => setEyes({ power: n })} press={press} />
+                          <Slider label="Size" name="Eye glow size" value={size} of={EYES.size} text={`${size}%`} set={n => setEyes({ size: n })} press={press} />
+                          {/* (the card goes on moving while this one is set: the beat is what there is to see) */}
+                          <Slider label="Pulse speed" value={design.speed} of={CONTROLS.speed} text={beat(design.speed)} set={n => change({ ...design, speed: n, ...(!power && { eyes: { ...design.eyes, power: EYES_ON } }) }, true)} />
+                          <label className="holo-studio__color">Color<input type="color" value={color} aria-label="Eye glow color" onChange={e => setEyes({ color: e.target.value })} /></label>
+                        </div>
+                      )}
                     </div>
-                  ) : <Glows key={chosen} piece={piece} design={design} set={setGlows} press={press} marks={marks} setMarks={setMarks} undo={undo} canUndo={!!steps.current[chosen]?.length} />}
-                  {/* (in a box that is always there: a line that comes into the fieldset itself ends the pull of a slider in it) */}
-                  <div>
-                    {tab === 'effects' && design.pulse > 0 && !design.glows.length && (
-                      <p className="small holo-studio__hint">The pulse lights the glows you place on the picture, and there are none yet. <button type="button" className="holo-studio__text" onClick={() => goToTab('glows')}>Place a glow</button></p>
-                    )}
-                    {design.glows.length > 0 && !design.pulse && (
-                      <p className="small holo-studio__hint">Glows breathe with the portrait pulse, and that is off, so they can’t be seen. <button type="button" className="holo-studio__text" onClick={() => { change({ ...design, pulse: PULSE_ON }); goToTab(tab) }}>Turn the pulse on</button></p>
-                    )}
-                    {lit === chosen && <p className="small holo-studio__hint" role="status">Glows light with the portrait pulse, so the pulse was set to {PULSE_ON}%.</p>}
-                  </div>
+                  ) : <Glows key={chosen} piece={piece} design={design} set={setGlows} press={press} pulse={design.pulse} setPulse={n => change({ ...design, pulse: n })} marks={marks} setMarks={setMarks} undo={undo} canUndo={!!steps.current[chosen]?.length} />}
                   <div className="holo-studio__actions">
                     <button type="button" className="holo-studio__text" aria-disabled={untouched && !canGoBack} onClick={reset}><Icon name="reset" />{canGoBack ? 'Bring my look back' : 'Reset to the starting look'}</button>
                   </div>
@@ -355,6 +352,21 @@ export function HoloStudio() {
     </article>
   )
 }
+
+/** A slider with its name and its value. A finger that lands on it to scroll the page moves it first; the browser then cancels the
+    touch, and the slider goes back. press: the card stands still while it is pulled. */
+function Slider({ icon, label, name = label, value, of, text, set, press }: { icon?: keyof typeof ICONS; label: string; name?: string; value: number; of: { min: number; max: number }; text: string; set: (n: number) => void; press?: () => void }) {
+  const before = useRef(value)
+  return (
+    <label className="holo-studio__slider">
+      {icon && <Icon name={icon} />}<span>{label}</span><output>{text}</output>
+      <input type="range" min={of.min} max={of.max} step={1} value={value} aria-label={name} aria-valuetext={text} style={filled(value, of)}
+        onChange={e => set(Number(e.target.value))} onPointerDown={e => { before.current = value; if (!e.button) press?.() }} onPointerCancel={() => set(before.current)} />
+    </label>
+  )
+}
+/** How often there is a beat, in words. */
+const beat = (speed: number) => `every ${Number((8 / speed).toFixed(1))} s`
 
 /* ---------------- placing glows ---------------- */
 
@@ -377,19 +389,21 @@ type GlowsProps = {
   piece: Piece; design: Design; set: (glows: Glow[], what: string) => void; undo: () => void; canUndo: boolean
   /** a glow is being changed for as long as the pointer is down */
   press: () => void
+  /** how bright all of them get */
+  pulse: number; setPulse: (n: number) => void
   marks: boolean; setMarks: (on: boolean) => void
 }
 /** The artwork with its glows: tap it to add one, tap a glow to choose it (then its color and size can be changed), drag it or
     use the arrow keys to move it. Each has a marker, open in the middle so that it hides nothing of the glow; without the markers
     everything works the same. */
-function Glows({ piece: { art }, design: { glows }, set, press, marks, setMarks, undo, canUndo }: GlowsProps) {
+function Glows({ piece: { art }, design: { glows }, set, press, pulse, setPulse, marks, setMarks, undo, canUndo }: GlowsProps) {
   const [chosen, setChosen] = useState(-1)
   const [next, setNext] = useState({ color: GLOW.startColor, radius: GLOW.startRadius })   // the next glow's
   const map = useRef<HTMLDivElement>(null), add = useRef<HTMLButtonElement>(null)
   const goTo = useRef<number | null>(null)                 // the glow the keyboard goes to once it is there; -1: the button that adds one
-  /** the finger that drags a glow: where it is, and how far beside the glow's middle it took it */
-  const finger = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null)
-  const touched = useRef(0)                                // the size when its slider was last touched
+  /** the finger or the mouse that drags a glow: which one, where it is, and how far beside the glow's middle it took it */
+  const finger = useRef<{ i: number; x: number; y: number; dx: number; dy: number } | null>(null), picked = useRef(-1)
+  const [moving, setMoving] = useState(false)
   const glow: Glow | undefined = glows[chosen], full = glows.length >= MAX_GLOWS
   const { height, width } = art.variants[art.variants.length - 1], side = Math.max(width, height)
 
@@ -416,27 +430,41 @@ function Glows({ piece: { art }, design: { glows }, set, press, marks, setMarks,
     if (glow) alter(chosen, patch, what)
   }
   const { color, radius } = glow ?? next
+  /** The glow whose middle is nearest to the pointer: where several lie close together, their markers cover each other. */
+  const nearest = (e: MouseEvent) => { const [x, y] = at(e), far = (g: Glow) => Math.hypot((g.x - x) * width, (g.y - y) * height); return glows.reduce((best, g, i) => far(g) < far(glows[best]) ? i : best, 0) }
+  const take = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!e.isPrimary || e.button) return
+    const i = picked.current = nearest(e), r = map.current!.getBoundingClientRect(), g = glows[i]
+    // by finger only the chosen one is dragged: else nobody could scroll the page over the picture
+    if (e.pointerType !== 'touch' || i === chosen) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      finger.current = { i, x: e.clientX, y: e.clientY, dx: e.clientX - r.left - g.x * r.width, dy: e.clientY - r.top - g.y * r.height }
+      stepNumber++
+      press()
+    }
+    setChosen(i)
+  }
+  const drag = (e: PointerEvent<HTMLButtonElement>) => {
+    const was = finger.current
+    if (!was || !e.currentTarget.hasPointerCapture(e.pointerId) || (e.clientX === was.x && e.clientY === was.y)) return
+    finger.current = { ...was, x: e.clientX, y: e.clientY }
+    setMoving(true)
+    const [x, y] = at(e, was.dx, was.dy)
+    alter(was.i, { x, y }, `drag ${stepNumber}`)
+  }
   return (
     <div className="holo-studio__glows">
       <p className="small" id="holo-glow-help">Tap the artwork to add a glow. Tap a glow to choose it, then drag it or use the arrow keys to move it.</p>
-      <div className="holo-studio__map" ref={map} data-full={full || undefined} data-bare={!marks || undefined} onClick={e => place(...at(e))}>
+      <div className="holo-studio__map" ref={map} data-full={full || undefined} data-bare={!marks || undefined} data-moving={moving || undefined} onClick={e => place(...at(e))}>
         <img src={art.image.src} srcSet={[...art.image.smaller, art.image].map(i => `${i.src} ${i.width}w`).join(', ')} sizes="(max-width: 859px) 86vw, 340px" width={width} height={height} alt={art.image.alt} draggable={false} />
         {glows.map((g, i) => (
-          <span key={i} className="holo-studio__glow" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${200 * g.radius * side / width}%`, '--glow': g.color } as CSSProperties} aria-hidden="true" />
+          <span key={i} className="holo-studio__glow" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${200 * g.radius * side / width}%`, opacity: .94 * pulse / 100, '--glow': g.color } as CSSProperties} aria-hidden="true" />
         ))}
         {glows.map((g, i) => (
-          <button key={i} type="button" className="holo-studio__mark" aria-pressed={i === chosen} aria-describedby="holo-glow-help" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, '--glow': g.color } as CSSProperties}
+          <button key={i} type="button" className="holo-studio__mark" aria-pressed={i === chosen} aria-describedby="holo-glow-help" style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%` }}
             aria-label={`Glow ${i + 1}: ${percent(g.x)} across, ${percent(g.y)} down`}
-            onFocus={() => setChosen(i)} onClick={e => { e.stopPropagation(); setChosen(i) }}
-            onPointerDown={(e: PointerEvent<HTMLButtonElement>) => { if (e.isPrimary && !e.button) { e.currentTarget.setPointerCapture(e.pointerId); const r = e.currentTarget.getBoundingClientRect(); finger.current = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left - r.width / 2, dy: e.clientY - r.top - r.height / 2 }; stepNumber++; setChosen(i); press() } }}
-            onPointerMove={e => {
-              const was = finger.current
-              if (!was || !e.currentTarget.hasPointerCapture(e.pointerId) || (e.clientX === was.x && e.clientY === was.y)) return
-              finger.current = { ...was, x: e.clientX, y: e.clientY }
-              const [x, y] = at(e, was.dx, was.dy)
-              alter(i, { x, y }, `drag ${stepNumber}`)
-            }}
-            onLostPointerCapture={() => { finger.current = null }}
+            onFocus={() => setChosen(finger.current?.i ?? i)} onClick={e => { e.stopPropagation(); setChosen(e.detail ? picked.current : i) }}
+            onPointerDown={take} onPointerMove={drag} onLostPointerCapture={() => { finger.current = null; setMoving(false) }}
             onKeyDown={e => {
               const way = KEYS[e.key], far = e.shiftKey ? .05 : .01
               if (way) { e.preventDefault(); alter(i, { x: clamp(g.x + way[0] * far), y: clamp(g.y + way[1] * far) }, 'move') }
@@ -445,10 +473,11 @@ function Glows({ piece: { art }, design: { glows }, set, press, marks, setMarks,
         ))}
       </div>
       <div className="holo-studio__tools">
-        <label>Color<input type="color" value={color} aria-label={glow ? `Color of glow ${chosen + 1}` : 'Color of the next glow'} onChange={e => paint({ color: e.target.value }, 'color')} /></label>
-        <label className="holo-studio__size">Size<input type="range" min={GLOW.minRadius * 100} max={GLOW.maxRadius * 100} step={1} value={Math.round(radius * 100)} aria-label={glow ? `Size of glow ${chosen + 1}` : 'Size of the next glow'}
-          aria-valuetext={percent(radius)} style={filled(radius, { min: GLOW.minRadius, max: GLOW.maxRadius })} onChange={e => paint({ radius: Number(e.target.value) / 100 }, 'size')}
-          onPointerDown={e => { touched.current = radius; if (glow && !e.button) press() }} onPointerCancel={() => { if (touched.current) paint({ radius: touched.current }, 'size') }} /></label>
+        <p className="holo-studio__which">{glow ? `Glow ${chosen + 1} of ${glows.length}` : 'Next glow'}</p>
+        <label>Color<input type="color" value={color} onPointerDown={() => { stepNumber++ }} aria-label={glow ? `Color of glow ${chosen + 1}` : 'Color of the next glow'} onChange={e => paint({ color: e.target.value }, `color ${stepNumber}`)} /></label>
+        <Slider label="Size" name={glow ? `Size of glow ${chosen + 1}` : 'Size of the next glow'} value={Math.round(radius * 100)} of={{ min: GLOW.minRadius * 100, max: GLOW.maxRadius * 100 }} text={percent(radius)}
+          set={n => paint({ radius: n / 100 }, `size ${stepNumber}`)} press={() => { stepNumber++; if (glow) press() }} />
+        <Slider label="Brightness of all glows" value={pulse} of={CONTROLS.pulse} text={`${pulse}%`} set={setPulse} press={press} />
         <label className="holo-studio__marks"><input type="checkbox" checked={marks} onChange={e => setMarks(e.target.checked)} />Show markers</label>
       </div>
       <div className="holo-studio__buttons">

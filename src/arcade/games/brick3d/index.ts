@@ -41,8 +41,9 @@ const PARTS: readonly (readonly [string, CreatePart])[] = [
    whose picture is missing or does not decode is drawn as it always was (gfx/premade.ts). The builder's suit has its own sheets (crewMaps.ts). */
 const PICTURES = import.meta.glob<string>('./premade/*.webp', { query: '?url', import: 'default', eager: true })
 const URLS: Record<string, string> = Object.fromEntries(Object.entries(PICTURES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
-/** How long (ms) the site waits for the pictures before those still on their way are drawn instead. */
-const FETCH = 2000
+/** How long (ms) the site waits for the pictures. Where they haven't come by then the original picture stays for this visit (Premade.late); on the next one
+    the browser has them. */
+const FETCH = 15_000
 /** How far the one shared lamp's light goes, unless who asks says otherwise. */
 const REACH = 90
 const TO_SUN = new Vector3(-0.590, 0.735, 0.334).normalize(), SHADOW_BOX = 250
@@ -163,11 +164,12 @@ export function create(rules: Rules, o: BuildOptions): Renderer3D<BrickFrame> & 
       const spare: { dispose(): void }[] = [], unspare = () => { for (const m of spare.splice(0)) m.dispose() }
       junk.push(unspare)
       await say('light')
-      /* The maps made beforehand are fetched and decoded now, off the page's own thread and all at once. On a slow connection drawing a map is quicker
-         than fetching it, and the stage gives 3D up after a few seconds of waiting: so the site (a lazy start) waits only so long, and goes on with
-         what has come. A page that wants everything built first (the tools, the one-file preview) waits for all of it. */
+      /* The maps made beforehand are fetched and decoded now, off the page's own thread and all at once. The site (a lazy start) waits only so long, and
+         never draws a map that hasn't come (Premade.late says why). A page that wants everything built first (the tools, the one-file preview) waits
+         for all of it. */
       const fetched = Promise.all([maps.load(() => true), brand.ready])
       await (o.lazy === true ? Promise.race([fetched, new Promise<void>(go => setTimeout(go, FETCH))]) : fetched)
+      if (o.lazy === true && maps.late(() => true)) throw new Error('the pictures of the maps did not come in time')
       await pause()
       await run(() => {
         const { sheets, bare } = backdropShaders(maps, skyTier(tier)), all = [...maps.shaders(), ...(detailsPremade(maps, tier.textures) ? [] : detailShaders()), ...sheets]

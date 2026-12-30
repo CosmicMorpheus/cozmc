@@ -10,7 +10,7 @@ import { createPreviewPreset, validateCatalog } from '../src/holo/holo-adapter.m
 import { APPROVED_GALLERY } from '../src/gallery/content'
 import { galleryView } from '../src/gallery/model'
 import { HOLO_CATALOGS } from '../src/config'
-import { listedArtwork } from '../src/holo/looks'
+import { eyesOf, listedArtwork } from '../src/holo/looks'
 import { holoFiles } from '../scripts/holo-catalogs'
 
 const at = (path: string) => new URL(`../${path}`, import.meta.url)
@@ -19,13 +19,13 @@ const sha256 = (path: string) => createHash('sha256').update(readFileSync(at(pat
 const filesIn = (folder: string): string[] => readdirSync(at(folder), { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? filesIn(`${folder}/${e.name}`).map(f => `${e.name}/${f}`) : [e.name]).sort()
 
-/** The supplied renderer (COZMC Galaxy v1.2, with its retry fix). A change to any of these files must be a decision:
+/** The supplied renderer (COZMC Galaxy v1.2, with its retry fix, the glow of the eyes and its rests on a slow device). A change to any of these files must be a decision:
     look at the new file, then put its SHA-256 here. */
 const KIT: Record<string, string> = {
   'assets/cozmc-holographic-card.png': '792406c18fe601eccac9d408b468f67927533414a6e9989d19bde4fb8b9a095f',
   'assets/cozmc-logo-seamed.png': '0db90f89ae0aae4cc0f7cc74301ba68399314ab063f4d914d29e1c0c29d3765c',
   'assets/nebula.webp': '53f332513519d659846444afc70bbb6e04f4d8aa43ec0434bdc5c1355fc08e6e',
-  'cozmc-card.js': '987e85b6bf07b7e04992ec3966579e29ed266be3fe48c1964515acd9f10df8a1',
+  'cozmc-card.js': '9cc38ec1a04cee2516b05d4a0ace514807d3358e005b7bca7c6d97ab89bfdccc',
   'galaxy.js': '0361b63000cdc41ab7ffa98c69f620009ea2e7df7b0af5500c29e78f93f4c5e5',
   'nebula.js': '272416b18d58d80bf686f5882a9a41ffefd94e8f3a8575db72ad574e7c946a2e',
 }
@@ -73,6 +73,16 @@ test('every artwork the gallery shows can be tried in the Studio, in the gallery
     const shown = view.artwork(c.collection.id, a.id)!
     assert.deepEqual([a.title, a.image.src, a.image.alt], [shown.title, shown.image.src, shown.image.alt], a.id)
     assert.equal(listedArtwork(a.id)?.title, a.title, `${a.id}: its line in src/holo/artworks.json`)
+  }
+})
+
+test('the places of the eyes belong to artworks that can be tried, inside their pictures', () => {
+  const places = JSON.parse(readFileSync(at('src/holo/eyes.json'), 'utf8')) as Record<string, number[][]>
+  const tried = new Map(HOLO_CATALOGS.map(readCatalog).flatMap(c => c.artworks.map(a => [a.id, a] as const)))
+  for (const [id, eyes] of Object.entries(places)) {
+    assert.ok(tried.has(id), `${id} isn't in the Studio: take its line out of src/holo/eyes.json`)
+    assert.deepEqual(eyesOf(id), eyes); assert.ok(eyes.length >= 1 && eyes.length <= 8, id)
+    for (const [x, y, a, b, turn, ...more] of eyes) assert.ok(x > .05 && x < .95 && y > .05 && y < .95 && b > 0 && a >= b && a < .05 && Math.abs(turn) < 1.6 && !more.length, `${id}: ${[x, y, a, b, turn]}`)
   }
 })
 
