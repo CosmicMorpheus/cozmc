@@ -5,11 +5,13 @@
    shows it and asks the wallet to sign exactly the 0.01 fee with this card's note; a card waiting for its fee is carried
    on, not doubled; minted editions are listed with their state; one card a week: until then the button says when the
    next can be minted, and a refusal says so too; a paid card or a transfer that was held up goes on by itself; an answer
-   that fails is asked for again, instead of leaving the panel (or a paid card) out. Nothing reaches Algorand. */
+   that fails is asked for again, instead of leaving the panel (or a paid card) out; and a payment is never made twice,
+   whichever answer is lost. Nothing reaches Algorand. */
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { browserChain, mintService } from './fixtures/browser-chain.mjs'
 
 const require = createRequire(import.meta.url)
 const { build } = require('esbuild')
@@ -17,7 +19,7 @@ const { chromium } = require('playwright')
 const algosdk = require('algosdk')
 const root = fileURLToPath(new URL('..', import.meta.url))
 const origin = 'https://card.test'
-const wallet = algosdk.generateAccount().addr.toString()
+const account = algosdk.generateAccount(), wallet = account.addr.toString()      // a throwaway account, empty
 const issuer = algosdk.generateAccount().addr.toString()
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -28,7 +30,8 @@ const card = {
 }
 const bundle = await build({
   stdin: {
-    contents: `import { createRoot } from 'react-dom/client'; import { CardMintPanel } from './src/cards/CardMint'
+    contents: `import { createRoot } from 'react-dom/client'; import algosdk from 'algosdk'; import { CardMintPanel } from './src/cards/CardMint'
+      window.__algod = new algosdk.Algodv2('', 'https://mainnet-api.algonode.cloud', '')
       createRoot(document.getElementById('root')).render(<div className="pcard-side"><CardMintPanel card={${JSON.stringify(card)}} onNextMint={at => { window.__nextMint = at }} /></div>)`,
     resolveDir: root, loader: 'tsx', sourcefile: 'card-entry.tsx',
   },
@@ -47,9 +50,10 @@ const row = (over = {}) => ({ companionId: '11111111-1111-4111-8111-111111111111
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 /** answer(method, body): { status, json } for a request to the mint service, or nothing for the usual answer. clock: the
-    page's clock stands still but for pass(). */
-async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, indexerStatus = 404, stored = null, nextMintAt = null, postStatus = 200, answer = () => null, clock = false } = {}) {
-  const context = await browser.newContext({ viewport: { width: 640, height: 900 } })
+    page's clock stands still but for pass(). chain: a stand-in chain (tests/fixtures/browser-chain.mjs). stored: what the
+    browser's storage holds. signs: the wallet signs, instead of declining. tab: opens in that browser. */
+async function open({ enabled = true, network = 'testnet', mints = [], onPost, signedIn = true, stored = {}, nextMintAt = null, postStatus = 200, answer = () => null, clock = false, chain = null, signs = false, tab = null } = {}) {
+  const context = tab ?? await browser.newContext({ viewport: { width: 640, height: 900 } })
   const posts = []
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url())
@@ -58,7 +62,7 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost, s
     if (url.origin === origin && files.has(url.pathname)) return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(files.get(url.pathname)) })
     if (url.pathname === '/api/cozmling-wallet') return route.fulfill({ json: { address: wallet } })     // already signed in
     if (url.pathname === '/api/card-mint') {
-      const own = answer(req.method(), req.postDataJSON())
+      const own = answer(req.method(), req.postDataJSON(), wallet)
       if (own) { if (req.method() === 'POST') posts.push(req.postDataJSON()); return route.fulfill(own) }
       if (!enabled) return route.fulfill({ status: 404, json: { error: 'disabled' } })
       if (req.method() === 'GET') return route.fulfill({ json: { network, issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn, nextMintAt, mints: signedIn ? mints : [] } })
@@ -66,20 +70,20 @@ async function open({ enabled = true, network = 'testnet', mints = [], onPost, s
       if (postStatus !== 200) return route.fulfill({ status: postStatus, json: onPost(body) })
       return route.fulfill({ json: { mint: onPost ? onPost(body) : row({ companionId: body.cardId }) } })
     }
-    if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname === '/v2/status') return route.fulfill({ json: { 'last-round': 5000 } })
-    if (url.hostname === 'testnet-idx.algonode.cloud' && url.pathname.startsWith('/v2/transactions/')) return route.fulfill({ status: indexerStatus, json: { message: 'no transaction found' } })
+    if (chain && await chain.answer(route)) return
     if (url.hostname === 'testnet-api.algonode.cloud' && url.pathname === '/v2/transactions/params') {
       return route.fulfill({ json: { 'consensus-version': 'v40', fee: 0, 'genesis-hash': 'SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=', 'genesis-id': 'testnet-v1.0', 'last-round': 1000, 'min-fee': 1000 } })
     }
     return route.abort()
   })
-  if (stored) await context.addInitScript(([k, v]) => localStorage.setItem(k, v), stored)
+  await context.addInitScript(([stored, key]) => { for (const [k, v] of Object.entries(stored)) if (!sessionStorage.getItem('put')) localStorage.setItem(k, v); sessionStorage.setItem('put', '1'); if (key) window.__key = key },
+    [stored, signs ? [...account.sk] : null])
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   if (clock) await page.clock.install()
   await page.goto(origin + '/')
-  return { page, posts, errors, close: () => context.close() }
+  return { page, posts, errors, context, close: () => context.close() }
 }
 const text = page => page.locator('.pcard-mint').innerText()
 /** That many seconds go by on the page, with time for its requests to be answered. */
@@ -161,22 +165,33 @@ try {
     assert.deepEqual(errors, [])
     await close()
   }
-  // 6. a payment sent from this device that never landed (its window closed at round 1040, the chain is at 5000):
-  //    let go and paid again only when the indexer says it has no such transaction; never while the indexer is failing
-  for (const [indexerStatus, paysAgain] of [[404, true], [500, false]]) {
-    const waiting = row({ companionId: '55555555-5555-4555-8555-555555555555', serial: 11 })
-    const dead = 'D'.repeat(52)
-    const { page, close } = await open({
-      mints: [waiting], indexerStatus, stored: [`cozmc-card-fee:${waiting.companionId}`, JSON.stringify({ txid: dead, lastValid: 1040 })],
-      onPost: body => { if (body.feeTxid) throw Object.assign(new Error('fee_pending'), { pending: true }); return waiting },
-    })
-    // the server keeps answering fee_pending for the dead payment
-    await page.route('**/api/card-mint', route => route.request().method() === 'POST' && route.request().postDataJSON().feeTxid
-      ? route.fulfill({ status: 409, json: { error: 'fee_pending' } }) : route.fallback())
-    await page.getByRole('button', { name: 'Mint my card for 0.01 TestNet ALGO' }).click()
-    await page.getByRole('alert').waitFor({ timeout: 60_000 })
-    const asked = await page.evaluate(() => window.__signRequests.length)
-    assert.equal(asked, paysAgain ? 1 : 0, paysAgain ? 'a dead payment is let go and paid again' : 'no second payment while the indexer is failing')
+  // 6. a payment sent from this device that never landed: let go, and paid again, only once it can't land any more, its
+  //    window closed (the chain is at 5000) and an indexer that has read past it without having it
+  const waitingId = '55555555-5555-4555-8555-555555555555', dead = 'D'.repeat(52), kept = `cozmc-card-fee:${waitingId}`
+  const waitingFor = (chain, network) => mintService(chain, { companionId: waitingId, network, receiver: network === 'mainnet' ? algosdk.getApplicationAddress(3656084807).toString() : issuer, note: fee().note })
+  const requests = page => page.evaluate(() => window.__signRequests.length)
+  const opened = page => page.locator('.pcard-mint .row button').waitFor()
+  const pressed = async page => { await opened(page); await page.locator('.pcard-mint .row button').click() }
+  /** Presses the button and lets time pass until the panel has said how it went. */
+  const press = async page => { await pressed(page); for (let i = 0; i < 40 && !await page.getByRole('alert').count(); i++) await pass(page, 2) }
+  for (const [what, record, indexer, again] of [
+    ['its window has closed, and the indexer doesn’t have it', { txid: dead, lastValid: 1040 }, null, 1], ['still in its window', { txid: dead, lastValid: 5300 }, null, 0],
+    ['the indexer refuses to answer', { txid: dead, lastValid: 1040 }, 'down', 0], ['the indexer has only read up to that window', { txid: dead, lastValid: 1040 }, 1040, 0],
+    ['kept by an earlier version, without its last round', dead, null, 0]]) {
+    const chain = Object.assign(browserChain(), { indexer }), service = waitingFor(chain)
+    const { page, errors, close } = await open({ clock: true, chain, answer: service.answer, stored: { [kept]: typeof record === 'string' ? record : JSON.stringify(record) } })
+    await press(page)
+    assert.equal(await requests(page), again, `${what}: ${again ? 'paid again' : 'waited for, not paid again'}`)
+    const left = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), kept)
+    assert.equal(left?.txid ?? null, again ? null : dead)
+    if (record === dead) {
+      // nothing sent before now can still land 1,000 rounds from now: then that one is let go too
+      assert.equal(left.lastValid, 6000)
+      chain.round = 6001
+      await press(page)
+      assert.equal(await requests(page), 1, 'and later it is let go')
+    }
+    assert.deepEqual(errors, [])
     await close()
   }
   // 7. one card a week: minted this week, the button waits and says when; a card already paid for still finishes
@@ -258,6 +273,70 @@ try {
     assert.equal(await moved.page.getByRole('alert').innerText(), 'This page is out of date, so nothing was paid. Reload it and try again.')
     assert.equal(await moved.page.evaluate(() => window.__signRequests.length), 0)
     await moved.close()
+  }
+  // 11. the answer to sending the payment is lost, whether it arrived or not: the wallet isn't asked for another, and the
+  //     card is finished with that one. The same on both networks (on MainNet the fee is a group of three)
+  for (const network of ['testnet', 'mainnet']) for (const how of ['dropped', 'lost']) {
+    const chain = Object.assign(browserChain(), { next: [how] }), service = Object.assign(waitingFor(chain, network), { blind: true })
+    const { page, errors, close } = await open({ clock: true, chain, signs: true, answer: service.answer })
+    await press(page)
+    assert.equal(await page.getByRole('alert').innerText(), 'That couldn’t be finished just now. Try again: you won’t be charged twice.')
+    const first = chain.sent[0].txids
+    if (network === 'mainnet') { await page.reload(); await opened(page) }       // the same after a reload
+    await pressed(page)
+    for (let i = 0; i < 30 && service.mint.delivery?.status !== 'delivered'; i++) await pass(page, 2)
+    await page.getByText('In your wallet', { exact: true }).waitFor()
+    assert.deepEqual(await page.evaluate(() => window.__signRequests.map(g => g.map(t => t.type))), network === 'mainnet' ? [['axfer']] : [['pay'], ['axfer']], 'one payment (on MainNet it was before the reload), then accepting the asset')
+    assert.equal(service.payments().length, 1, `${network}, ${how}: paid once`)
+    assert.deepEqual(chain.sent.slice(1, -1).map(s => s.txids), how === 'lost' ? [first] : [], 'one that never arrived is sent again, the very same one; one that did isn’t')
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('fee'))), [], 'and nothing of it is kept')
+    assert.deepEqual(errors, [])
+    await close()
+  }
+
+  // 12. a payment the network turns down was never on its way: the next press asks for a new one at once
+  {
+    const chain = Object.assign(browserChain(), { next: ['refused'] }), service = waitingFor(chain)
+    const { page, close } = await open({ clock: true, chain, signs: true, answer: service.answer })
+    await press(page)
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), kept), null)
+    await pressed(page)
+    for (let i = 0; i < 30 && service.mint.status !== 'confirmed'; i++) await pass(page, 2)
+    assert.deepEqual([service.payments().length, chain.sent[0].how, chain.sent[1].how], [1, 'refused', 'taken'])
+    await close()
+  }
+
+  // 13. two tabs, each with a request in the wallet: whichever is approved second is never sent, whether the first payment is
+  //     still on its way or the card is long finished
+  for (const finished of [false, true]) {
+    const chain = browserChain(), service = waitingFor(chain)
+    let hold = false
+    const answer = (method, body, who) => hold && body?.feeTxid ? { status: 409, json: { error: 'fee_pending' } } : service.answer(method, body, who)
+    const one = await open({ clock: true, chain, signs: true, answer }), two = await open({ clock: true, chain, signs: true, answer, tab: one.context })
+    for (const t of [one, two]) { await t.page.evaluate(() => { window.__silent = true }); await pressed(t.page); await t.page.waitForFunction(() => window.__signRequests.length === 1); chain.round += 5 }
+    hold = !finished; service.blind = !finished
+    const approve = page => page.evaluate(() => { window.__silent = false; window.__approve.shift()() })
+    await approve(one.page)
+    for (let i = 0; i < 20 && !(finished ? service.mint.status === 'confirmed' : chain.sent.length); i++) await pass(one.page, 2)
+    await approve(two.page); await pass(two.page, 6)
+    hold = false; service.blind = false
+    for (let i = 0; i < 20 && service.mint.status !== 'confirmed'; i++) { await pass(one.page, 2); await pass(two.page, 2) }
+    await pass(two.page, 6)
+    assert.equal(service.mint.status, 'confirmed')
+    assert.equal(service.payments().length, 1, `${finished ? 'the card was finished' : 'the first payment was on its way'}: paid once`)
+    await one.close()
+  }
+  // 14. what the wallet is asked to sign, to the microALGO: 0.01 to the right place with this mint's note, and the network's
+  //     fees, which are higher for a quantum (Falcon) account
+  for (const network of ['testnet', 'mainnet']) for (const quantum of [false, true]) {
+    const chain = browserChain(), service = waitingFor(chain, network)
+    const { page, close } = await open({ clock: true, chain, answer: service.answer, stored: quantum ? { 'cozmc:quantum-accounts': JSON.stringify([wallet]) } : {} })
+    await press(page)
+    const asked = await page.evaluate(() => window.__signRequests[0].map(t => [t.type, t.payment ? `${Number(t.payment.amount)} to ${t.payment.receiver}, ${new TextDecoder().decode(t.note)}` : '', Number(t.fee), Number(t.lastValid - t.firstValid)]))
+    const own = quantum ? 3000 : 1000
+    const pay = ['pay', `10000 to ${service.mint.fee.receiver}, ${fee().note}`, own, 1000]
+    assert.deepEqual(asked, network === 'testnet' ? [pay] : [pay, ['appl', '', own + 3000, 1000], ['axfer', '', own, 1000]], `${network}, ${quantum ? 'quantum' : 'ordinary'}`)
+    await close()
   }
   console.log('Player card mint panel browser test passed.')
 } finally {

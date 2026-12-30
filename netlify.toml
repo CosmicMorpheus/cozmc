@@ -70,7 +70,7 @@
       img-src 'self' data: blob: https:; \
       media-src 'self' https://s3.amazonaws.com/wc.perawallet.app/ https://defly-walletconnect.s3.eu-central-1.amazonaws.com; \
       connect-src 'self' data: https://mainnet-api.algonode.cloud https://mainnet-idx.algonode.cloud \
-        https://testnet-api.algonode.cloud https://api.nf.domains https://pact.fi https://*.perawallet.app wss://*.perawallet.app \
+        https://testnet-api.algonode.cloud https://testnet-idx.algonode.cloud https://api.nf.domains https://pact.fi https://*.perawallet.app wss://*.perawallet.app \
         https://s3.amazonaws.com/wc.perawallet.app/ https://static.defly.app wss://*.defly.app \
         https://fonts.googleapis.com https://fonts.gstatic.com; \
       frame-src https://www.youtube.com; \

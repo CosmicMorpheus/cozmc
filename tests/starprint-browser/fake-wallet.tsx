@@ -1,10 +1,15 @@
-// A stand-in for @txnlab/use-wallet-react in the Starprint panel's browser test: one connected wallet
-// whose signing is recorded and then declined, so nothing is ever sent anywhere.
-declare global { interface Window { __wallet: string; __signRequests: unknown[][] } }
+// A stand-in for @txnlab/use-wallet-react in the Starprint panel's browser test: one connected wallet. What it is asked to
+// sign is recorded and then declined. If the test gives it the key of a throwaway, empty account (window.__key) it signs
+// instead: at once, or, when window.__silent is set, only once the test calls the window.__approve of that request, like a
+// phone nobody has looked at yet. Nothing is ever sent anywhere: the test answers every request itself.
+type Signable = { signTxn(key: Uint8Array): Uint8Array }
+declare global { interface Window { __wallet: string | null; __signRequests: unknown[][]; __key?: number[]; __silent?: boolean; __approve?: (() => void)[]; __algod?: unknown } }
+export async function signTransactions(txns: unknown[]): Promise<Uint8Array[]> {
+  window.__signRequests.push(txns)
+  if (window.__silent) await new Promise<void>(approve => { (window.__approve ??= []).push(approve) })
+  if (!window.__key) throw new Error('User rejected the request')
+  return (txns as Signable[]).map(t => t.signTxn(new Uint8Array(window.__key!)))
+}
 export function useWallet() {
-  return {
-    activeAddress: window.__wallet,
-    algodClient: null,
-    signTransactions: async (txns: unknown[]) => { window.__signRequests.push(txns); throw new Error('User rejected the request') },
-  }
+  return { activeAddress: window.__wallet, algodClient: window.__algod ?? null, signTransactions }
 }

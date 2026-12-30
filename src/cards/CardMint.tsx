@@ -15,10 +15,10 @@ import {
 } from '../cozmling/account/accountClient'
 import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../lib/pq'
-import { INDEXER } from '../config'
+import { refusedByNetwork } from '../lib/errors'
+import { keepSigned, LONGEST_WINDOW, neverArrives, sendAgain } from '../lib/feePayment'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
-const INDEXERS = { testnet: 'https://testnet-idx.algonode.cloud', mainnet: INDEXER }
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
 type Net = 'testnet' | 'mainnet'
 type Info = { net: Net; feeMicro: number; paused: boolean }
@@ -34,12 +34,14 @@ const WORDS: AccessWords = {
 type Paid = { txid: string; lastValid: number }
 const paidKey = (id: string) => `cozmc-card-fee:${id}`
 const remember = (id: string, paid: Paid | null) => {
+  const before = remembered(id)
+  if (before && before.txid !== paid?.txid) keepSigned(before.txid, null)
   try { if (paid) localStorage.setItem(paidKey(id), JSON.stringify(paid)); else localStorage.removeItem(paidKey(id)) } catch { /* private window */ }
 }
 const remembered = (id: string): Paid | null => {
   try {
     const raw = localStorage.getItem(paidKey(id))
-    if (raw && /^[A-Z2-7]{52}$/.test(raw)) return { txid: raw, lastValid: Infinity }   // an earlier version's bare id: never let go
+    if (raw && /^[A-Z2-7]{52}$/.test(raw)) return { txid: raw, lastValid: Infinity }   // an earlier version's bare id (letGoIfDead gives it a last round)
     const v = JSON.parse(raw ?? 'null')
     return v && typeof v.txid === 'string' && Number.isFinite(v.lastValid) ? v : null
   } catch { return null }
@@ -215,17 +217,28 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   }
   function mustBeVerifiedWallet() { if (activeAddress !== wallet) throw new Error('Connect the verified wallet to continue.') }
 
-  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], onSent?: (txid: string) => void) {
+  /** Sign and send transactions on this panel's network; resolves once they are confirmed, with the id of the first one or of
+      the fee payment among them (paid). That one is remembered before it is sent: if the answer is lost, it may have arrived. */
+  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], paid?: Paid & { id: string }) {
     setStep('sign')
     const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
     checkQuantumSignatures(signed)
     setStep('send')
-    await algod.sendRawTransaction(signed).do()
-    const first = txns[0].txID()
-    onSent?.(first)
+    if (paid) {
+      // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
+      const other = remembered(paid.id)?.txid
+      const now = other ? null : await mintCard(wallet, paid.id, {}, new AbortController().signal)
+      if (other || now?.status !== 'awaiting_fee') return other ?? now?.feeTxid ?? paid.txid
+      keepSigned(paid.txid, signed)
+      remember(paid.id, { txid: paid.txid, lastValid: paid.lastValid })
+    }
+    try { await algod.sendRawTransaction(signed).do() } catch (error) {
+      if (paid && refusedByNetwork(error)) remember(paid.id, null)   // turned down: nothing is on its way, and nothing was paid
+      throw error
+    }
     await algosdk.waitForConfirmation(algod, txns[txns.length - 1].txID(), 8)
-    return first
+    return paid?.txid ?? txns[0].txID()
   }
 
   async function payFee(id: string, f: StarprintFee) {
@@ -236,27 +249,25 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       // the same buy-and-burn group as posting a score, with this card's note on the 0.01 ALGO payment
       const { buildCardFeeGroup } = await import('../lib/chain')
       const g = await buildCardFeeGroup(algod, wallet, f.note)
-      const lastValid = Number(g.txns.find(t => t.txID() === g.payTxId)?.lastValid ?? g.txns[0].lastValid)
-      await signAndSend(algosdk, algod, g.txns, () => remember(id, { txid: g.payTxId, lastValid }))
-      return g.payTxId
+      return signAndSend(algosdk, algod, g.txns, { id, txid: g.payTxId, lastValid: Number(g.txns[0].lastValid) })
     }
     const sp = feeParams(await algod.getTransactionParams().do(), wallet)
     const txns = await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({
       sender: wallet, receiver: f.receiver, amount: f.amountMicro, note: new TextEncoder().encode(f.note), suggestedParams: sp,
     })], sp)
-    return signAndSend(algosdk, algod, txns, txid => remember(id, { txid, lastValid: Number(txns[0].lastValid) }))
+    return signAndSend(algosdk, algod, txns, { id, txid: txns[0].txID(), lastValid: Number(txns[0].lastValid) })
   }
 
-  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again)
-      only when it can never confirm: its window has closed AND the indexer answers that it has no such transaction.
-      Anything less (still in its window, the indexer down or erroring) keeps waiting: never charge twice. */
+  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again) only
+      when it can never confirm (neverArrives). Anything less keeps waiting: never charge twice. */
   async function letGoIfDead(id: string, paid: Paid) {
     const { algod } = await chain()
-    const round = Number((await algod.status().do()).lastRound)
-    if (!(round > paid.lastValid)) return false
-    let answer: Response
-    try { answer = await fetch(`${INDEXERS[net]}/v2/transactions/${paid.txid}`, { cache: 'no-store' }) } catch { return false }
-    if (answer.status !== 404) return false          // found (the server will take it once it sees it), or no clear answer
+    if (paid.lastValid === Infinity) {
+      // an earlier version kept it without its last round: nothing sent before now can confirm after the longest window
+      remember(id, { ...paid, lastValid: Number((await algod.status().do()).lastRound) + LONGEST_WINDOW })
+      return false
+    }
+    if (!(await neverArrives(algod, net, paid))) return false
     remember(id, null)
     return true
   }
@@ -270,6 +281,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
         remember(id, null); put(done); return done
       } catch (error) {
         if (code(error) !== 'fee_pending' || tries >= 10) throw error
+        if (!tries) await sendAgain((await chain()).algod, feeTxid)
         await sleep(3000)
       }
     }

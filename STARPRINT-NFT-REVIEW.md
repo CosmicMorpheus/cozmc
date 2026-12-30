@@ -138,6 +138,12 @@ birthday, birth time or anything about the player. A test checks this.
 - **The fee**: nothing is minted before a confirmed payment of at least 0.01 from that wallet, with that
   mint's note, to the right receiver. On MainNet the same group must also burn COZMC in the Bonfire. Each
   payment pays for one mint only.
+- **Never paid twice** (Starprints and player cards alike): the page remembers a payment before it sends it. If the
+  answer is lost, it sends the very same payment again, which Algorand takes once at most; and it asks the wallet for
+  another only once the first can never arrive: its window has closed (about 47 minutes) and an indexer that has read
+  past that window doesn't have it. While a wallet is open, the mint may be paid for from another tab or device: the
+  server is asked once more before anything is sent. And while the server can't look for an earlier payment, it offers no
+  price.
 - **Delivery**: only to the owning wallet, only after it opts in, and with a supply of 1 it can only ever be
   sent once.
 - **Ownership and limits**: only the verified owner of a Starprint can mint it (a Starprint being minted can't be removed), with a daily cap

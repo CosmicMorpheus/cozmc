@@ -396,19 +396,23 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
   /** The fee for this mint, found on chain by its note, for a player who paid on another device (or whose page
       lost the payment's id): the first confirmed payment from this wallet with this mint's note that passes every
-      check feePaid makes. null if there's none yet, or the indexer didn't answer. Only reads. */
+      check feePaid makes. null if there's none yet; undefined if nobody can say (the indexer didn't answer, or not enough
+      to check a payment that is there). Only reads. */
   async function findFee(row, receiver) {
     let page
     try {
       page = await indexer.searchForTransactions().address(row.wallet_address).addressRole('sender').txType('pay')
         .notePrefix(new TextEncoder().encode(kindFeeNote(row.mint_ref))).do()
-    } catch { return null }
+    } catch { return undefined }
+    let none = null
     for (const x of page?.transactions ?? []) {
       const id = x?.id
       if (typeof id !== 'string' || !x.confirmedRound) continue
-      if (await feePaid(id, row, receiver)) return id
+      const paid = await feePaid(id, row, receiver)
+      if (paid) return id
+      if (paid === null) none = undefined
     }
-    return null
+    return none
   }
 
   /** MainNet: the fee's group also sent COZMC from the player to the Bonfire. */
@@ -482,6 +486,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     if (row.status === 'awaiting_fee') {
       // no payment named: it may already be on chain (paid on another device), found by this mint's note
       if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address)
+      if (feeTxid === undefined) throw new CozmlingRequestError('fee_pending', 409)     // nobody can say whether it's paid: never ask for a payment then
       if (!feeTxid) {
         if (kind.weekly) await mustBeAWeekSinceLast(db, kind, row.wallet_address, row.network)   // the last check before the player is asked to pay
         return view(row)

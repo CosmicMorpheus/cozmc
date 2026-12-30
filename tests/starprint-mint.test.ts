@@ -306,11 +306,12 @@ async function onDatabase(run: (db: any, keep: (wallet: string) => Promise<strin
     await admin.end()
   }
 }
-/** A node or an indexer that refuses the calls named in `refuse`, as the public service does once its daily quota is used up. */
+/** A request that is refused, as the public service refuses them once its daily quota is used up. */
+const refusal: any = new Proxy({}, { get: (_, name) => name === 'do'
+  ? async () => { throw Object.assign(new Error('Network request error. Received status 403 (Forbidden)'), { status: 403 }) } : () => refusal })
+/** A node or an indexer that refuses the calls named in `refuse`. */
 function moody(client: any) {
   const refuse = new Set<string>()
-  const refusal: any = new Proxy({}, { get: (_, name) => name === 'do'
-    ? async () => { throw Object.assign(new Error('Network request error. Received status 403 (Forbidden)'), { status: 403 }) } : () => refusal })
   return { refuse, client: new Proxy(client, { get: (c, name) => typeof name === 'string' && refuse.has(name) ? () => refusal : c[name] }) }
 }
 const send = async (node: any, who: algosdk.Account, txn: algosdk.Transaction) => { await node.sendRawTransaction(txn.signTxn(who.sk)).do(); node.advance(3); return txn.txID() }
@@ -381,6 +382,38 @@ test('real PostgreSQL: a paid Starprint held up by one refused request goes on w
   await transfer(node, player, friend.addr.toString(), minted.assetId, 1)
   assert.equal((await mints.deliver(wallet, id)).delivery.status, 'delivered')
   assert.equal(node.created.length, 1)
+}))
+
+test('real PostgreSQL: a price is offered only while the server can tell that nothing has been paid yet', { skip: !testDb }, () => onDatabase(async (db, keep) => {
+  const player = algosdk.generateAccount(), wallet = player.addr.toString()
+  const node = fakeNode(), indexer = moody(node.indexer)
+  const mints = createMintService({ db, origin, algod: node, indexer: indexer.client, dailyCap: 100 })
+  const id = await keep(wallet)
+  const asked = await mints.mint(wallet, id)
+  const paid = await payFee(node, player, asked.fee)                                   // from another device: this one names no payment
+  indexer.refuse.add('searchForTransactions')
+  await assert.rejects(mints.mint(wallet, id), /fee_pending/, 'the indexer can’t be asked: nobody is told to pay')
+  assert.equal((await mints.list(wallet)).mints[0].status, 'awaiting_fee', 'and the list still answers')
+  indexer.refuse.clear()
+  assert.deepEqual((({ status, feeTxid }) => [status, feeTxid])(await mints.mint(wallet, id)), ['confirmed', paid], 'found: minted with that payment')
+
+  // MainNet: the payment is there, but whether its group burned COZMC can't be asked just now
+  const main = fakeNode(), key = algosdk.generateAccount(), burner = algosdk.generateAccount(), burnerWallet = burner.addr.toString()
+  let half = true
+  const halfIndexer = { ...main.indexer, searchForTransactions: () => { const q: any = main.indexer.searchForTransactions(), round = q.round; q.round = (r: number) => half ? refusal : round(r); return q } }
+  const live = createMintService({ db, origin: 'https://cozmc.live', algod: main, indexer: halfIndexer, dailyCap: 100, mainnet: true,
+    issuerMnemonic: algosdk.secretKeyToMnemonic(key.sk), managerAddress: addr() })
+  const star = await keep(burnerWallet), fee = (await live.mint(burnerWallet, star)).fee
+  main.fund(burnerWallet, COZMC_ASA, 500); main.fund(BONFIRE_ADDRESS, COZMC_ASA, 0)
+  const sp = await main.getTransactionParams().do()
+  const group = [algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender: burnerWallet, receiver: fee.receiver, amount: 10_000, note: new TextEncoder().encode(fee.note), suggestedParams: sp }),
+    algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: burnerWallet, receiver: BONFIRE_ADDRESS, assetIndex: COZMC_ASA, amount: 231, suggestedParams: sp })]
+  algosdk.assignGroupID(group)
+  for (const t of group) await main.sendRawTransaction(t.signTxn(burner.sk)).do()
+  main.advance(3)
+  await assert.rejects(live.mint(burnerWallet, star), /fee_pending/, 'paid, as far as anybody can tell: nobody is told to pay again')
+  half = false
+  assert.equal((await live.mint(burnerWallet, star)).feeTxid, group[0].txID())
 }))
 
 test('the report script uses the same MainNet addresses as the site', async () => {

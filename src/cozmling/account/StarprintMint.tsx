@@ -11,15 +11,29 @@ import type algosdkType from 'algosdk'
 import type { AdventurerCompanion } from '../types'
 import { AccountRequestError, deliverStarprint, mintStarprint, starprintMints, type StarprintFee, type StarprintMint } from './accountClient'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../../lib/pq'
+import { refusedByNetwork } from '../../lib/errors'
+import { keepSigned, LONGEST_WINDOW, neverArrives, sendAgain } from '../../lib/feePayment'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
 type Net = 'testnet' | 'mainnet'
-const paidKey = (id: string) => `cozmc-starprint-fee:${id}`
-const remember = (id: string, txid: string | null) => {
-  try { if (txid) localStorage.setItem(paidKey(id), txid); else localStorage.removeItem(paidKey(id)) } catch { /* private window */ }
+/* A fee payment sent from this device, kept until the server takes it: its id and the last round it can confirm in, so a
+   payment that never landed (dropped, or its window closed) is let go instead of being waited on forever, as on the player
+   card page (src/cards/CardMint.tsx). An earlier version kept the id alone (lastValid null), and can still read this one:
+   the round has a key of its own, named by the payment. */
+type Paid = { txid: string; lastValid: number | null }
+const paidKey = (id: string) => `cozmc-starprint-fee:${id}`, untilKey = (txid: string) => `cozmc-starprint-fee-until:${txid}`
+const remembered = (id: string): Paid | null => {
+  try { const txid = localStorage.getItem(paidKey(id)); return txid ? { txid, lastValid: Number(localStorage.getItem(untilKey(txid))) || null } : null } catch { return null }
 }
-const remembered = (id: string) => { try { return localStorage.getItem(paidKey(id)) } catch { return null } }
+const remember = (id: string, paid: Paid | null) => {
+  try {
+    const before = localStorage.getItem(paidKey(id))
+    if (before && before !== paid?.txid) { localStorage.removeItem(untilKey(before)); keepSigned(before, null) }
+    if (paid?.lastValid) localStorage.setItem(untilKey(paid.txid), String(paid.lastValid))
+    if (paid) localStorage.setItem(paidKey(id), paid.txid); else localStorage.removeItem(paidKey(id))
+  } catch { /* private window */ }
+}
 
 const REASONS: Record<string, string> = {
   daily_cap_reached: 'Today’s Starprint mints are used up. Try again tomorrow (UTC).',
@@ -132,18 +146,28 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
   }
   function mustBeVerifiedWallet() { if (activeAddress !== wallet) throw new Error('Connect the verified wallet to continue.') }
 
-  /** Sign and send transactions on this panel's network; resolves with the first one's id once confirmed. */
-  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], onSent?: (txid: string) => void) {
+  /** Sign and send transactions on this panel's network; resolves once they are confirmed, with the id of the first one or of
+      the fee payment among them (paid). That one is remembered before it is sent: if the answer is lost, it may have arrived. */
+  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], paid?: Paid) {
     setStep('sign')
     const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
     checkQuantumSignatures(signed)
     setStep('send')
-    await algod.sendRawTransaction(signed).do()
-    const first = txns[0].txID()
-    onSent?.(first)
+    if (paid) {
+      // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
+      const other = remembered(id)?.txid
+      const now = other ? null : await mintStarprint(wallet, id, {}, new AbortController().signal)
+      if (other || now?.status !== 'awaiting_fee') return other ?? now?.feeTxid ?? paid.txid
+      keepSigned(paid.txid, signed)
+      remember(id, paid)
+    }
+    try { await algod.sendRawTransaction(signed).do() } catch (error) {
+      if (paid && refusedByNetwork(error)) remember(id, null)   // turned down: nothing is on its way, and nothing was paid
+      throw error
+    }
     await algosdk.waitForConfirmation(algod, txns[txns.length - 1].txID(), 8)
-    return first
+    return paid?.txid ?? txns[0].txID()
   }
 
   async function payFee(fee: StarprintFee) {
@@ -154,14 +178,27 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
       // the same buy-and-burn group as posting a score, with this mint's note on the 0.01 ALGO payment
       const { buildStarprintFeeGroup } = await import('../../lib/chain')
       const g = await buildStarprintFeeGroup(algod, wallet, fee.note)
-      await signAndSend(algosdk, algod, g.txns, () => remember(id, g.payTxId))
-      return g.payTxId
+      return signAndSend(algosdk, algod, g.txns, { txid: g.payTxId, lastValid: Number(g.txns[0].lastValid) })
     }
     const sp = feeParams(await algod.getTransactionParams().do(), wallet)
     const txns = await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({
       sender: wallet, receiver: fee.receiver, amount: fee.amountMicro, note: new TextEncoder().encode(fee.note), suggestedParams: sp,
     })], sp)
-    return signAndSend(algosdk, algod, txns, txid => remember(id, txid))
+    return signAndSend(algosdk, algod, txns, { txid: txns[0].txID(), lastValid: Number(txns[0].lastValid) })
+  }
+
+  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again) only
+      when it can never confirm (neverArrives). Anything less keeps waiting: never charge twice. */
+  async function letGoIfDead(paid: Paid) {
+    const { algod } = await chain()
+    if (!paid.lastValid) {
+      // an earlier version kept it without its last round: nothing sent before now can confirm after the longest window
+      remember(id, { ...paid, lastValid: Number((await algod.status().do()).lastRound) + LONGEST_WINDOW })
+      return false
+    }
+    if (!net || !(await neverArrives(algod, net, { txid: paid.txid, lastValid: paid.lastValid }))) return false
+    remember(id, null)
+    return true
   }
 
   /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
@@ -173,6 +210,7 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
         remember(id, null); setMint(done); return done
       } catch (error) {
         if (code(error) !== 'fee_pending' || tries >= 10) throw error
+        if (!tries) await sendAgain((await chain()).algod, feeTxid)
         await sleep(3000)
       }
     }
@@ -207,11 +245,17 @@ export function StarprintMintPanel({ companion, wallet, open = false, onMint }: 
     setStep('start')
     let current = mint ?? await mintStarprint(wallet, id, { publicName: includeName ? companion.name : null }, new AbortController().signal)
     setMint(current)
-    // already paid (on this device, or the server found the payment on chain): finish with that payment
-    const paid = current.status === 'awaiting_fee' ? remembered(id) ?? current.feeFound : null
-    if (paid) current = await claim(paid)
-    // nothing known here: ask the server once more, which looks for a payment from another device, before paying
-    else if (mint && current.status === 'awaiting_fee') { current = await mintStarprint(wallet, id, {}, new AbortController().signal); setMint(current) }
+    // already paid: the server found the payment on chain (perhaps from another device), or it was sent from this one
+    const mine = current.status === 'awaiting_fee' ? remembered(id) : null
+    if (current.status === 'awaiting_fee' && current.feeFound) current = await claim(current.feeFound)
+    else if (mine) {
+      try { current = await claim(mine.txid) } catch (error) {
+        // never landed and can't any more: pay again below; still in its window: wait for it, don't pay twice
+        if (code(error) !== 'fee_pending' || !(await letGoIfDead(mine))) throw error
+      }
+    }
+    // no payment known here (any more): ask the server once more, which looks for one from another device, before paying
+    if ((mint || mine) && current.status === 'awaiting_fee') { current = await mintStarprint(wallet, id, {}, new AbortController().signal); setMint(current) }
     if (current.status === 'awaiting_fee' && current.fee) current = await claim(await payFee(current.fee))
     if (current.status === 'confirmed' && current.assetId) await receive(current.assetId)
   })
