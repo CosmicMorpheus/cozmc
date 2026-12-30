@@ -1,4 +1,4 @@
-/* Cosmic Pool played in its real cabinet, in real Chrome, against a running build:
+/* COZMC Billiards played in its real cabinet, in real Chrome, against a running build:
      npm run test:browser -- cosmic-pool
    or by hand: SITE=http://localhost:5199 node tests/cosmic-pool.browser.mjs     (SHOTS=<folder> keeps pictures)
    With a mouse, then with touch on an upright phone: all five shots for 5,000 points, a replay that changes nothing,
@@ -45,11 +45,11 @@ try {
     page.on('request', r => { if (/celestial|observatory/.test(r.url())) big.push(r.url()) })
     await page.goto(`${SITE}/#/home`); await page.locator('.shelf__game').last().scrollIntoViewIfNeeded()
     await page.goto(`${SITE}/#/arcade`)
-    const card = page.locator('.cab', { has: page.getByRole('heading', { name: 'Cosmic Pool', exact: true }) })
+    const card = page.locator('.cab', { has: page.getByRole('heading', { name: 'COZMC Billiards', exact: true }) })
     await card.scrollIntoViewIfNeeded()
     await page.waitForFunction(() => [...document.images].some(i => i.src.includes('/cosmic-pool/cover.webp') && i.naturalWidth === 1280))
     const titles = await page.locator('.cab__screen').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
-    assert.deepEqual(titles.slice(0, 7), ['Moon Bounce', 'Brick by Brick', 'Moonshot', 'Infinity Maze', 'Reaper Relics', 'Nightshift Salvage', 'Cosmic Pool'].map(t => `Play ${t}`), 'the cabinets keep their order, with Cosmic Pool last')
+    assert.deepEqual(titles.slice(0, 7), ['Moon Bounce', 'Brick by Brick', 'Moonshot', 'Infinity Maze', 'Reaper Relics', 'Nightshift Salvage', 'COZMC Billiards'].map(t => `Play ${t}`), 'the cabinets keep their order, with COZMC Billiards last')
     await page.waitForTimeout(500)
     assert.deepEqual(big, [], 'Home and the arcade floor never fetch the game’s big pictures')
     await shot('floor')
@@ -170,7 +170,7 @@ try {
     }))
     assert.equal(frames, 0, 'the table stops drawing once left')
     await page.locator('.cab__screen').last().waitFor()
-    await page.getByRole('button', { name: 'Play Cosmic Pool' }).click()
+    await page.getByRole('button', { name: 'Play COZMC Billiards' }).click()
     await page.locator('.screen__overlay').getByRole('button', { name: 'Start', exact: true }).click()
     await says('Shot 1 of 5'); await key('f'); await says('Choose a game.'); await key('Escape'); await says('Shot 1 of 5')
     await context.close()
@@ -195,7 +195,7 @@ try {
     assert.notDeepEqual(layouts[0].slice(3), layouts[2].slice(3), 'the Daily moves the last two shots')
   }
   assert.deepEqual(errors, [])
-  console.log('Cosmic Pool checks passed: five shots by mouse and touch, scratch and retry, replay, free rack, Daily, sound, leaving mid-roll.')
+  console.log('COZMC Billiards checks passed: five shots by mouse and touch, scratch and retry, replay, free rack, Daily, sound, leaving mid-roll.')
 } finally {
   await browser.close()
 }

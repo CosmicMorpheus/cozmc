@@ -88,8 +88,8 @@ export function cover(c: Ctx) {
   const g = c.createLinearGradient(0, h * .56, 0, h)
   g.addColorStop(0, '#02060a00'); g.addColorStop(.64, '#03080f'); g.addColorStop(1, '#03060a')
   c.fillStyle = g; c.fillRect(0, h * .56, w, h * .44)
-  c.textAlign = 'center'; c.font = 'italic 900 ' + w * .116 + 'px Saira, sans-serif'
-  c.fillStyle = '#f7faf3'; c.fillText('COSMIC POOL', w / 2, h * .92, w * .92)
+  c.textAlign = 'center'; c.font = 'italic 900 ' + w * .1 + 'px Saira, sans-serif'
+  c.fillStyle = '#f7faf3'; c.fillText('COZMC BILLIARDS', w / 2, h * .92, w * .92)
   c.restore()
 }
 
