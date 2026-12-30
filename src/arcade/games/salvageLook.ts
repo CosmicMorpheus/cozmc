@@ -9,6 +9,7 @@ import {
   SRGBColorSpace, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, type BufferGeometry, type IUniform, type Material, type WebGLRenderer,
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { rehearse } from '../gfx/compile'
 
 /** Towards the sun: high, to the right and a little behind the camera, so what is ahead is lit and still has a shaded side. */
 export const SUN = new Vector3(0.72, 0.6, 0.35).normalize()
@@ -80,24 +81,36 @@ const RECIPES: Record<Kind, { bump: number; size: number; at: Recipe }> = {
     const k = 0.55 + big * 0.5 + fine * 0.15 + pit * 0.3; p.r = clamp(k); p.g = clamp(k * (0.93 + fine * 0.06)); p.b = clamp(k * (0.86 + big * 0.1))
   } },
 }
+/** A surface's maps. They are there at once, still empty, so that everything can be made that wears them; `fill` works them out, and stops
+ * after each row of points: all five take the better part of a second, and the page must not stand still for that. */
 function maps(kind: Kind, anisotropy: number) {
   const { bump, size: n, at } = RECIPES[kind], heights = new Float32Array(n * n), color = new Uint8Array(n * n * 4), orm = new Uint8Array(n * n * 4), normal = new Uint8Array(n * n * 4)
-  const p: Point = { h: 0, rough: 1, metal: 0, ao: 1, r: 1, g: 1, b: 1 }
-  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
-    at(x / n, y / n, p); heights[i] = p.h
-    color[i * 4] = p.r * 255; color[i * 4 + 1] = p.g * 255; color[i * 4 + 2] = p.b * 255; color[i * 4 + 3] = 255
-    orm[i * 4] = p.ao * 255; orm[i * 4 + 1] = p.rough * 255; orm[i * 4 + 2] = p.metal * 255; orm[i * 4 + 3] = 255
-  }
-  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
-    const dx = (heights[y * n + (x + n - 1) % n] - heights[y * n + (x + 1) % n]) * bump, dy = (heights[((y + n - 1) % n) * n + x] - heights[((y + 1) % n) * n + x]) * bump, l = Math.hypot(dx, dy, 1)
-    normal[i * 4] = (dx / l * 0.5 + 0.5) * 255; normal[i * 4 + 1] = (dy / l * 0.5 + 0.5) * 255; normal[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; normal[i * 4 + 3] = 255
-  }
   const texture = (data: Uint8Array<ArrayBuffer>, srgb = false) => {
     const t = new DataTexture(data, n, n, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy
     if (srgb) t.colorSpace = SRGBColorSpace
-    t.needsUpdate = true; return t
+    return t
   }
-  return { map: texture(color, true), orm: texture(orm), normalMap: texture(normal) }
+  const made = { map: texture(color, true), orm: texture(orm), normalMap: texture(normal) }
+  function* fill() {
+    const p: Point = { h: 0, rough: 1, metal: 0, ao: 1, r: 1, g: 1, b: 1 }
+    for (let y = 0, i = 0; y < n; y++) {
+      for (let x = 0; x < n; x++, i++) {
+        at(x / n, y / n, p); heights[i] = p.h
+        color[i * 4] = p.r * 255; color[i * 4 + 1] = p.g * 255; color[i * 4 + 2] = p.b * 255; color[i * 4 + 3] = 255
+        orm[i * 4] = p.ao * 255; orm[i * 4 + 1] = p.rough * 255; orm[i * 4 + 2] = p.metal * 255; orm[i * 4 + 3] = 255
+      }
+      yield
+    }
+    for (let y = 0, i = 0; y < n; y++) {
+      for (let x = 0; x < n; x++, i++) {
+        const dx = (heights[y * n + (x + n - 1) % n] - heights[y * n + (x + 1) % n]) * bump, dy = (heights[((y + n - 1) % n) * n + x] - heights[((y + 1) % n) * n + x]) * bump, l = Math.hypot(dx, dy, 1)
+        normal[i * 4] = (dx / l * 0.5 + 0.5) * 255; normal[i * 4 + 1] = (dy / l * 0.5 + 0.5) * 255; normal[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; normal[i * 4 + 3] = 255
+      }
+      yield
+    }
+    made.map.needsUpdate = made.orm.needsUpdate = made.normalMap.needsUpdate = true
+  }
+  return { ...made, fill }
 }
 
 /* ---------- joining the pipeline ---------- */
@@ -196,6 +209,11 @@ void main() {
 }`
 
 export interface Look {
+  /** Two jobs to be done before anything is drawn with this look, a little at a time: they stop wherever the page may draw. First the surfaces' maps,
+   * which need no graphics card, so they can be worked out while it makes the shaders. */
+  work(): Generator<void, void>
+  /** Then the sky, Earth and the light. createLook has handed over the shaders for this; begin once they are finished, or the page waits for them. */
+  paint(): Generator<void, void>
   shared: Shared
   /** lights every surface: the sky, filtered for each roughness */
   environment: Texture
@@ -214,16 +232,20 @@ export function createLook(renderer: WebGLRenderer): Look {
   const shared = createShared(), made = new Map<Kind, ReturnType<typeof maps>>(), owned: { dispose(): void }[] = [], known = new Map<string, Material>(), ghosts = new Map<Material, Material>()
   const keep = <T extends { dispose(): void }>(x: T) => { owned.push(x); return x }
   const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+  for (const kind of Object.keys(RECIPES) as Kind[]) { const t = maps(kind, anisotropy); made.set(kind, t); keep(t.map); keep(t.orm); keep(t.normalMap) }
+  /* What is painted on the graphics chip, in this order. Each stroke is gone through twice: here only to hand its shaders over, and by paint() to draw. */
+  const strokes: (() => void)[] = [], brushes: { dispose(): void }[] = []
   const paint = (fragmentShader: string, w: number, h: number, uniforms: Record<string, IUniform> = {}) => {
     const t = keep(new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, wrapS: RepeatWrapping, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }))
     t.texture.anisotropy = anisotropy
     const look = new ShaderMaterial({ vertexShader: QUAD, fragmentShader, uniforms, depthTest: false, depthWrite: false }), quad = new FullScreenQuad(look)
-    renderer.setRenderTarget(t); quad.render(renderer); renderer.setRenderTarget(null); look.dispose(); quad.dispose()
+    strokes.push(() => { renderer.setRenderTarget(t); quad.render(renderer); renderer.setRenderTarget(null) }); brushes.push(look, quad)
     return t
   }
   /* the light: the sky as a half-float panorama, filtered once for every roughness */
   const light = paint(SKY, 512, 256, { uLight: { value: 1 }, uSun: { value: SUN } }); light.texture.mapping = EquirectangularReflectionMapping
-  const pm = new PMREMGenerator(renderer), environment = keep(pm.fromEquirectangular(light.texture)).texture; pm.dispose()
+  const pm = new PMREMGenerator(renderer); let filtered: ReturnType<typeof pm.fromEquirectangular> | null = null; brushes.push(pm)
+  strokes.push(() => { filtered = pm.fromEquirectangular(light.texture, filtered) })
   const night = paint(SKY, 1024, 512, { uLight: { value: 0 }, uSun: { value: SUN } })
   const sky = new Mesh(keep(new SphereGeometry(3200, 32, 16)), keep(new MeshBasicMaterial({ map: night.texture, side: BackSide, depthWrite: false }))); sky.renderOrder = -10
   const lands = paint(LANDS, 2048, 1024), centre = new Vector3(-420, -2030, -640), uCentre = { value: new Vector3() }
@@ -231,13 +253,17 @@ export function createLook(renderer: WebGLRenderer): Look {
   earth.position.copy(centre); earth.rotation.set(0.5, 0.9, 1.25); earth.renderOrder = -9   // tipped, so no pole shows
   const air = new Mesh(keep(new SphereGeometry(1560, 96, 64)), keep(new ShaderMaterial({ vertexShader: BALL, fragmentShader: AIR, uniforms: { uCentre, uSun: { value: SUN }, uIn: { value: 1500 }, uOut: { value: 1560 } }, side: BackSide, blending: AdditiveBlending, depthWrite: false, transparent: true })))
   air.position.copy(centre); air.renderOrder = -8; air.onBeforeRender = () => { uCentre.value.setFromMatrixPosition(air.matrixWorld) }
+  rehearse(renderer, () => strokes.forEach(stroke => stroke()))
+  const environment = keep(filtered!).texture, clean = () => brushes.splice(0).forEach(b => b.dispose())
 
   return {
     shared, environment, far: [sky, earth, air],
+    *work() { for (const t of made.values()) yield* t.fill() },
+    *paint() { for (const stroke of strokes) { stroke(); yield } clean() },
     surface(kind, color, o = {}) {
       const id = `${kind} ${color} ${o.rough ?? 1} ${o.open ? 1 : 0}`; let m = known.get(id) as MeshStandardMaterial | undefined
       if (!m) {
-        let t = made.get(kind); if (!t) { t = maps(kind, anisotropy); made.set(kind, t); keep(t.map); keep(t.orm); keep(t.normalMap) }
+        const t = made.get(kind)!
         m = keep(fit(new MeshStandardMaterial({ color, map: t.map, normalMap: t.normalMap, roughnessMap: t.orm, metalnessMap: t.orm, aoMap: t.orm, roughness: o.rough ?? 1, metalness: 1, side: o.open ? DoubleSide : FrontSide }), shared))
         known.set(id, m)
       }
@@ -254,6 +280,6 @@ export function createLook(renderer: WebGLRenderer): Look {
       return g
     },
     solid(k) { ghosts.forEach(g => { g.opacity = k }) },
-    dispose() { owned.splice(0).forEach(o => o.dispose()) },
+    dispose() { clean(); owned.splice(0).forEach(o => o.dispose()) },
   }
 }
