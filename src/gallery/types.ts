@@ -20,6 +20,11 @@ export type GalleryCollection = {
   /** One or two sentences. Plain text. */
   description: string
   cover: GalleryImage
+  /** Optional: show one of the collection's own visible artworks as its cover, another one on each visit. `cover` stays as
+      what shows when the collection has no artwork. */
+  randomCover?: boolean
+  /** Optional: which part of a tall or square cover the 3:2 crop keeps. The middle unless it says 'top'. */
+  coverFocus?: 'top'
   /** Optional link to the collection's own page elsewhere (opens in a new tab). Must start with https://. */
   link?: { url: string; label?: string }
   /** false hides the collection, its artwork and its direct links. */
@@ -46,6 +51,9 @@ export type GalleryArtwork = {
   /** Lower numbers come first within its collection. Ties are sorted by title. */
   order: number
 }
+
+/** What an artist's guide says about an artwork, below the rest in the enlarged view: one line at a glance, in parts, then the paragraphs (**…** is bold). */
+export type ArtworkMeaning = { glance: readonly string[]; text: readonly string[] }
 
 export type GalleryContent = {
   collections: readonly GalleryCollection[]

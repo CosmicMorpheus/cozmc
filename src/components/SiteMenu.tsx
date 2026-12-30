@@ -41,6 +41,9 @@ const PAGES: Destination[] = [
 const DESTINATIONS: Destination[] = [
   ...PAGES,
   ...GAMES.map(game => ({ path: `arcade/${game.id}`, label: game.title, description: game.tagline, icon: 'arcade' as const, group: 'Games', keywords: `play game ${game.id.replaceAll('-', ' ')}` })),
+  // found by searching only: the way there is the gallery
+  { path: 'community/gallery/zodiac-starprints', label: 'Zodiac artworks', description: 'BEX’s twelve pictures, one for each sign', icon: 'gallery', group: 'Explore more', keywords: 'zodiac starprints reapers bex gallery art aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces' },
+  { path: 'holo-studio', label: 'Holo Studio', description: 'Try holographic looks on the Zodiac artworks, free', icon: 'gallery', group: 'Explore more', keywords: 'holo studio holographic foil sparkle glow card look zodiac bex' },
   { path: 'arcade/adrift', label: 'Adrift', description: 'Word rescue: the daily word, or a five-explorer Rescue Run', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue run astronaut letters guess hangman' },
 ]
 

@@ -1,3 +1,8 @@
 # The Guardian NFTs' metadata files are hashed byte for byte (scripts/guardians.ts): keep Unix line endings on
 # every computer, Windows included, or a checkout there no longer matches the hash in the assets.
 public/nft/six-paths/*.json text eol=lf
+# The Holo card renderer's scripts are checked byte for byte (tests/holo-kit.test.ts): Unix line endings
+# on every computer.
+public/holo/kit/*.js text eol=lf
+# npm run check:live compares this one byte for byte.
+public/holo/zodiac-starprints/catalog.json text eol=lf

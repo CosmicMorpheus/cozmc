@@ -1,14 +1,17 @@
 /* The Community gallery: its approved content is valid, hidden things stay hidden, order is respected, links are
-   safe, and the enlarged view shows optional fields only when they are set. The demonstration content is checked
+   safe, and the enlarged view shows optional fields only when they are set. BEX's meanings of the twelve Zodiac artworks are
+   the guide's own words, complete, each at its own artwork. The demonstration content is checked
    too (it must stay valid and clearly labelled), but it is never part of a production build (see vite.config.ts). */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { ZODIAC_SYMBOLISM } from '../src/gallery/additions/zodiac-symbolism'
 import { APPROVED_GALLERY } from '../src/gallery/content'
 import { DEMO_GALLERY } from '../src/gallery/demo'
-import { artworkIdFromHash, galleryHref, galleryView, isHttpsUrl, validateGallery } from '../src/gallery/model'
+import { artworkIdFromHash, coverOf, galleryHref, galleryView, isHttpsUrl, validateGallery } from '../src/gallery/model'
 import { Enlarged, Picture, srcSetOf } from '../src/gallery/parts'
 import type { GalleryArtwork, GalleryCollection, GalleryContent, GalleryImage } from '../src/gallery/types'
 
@@ -53,6 +56,25 @@ test('hidden collections and hidden artwork never appear, even by id', () => {
   assert.equal(view.artwork('shown', 'hidden-art'), null)
   assert.equal(view.artwork('secret', 'in-secret'), null)
   assert.equal(view.artwork('shown', 'a')?.id, 'a')
+})
+
+test('a random cover is one of the visible artworks, every one of them can come up, and it needs artwork', () => {
+  const plain = col('plain', 1), random = { ...col('random', 2), randomCover: true }
+  const pictures = [art('a', 'random', 1), art('b', 'random', 2), art('c', 'random', 3)]
+  assert.equal(coverOf(plain, pictures, 0.5), plain.cover, 'only when the collection asks for it')
+  assert.equal(coverOf(random, [], 0.5), random.cover, 'its own cover while it has no artwork')
+  assert.deepEqual([0, 0.34, 0.67, 0.999999, 1].map(pick => coverOf(random, pictures, pick).src), ['a', 'b', 'c', 'c', 'c'].map(n => img(n).src))
+  const hidden = galleryView({ collections: [random], artwork: [...pictures, art('secret', 'random', 0, false)] })
+  for (let k = 0; k < 40; k++) assert.notEqual(coverOf(random, hidden.artworkOf('random'), k / 40).src, img('secret').src, 'never a hidden one')
+  assert.deepEqual(validateGallery({ collections: [{ ...random, coverFocus: 'left' as never }], artwork: [] }), [`Collection "random": coverFocus can only be 'top'`])
+})
+
+test('Mark\'s order of 29 Dec 2026: COZMC Originals, then the zodiac artwork, then The Six Paths', () => {
+  const view = galleryView(APPROVED_GALLERY)
+  assert.deepEqual(view.collections.map(c => c.id), ['cozmc-originals', 'zodiac-starprints', 'six-paths'])
+  const zodiac = view.collection('zodiac-starprints')!
+  assert.equal(zodiac.name, 'Zodiac - Starprints')
+  assert.equal(new Set(Array.from({ length: 12 }, (_, k) => coverOf(zodiac, view.artworkOf(zodiac.id), (k + 0.5) / 12).src)).size, 12)
 })
 
 test('order: lower numbers first, ties by name or title; the content arrays are left as written', () => {
@@ -200,4 +222,64 @@ test('the enlarged view shows the ASA ID and explorer link only when set, and ne
 
   const unsafe = render(art('unsafe', 'c', 1, true, { explorerUrl: 'javascript:alert(1)' }))
   assert.doesNotMatch(unsafe, /javascript:|Explorer/)
+})
+
+/* The words of BEX's guide, as checksums: the guide itself, a PDF, isn't in the repository. A script read each sign's page out of it (30 Dec 2026) and
+   made the SHA-256 of its line at a glance and its paragraphs, one a line, with ** around what the guide sets in bold and every apostrophe curly.
+   So a text that is changed by a single letter fails here. */
+const GUIDE: Record<string, string> = {
+  'bex-v31-aries': '8f7971940cc333c4421d5b2b4d12e3a7dc34186f390836e0afd123639829934a',
+  'bex-v31-taurus': '55814d5aafb01366512704304437134803e2566c9e17f6b89aa556881987e827',
+  'bex-v31-gemini': 'd632ba9a09e1268732d1dd755dcb989881c4254355c4b8d21491c48fa38ff8cb',
+  'bex-v31-cancer': 'ada93c158877f535dfd836a0111b65457098bdb9bfa7e50178be80e875ffd431',
+  'bex-v31-leo': 'd2e642b4ee13fa17418f73afb59f1ccc82776cdf295fcd343009730484bc3366',
+  'bex-v31-virgo': '63b5fb295cd0307456980fff524dc08f3e96ea7de37700c03757718e62f9d91d',
+  'bex-v31-libra': 'ea0faa4d82f9647ea39020267983a7dfdd7f56552fb49c63d67b60bc9dc537dd',
+  'bex-v31-scorpio': '840d112134ca5bf2d2869a5534101281765e0b9802fd5f4486415283cbe18e50',
+  'bex-v31-sagittarius': 'd1d96dfebcbbcb216f28fdafb74192252b17b3a9ae72eca3e926dd5f939898e7',
+  'bex-v31-capricorn': 'beaa47f7fde050c9e840909088fc6184adb7740c9c62321a8a0d094f7e6f4675',
+  'bex-v31-aquarius': '971f40b543ffaeb013ccdf4da59c63b3549a4a0766deea18cc3bd09708472cfa',
+  'bex-v31-pisces': 'f4b578ad24fbd8ffeb8de95a46d69c84add5c3656bc46dd7ce663ba959f902a5',
+}
+const zodiac = APPROVED_GALLERY.artwork.filter(a => a.collection === 'zodiac-starprints').sort((a, b) => a.order - b.order)
+
+test('the meanings of the twelve Zodiac artworks are the words of BEX’s guide, to the letter', () => {
+  assert.deepEqual(Object.keys(ZODIAC_SYMBOLISM), zodiac.map(a => a.id), 'one for each of the twelve, and for no other artwork')
+  for (const [id, { glance, text }] of Object.entries(ZODIAC_SYMBOLISM))
+    assert.equal(createHash('sha256').update([glance.join(' · '), ...text].join('\n')).digest('hex'), GUIDE[id], `${id}: not the guide's text any more`)
+})
+
+test('each of the twelve has every part of the guide’s page, in its order, and stands at its own artwork', () => {
+  const signs: { id: string; sign: string }[] = JSON.parse(readFileSync(new URL('../src/holo/artworks.json', import.meta.url), 'utf8'))
+  zodiac.forEach((art, i) => {
+    const { glance, text } = ZODIAC_SYMBOLISM[art.id], [sign, nature, ruler, stone] = glance
+    assert.equal(sign.toLowerCase(), signs.find(s => s.id === art.id)!.sign, art.id)
+    assert.equal(nature, `${['cardinal', 'fixed', 'mutable'][i % 3]} ${['fire', 'earth', 'air', 'water'][i % 4]}`, `${sign}: its quality and element, as they go round the zodiac`)
+    assert.match(ruler, /^(traditionally )?ruled by /, sign); assert.equal(glance.length, 4)
+    // the paragraph of the colors names three of them in bold; the others begin with their label
+    const colors = text.findIndex(p => /^\*\*[^*]+\*\* [^;]+; \*\*[^*]+\*\* [^;]+; \*\*[^*]+\*\*/.test(p)), labelled = (label: string) => text.findIndex(p => p.toLowerCase().startsWith(`**${label}:**`))
+    const places = [colors, ...[stone, 'why this sign', 'look closely', 'character reading'].map(labelled)]
+    assert.ok(colors >= 3, `${sign}: at least three opening paragraphs before the colors`)
+    assert.deepEqual(places, [...places].sort((a, b) => a - b), `${sign}: colors, gemstone, why this sign, look closely, character reading`)
+    assert.equal(places[4], text.length - 1, `${sign}: the character reading comes last`)
+    assert.ok(text.every(p => p.startsWith('**') && p.split('**').length % 2 && !/['"]/.test(p) && p.endsWith('.')), `${sign}: whole paragraphs, each beginning in bold, with curly apostrophes`)
+    assert.ok(text[places[2]].includes(sign) && text.join(' ').includes(art.title.replace(/^The /, '')), `${sign}: the text speaks of the sign and of ${art.title}`)
+  })
+})
+
+test('the enlarged view shows a meaning below everything else, word for word, and is otherwise as without one', () => {
+  const collection = APPROVED_GALLERY.collections.find(c => c.id === 'zodiac-starprints')!
+  const words = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\u00a0/g, ' ')
+  zodiac.forEach((art, i) => {
+    const render = (meaning?: (typeof ZODIAC_SYMBOLISM)[string]) => renderToStaticMarkup(createElement(Enlarged, { art, collection, position: i, total: 12, go: () => {}, meaning }))
+    const { glance, text } = ZODIAC_SYMBOLISM[art.id], without = render(), html = render(ZODIAC_SYMBOLISM[art.id]), section = html.match(/<section[^>]*>(.*)<\/section>/)!
+    assert.equal(html.replace(section[0], ''), without, `${art.id}: nothing else in the view changes`)
+    assert.doesNotMatch(without, /Symbolism|<h3|<section/)
+    assert.doesNotMatch(section[0], /tabindex/i, 'text to read, paragraph by paragraph: not one block to focus')
+    assert.ok(html.indexOf('</h2>') < html.indexOf('Next') && html.indexOf('Next') < html.indexOf(section[0]), `${art.id}: title, previous and next, then the text`)
+    const [heading, ...paragraphs] = [...section[1].matchAll(/<(h3|p)[^>]*>(.*?)<\/\1>/g)].map(m => [m[1], m[2]])
+    assert.deepEqual(heading, ['h3', 'Symbolism &amp; Character'])
+    assert.deepEqual(paragraphs.map(([, p]) => words(p)), [glance.join(' · '), ...text.map(p => p.replaceAll('**', ''))])
+    assert.deepEqual([...section[1].matchAll(/<b>(.*?)<\/b>/g)].map(m => words(m[1])), text.flatMap(p => p.split('**').filter((_, n) => n % 2)), `${art.id}: the guide's bold words are bold`)
+  })
 })
