@@ -301,6 +301,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
   const [newBest, setNewBest] = useState<'' | 'best' | 'daily'>('')
   const [muted, setMuted] = useState(sfx.muted)
   const [graphics, setGraphics] = useState<ViewState>('classic')   // what a 3D game is drawing with (src/arcade/gfx/stage.ts says)
+  const [waiting, setWaiting] = useState(false)                    // Start was pressed while 3D was loading: the run begins in 3D as soon as it is ready
   const [postedFor, setPostedFor] = useState<{ result: GameResult; owner: string; txid: string } | null>(null)
   const [cheer, setCheer] = useState<RunOutcome | null>(null)
   const { scores, reload } = useChain('scores')
@@ -385,7 +386,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
 
   const setMode = (m: 'free' | 'daily') => {
     setHud({ score: 0, lives, level: game.initialLevel ?? 1 })
-    setAnnounced(''); setPostedFor(null)
+    setAnnounced(''); setPostedFor(null); setWaiting(false)
     setModeState(m); setResult(null); setPhase('ready')
     history.replaceState(null, '', `#/arcade/${game.id}${m === 'daily' ? '/daily' : ''}`)
   }
@@ -398,6 +399,12 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
     try { localStorage.setItem(`cozmc-intro-${game.id}`, '1') } catch { /* private mode: it shows again next time */ }
   }
   const start = () => {
+    if (game.graphics3d && graphics === 'loading') { sfx.unlock(); setWaiting(true); return }
+    begin()
+  }
+  useEffect(() => { if (waiting && graphics !== 'loading') begin() })  // 3D is on, or it can't be: either way the run begins now
+  const begin = () => {
+    setWaiting(false)
     if (introducing) endIntro()
     const day = utcDay()
     runDay.current = mode === 'daily' ? day : null
@@ -423,7 +430,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         else if (e.key !== 'ArrowRight') start()
         return
       }
-      if ((e.key === 'Enter' || e.key === ' ') && phase !== 'play' && performance.now() - overAt.current > 900 && tag !== 'BUTTON' && tag !== 'A' && !notForTheGame(e)) { e.preventDefault(); start() }
+      if ((e.key === 'Enter' || e.key === ' ') && phase !== 'play' && !waiting && performance.now() - overAt.current > 900 && tag !== 'BUTTON' && tag !== 'A' && !notForTheGame(e)) { e.preventDefault(); start() }
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   })
@@ -452,8 +459,8 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
         {game.pauseButton && <button className="btn btn--sm btn--ghost" disabled={phase !== 'play'} aria-pressed={gamePaused}
           onClick={() => { handle.current?.setPaused?.(!gamePaused); if (gamePaused) canvas.current?.focus({ preventScroll: true }) }}>{gamePaused ? 'Resume' : 'Pause'}</button>}
         <button className="btn btn--sm btn--ghost" onClick={() => { setMuted(!muted); handle.current?.setMuted(!muted) }} aria-pressed={!muted}>{muted ? 'Sound off' : 'Sound on'}</button>
-        {game.graphics3d && <button className="btn btn--sm btn--ghost" aria-pressed={graphics === '3d'} onClick={() => handle.current?.command?.(graphics === '3d' || graphics === 'loading' ? '3d-off' : '3d-on')}>
-          {graphics === '3d' ? 'Graphics: 3D' : graphics === 'classic' ? 'Graphics: Classic' : graphics === 'unavailable' ? '3D not available here' : phase === 'play' ? '3D from the next run' : '3D loading…'}</button>}
+        {game.graphics3d && <button className="btn btn--sm btn--ghost" onClick={() => handle.current?.command?.(graphics === '3d' || graphics === 'loading' ? '3d-off' : '3d-on')}>
+          {graphics === '3d' ? 'Switch to original' : graphics === 'classic' ? 'Switch to 3D' : graphics === 'unavailable' ? '3D not available here' : phase === 'play' ? '3D from the next run' : '3D loading…'}</button>}
       </div>
 
       <div className="cabinet__mode">
@@ -487,7 +494,14 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
             <canvas ref={canvas} tabIndex={0} aria-label={`${game.title} game screen`} />
             {introducing && <Intro pages={pages} page={introAt} focus={introAsked.current} onPage={setIntroAt} onSkip={skipIntro} onStart={start}
               onShow={(page, covered) => handle.current?.showIntro?.(page, mode === 'daily', covered)} />}
-            {phase === 'ready' && !introducing && (
+            {waiting && (
+              <div className="screen__overlay">
+                <p className="screen__big blink-slow" role="status">Loading 3D</p>
+                <p className="screen__detail">Your run starts by itself.</p>
+                <button className="btn btn--ghost" onClick={begin}>Play in original graphics</button>
+              </div>
+            )}
+            {phase === 'ready' && !introducing && !waiting && (
               <div className={`screen__overlay${game.touch?.includes('laser') ? ' screen__overlay--long' : ''}`}>
                 {mode === 'daily' && <p className="screen__tag">Daily #{dailyNo()}</p>}
                 <p className="screen__big blink-slow">Press start</p>
@@ -498,7 +512,7 @@ function Cabinet({ game, daily: startDaily, onExit }: { game: ArcadeGame; daily:
                 <ul className="screen__controls">{controls.map(c => <li key={c}>{c}</li>)}</ul>
               </div>
             )}
-            {phase === 'over' && result && (
+            {phase === 'over' && result && !waiting && (
               <div className={`screen__overlay screen__overlay--over${relics ? ' screen__overlay--relics' : ''}${game.touch?.includes('laser') ? ' screen__overlay--long' : ''}`}
                 /* where the mouse fires, a shot meant for the run that just ended must not press what appears under it */
                 onClickCapture={e => { if (game.touch?.includes('laser') && e.detail > 0 && performance.now() - overAt.current < 900) { e.preventDefault(); e.stopPropagation() } }}>

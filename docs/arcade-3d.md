@@ -14,13 +14,16 @@ Each of the three cabinets has a button in its top bar, beside "Sound on" (`src/
 
 | The button says | Meaning | A press |
 |---|---|---|
-| Graphics: 3D | 3D is drawing | goes to the classic picture, at once, also in the middle of a run |
-| Graphics: Classic | the classic pixel picture is drawing | asks for 3D |
-| 3D loading… | 3D is being prepared; the classic picture shows meanwhile and the game can be played | goes back to classic |
+| Switch to original | 3D is drawing | goes to the classic picture, at once, also in the middle of a run |
+| Switch to 3D | the classic pixel picture is drawing | asks for 3D |
+| 3D loading… | 3D is being prepared; the classic picture shows meanwhile | goes back to classic |
 | 3D from the next run | 3D was asked for during a run that began in classic and is not ready yet | goes back to classic |
 | 3D not available here | this browser or computer cannot draw it, or it was too slow last time | tries again, at Low quality |
 
-- 3D is on unless the player has switched it off. The choice is kept in the browser (`localStorage`,
+- The games start in 3D (the founder's call, 30 Dec 2026). Start pressed while 3D is loading holds the run ("Loading 3D") and begins it
+  by itself when 3D is ready, or in classic if it can't be; "Play in original graphics" begins that run in classic at once.
+- 3D is on unless the player has switched it off. On 30 Dec 2026 an "off" or a "too slow" from before was forgotten once in each
+  browser (`startIn3D` in `src/arcade/gfx/choice.ts`); choices made since are kept. The choice is kept in the browser (`localStorage`,
   `cozmc-arcade-3d` = `off` or `on`) and holds for all three games.
 - The classic picture is the pixel picture with the 2026 pixel upgrade (`moonshotArt.ts`, `moonBounceArt.ts`,
   `brickByBrickArt.ts`). The picture from before that upgrade is still in each game's file and shows when
@@ -34,7 +37,7 @@ under the game's canvas; the game's canvas keeps the keys, the touches and the s
 
 - The browser has no WebGL 2, or says drawing would be slow, or draws with the processor in place of a graphics
   card, or cannot draw into the kind of picture the lighting needs: "3D not available here".
-- The 3D code or the graphics card is not ready after 8 seconds of waiting (time during a run does not count):
+- The 3D code or the graphics card is not ready after 30 seconds of waiting (time during a run does not count):
   classic for this visit.
 - The 3D code cannot be fetched (offline before it was ever fetched): classic. Files fetched once are kept by the
   service worker like every other file of the site, so 3D works offline after that.
@@ -62,8 +65,8 @@ There is no quality menu on the site. The numbers are `TIERS` in `src/arcade/gfx
   game.
 - A run that was still not smooth with every relief is followed by one tier lower, built between runs. A run so slow
   that the game itself would slow down finishes in the classic picture.
-- Too slow even on Low: classic, remembered for the next visit (`cozmc-arcade-3d-tier` = `classic`). The button then
-  says "3D not available here" and a press tries Low again.
+- Too slow even on Low: classic for a week (`cozmc-arcade-3d-tier` = `classic@` and the day), then Low is tried again. The
+  button meanwhile says "3D not available here" and a press tries Low at once.
 - After two whole runs with time to spare, on a device with a mouse, the next visit tries one tier higher, and keeps
   it only if a whole run goes well with it. Phones never move up by themselves.
 - The tier is only ever changed between runs.
