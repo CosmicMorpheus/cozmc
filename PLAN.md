@@ -67,8 +67,9 @@ wide, so a larger original would look sharper.
 5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
    RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
-6. **COZMC Billiards.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
-   its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
+6. **COZMC Billiards as a prize game** (Mark's calls, 30 Dec): from 2 Jan its Daily is a scored match against the computer, and from
+   Wed 6 Jan it is a prize game. Built on `claude/modest-faraday-ywbwy7`; it must be live before 2 Jan, 00:00 UTC. Then
+   post its Discord notice before 6 Jan (RELEASE-COZMC-BILLIARDS-PRIZES.md), and try it on real phones.
 7. **What crashes for Mark?** The crash repairs of 30 Dec are live, but whether they cure what Mark saw isn't known: a picture of it, the page it was
    on, and the code under "Aw, Snap!" if Chrome shows that, would tell.
 
@@ -101,6 +102,8 @@ These dates are in the code; nothing needs deploying.
   `src/config.ts`).
 - **31 Dec, 00:00 UTC:** Nightshift Salvage becomes the prize game and joins the rotation, now six games
   (`DAILY_PRIZES.rotationUpdates` in `src/config.ts`).
+- **2 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards' Daily becomes a scored match (`DAILY_MATCH_FROM`).
+- **6 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards becomes the prize game and joins the rotation, now seven games.
 - **31 Dec, 00:00 UTC:** Reaper Relics leaves the new-game banner on Home (`NEW_GAMES` in
   `src/components/NewGameBanner.tsx`).
 - **11 Jan 2027, 00:00 UTC:** Adrift leaves it too.
