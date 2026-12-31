@@ -70,9 +70,9 @@ const pad = (n: number, w = 2) => String(n).padStart(w, '0')
 export const localDay = (ms: number, timeZone: string) => { const c = wallClock(ms, timeZone); return `${pad(c.y, 4)}-${pad(c.m)}-${pad(c.d)}` }
 export const wallClockText = (c: WallClock) => `${pad(c.y, 4)}-${pad(c.m)}-${pad(c.d)}T${pad(c.hh)}:${pad(c.mm)}:${pad(c.ss)}`
 
-/** The player's own time zone, or UTC if the browser won't say. */
+/** The player's own time zone, or UTC if the browser won't say, or names one that it can't use itself ("Etc/Unknown"). */
 export function playerTimeZone(): string {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { return 'UTC' }
+  try { const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; new Intl.DateTimeFormat('en-US', { timeZone: zone }); return zone } catch { return 'UTC' }
 }
 
 /**

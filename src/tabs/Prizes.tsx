@@ -5,8 +5,8 @@ import { buildOptInTxn, fetchCozmcBalance, signAndSend } from '../lib/chain'
 import { fmt } from '../lib/format'
 import { friendlyError } from '../lib/errors'
 import { DAY_MS, utcDay } from '../lib/daily'
-import { nextRotationUpdate, prizeRotationAt, rotationStartDay } from '../lib/prizeRotation'
-import { dailyLive, dayEnd, featuredGame, payoutAt, PRIZE_START_DAY, PRIZE_TOTAL, standings, winners, type DailyPayout, type Standing } from '../lib/dailyPrize'
+import { firstPrizeDay, nextRotationUpdate, prizeRotationAt, rotationStartDay } from '../lib/prizeRotation'
+import { dailyLive, dayEnd, featuredGame, localStart, payoutAt, PRIZE_START_DAY, PRIZE_TOTAL, standings, winners, type DailyPayout, type Standing } from '../lib/dailyPrize'
 import { Addr, Failed, Loading, useToast } from '../components/ui'
 import { Icon } from '../components/Pixel'
 import { GameThumb } from '../components/GameThumb'
@@ -27,11 +27,12 @@ export function Prizes() {
   const live = dailyLive(), today = utcDay(), day = live ? today : PRIZE_START_DAY
   const game = featuredGame(day)
 
-  if (!scores.data) return <><Head /><RotationNotice today={today} />{scores.error ? <Failed what="today’s board" retry={() => reload('scores')} /> : <Loading what="today’s board" />}</>
-  const board = live ? standings(today, scores.data) : []
+  // (which game is on which date, and the rules, are there whether or not the scores are)
+  const waiting = (what: string) => scores.data ? null : scores.error ? <Failed what={what} retry={() => reload('scores')} /> : <Loading what={what} />
+  const board = live && scores.data ? standings(today, scores.data) : []
   const mine = activeAddress ? board.find(s => s.player === activeAddress) : undefined
   const past = Array.from({ length: Math.max(0, Math.min(14, today - PRIZE_START_DAY)) }, (_, i) => today - 1 - i)
-  const upcoming = Array.from({ length: 7 }, (_, i) => day + i)
+  const upcoming = Array.from({ length: 7 }, (_, i) => day + i), local = localStart(day + 1)
 
   return (
     <>
@@ -68,17 +69,18 @@ export function Prizes() {
       <section className="split">
         <div className="panel">
           <header className="panel__head"><h2>{live ? 'Today’s leaderboard' : 'Leaderboard'}</h2><span className="muted small">{game.title} · Daily</span></header>
-          {!live ? <div className="empty"><p>The first board opens {weekday(PRIZE_START_DAY)} at 00:00 UTC with {game.title}.</p></div>
+          {live && !scores.data ? waiting('today’s board') : !live ? <div className="empty"><p>The first board opens {weekday(PRIZE_START_DAY)} at 00:00 UTC with {game.title}.</p></div>
             : board.length ? <Board rows={board.slice(0, 20)} me={activeAddress} />
             : <div className="empty"><p>No scores yet today. The first run on the board takes 1st place.</p><a className="btn btn--gold btn--sm" href={playHref(game.id)}>Play now</a></div>}
         </div>
         <div className="panel">
-          <header className="panel__head"><h2>Coming up</h2><span className="muted small">a new game every day</span></header>
+          <header className="panel__head"><h2>Prize game schedule</h2><span className="muted small">a new game every day</span></header>
+          <p className="small dp-how">The prize games take turns, one a day, in this order. After the last one it starts over. Each day begins at <b>00:00 UTC</b>{local && <>, which is <b>{local.time}</b> your time{local.before && ' the day before'}</>}.</p>
           <ul className="dp-sched">
             {upcoming.map(d => (
               <li key={d} className={d === today ? 'is-today' : ''}>
-                <span>{d === today ? 'Today' : d === today + 1 ? 'Tomorrow' : weekday(d, 'short')}</span>
-                <b>{featuredGame(d).title}</b>
+                <span>{d === today || d === today + 1 ? weekday(d, 'short').replace(/^\w+/, d === today ? 'Today' : 'Tomorrow') : weekday(d, 'short')}</span>
+                <b><a href={`#/arcade/${featuredGame(d).id}`}>{featuredGame(d).title}</a>{firstPrizeDay(d, DAILY_PRIZES) && <>{' '}<span className="dp-new">New</span></>}</b>
                 <span className="dp-win">{fmt(PRIZE_TOTAL)}</span>
               </li>
             ))}
@@ -88,7 +90,7 @@ export function Prizes() {
 
       <section className="panel dp-past" aria-labelledby="dp-past-h">
         <header className="panel__head"><h2 id="dp-past-h">Previous winners</h2>{payouts.error && <span className="muted small">Payouts couldn’t be loaded</span>}</header>
-        {past.length ? <ul className="gw__past">{past.map(d => <PastDay key={d} day={d} rows={winners(d, scores.data!)} paid={payouts.data ?? []} me={activeAddress} today={today} />)}</ul>
+        {past.length && !scores.data ? waiting('the winners') : past.length ? <ul className="gw__past">{past.map(d => <PastDay key={d} day={d} rows={winners(d, scores.data!)} paid={payouts.data ?? []} me={activeAddress} today={today} />)}</ul>
           : <p className="muted small">The first winners are announced {weekday(PRIZE_START_DAY + 1)} at 00:00 UTC.</p>}
         {/* the weekly giveaway's archive (its final draw and winner) stays one click away after the switch */}
         {live && <p className="muted small dp-archive">Looking for the weekly 100K giveaway? It ended {weekday(PRIZE_START_DAY)}. <a href="#/arcade/giveaway">See its final draw and winners →</a></p>}

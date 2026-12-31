@@ -90,17 +90,26 @@ export function readConfig(context, env = process.env, siteId = undefined) {
 
 let accountPool
 
+/** The database closes connections that nobody is using (when it goes to sleep, or restarts), and the pool reports each
+    one as an error. By then it has dropped that connection, and the next request opens a new one, so it is only written
+    down (its code alone: the error itself carries the connection's details). Unheard, it would end the whole function,
+    and the next visitor's request with it. A query that fails still throws, to the request that made it. */
+function mindIdle(db) {
+  db.on('error', error => console.error('The database closed a connection that nobody was using. The next request opens a new one.', error?.code ?? ''))
+  return db
+}
+
 /** An explicitly configured database (DATABASE_URL) first; otherwise the site's own Netlify Database. */
 async function pool() {
   if (accountPool) return accountPool
   if (process.env.DATABASE_URL) {
-    accountPool = new pg.Pool({ connectionString: process.env.DATABASE_URL,
-      connectionTimeoutMillis: 4000, idleTimeoutMillis: 15000, max: 3, allowExitOnIdle: true })
+    accountPool = mindIdle(new pg.Pool({ connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: 4000, idleTimeoutMillis: 15000, max: 3, allowExitOnIdle: true }))
     return accountPool
   }
   const { getDatabase } = await import('@netlify/database')
   try {
-    accountPool = getDatabase().pool
+    accountPool = mindIdle(getDatabase().pool)
   } catch (error) {
     if (error?.name === 'MissingDatabaseConnectionError') throw new CozmlingRequestError('preview_database_missing', 503)
     throw error
