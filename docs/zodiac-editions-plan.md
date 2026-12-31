@@ -12,7 +12,7 @@
 
 - **The COZMC frame is a paid extra, as a new NFT** (Mark, 31 Dec): a Zodiac copy is the plain artwork. In the
   Holo Studio its holder can pay to add the COZMC frame, which mints a separate "framed" NFT of their copy; the
-  original never changes. The framed NFT is planned below ("The COZMC frame"); its price is still open.
+  original never changes. 10 ALGO, for Zodiac copies first. The framed NFT is planned below ("The COZMC frame").
 
 How the existing minting works, and what it taught us: `docs/minting-notes.md`.
 
@@ -77,7 +77,7 @@ What `/api/zodiac-meta/<serial>` returns, as built (31 Dec) for copy 7 of Aries:
 | `image` | the plain artwork, the gallery's `/gallery/zodiac-starprints/bex-v31-aries-1600.webp`, with its SHA-256 in `image_integrity` |
 | `properties` | collection, series ("The Zodiac Reapers"), sign, title, edition, supply, artist "Art From SOL", network |
 
-Proposed changes, waiting for Mark's OK before anything is minted:
+Changes Mark approved on 31 Dec, made before anything is minted:
 1. **A neutral picture address.** The gallery's file names say `bex`; the gallery's files can't be renamed
    (GALLERY.md), so the NFTs point at an identical copy under `/nft/zodiac/<sign>.webp` (same bytes, same SHA-256).
 2. **Traits Pera shows** (ARC-16 `properties.traits`): Sign, Edition, Supply, Artist.
@@ -89,11 +89,12 @@ Proposed changes, waiting for Mark's OK before anything is minted:
 
 Mark's call, 31 Dec: the Holo Studio is the way to add a COZMC frame to an NFT. Today the Studio is free, needs no
 wallet and calls no server (README.md); nothing in `main` prices it. What it needs:
-- **What can be framed:** a Zodiac copy the wallet holds, and later perhaps Starprints, player cards and the Guardians.
+- **What can be framed:** Zodiac copies first (Mark, 31 Dec); Starprints, player cards and the Guardians later.
 - **The framed NFT:** a new one-of-one, such as "Zodiac Aries #7 · COZMC Frame", whose picture is the Holo Studio's
   card with its frame, drawn once by the server as a still picture (the Studio's moving foil can't go on the chain;
   a short video could, later). Its details name the copy it frames, which the buyer must hold.
-- **The price, and where it goes** (**open**). One framed NFT per copy, or one per look.
+- **The price: 10 ALGO** (Mark, 31 Dec), paid to the team's wallet like the copy itself. Still open: one framed NFT
+  per copy, or one per look.
 - **Building it:** the Studio's card renderer (`public/holo/kit/cozmc-card.js`) runs in the browser; the server needs
   its own copy to draw the still picture, as player card pictures are drawn (`netlify/functions/card-image.mts`).
 

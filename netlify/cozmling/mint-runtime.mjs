@@ -3,7 +3,7 @@
 import algosdk from 'algosdk'
 import { createMintService, MAINNET, TESTNET } from './mint.mjs'
 import { CARD_KIND } from './card-mint.mjs'
-import { ZODIAC_KIND, ZODIAC_PRICE_MICRO } from './zodiac-mint.mjs'
+import { ZODIAC_KIND, ZODIAC_PRICE_MICRO, zodiacIpfsMissing } from './zodiac-mint.mjs'
 
 const num = (value, fallback, ok) => { const n = Number(value ?? ''); return value != null && value !== '' && ok(n) ? n : fallback }
 
@@ -52,6 +52,8 @@ export function zodiacMintServiceFor(accountConfig, db, env = process.env) {
   const net = mainnet ? MAINNET : TESTNET
   const payTo = (env.COZMC_ZODIAC_PAY_TO ?? '').trim() || null
   if (mainnet && !payTo) throw Object.assign(new Error('MainNet Zodiac sales need the wallet they are paid to.'), { code: 'mint_setup_no_pay_to' })
+  // each copy's picture is fixed when it's minted: MainNet sales wait until every sign's picture is pinned on IPFS
+  if (mainnet && zodiacIpfsMissing().length) throw Object.assign(new Error('MainNet Zodiac sales need every picture on IPFS.'), { code: 'mint_setup_zodiac_ipfs_missing' })
   return createMintService({
     db, origin: accountConfig.origin, kind: ZODIAC_KIND, feeMicro: ZODIAC_PRICE_MICRO, payTo,
     dailyCap: num(env.COZMC_ZODIAC_DAILY_CAP, 200, n => Number.isInteger(n) && n >= 0),

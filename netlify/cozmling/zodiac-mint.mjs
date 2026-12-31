@@ -14,9 +14,13 @@
       already has, is kept as 'refund_due': nothing is minted and the team refunds it by hand. The database itself
       allows each number once per sign, numbers 1 to 100 only, and one paid copy of each sign per wallet.
    3. The engine mints the copy and sends it once the wallet has opted in, as for Starprints.
-   The picture is the gallery's own file of the artwork (never changed: GALLERY.md), with its SHA-256 in the metadata. */
+   The picture is the gallery's own largest file of the artwork (never changed: GALLERY.md), served for the NFTs under a
+   neutral address, /nft/zodiac/<sign>.webp (an identical copy: tests check the bytes), with its SHA-256 in the
+   metadata. Once a sign's picture is pinned on IPFS, its CID in zodiac-ipfs.json makes the metadata's image
+   ipfs://<CID>; MainNet sales don't start until all twelve are there (zodiac-ipfs.json, zodiacIpfsMissing). */
 import { CozmlingRequestError } from './http.mjs'
 import catalog from '../../public/holo/zodiac-starprints/catalog.json'
+import ipfs from './zodiac-ipfs.json'
 
 export const ZODIAC_SUPPLY = 100
 export const ZODIAC_PRICE_MICRO = 20_000_000
@@ -29,8 +33,11 @@ const SOLD = "('queued', 'submitted', 'confirmed')"
 /** The twelve artworks, Aries to Pisces, from the Holo Studio's catalog (the same pictures, titles and order as the gallery). */
 export const ZODIAC_SIGNS = catalog.artworks.map(a => {
   const largest = [...a.variants].sort((x, y) => y.width - x.width)[0]
-  return { sign: a.sign, title: a.title, artworkId: a.id, image: largest.src, width: largest.width, sha256: largest.sha256 }
+  return { sign: a.sign, title: a.title, artworkId: a.id, image: `/nft/zodiac/${a.sign}.webp`, galleryImage: largest.src, width: largest.width,
+    sha256: largest.sha256, cid: typeof ipfs[a.sign] === 'string' && ipfs[a.sign] ? ipfs[a.sign] : null }
 })
+/** The signs whose picture has no IPFS CID yet (MainNet sales need none missing). */
+export const zodiacIpfsMissing = () => ZODIAC_SIGNS.filter(s => !s.cid).map(s => s.sign)
 const BY_SIGN = new Map(ZODIAC_SIGNS.map(s => [s.sign, s]))
 /** "Aries" */
 export const signName = sign => sign.charAt(0).toUpperCase() + sign.slice(1)
@@ -107,22 +114,27 @@ export function zodiacMetadata(row, origin) {
   const art = BY_SIGN.get(t.sign)
   const main = row.network === 'mainnet'
   const name = `Zodiac ${signName(t.sign)} #${t.edition}`
+  const supply = t.supply ?? ZODIAC_SUPPLY
   return {
     name,
     description: `${main ? '' : 'Minted on Algorand TestNet as a rehearsal; it has no value. '}${art.title}, the ${signName(t.sign)} artwork of`
-      + ` the COZMC Zodiac - Starprints collection: copy ${t.edition} of ${t.supply ?? ZODIAC_SUPPLY}. ${ZODIAC_CREDIT}.`,
-    image: `${origin}${art.image}`,
+      + ` the COZMC Zodiac - Starprints collection: copy ${t.edition} of ${supply}. ${ZODIAC_CREDIT}.`
+      + ' This NFT is a numbered collectible copy of the artwork; the copyright in the artwork stays with the artist.',
+    image: art.cid ? `ipfs://${art.cid}` : `${origin}${art.image}`,
     image_integrity: `sha256-${Buffer.from(art.sha256, 'hex').toString('base64')}`,
     image_mimetype: 'image/webp',
-    external_url: `${origin}/#/community/gallery/zodiac-starprints/${art.artworkId}`,
+    external_url: `${origin}/#/community/gallery/zodiac-starprints`,
     properties: {
+      // the traits wallets and marketplaces show as a list (ARC-16)
+      traits: { Sign: signName(t.sign), Edition: `${t.edition} of ${supply}`, Supply: supply, Artist: ZODIAC_CREDIT },
       collection: 'Zodiac - Starprints',
       series: catalog.collection.series,
       sign: signName(t.sign),
       title: art.title,
       edition: t.edition,
-      supply: t.supply ?? ZODIAC_SUPPLY,
+      supply,
       artist: ZODIAC_CREDIT,
+      ...(art.cid ? { image_https: `${origin}${art.image}` } : {}),
       network: main ? 'mainnet' : 'testnet',
     },
   }
