@@ -37,7 +37,11 @@ Things every buyer should know, which the page says plainly:
 - **No refunds once paid.** The fee buys and burns COZMC in the same step; burned COZMC is gone for good. A paid mint
   always finishes by itself, and the site never charges twice for the same mint.
 - **Not an investment.** COZMC promises no value, price, resale or return. An NFT can be worth nothing.
-- **What you own** is the NFT itself (**Mark** to decide the licence, below), not the copyright in its picture.
+- **What you own** is the NFT itself, not the copyright in its picture. **The licence** (Mark, 31 Dec): while they
+  hold the NFT, its owner may display the picture, use it commercially (merchandise, promotion and the like), and
+  sell or give the NFT away; the right passes with the NFT. COZMC keeps the copyright and may show the picture on the
+  site. (For Starprints and player cards COZMC draws the pictures itself. Art by others, such as the Zodiac artworks,
+  needs its artist's written agreement to the same licence before its section says so.)
 - **Your wallet, your keys.** COZMC never asks for a recovery phrase. A lost wallet can't be recovered by COZMC.
 - **The details live on cozmc.live.** COZMC keeps serving them for as long as the NFTs exist; the old address
   cozmc.us is kept registered for good.
@@ -48,20 +52,18 @@ Things every buyer should know, which the page says plainly:
 
 ## The Genesis edition (Starprints)
 
-STARPRINT-NFT-REVIEW.md speaks of a "Genesis edition" but doesn't define it. The page needs it to say which
-Starprints are Genesis, for good. **Mark** to decide one of:
-- every Starprint minted before a set date or number (for example the first 1,000), marked "Genesis" in the details
-  of those minted from now on (those already minted can't change); or
-- no Genesis label: all Starprints are one series.
+**Decided (Mark, 31 Dec): Starprints #1 to #1,000 on MainNet are the Genesis edition.** The details of each one
+minted from then on say so (`edition: Genesis`, and "Genesis" among its traits). The few minted before the change
+keep the details they were minted with, which say only "MainNet": the page lists their numbers as Genesis too, so
+nobody is left out. Numbers can have gaps (above), so fewer than 1,000 Starprints may carry the label.
 
 ## Decisions for Mark
 
-1. **The licence** a buyer gets: for example, to display the picture for personal, non-commercial use, and to sell
-   or give away the NFT; COZMC keeps the right to show it on the site.
-2. **The Genesis edition**: what it is, or none (above).
+1. ~~The licence~~: personal and commercial use while holding the NFT, which can be sold or given away (31 Dec).
+2. ~~The Genesis edition~~: Starprints #1 to #1,000 (31 Dec).
 3. **Contact and deletion requests**: which email address (open in PLAN.md).
 4. **The country whose law applies**, and a lawyer's read before it goes live.
-5. **Where the page lives**: `#/about/nfts`, or its own place in the menu.
+5. ~~Where the page lives~~: under About, at `#/about/nfts`, linked from About, each mint panel and the footer (31 Dec).
 
 ## Building it, once decided
 
