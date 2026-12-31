@@ -45,8 +45,11 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
    quantum-wallet fees (`src/lib/pq.ts`). The gallery's own rule ("doesn't mint, buy, sell…", GALLERY.md) changes
    with it.
 5. **Settings** on c0zmc, all starting off and paused: `COZMC_ZODIAC_MINT`, `COZMC_ZODIAC_NETWORK`,
-   `COZMC_ZODIAC_MAINNET`, `COZMC_ZODIAC_PAUSED`, a daily cap and a monthly budget, and the issuer (**Mark**: the same
-   wallet as Starprints and cards, or its own).
+   `COZMC_ZODIAC_MAINNET`, `COZMC_ZODIAC_PAUSED`, a daily cap and a monthly budget, and **its own issuer wallet** (Mark,
+   31 Dec), apart from the Starprint and player card one (`ZWLM…UJCS4`): `COZMC_ZODIAC_ISSUER_ADDRESS` and
+   `COZMC_ZODIAC_ISSUER_MNEMONIC` (secret, entered by Mark only; docs/minting-notes.md, "Pasting the passphrase"),
+   and `COZMC_ZODIAC_MANAGER`. Mark creates the wallet and funds it: about 0.102 ALGO a copy, so about 15 ALGO
+   covers the first 150 copies, topped up from sales.
 6. **Tests:** the supply limit under two buyers at once, the price check, the metadata, and a browser test of the
    buy button. Then an independent review.
 
@@ -80,4 +83,4 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). The site keeps "Art by BEX" and BEX's raven mark for now:
    a change to "Art From SOL" was made and undone on 31 Dec (Mark).
 6. ~~A limit per wallet~~: one copy of each sign per wallet, so at most 12 (decided 31 Dec).
-7. The same issuer wallet as Starprints and cards, or its own?
+7. ~~The minting wallet~~: its own, apart from Starprints and cards (decided 31 Dec).
