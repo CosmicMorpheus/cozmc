@@ -5,6 +5,8 @@
    To read or apply it by hand:
      node -e "import('./netlify/cozmling/schema.mjs').then(m => console.log(m.SCHEMA))"            */
 
+import { ZODIAC_SCHEMA } from './zodiac-schema.mjs'
+
 /** Wallet sign-in: one-use challenges, server sessions, and the preview's own session key. */
 export const WALLET_SCHEMA = `
 CREATE TABLE IF NOT EXISTS cozmc_wallet_challenge_use (
@@ -141,7 +143,7 @@ ALTER TABLE starprint_mints ADD CONSTRAINT starprint_mints_network_check CHECK (
 /** Which tables the database has. Production stops with database_not_migrated until scripts/db-migrate.mjs has
     applied at least this version. Raise it whenever the SQL above changes, and keep changes additive, so the
     previous code still runs on the new tables (that is what makes a site rollback safe). */
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 const VERSION_SCHEMA = `
 -- hatching decided by the server: when each egg may hatch, and when it did (both by the server's clock, set once)
 ALTER TABLE cozmling_account_companions ADD COLUMN IF NOT EXISTS hatch_eligible_at timestamptz;
@@ -213,7 +215,8 @@ CREATE TABLE IF NOT EXISTS playercard_mints (
 CREATE INDEX IF NOT EXISTS playercard_mints_by_wallet ON playercard_mints (wallet_address, status);
 -- its own instant pause (scripts/starprint-pause.mjs --cards)
 ALTER TABLE cozmc_runtime_flags DROP CONSTRAINT IF EXISTS cozmc_runtime_flags_name_check;
-ALTER TABLE cozmc_runtime_flags ADD CONSTRAINT cozmc_runtime_flags_name_check CHECK (name IN ('starprint_paused', 'card_paused'));
+-- (with the Zodiac sale's as well, or this couldn't be applied again to a database that has one: zodiac-schema.mjs)
+ALTER TABLE cozmc_runtime_flags ADD CONSTRAINT cozmc_runtime_flags_name_check CHECK (name IN ('starprint_paused', 'card_paused', 'zodiac_paused'));
 
 CREATE TABLE IF NOT EXISTS cozmc_schema_version (
   singleton boolean PRIMARY KEY DEFAULT TRUE CHECK (singleton),
@@ -222,4 +225,4 @@ CREATE TABLE IF NOT EXISTS cozmc_schema_version (
 );
 `
 
-export const SCHEMA = WALLET_SCHEMA + COMPANION_SCHEMA + MINT_SCHEMA + VERSION_SCHEMA
+export const SCHEMA = WALLET_SCHEMA + COMPANION_SCHEMA + MINT_SCHEMA + VERSION_SCHEMA + ZODIAC_SCHEMA

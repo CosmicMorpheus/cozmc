@@ -63,6 +63,7 @@ let losses = 0
 export const salvage: ArcadeGame = {
   id: SALVAGE_ID, title: 'Nightshift Salvage', subtitle: 'The Scrap Belt', shortTitle: 'Nightshift',
   coverArt: '/assets/nightshift-salvage/cover.webp',
+  coverArtClean: '/assets/nightshift-salvage/cover-clean.webp',   // text-free (ChatGPT, 31 Dec 2026); the title comes from the page
   tagline: 'Tow three dead satellites out of the lane before the last ferry leaves.',
   controls: ['Arrows or WASD to fly', 'Space to latch or detach', 'Tow each load through a ring', 'Tap F or click for small rocks'],
   width: W, height: H, maxScore: MAX_CHAIN, maxPerSecond: MAX_PER_SECOND, dailyLimits: { maxScore: MAX_SCORE, maxPerSecond: MAX_PER_SECOND },

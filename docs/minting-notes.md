@@ -78,6 +78,8 @@ If the setup is wrong it answers 503 with a `reason` code, and never any key mat
 | `mint_setup_issuer_key_checksum` | 24 real words that fail their own check | a wrong word, or two swapped |
 | `mint_setup_issuer_key_unreadable` | 25 words that fail their check | a wrong word |
 | `mint_setup_issuer_key_not_this_address` | a valid passphrase, but for a different wallet | twice we had the passphrase of one wallet and the address of another. Take both from the same wallet |
+| `mint_setup_other_issuer`, `mint_setup_other_manager` | Zodiac sale: the wallet isn't the one that `zodiac-sale.json` names | correct the address setting |
+| `mint_setup_pictures_not_pinned`, `mint_setup_bad_terms`, `mint_setup_bad_pay_to` | Zodiac sale: `zodiac-ipfs.json` or `zodiac-sale.json` can't be right | correct the file |
 | `mint_setup_wrong_origin` | MainNet asked for from an address other than cozmc.live | deploy to c0zmc only |
 
 ### Pasting the passphrase: what went wrong, and what the server now handles
@@ -90,7 +92,7 @@ If the setup is wrong it answers 503 with a `reason` code, and never any key mat
   placeholder itself, which reads as one word (`words: 1`). Clear the box completely before pasting.
 - **Netlify's one-line box drops line breaks**, so words copied from Pera on separate lines ran together
   (`apple⏎banana` became `applebanana`). The server now splits such words back apart (`unjoinedPhrases` in
-  `mint.mjs`), but only when an issuer address is set, and a split is used only if it gives exactly that wallet.
+  `mint.mjs`), also when all of them ran together (since the Zodiac sale), but only when an issuer address is set, and a split is used only if it gives exactly that wallet.
   The surest way is still to put the words on one line in a notes app first, count them, then paste. Delete the note afterwards.
 - **A missing word can't be fixed by the server** (we had `words: 23`): re-enter all of them.
 

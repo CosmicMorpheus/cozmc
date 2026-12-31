@@ -25,6 +25,9 @@ function switchesFrom(env, production) {
     // player card NFTs (card-mint.mjs): their own switch and pause, off unless set, on previews and production alike
     cardMint: env.COZMC_CARD_MINT === '1',
     cardMintPaused: env.COZMC_CARD_PAUSED === '1',
+    // the sale of the Zodiac editions (zodiac-sale.mjs): the same, with its own switch and pause (which holds with any word in it but 0: a slip must not let it run on)
+    zodiacSale: env.COZMC_ZODIAC_MINT === '1',
+    zodiacSalePaused: !['', '0'].includes((env.COZMC_ZODIAC_PAUSED ?? '').trim()),
   }
 }
 
@@ -197,4 +200,11 @@ export async function previewAccount(config) {
 export async function mintPausedNow(db, name = 'starprint_paused') {
   const { rows: [row] } = await db.query('SELECT value FROM cozmc_runtime_flags WHERE name = $1', [name])
   return row?.value === true
+}
+
+/** Is something open for this wallet (or for a visitor without one: null)? The setting (COZMC_ZODIAC_OPEN_FOR) says for whom: a wallet's address, or `everybody`. Without it, or with anything else in
+    it, it is open for nobody: a forgotten or mistyped setting never opens a sale. */
+export function openFor(wallet, setting, env = process.env) {
+  const whom = String(env[setting] ?? '').trim()
+  return whom === 'everybody' || (whom !== '' && whom === wallet)
 }

@@ -11,7 +11,7 @@ const moved = Object.fromEntries([...between('const MOVED', '\n}').matchAll(/'?(
 const rules = toml.split('[[redirects]]').slice(1).map(r => Object.fromEntries([...r.matchAll(/^\s*(\w+) = "?([^"\n]+)"?/gm)].map(m => [m[1], m[2]]))).filter(r => r.from.startsWith('/'))
 
 test('every page can be typed by its name, and stays on the address that was typed', () => {
-  const names = [...new Set([...tabs.filter(t => t !== 'cozmling'), 'holo-studio', ...Object.keys(moved)])].sort()   // (the Holo Studio is in TABS since 31 Dec 2026)
+  const names = [...new Set([...tabs.filter(t => t !== 'cozmling'), 'holo-studio', 'zodiac', ...Object.keys(moved)])].sort()   // (the Holo Studio is in TABS since 31 Dec 2026)
   assert.ok(names.length > 15); assert.deepEqual(rules.map(r => r.from.replace(/^\/|\/\*$/g, '')).sort(), names)
   for (const r of rules) {
     const name = r.from.replace(/^\/|\/\*$/g, '')

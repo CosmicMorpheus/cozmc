@@ -2,7 +2,7 @@
 
 A page where visitors browse featured collections and their artwork, with no wallet needed: **Community › Gallery**, at `#/community/gallery`.
 
-It only shows pictures and information. It doesn't mint, buy, sell, transfer or price anything, and it doesn't fetch anything from Pera, Wen Tools or any other service. Every collection and each artwork have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser. From a collection the Studio opens with the artwork of it that was chosen there last, or with its first.
+It only shows pictures and information. It doesn't mint, sell or transfer anything itself: in a build made for their sale, each of the twelve Zodiac artworks has a button that leads on to its own page, where a numbered copy can be bought (`#/zodiac/<sign>`, docs/zodiac-sale.md). Otherwise nothing here has a price, and it doesn't fetch anything from Pera, Wen Tools or any other service. Every collection and each artwork have a button that leads on to the free Holo Studio (`#/holo-studio`, `src/holo/HoloStudio.tsx`), where anyone tries looks on the artworks without a wallet; a look stays in the visitor's browser. From a collection the Studio opens with the artwork of it that was chosen there last, or with its first.
 
 ## Where things are
 

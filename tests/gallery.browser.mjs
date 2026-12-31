@@ -193,6 +193,11 @@ try {
       await page.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(await arrow.evaluate(e => getComputedStyle(e).animationName), 'none', 'still for whoever wants less motion'); await page.emulateMedia({ reducedMotion: 'no-preference' })
       await go(page, `${zodiac}/${leo}`); assert.deepEqual([await dialog(page).locator('.gal-ways a').count(), await dialog(page).locator('.gal-ways__arrow').count()], [1, 0])
     })
+    await check('production: while the Zodiac editions aren’t for sale, the address of their sale opens the same artworks here, and nothing the site has says a word of a sale', async () => {
+      for (const at of ['zodiac', 'zodiac/leo', 'zodiac/nonsense']) { await go(page, at); assert.deepEqual([await hash(page), await page.locator('.gal-tile').count(), await page.locator('.gal-grid a').count(), await dialog(page).count()], [`#/${zodiac}`, 12, 0, 0], at) }
+      const scripts = await page.evaluate(() => fetch('/sw-manifest.js').then(r => r.text())).then(t => [...new Set(t.match(/\/static\/[\w.-]+\.js/g))]); assert.ok(scripts.length > 20)
+      const telling = await page.evaluate(async all => { const found = []; for (const src of all) if (/zodiac-mint|Buy a copy|Zodiac sale|Zodiac editions/.test(await fetch(src).then(r => r.text()))) found.push(src); return found }, scripts); assert.deepEqual(telling, [])
+    })
     await check('production: the Zodiac collection and an artwork lead to the free Holo Studio, which opens with that artwork; Back returns to it', async () => {
       await go(page, `${zodiac}/${leo}`)
       assert.equal(await dialog(page).count(), 1)

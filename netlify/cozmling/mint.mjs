@@ -27,7 +27,7 @@
      key is only ever read from the environment (Netlify secret storage), never stored in the database. */
 import { randomBytes } from 'node:crypto'
 import algosdk from 'algosdk'
-import { CozmlingRequestError, transaction } from './http.mjs'
+import { CozmlingRequestError, lockFor, transaction } from './http.mjs'
 
 export const TESTNET = {
   network: 'testnet',
@@ -64,15 +64,15 @@ const isMissing = error => (error?.status ?? error?.response?.status) === 404
 /** UTF-8 bytes, for Algorand's byte limits. */
 const bytes = text => Buffer.byteLength(text, 'utf8')
 
-/** The asset's fields. The name is always ASCII and inside 32 bytes; the URL inside 96. */
-export function assetFields({ serial, origin, manager, issuer, mintRef, kind = STARPRINT_KIND }) {
-  const assetName = `${kind.label} #${serial}`
+/** The asset's fields. The name is always ASCII and inside 32 bytes; the URL inside 96. assetName: for a kind that names its assets itself (nameOf). mark: what
+    the note of its creation says after its reference (markOf). */
+export function assetFields({ serial, origin, manager, issuer, mintRef, kind = STARPRINT_KIND, assetName = `${kind.label} #${serial}`, mark = '' }) {
   const assetURL = `${origin}/api/${kind.metaPath}/${serial}#arc3`
   if (bytes(assetName) > NAME_BYTES || bytes(assetURL) > URL_BYTES || bytes(kind.unit) > UNIT_BYTES) throw new Error(`${kind.id}_fields_too_long`)
   return {
     sender: issuer, total: 1, decimals: 0, defaultFrozen: false, unitName: kind.unit, assetName, assetURL,
     manager, reserve: undefined, freeze: undefined, clawback: undefined,
-    note: new TextEncoder().encode(`${kind.note}:${mintRef}`),
+    note: new TextEncoder().encode(`${kind.note}:${mintRef}${mark}`),
   }
 }
 
@@ -149,7 +149,9 @@ export const ISSUER_COST_MICRO = 100_000 + 2 * 1000
    starts and again each time an unpaid one is about to be offered for payment, never once a fee is found or handed in
    (a paid fee is always honoured); its created_at is set when the fee is handed in, so the week runs from the payment;
    and a wallet's list says when it may mint next (nextMintAt). On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
-   the key a service is given (mint-runtime.mjs). */
+   the key a service is given (mint-runtime.mjs).
+   Optional: nameOf(row) is the asset's whole name, and markOf(row) what the note of its creation says after its reference: for the copies of the Zodiac
+   sale (zodiac-mint.mjs), which are written down by the sale itself and made here without a fee. */
 export const STARPRINT_KIND = {
   id: 'starprint', table: 'starprint_mints', unit: 'STAR', label: 'Starprint', note: 'cozmc:starprint:v1', metaPath: 'starprint-meta', weekly: true,
   async prepare(client, wallet, id, { publicName }) {
@@ -179,36 +181,30 @@ const wordSet = () => WORDS ??= new Set(Array.from({ length: 2048 }, (_, k) => {
 
 /**
  * Words that ran together when a phrase was pasted (a browser's one-line box drops line breaks, so "apple⏎banana" is saved
- * as "applebanana"): every way to split them back into list words that gives 24 or 25 words, at most `cap`. These are only
- * guesses: each is used only if it gives exactly the issuer address named beside it.
+ * as "applebanana"; a phrase whose words all stood on lines of their own becomes one long run of letters): every way to read
+ * them as list words that gives 25 or 24 of them, at most `cap`. A word that is in the list as it stands isn't taken apart.
+ * These are only guesses: each is used only if it gives exactly the issuer address named beside it. (There is hardly ever
+ * more than one: 3,000 phrases of 25 words had one way each, and of 24 words at most four.)
  */
 export function unjoinedPhrases(words, cap = 32) {
-  const list = wordSet(), tokens = words.split(' ').filter(Boolean)
-  const splits = tok => {                                  // every way to read one token as list words
-    if (list.has(tok)) return [[tok]]
-    const memo = new Map()
-    const from = i => {
-      if (i === tok.length) return [[]]
-      if (memo.has(i)) return memo.get(i)
-      const out = []
-      for (let j = i + 3; j <= Math.min(tok.length, i + 8); j++) {
-        const w = tok.slice(i, j)
-        if (list.has(w)) for (const rest of from(j)) { out.push([w, ...rest]); if (out.length > cap) break }
-      }
-      memo.set(i, out); return out
-    }
-    return from(0)
+  const list = wordSet(), tokens = words.split(' ').filter(Boolean), known = new Map(), found = []
+  if (tokens.length > 25 || tokens.join('').length > 25 * 8) return []     // longer than any phrase
+  /** Where a word of the list can end that begins at letter i of a token. */
+  const ends = (token, i) => list.has(token) ? [token.length] : [3, 4, 5, 6, 7, 8].map(n => i + n).filter(j => j <= token.length && list.has(token.slice(i, j)))
+  const after = (t, j) => j === tokens[t].length ? [t + 1, 0] : [t, j]
+  /** Can the rest, from letter i of token t on, be read as exactly n words? */
+  const can = (t, i, n) => {
+    if (t === tokens.length || !n) return t === tokens.length && !n
+    const key = (t * 256 + i) * 32 + n
+    if (!known.has(key)) known.set(key, ends(tokens[t], i).some(j => can(...after(t, j), n - 1)))
+    return known.get(key)
   }
-  if (tokens.length > 25 || tokens.some(t => t.length > 64)) return []    // more than a few words run together is not a pasting slip
-  const each = tokens.map(splits)
-  if (each.some(s => !s.length)) return []                 // a token that is no list words at all (a typo): nothing to split
-  let partial = [[]]
-  for (const options of each) {
-    const next = []
-    for (const head of partial) for (const o of options) { if (head.length + o.length <= 25) next.push([...head, ...o]); if (next.length > cap * 8) break }
-    partial = next
+  const read = (t, i, n, so) => {
+    if (t === tokens.length) found.push(so.join(' '))
+    else for (const j of ends(tokens[t], i)) if (found.length < cap && can(...after(t, j), n - 1)) read(...after(t, j), n - 1, [...so, tokens[t].slice(i, j)])
   }
-  return [...new Set(partial.filter(p => p.length === 24 || p.length === 25).map(p => p.join(' ')))].slice(0, cap)
+  for (const n of [25, 24]) if (can(0, 0, n)) read(0, 0, n, [])
+  return found
 }
 
 function setupError(message, code) { return Object.assign(new Error(message), { code }) }
@@ -304,19 +300,19 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
   /** Where the issuer stands: its address (to fund from the TestNet faucet) and balance. */
   /** The issuer's ALGO beyond what it must keep (its minimum balance), in microALGO; null if the node didn't answer. */
-  async function spendable(address) {
+  async function spendable(address) { return (await purse(address))?.free ?? null }
+  /** The same with all it has. (Without its assets: everything it ever made is on that list, which grows with each mint.) */
+  async function purse(address) {
     try {
-      const a = await algod.accountInformation(address).do()
-      return Number(a.amount) - Number(a.minBalance ?? 0)
+      const a = await algod.accountInformation(address).exclude('all').do()
+      return { all: Number(a.amount), free: Number(a.amount) - Number(a.minBalance ?? 0) }
     } catch { return null }
   }
 
   async function info() {
     const { address, manager } = await issuer()
-    let balance = null
-    try { balance = Number((await algod.accountInformation(address).do()).amount) / 1e6 } catch { /* the node didn't answer */ }
-    const free = await spendable(address)
-    return { network: net.network, issuer: address, manager, balanceAlgo: balance, spendableAlgo: free == null ? null : free / 1e6,
+    const { all = null, free = null } = await purse(address) ?? {}       // (null: the node didn't answer)
+    return { network: net.network, issuer: address, manager, balanceAlgo: all == null ? null : all / 1e6, spendableAlgo: free == null ? null : free / 1e6,
       lowBalance: free == null ? null : free / 1e6 < lowBalanceAlgo, dailyCap, monthlyBudgetAlgo }
   }
 
@@ -469,7 +465,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     if (typeof companionId !== 'string' || !companionId) throw new CozmlingRequestError('invalid_companion', 400)
     const { address, sign, manager } = await issuer()
     let row = await transaction(db, async client => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${kind.id}-mint:${net.network}:${companionId}`])
+      await lockFor(client, `${kind.id}-mint:${net.network}:${companionId}`, { idle: 15_000 })   // (longer: for a new one it asks the node what the account has)
       const { rows: [existing] } = await client.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2 FOR UPDATE`, [net.network, companionId])
       if (existing) {
         if (existing.wallet_address !== wallet) throw new CozmlingRequestError('companion_missing', 404)
@@ -522,7 +518,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const params = await algod.getTransactionParams().do()
     params.lastValid = BigInt(params.firstValid) + BigInt(VALID_ROUNDS)
     const txn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
-      ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref, kind }), suggestedParams: params,
+      ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref, kind, ...(kind.nameOf && { assetName: kind.nameOf(row) }), ...(kind.markOf && { mark: kind.markOf(row) }) }), suggestedParams: params,
     })
     const signed = await sign(txn), txid = txn.txID()
     const { rows: [claimed] } = await db.query(`UPDATE ${T} SET status = 'submitted', txid = $3, first_valid = $4, last_valid = $5,
@@ -590,6 +586,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   }
 
   const publicRecord = serial => findPublicRecord(db, serial, kind)
+  /** The minting account and what signs for it, for the sale that sends what this service has made (zodiac-sale.mjs). */
+  const signer = async () => { const { address, sign, manager } = await issuer(); return { address, sign, manager } }
 
-  return { info, list, mint, deliver, publicRecord, network: net.network }
+  return { info, list, mint, deliver, publicRecord, signer, network: net.network }
 }

@@ -231,6 +231,11 @@ holds the references and these instructions.
 
 **A. Text-free game covers (7 files).** One per game, the same scene as today's cover with no lettering of any kind.
 
+*Status, 31 Dec 2026:* all five wanted covers delivered by ChatGPT and in on the branch `feature/clean-game-covers`:
+Moon Bounce and Brick by Brick (handoff R3), then Moonshot, COZMC Billiards and Nightshift Salvage (sent in chat, 1448 ×
+1086, scaled to 1280 × 960). Each was checked at full size for lettering, including the 8 on the billiard ball. **Reaper Relics and Infinity Maze keep their own covers** (Mark's call, 31 Dec 2026), so no clean
+cover is wanted for them.
+
 | File | Game | Reference |
 |---|---|---|
 | `public/assets/moon-bounce/cover-clean.webp` | Moon Bounce | `moon-bounce/cover.webp` |

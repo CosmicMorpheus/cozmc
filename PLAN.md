@@ -85,7 +85,15 @@ wide, so a larger original would look sharper.
    Home, the showcase on the Gallery's front page, lighter game covers, and brand kit v4 (for approval). Tests: all 33
    browser runs and all unit tests pass. Still open from it: approve brand kit v4.1 (ChatGPT's review R1 applied; its last page lists what the site still has to follow, review/chatgpt-r1/); rename "Zodiac - Starprints" (with
    BEX)?; new words for the Six Paths collection, whose description still says the Guardian NFTs aren't live; text-free
-   game covers (asked of ChatGPT). Details: review/README.md.
+   game covers: Moon Bounce, Brick by Brick, Moonshot, COZMC Billiards and Nightshift Salvage are in on the branch
+   `feature/clean-game-covers`, live since 31 Dec 06:58 UTC (deploy `6b35fc9330267a869e996f77`, `main` 8b509008, Mark's go-ahead; `npm run check:live` passed all 11 checks; to roll back, republish `6b35f876690991f6afd60cdf`), and Reaper Relics and Infinity Maze keep their covers (Mark's call, 31 Dec; tests/game-covers.test.ts). Details: review/README.md.
+
+## Opening: the Zodiac editions (31 Dec 2026)
+
+12 artworks by BEX, 100 numbered NFT copies of each, 20 ALGO a copy to the team's wallet, one of each sign per wallet. How it works: `docs/zodiac-sale.md`. The steps, each with Mark's yes: `docs/zodiac-go-live.md`.
+**Open for everybody since 31 Dec 2026 (Mark's yes),** with `COZMC_ZODIAC_OPEN_FOR=everybody`. The first copy, Zodiac Capricorn #1 (asset 3829615085), was bought the same day and checked on the chain: one group of three, exactly 20 ALGO to the team's wallet. `npm run check:live` now expects the sale to be open.
+Minting wallet: `R2OM…YS6U` (24.9 ALGO on 31 Dec, about 0.102 ALGO a copy; all 1,200 need about 125). No alert is set up: somebody has to look at it and top it up before it falls below 5 ALGO.
+**Never restore an older snapshot of the database** (`docs/zodiac-go-live.md`, step 2). To pause: `COZMC_ZODIAC_PAUSED=1` and a deploy.
 
 ## Next: Starprint NFTs on MainNet
 

@@ -1,5 +1,6 @@
-/* Community › Gallery: browse featured collections and their artwork. No wallet, nothing to buy, no live data. Each collection
-   and each artwork in the Studio's list link to the free Holo Studio (src/holo/HoloStudio.tsx). Everything comes from src/gallery/content.ts (approved) or, in local work and the
+/* Community › Gallery: browse featured collections and their artwork. No wallet, no live data, and nothing is bought here. Each collection
+   and each artwork in the Studio's list link to the free Holo Studio (src/holo/HoloStudio.tsx); in a build made for their sale the Zodiac
+   artworks also link to it (src/zodiac/ZodiacSale.tsx). Everything comes from src/gallery/content.ts (approved) or, in local work and the
    gallery preview only, the demonstration placeholders in src/gallery/demo.ts; the text below a Zodiac artwork from
    src/gallery/additions/zodiac-symbolism.ts.
      #/community/gallery                          every visible collection
@@ -17,6 +18,8 @@ import { HoloShowcase } from '../components/HoloShowcase'
 import { artworkIdFromHash, coverOf, galleryHref, galleryView, isHttpsUrl } from '../gallery/model'
 import { approvedOnly, GALLERY_DEMO, useGalleryContent } from '../gallery/source'
 import type { ArtworkMeaning, GalleryArtwork, GalleryCollection } from '../gallery/types'
+import { algo } from '../../netlify/cozmling/zodiac-sale.json'
+import { ZODIAC_SALE } from '../zodiac/flags'
 
 const CARDS = new Map((listedCards as ListedArtwork[]).map(c => [c.id, c]))
 /** The sign a Zodiac artwork stands for ("Leo"): its title doesn't say. */
@@ -30,12 +33,19 @@ const forStudio = (artworks: GalleryArtwork[]) => {
   try { last = localStorage.getItem('cozmc-holo-artwork') } catch { /* private window */ }
   return had.find(a => a.id === last) ?? had[0]
 }
-/** The way on from the artworks of a collection, or from one of them (its larger view): the Holo Studio, where anybody can try
-    looks on every artwork in its list. */
+/** The button that leads to the sale of a Zodiac artwork's numbered copies: only in a build made for the sale. */
+const buyLink = (art: GalleryArtwork, className = '') => {
+  if (!ZODIAC_SALE) return null
+  const sign = CARDS.get(art.id)?.sign
+  return sign ? <a className={`btn btn--fire btn--sm ${className}`} href={`#/zodiac/${sign}`}>Buy a copy · {algo} ALGO<span className="sr-only">: {art.title}, {signOf(art)}</span></a> : null
+}
+/** The ways on from the artworks of a collection, or from one of them (its larger view): the Holo Studio, where anybody can try
+    looks on every artwork in its list, and for one that is for sale, its sale. */
 const waysOn = (artworks: GalleryArtwork[], one = false) => {
   const opens = forStudio(artworks)
   return opens && (
     <div className="gal-ways">
+      {one && buyLink(artworks[0])}
       <a className="btn btn--ghost btn--sm" href={`#/holo-studio?artwork=${opens.id}`}>{one ? 'Try it in the Holo Studio' : 'Try the Holo Studio'}</a>
       {!one && signOf(artworks[0]) && <PixelArt className="gal-ways__arrow" rows={ARROW} palette={{ g: 'var(--phos)', e: 'var(--ember)', f: 'var(--fire)' }} size={68} />}
     </div>
@@ -266,6 +276,7 @@ function Collection({ collection, collections, artwork }: { collection: GalleryC
                   <strong>{path.number} / {path.principle}</strong>
                 </span>}
               </button>
+              {buyLink(a, 'gal-buy')}
             </li>
           )})}
         </ul>

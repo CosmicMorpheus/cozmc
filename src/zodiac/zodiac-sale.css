@@ -1,0 +1,92 @@
+/* The page of the Zodiac sale (ZodiacSale.tsx): the twelve signs, the artwork beside its panel, how many are sold. Loaded with it only.
+   On a phone everything stands in one column; from 900px the artwork is on the left. */
+.zsale { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px }
+.zsale__layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px }
+/* a dark ground of its own, like the panels: the sky behind the page is bright in places */
+.zsale__head { max-width: none; margin-bottom: 0; padding: 14px clamp(16px, 2.4vw, 26px) 16px; border: 1px solid var(--line-2); background: var(--bg-1) }
+.zsale__head .kicker { margin: 0; color: var(--phos); font-size: 13px }
+.zsale__head h1 { margin-top: 8px; overflow-wrap: anywhere }
+.zsale__head > p:not(.kicker) { margin-top: 8px }
+.zsale__art { min-width: 0; border: 1px solid var(--line-2); background: #000 }
+.zsale__img { display: block; aspect-ratio: 1 }
+.zsale__img img { width: 100%; height: 100%; object-fit: cover }
+.zsale__panel { min-width: 0 }
+@media (min-width: 900px) {
+  .zsale__layout { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px 28px; align-items: start }
+  .zsale__art { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 84px }   /* (below the site's header) stays beside a panel that gets long */
+  .zsale__head, .zsale__panel { grid-column: 2 }
+  .zsale__head h1 { font-size: clamp(2.6rem, 4.6vw, 3.9rem) }
+}
+
+/* the signs: one row, which scrolls on a phone and shows by its cut-off end that it goes on */
+.zs-signs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px }
+.zs-signs a { position: relative; display: grid; align-content: start; min-width: 0; overflow: hidden; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--mist); text-decoration: none }
+.zs-signs a:hover { border-color: var(--phos); color: var(--text) }
+.zs-signs a:focus-visible { outline: 2px solid var(--phos); outline-offset: 2px }
+.zs-signs a[aria-current] { border-color: var(--phos); box-shadow: 0 0 0 1px var(--phos); color: var(--phos) }
+.zs-signs img { display: block; width: 100%; height: auto; aspect-ratio: 1 }
+.zs-signs span { min-width: 0; padding: 6px 0 7px; font: 700 12px/1.2 var(--label); text-align: center; text-transform: uppercase; letter-spacing: 0 }
+.zs-signs em { position: absolute; left: 0; top: 0; padding: 2px 5px; background: #000d; color: var(--mist); font: 700 11px/1.4 var(--label); text-transform: uppercase; letter-spacing: .04em }
+.zs-signs em.is-yours { background: var(--phos); color: #000 }
+@media (max-width: 899px) {
+  .zs-signs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82px; margin-inline: calc(-1 * var(--gutter)); padding: 3px var(--gutter); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none }
+  .zs-signs::-webkit-scrollbar { display: none }
+}
+
+/* the panel */
+.zs-body { display: grid; gap: 18px; min-width: 0 }
+.zs-body:focus, .zs-box h2:focus { outline: none }
+.zs-body:focus-visible, .zs-box h2:focus-visible { outline: 2px solid var(--phos); outline-offset: 4px }
+.zs-box { display: grid; gap: 14px; min-width: 0; align-content: start }
+.zs-box p, .zs-box dd { text-wrap: pretty }
+.zs-box .panel__head { margin-bottom: 0 }
+.zs-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px }
+.zs-price b { font: 800 2rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase; color: var(--ember) }
+.zs-facts { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0 }
+.zs-facts li { display: grid; align-content: start; gap: 1px; padding: 8px 12px; border: 1px solid var(--line-2); background: #000; font: 700 15px/1.35 var(--label); color: var(--phos) }
+.zs-facts b { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
+.zs-do { display: grid; gap: 12px; align-content: start; min-width: 0; min-height: 126px }   /* the room that connecting takes, so that little moves when the wallet is known */
+.zs-actions { display: flex; flex-wrap: wrap; gap: 12px }
+.zs-box .btn { height: auto; min-height: 46px; padding-block: 8px; max-width: 100%; line-height: 1.25; white-space: normal; text-align: center }
+.zs-box .btn[aria-disabled="true"] { opacity: .6; cursor: progress; transform: none }
+@media (max-width: 560px) { .zs-actions .btn, .zs-box .wallet-access .btn--phos { flex: 1 1 100%; width: 100% } }   /* full width, easy to tap */
+.zs-note { color: var(--ember); scroll-margin: 96px 0 }   /* (clear of what the site keeps at the edges of the screen) */
+.zs-box .state--load { margin: 0 }
+.zs-links .link { overflow-wrap: anywhere }
+.zs-links > .link { display: inline-block; margin-right: 14px }
+/* the wallet's own part (WalletAccess) stands in the panel without a frame of its own */
+.zs-box .panel { padding: 0; border: 0; background: none }
+.zs-box .panel::before { content: none }
+.zs-box .wallet-access { display: grid; gap: 10px; justify-items: start }
+
+/* a purchase that was sent */
+.zs-sent { display: grid; gap: 6px; padding: 12px 14px; border: 2px solid var(--ember); background: #140c02 }
+.zs-sent--calm { border-color: var(--phos); background: #061208 }
+
+/* the copy that is being bought, small, with its name beside it; and everything about the purchase */
+.zs-copy { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center }
+.zs-copy img { display: block; width: 96px; height: 96px; border: 1px solid var(--line-2) }
+.zs-copy h3 { font: 800 1.7rem/1 var(--sans); font-stretch: 70%; text-transform: uppercase; overflow-wrap: anywhere }
+.zs-copy div { display: grid; gap: 4px; min-width: 0 }
+.zs-details { display: grid; margin: 0; border-top: 1px dashed var(--line-3) }
+.zs-details > div { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px dashed var(--line-2) }
+.zs-details dt { font: 700 12px/1.9 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
+.zs-details dd { min-width: 0; margin: 0; font-size: 14px; color: var(--mist); overflow-wrap: anywhere }
+.zs-details dd > b:first-child { font: 800 1.15rem/1.4 var(--sans); color: var(--text) }
+.zs-details dd > span { display: block }
+.zs-address { font-size: 13px }
+@media (min-width: 900px) { .zs-details > div { grid-template-columns: 116px minmax(0, 1fr); gap: 16px } }
+.zs-box--yours { border-color: var(--phos); box-shadow: 0 0 44px #8dff6a24 }
+.zs-box--yours h2 { font: 800 clamp(1.5rem, 5vw, 2rem)/1 var(--sans); font-stretch: 70%; letter-spacing: 0; color: var(--phos) }
+
+/* how many are sold */
+.zs-progress { display: grid; gap: 18px }
+.zs-progress .panel__head { margin-bottom: 0 }
+.zs-bars { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr)); gap: 14px 22px; margin: 0; padding: 0 }
+@media (min-width: 900px) { .zs-bars { grid-template-columns: repeat(6, minmax(0, 1fr)) } }
+.zs-bar { display: grid; gap: 6px; min-width: 0 }
+.zs-bar p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 14px }
+.zs-bar p span { color: var(--mist) }
+.zs-bar__track { height: 16px; padding: 3px; border: 1px solid var(--line-3); background: #000 }
+.zs-bars .zs-bar__track { height: 8px; padding: 1px }
+.zs-bar__track i { display: block; height: 100%; background: linear-gradient(180deg, #c4ffb0, var(--phos) 45%, #4fbf33) }

@@ -61,6 +61,11 @@ export async function bindPreviewOrigin(db, origin) {
   if (scope?.origin !== origin) throw new CozmlingRequestError('preview_database_mismatch', 503)
 }
 
+/** Takes a lock of the database until the transaction ends, with limits on both sides of it, in ms: a server that vanishes with the lock in its hand loses it, and its transaction, after `idle`
+    without a word (otherwise the database would keep both for hours, and everybody else would wait); and nobody waits for it, or for a row that somebody else is changing, longer than `wait`. */
+export const lockFor = (client, name, { idle = 5_000, wait = 20_000 } = {}) => client.query(`SELECT set_config('idle_in_transaction_session_timeout', $2, TRUE), set_config('lock_timeout', $3, TRUE),
+  pg_advisory_xact_lock(hashtext($1))`, [name, String(idle), String(wait)])
+
 export async function transaction(pool, run) {
   const client = await pool.connect()
   // if the database closes this connection meanwhile, the next query on it fails, and with it this request alone. (While

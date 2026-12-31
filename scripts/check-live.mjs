@@ -4,12 +4,18 @@
    Zodiac artworks and the Holo Studio's files there?
    npm run check:live            (checks https://cozmc.live)
    npm run check:live -- <url>   (checks another deploy, e.g. a permalink)
+   Add --sale open, --sale paused or --sale off for what the sale of the Zodiac editions should be (docs/zodiac-go-live.md). Without it: off, as
+   SALE below says. Once the sale is open, change it there: then an older copy that would take the sale away is noticed.
    Exits 1 if anything is missing, which usually means the deploy came from an out-of-date copy. */
 import { addressFromPQKey, FALCON_1024_SCHEME } from 'algosdk'
 import { generateKey } from 'falcon-1024'
 import { readFileSync } from 'node:fs'
 
-const site = new URL(process.argv[2] ?? 'https://cozmc.live').origin
+/** What the sale of the Zodiac editions is on the live site: 'off', 'paused' (also while it is open for one wallet alone) or 'open'. */
+const SALE = 'open'
+const words = process.argv.slice(2), at = words.indexOf('--sale'), sale = at < 0 ? SALE : words.splice(at, 2)[1]
+if (!['off', 'paused', 'open'].includes(sale)) { console.error('Usage: npm run check:live -- [url] [--sale off|paused|open]'); process.exit(1) }
+const site = new URL(words[0] ?? 'https://cozmc.live').origin
 const results = []
 const check = (name, ok, hint) => { results.push({ name, ok, hint }); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` — ${hint}`}`) }
 const text = async (path) => { const r = await fetch(new URL(path, site)); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.text() }
@@ -77,6 +83,23 @@ const wrong = (await Promise.all(needed.map(async path => {
   } catch (e) { return `${path} didn't come (${e.name})` }
 }))).filter(Boolean)
 check('the Zodiac artworks and the Holo Studio have their files', wrong.length === 0, `${wrong.join('; ')}. A file that is missing or different: the deploy came from an older copy. One that didn't come: try again`)
+
+// the sale of the Zodiac editions: off, neither its server nor its page may be there. Otherwise it must sell what Mark's file says, for MainNet ALGO, to the team's wallet
+const terms = JSON.parse(readFileSync(new URL('../netlify/cozmling/zodiac-sale.json', import.meta.url), 'utf8'))
+const shop = await fetch(new URL('/api/zodiac-mint', site), { signal: AbortSignal.timeout(30_000) }).then(async r => ({ status: r.status, ...(r.ok ? await r.json().catch(() => ({})) : {}) }), () => ({ status: 0 }))
+const withPage = [...entryCode.matchAll(/static\/ZodiacSale-[\w-]+\.js/g)].length > 0
+if (sale === 'off') check('the sale of the Zodiac editions is off, and nothing of it shows', shop.status === 404 && !withPage, `its server answers ${shop.status}${withPage ? ', and its page is in the build' : ''}`)
+else {
+  const should = { network: 'mainnet', issuer: terms.issuer, payTo: terms.payTo, algoMicro: Math.round(terms.algo * 1e6), supply: terms.supply, closed: null, paused: sale === 'paused' }
+  const other = Object.keys(should).filter(k => shop[k] !== should[k]).map(k => `${k} is ${JSON.stringify(shop[k])}, not ${JSON.stringify(should[k])}`)
+  check(`the sale of the Zodiac editions is ${sale}: ${terms.algo} ALGO a copy to the team's wallet, ${terms.supply} of each`, shop.status === 200 && terms.issuer !== null && !other.length && withPage,
+    `${shop.status !== 200 ? `its server answers ${shop.status}` : other.join('; ')}${withPage ? '' : '; its page isn\'t in the build (VITE_COZMC_ZODIAC_MINT=1)'}`)
+  const pictures = (await Promise.all(Object.keys(JSON.parse(readFileSync(new URL('../netlify/cozmling/zodiac-ipfs.json', import.meta.url), 'utf8'))).map(async sign => {
+    const answer = await fetch(new URL(`/nft/zodiac/${sign}.webp`, site), { signal: AbortSignal.timeout(30_000) }).catch(() => null)
+    return answer?.ok && Buffer.from(await answer.arrayBuffer()).equals(readFileSync(new URL(`../public/nft/zodiac/${sign}.webp`, import.meta.url))) ? null : sign
+  }))).filter(Boolean)
+  check('the pictures of the twelve NFTs are there, byte for byte', !pictures.length, `missing or different: ${pictures.join(', ')}`)
+}
 
 const failed = results.filter(r => !r.ok).length
 console.log(failed ? `\n${failed} check(s) failed on ${site}. Redeploy from the latest main.` : `\nAll checks passed on ${site}.`)

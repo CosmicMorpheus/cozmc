@@ -47,7 +47,7 @@ export function fakeNode({ lose = 0, dropAnswer = 0, balance = 25_000_000 } = {}
     }),
     status: () => call(() => ({ lastRound: BigInt(round) })),
     statusAfterBlock: (r: number | bigint) => call(() => { tick(); return { lastRound: BigInt(Math.max(Number(r) + 1, round)) } }),
-    accountInformation: () => call(() => ({ amount: BigInt(balance), minBalance: 100_000n })),
+    accountInformation: () => { const q = { exclude: () => q, ...call(() => ({ amount: BigInt(balance), minBalance: 100_000n })) }; return q },
     accountAssetInformation: (who: string, asset: number) => call(() => {
       if (!holdings.has(key(who, asset))) throw notFound('account asset info not found')
       return { assetHolding: { amount: BigInt(holdings.get(key(who, asset))!) } }

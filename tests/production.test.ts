@@ -18,12 +18,12 @@ test('production runs on cozmc.us only with every production setting, and its sw
   assert.equal(config.origin, 'https://cozmc.us')
   assert.equal(config.production, true)
   assert.equal(config.walletSecret.length, 32)
-  assert.deepEqual(config.switches, { game: false, starprints: false, mint: false, mintPaused: false, cardMint: false, cardMintPaused: false },
+  assert.deepEqual(config.switches, { game: false, starprints: false, mint: false, mintPaused: false, cardMint: false, cardMintPaused: false, zodiacSale: false, zodiacSalePaused: false },
     'game, Starprints and minting (Starprints and player cards) off until switched on')
   assert.deepEqual(readConfig('production', { ...prod, COZMC_GAME_ENABLED: '1', COZMC_STARPRINTS_ENABLED: '1', COZMC_STARPRINT_MINT: '1', COZMC_STARPRINT_PAUSED: '1' }, LIVE_SITE).switches,
-    { game: true, starprints: true, mint: true, mintPaused: true, cardMint: false, cardMintPaused: false })
+    { game: true, starprints: true, mint: true, mintPaused: true, cardMint: false, cardMintPaused: false, zodiacSale: false, zodiacSalePaused: false })
   assert.deepEqual(readConfig('production', { ...prod, COZMC_CARD_MINT: '1', COZMC_CARD_PAUSED: '1' }, LIVE_SITE).switches,
-    { game: false, starprints: false, mint: false, mintPaused: false, cardMint: true, cardMintPaused: true }, 'player cards have their own switch and pause')
+    { game: false, starprints: false, mint: false, mintPaused: false, cardMint: true, cardMintPaused: true, zodiacSale: false, zodiacSalePaused: false }, 'player cards have their own switch and pause')
 })
 
 test('production can also run at cozmc.live, on the same database, so the move keeps every account', () => {

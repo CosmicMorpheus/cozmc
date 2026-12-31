@@ -82,7 +82,7 @@ const bundle = await build({
   stdin: { contents: fixture, loader: 'jsx', resolveDir: process.cwd() },
   nodePaths: [require.resolve('react/package.json').replace(/[\\/]react[\\/]package.json$/, '')],
   jsx: 'automatic', write: false, bundle: true,
-  define: { 'import.meta.env.DEV': 'false', 'process.env.NODE_ENV': '"production"' },
+  define: { 'import.meta.env.DEV': 'false', 'import.meta.env.VITE_COZMC_ZODIAC_MINT': 'undefined', 'process.env.NODE_ENV': '"production"' },
   plugins: [{ name: 'no-network', setup(b) {
     b.onResolve({ filter: /^(bonfire-fixture|@txnlab\/use-wallet-react|\.\.\/(lib\/(data|chain|nfd|profile|wallets)|arcade\/(sfx|games))|\.\/Share)$/ },
       () => ({ path: 'bonfire-fixture', namespace: 'mock' }))

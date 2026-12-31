@@ -56,6 +56,7 @@ export const moonBounce: ArcadeGame = {
   title: 'Moon Bounce',
   tagline: 'Stomp the aliens. Never touch their sides.',
   coverArt: '/assets/moon-bounce/cover.webp',
+  coverArtClean: '/assets/moon-bounce/cover-clean.webp',   // text-free (ChatGPT, chosen by the founder 31 Dec 2026); the title comes from the page
   controls: ['← → or A / D to move', 'Space / ↑ to jump, hold to go higher', 'Stomp from above, chain for combos', 'Side hit = game over'],
   width: W, height: H,
   maxScore: 5_000_000,
