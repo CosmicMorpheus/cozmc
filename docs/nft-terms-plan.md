@@ -42,6 +42,10 @@ Things every buyer should know, which the page says plainly:
   sell or give the NFT away; the right passes with the NFT. COZMC keeps the copyright and may show the picture on the
   site. (For Starprints and player cards COZMC draws the pictures itself. Art by others, such as the Zodiac artworks,
   needs its artist's written agreement to the same licence before its section says so.)
+  **Not for the Zodiac art yet:** the Zodiac sale page and each copy's own details (private repository) say a copy is
+  a collectible and the copyright stays with the artist, with no commercial use. Until the artist agrees in writing
+  and both texts are changed to match, the NFT page grants the Zodiac copies and the framed NFTs only what those
+  texts say, and the commercial licence covers Starprints and player cards alone.
 - **Your wallet, your keys.** COZMC never asks for a recovery phrase. A lost wallet can't be recovered by COZMC.
 - **The details live on cozmc.live.** COZMC keeps serving them for as long as the NFTs exist; the old address
   cozmc.us is kept registered for good.
