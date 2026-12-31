@@ -165,6 +165,10 @@ export const DAILY_PRIZES = {
     // would have been Reaper Relics' day: the other five keep their order and none comes back sooner.
     // The Prizes page announces this entry until it starts. Retain it after launch.
     { start: '2026-12-31', rotation: ['nightshift-salvage', 'reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run'] },
+    // COZMC Billiards joins at 00:00 UTC on Wednesday 6 Jan 2027 (the founder's call, 30 Dec) with its Daily match
+    // against the computer, on what would have been Nightshift Salvage's day: the other six keep their order and none
+    // comes back sooner. The Prizes page announces this entry until it starts. Retain it after launch.
+    { start: '2027-01-06', rotation: ['cosmic-pool', 'nightshift-salvage', 'reapers-relics', 'moon-bounce', 'moonshot', 'brick-by-brick', 'stardust-run'] },
   ],
   payer: 'KVKJDMESHWEVEVG2YWIL3DGP7KRKFR2FML4RFRSHYDJ5CE62PV4KOEFZYY',   // the prize wallet; pays the prizes and can't win
   /** Wallets that can't win: team wallets, and anyone disqualified for cheating. */

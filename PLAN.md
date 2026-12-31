@@ -19,7 +19,7 @@ deploy of `main`, once the work in progress is finished and Mark gives the go-ah
 recorded here: ask Mark. On 29 Dec Mark had the new songs go live ahead of the rest (deploy `6b33f1ab`, which also
 took the Minted cards page off), then COZMC Billiards (deploy `6b33f3ae`), and on 30 Dec the 3D arcade's "arcade after dark" look with its new covers,
 and with it everything then in `main`, the same morning the corrected Holders and Token pages (deploy `6b347ee1`), and later that day
-the Zodiac gallery with the Holo Studio (deploy `6b34b89c`), then the Studio's glowing eyes with the whole gallery in it (deploy `6b352761`), and in the evening the crash repairs (deploy `6b354ce6`), then a second round of them with Nightshift Salvage's (deploy `6b359687`), and the update delivery fix (deploy `6b3597b5`). The hold still covers any other items of
+the Zodiac gallery with the Holo Studio (deploy `6b34b89c`), then the Studio's glowing eyes with the whole gallery in it (deploy `6b352761`), and in the evening the crash repairs (deploy `6b354ce6`), then a second round of them with Nightshift Salvage's (deploy `6b359687`), and the update delivery fix (deploy `6b3597b5`). COZMC Billiards' Daily match and prize start are in `main` since 31 Dec and wait for Mark's go ("Waiting on Mark", item 6). The hold still covers any other items of
 his; remove this note once they are live.
 
 COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals, went live on 30 Dec. Its file is only 256 px
@@ -43,7 +43,7 @@ wide, so a larger original would look sharper.
 | Daily prizes | Paid by `.github/workflows/daily-payout.yml`, scheduled for 00:05 UTC with a backup run at 01:41. Every run from 13 to 25 Dec succeeded. GitHub starts the runs hours late (about 05:00–08:00 UTC lately); the page says payouts can take a few hours. Since 21 Dec the prize game rotates through Reaper Relics, Moon Bounce, Moonshot, Brick by Brick and Infinity Maze. | README.md, "Daily prizes" |
 | Nightshift Salvage | The arcade's sixth cabinet since 25 Dec, with Free Play, a Daily Challenge and its own leaderboard. A prize game from 31 Dec. | RELEASE-NIGHTSHIFT-SALVAGE.md |
 | 3D arcade | Since 28 Dec, Moonshot, Moon Bounce and Brick by Brick open in 3D, with a button to go back to the upgraded pixel versions; rules unchanged. They carry the first COZMC theme, background "Advertise your token here" signs (hidden on phone-width screens; `BILLBOARDS.enabled` in `src/arcade/billboards.ts` turns them off) and the sound fixes. A browser without a graphics card gets the pixel version. Untested on real phones, Safari and by players; the last round of sign and sound fixes had no independent check (Mark's call). The "arcade after dark" look (approved 29 Dec) and new covers made from the games' 3D models are live since 30 Dec, after Mark tried them on the Six Paths test site (deploy `6b3466de`, which replaced the 25 Dec copy `6b2e92de`). Later on 30 Dec (Mark's call) the three games start in 3D for everyone: Start waits for 3D, an old "off" or "too slow" is forgotten once, and "Use original" stays one press away. Put off by Mark on 30 Dec: North Star AI's gameplay fixes, which change scores and so should start on a new prize day. Mark has the list as a file (`COZMC-gameplay-fix-list.md`); it is not kept here because this repository is public. | docs/arcade-3d.md |
-| COZMC Billiards | Named Cosmic Pool until 29 Dec (Mark's call); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Not a prize game. | README.md, "COZMC Billiards" |
+| COZMC Billiards | Named Cosmic Pool until 29 Dec (Mark's call); its id stays `cosmic-pool`, so scores and links carry on. The arcade's seventh cabinet since 27 Dec, with Free Play, a Daily Challenge, its own leaderboard and, unranked, eight-ball against the computer (since 28 Dec) and a free rack. Once deployed, from 2 Jan its Daily is a scored match, and from 6 Jan it is a prize game. | README.md, "COZMC Billiards" |
 | Slingshot | Open on MainNet since 20 Dec (app 3818613583), in Event Horizon, announced the same day. Set on 20 Dec: a 95% return to players, and 2% of each losing stake burned. | docs/slingshot-go-live.md |
 | Playtest Lab and Guardians | The Lab takes applications (Netlify Forms is on). The six Guardian NFTs were minted on 21 Dec, and the team sends them by hand to accepted members. | SIX-PATHS.md |
 | Offline | Home and the arcade open offline: the service worker keeps the app. Since 25 Dec it also keeps each gallery picture a page has shown, from the next visit on. Since deploy `6b3597b5` a picture replaced under the same file name shows on a visitor's first visit after the deploy, even when no code changed (README.md). | `public/sw.js`; GALLERY.md, "Offline" |
@@ -68,8 +68,9 @@ wide, so a larger original would look sharper.
 5. **Nightshift Salvage.** Post its prize notice in Discord before Thu 31 Dec, 00:00 UTC (the text is in
    RELEASE-NIGHTSHIFT-SALVAGE.md). A replacement cover, if wanted, with word that COZMC may use the
    picture; today's is drawn from the game itself. It also still needs a try on real phones and with a real controller.
-6. **COZMC Billiards.** Try it on real phones (touch, sound, smoothness). Decide later whether it ever becomes a prize game:
-   its scores are checked only by limits, and a perfect 5,000 is easy to repeat, so ties need a rule first.
+6. **COZMC Billiards as a prize game** (Mark's calls, 30 Dec): from 2 Jan its Daily is a scored match against the computer, and from
+   Wed 6 Jan it is a prize game. In `main` since 31 Dec, **not deployed: it must be live before
+   2 Jan, 00:00 UTC**. Then post its Discord notice before 6 Jan (RELEASE-COZMC-BILLIARDS-PRIZES.md), and try it on real phones.
 7. **What crashes for Mark?** The crash repairs of 30 Dec are live, but whether they cure what Mark saw isn't known: a picture of it, the page it was
    on, and the code under "Aw, Snap!" if Chrome shows that, would tell.
 
@@ -104,6 +105,8 @@ These dates are in the code; nothing needs deploying.
   (`DAILY_PRIZES.rotationUpdates` in `src/config.ts`).
 - **31 Dec, 00:00 UTC:** Reaper Relics leaves the new-game banner on Home (`NEW_GAMES` in
   `src/components/NewGameBanner.tsx`).
+- **2 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards' Daily becomes a scored match (`DAILY_MATCH_FROM`).
+- **6 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards becomes the prize game and joins the rotation, now seven games.
 - **11 Jan 2027, 00:00 UTC:** Adrift leaves it too.
 - **15 Jan 2027, 00:00 UTC:** Nightshift Salvage leaves it too.
 
@@ -126,7 +129,7 @@ On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`.
 | Branch | What | Last commit |
 |---|---|---|
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
-| `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
+| `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card. **Replaced** by the live Zodiac gallery and Holo Studio (30 Dec): don't merge or build from it. Kept only for its research on how Algorand wallets show NFTs, and for one open question: the live site credits the Zodiac art to BEX, the plan to "Art From SOL" | 31 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |
 | `claude/gallant-rubin-ww42tc` | the COZMC brand kit PDF | 3 Dec |
