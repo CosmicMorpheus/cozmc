@@ -76,8 +76,13 @@ export interface ArcadeGame {
   /** A shorter name for tight places (the player card's scores), when the title is long. */
   shortTitle?: string
   tagline: string
-  /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. */
+  /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. A `cover.webp` has a
+      640px copy beside it, `cover-640.webp`, which small screens and the shelves use (tests/game-covers.test.ts). */
   coverArt?: string
+  /** The same artwork without its title painted in (the brand kit's cover template, 31 Dec 2026). When there is one, it is shown
+      in place of `coverArt` and the title is set over it in the site's own type, so every cover's title looks the same and
+      reads to screen readers. None yet: see review/README.md, "Asset requests". */
+  coverArtClean?: string
   controls: string[]
   /** logical canvas size; the cabinet scales it up with crisp pixels */
   width: number

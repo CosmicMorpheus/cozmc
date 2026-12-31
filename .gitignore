@@ -5,3 +5,4 @@ dist
 contracts/slingshot/localnet/.state.json
 contracts/slingshot/localnet/.rig
 dist-preview
+review/*.zip

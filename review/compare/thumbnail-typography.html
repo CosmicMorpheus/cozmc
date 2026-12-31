@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@62.5..125,300..800&family=Martian+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000;color:#f1efe6;font:400 16px/1.5 'Saira',sans-serif;padding:32px;width:1376px}
+h1{font:800 44px/.9 'Saira';font-stretch:70%;text-transform:uppercase;margin:0 0 6px} h2{font:700 14px 'Saira';text-transform:uppercase;letter-spacing:.1em;color:#8dff6a;margin:28px 0 12px}
+p{color:#a3a199;margin:0 0 8px;max-width:1000px}
+.row{display:grid;grid-template-columns:repeat(7,1fr);gap:12px}.row img{width:100%;display:block;border:1px solid #1e1e1e}
+.row small{display:block;font:500 11px 'Martian Mono';color:#7d7c76;margin-top:4px}
+.tpl{display:grid;grid-template-columns:1.4fr 1fr .62fr;gap:22px;align-items:end}
+.card{background:#070707;border:2px solid #2c2c2c;padding:12px}
+.thumb{position:relative;container-type:inline-size;overflow:hidden;border-radius:6px}.thumb img{display:block;width:100%}
+.thumb::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(180deg,transparent,#000000d9)}
+.t{position:absolute;left:6%;right:6%;bottom:6%;z-index:1;display:grid;gap:2px;text-shadow:0 2px 12px #000}
+.t b{font:800 clamp(1.3rem,5.5cqi,2.2rem)/.9 'Saira';font-stretch:70%;text-transform:uppercase}
+.t small{font:700 12px 'Saira';text-transform:uppercase;letter-spacing:.12em;color:#f2c45c}
+.meta{margin-top:10px;font:800 1.35rem/1 'Saira';font-stretch:72%;text-transform:uppercase}.tag{color:#a3a199;font-size:14px}
+.safe{position:relative}.safe::before{content:"";position:absolute;inset:6%;border:1px dashed #59e6ff;z-index:2}.safe::after{content:"title area";position:absolute;left:6%;bottom:6%;width:45%;height:30%;border:1px dashed #f2c45c;z-index:2;font:700 11px 'Saira';color:#f2c45c;text-transform:uppercase;letter-spacing:.1em;padding:4px;box-sizing:border-box}
+</style></head><body>
+<h1>Cover typography: today and the template</h1>
+<p>Today the titles are painted into the artwork in four different styles, and each card sets the title again underneath. The template keeps the art text-free and lets the site set every title the same way.</p>
+<h2>Today: 7 covers, 4 lettering styles</h2>
+<div class="row">
+<div><img src="../../public/assets/moon-bounce/cover-640.webp"><small>Moon Bounce · bevelled cartoon</small></div>
+<div><img src="../../public/assets/brick-by-brick/cover-640.webp"><small>Brick by Brick · bevelled cartoon</small></div>
+<div><img src="../../public/assets/moonshot/cover-640.webp"><small>Moonshot · bevelled cartoon</small></div>
+<div><img src="../../public/assets/stardust-run/cover-640.webp"><small>Infinity Maze · bevelled cartoon</small></div>
+<div><img src="../../public/assets/cosmic-pool/cover-640.webp"><small>Billiards · foil + italic chrome</small></div>
+<div><img src="../../public/assets/reapers-relics/cover-640.webp"><small>Reaper Relics · pixel</small></div>
+<div><img src="../../public/assets/nightshift-salvage/cover-640.webp"><small>Nightshift · pixel</small></div>
+</div>
+<h2>The template (shown with Adrift, the one cover without a painted title)</h2>
+<div class="tpl">
+<div class="card"><div class="thumb"><img src="../../public/assets/adrift/cover-640.webp"><span class="t"><b>Adrift</b><small>The word rescue</small></span></div><div class="meta">Adrift</div><div class="tag">One word. One astronaut. One shot.</div></div>
+<div><div class="safe"><img src="../../public/assets/adrift/cover-640.webp" style="width:100%;display:block"></div><p style="margin-top:8px;font-size:13px">Safe areas: everything important inside the 6% margin (cyan); the bottom-left third stays calm for the title (gold).</p></div>
+<div class="card"><div class="thumb"><img src="../../public/assets/adrift/cover-640.webp"><span class="t"><b>Adrift</b><small>The word rescue</small></span></div><p style="font-size:12px;margin-top:8px">Phone width</p></div>
+</div>
+<p style="margin-top:18px">Title: Saira 800, 70% width, capitals, 0.9 line height, sized to the card. Subtitle: Saira 700 capitals, +0.12em, gold. Shade: black to 85% over the lower 55%. Code: <code>coverArtClean</code> in a game's file; GameThumb does the rest.</p>
+</body></html>

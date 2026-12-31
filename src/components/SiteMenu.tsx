@@ -17,33 +17,37 @@ type Destination = {
   keywords: string
 }
 
+/* Grouped as the header is (App.tsx, NAV): where to start, things to play and build, things to discover and make your own,
+   and the community. My player card stays right after the Gallery, as in the header (the founder's call, 24 Dec 2026). */
 const PAGES: Destination[] = [
   { path: 'home', label: 'Home', description: 'News from the community', icon: 'home', group: 'Start here', keywords: 'welcome news start' },
-  { path: 'starprints', label: 'Starprints', description: 'A birth chart of your own, minted on Algorand', icon: 'starprint', group: 'Start here', keywords: 'starprint star chart birth chart zodiac astrology horoscope sign rising moon nft mint weekly' },
-  // left out while Cozmlings are hidden (COZMLINGS_HIDDEN)
-  ...(COZMLINGS_HIDDEN ? [] : [{ path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Start here', keywords: 'pet companion care feed check in check-in' } satisfies Destination]),
-  { path: 'arcade', label: 'Arcade', description: 'Free games & daily challenges', icon: 'arcade', group: 'Start here', keywords: 'games play daily challenge' },
-  // the soft launch: listed once Event Horizon is announced (EVENT_HORIZON_ANNOUNCED in src/config.ts)
-  ...(EVENT_HORIZON_ANNOUNCED ? [{ path: 'event-horizon/slingshot', label: 'Event Horizon', description: 'Slingshot: skim a black hole for COZMC', icon: 'slingshot', group: 'Start here', keywords: 'event horizon slingshot black hole stake bet wager house game chance multiplier practice' } satisfies Destination] : []),
-  { path: 'community/holders', label: 'Community', description: 'Holders, ranks & community', icon: 'holders', group: 'Start here', keywords: 'holders rankings tiers people token balance' },
-  { path: 'community/bonfire', label: 'The Bonfire', description: 'Burn COZMC and make a wish', icon: 'fire', group: 'Start here', keywords: 'bonfire burn fire wishes goal supply' },
   { path: 'about', label: 'About COZMC', description: 'Our story & official links', icon: 'about', group: 'Start here', keywords: 'algorand asa discord socials contact buy pact liquidity token' },
-  { path: 'arcade/how-to-play', label: 'How to play', description: 'New here? Start your first free game', icon: 'play', group: 'Explore more', keywords: 'guide help beginner new start how to play wallet rewards playtest' },
-  { path: 'arcade/playtest-lab', label: 'Playtest Lab', description: 'Help test indie games · Applications open', icon: 'lab', group: 'Explore more', keywords: 'six paths guardian feedback indie playtest volunteer test lab discord apply application starrunner skywatcher starsmith nebula warden beaconcaller glitchbreaker' },
-  { path: 'arcade/boards', label: 'Leaderboards', description: 'See the scores to beat', icon: 'leaderboard', group: 'Explore more', keywords: 'scores high score rankings boards' },
-  { path: 'arcade/prizes', label: 'Daily prizes', description: '9,000 COZMC up for grabs every day', icon: 'trophy', group: 'Explore more', keywords: 'giveaway win prizes rewards daily high score competition contest winners' },
-  { path: 'community/token', label: 'COZMC token', description: 'Supply, official wallets & history', icon: 'lock', group: 'Explore more', keywords: 'token asa supply tokenomics wallets creator prize wallet burn clawback freeze allocation' },
-  { path: 'community/gallery', label: 'Gallery', description: 'Featured artwork & collections', icon: 'gallery', group: 'Explore more', keywords: 'gallery art artwork artists nft nfts collections pictures' },
-  { path: 'arcade/card', label: 'My player card', description: 'Your profile & achievements', icon: 'card', group: 'Explore more', keywords: 'player card my card your card profile badges achievements unlocks' },   // next to the Gallery, as in the header
-  { path: 'community/wisdom', label: 'Wisdom', description: 'The philosophy behind COZMC', icon: 'philosophy', group: 'Explore more', keywords: 'philosophy ideas principles' },
+  { path: 'arcade/how-to-play', label: 'How to play', description: 'New here? Start your first free game', icon: 'play', group: 'Start here', keywords: 'guide help beginner new start how to play wallet rewards playtest' },
+  { path: 'arcade', label: 'Arcade', description: 'Free games & daily challenges', icon: 'arcade', group: 'Play & build', keywords: 'games play daily challenge' },
+  { path: 'arcade/playtest-lab', label: 'Playtest Lab', description: 'Help test indie games · Applications open', icon: 'lab', group: 'Play & build', keywords: 'six paths guardian feedback indie playtest volunteer test lab discord apply application starrunner skywatcher starsmith nebula warden beaconcaller glitchbreaker developer' },
+  // the soft launch: listed once Event Horizon is announced (EVENT_HORIZON_ANNOUNCED in src/config.ts)
+  ...(EVENT_HORIZON_ANNOUNCED ? [{ path: 'event-horizon/slingshot', label: 'Event Horizon', description: 'Slingshot: skim a black hole for COZMC', icon: 'slingshot', group: 'Play & build', keywords: 'event horizon slingshot black hole stake bet wager house game chance multiplier practice' } satisfies Destination] : []),
+  { path: 'arcade/boards', label: 'Leaderboards', description: 'See the scores to beat', icon: 'leaderboard', group: 'Play & build', keywords: 'scores high score rankings boards' },
+  { path: 'arcade/prizes', label: 'Daily prizes', description: '9,000 COZMC up for grabs every day', icon: 'trophy', group: 'Play & build', keywords: 'giveaway win prizes rewards daily high score competition contest winners' },
+  { path: 'starprints', label: 'Starprints', description: 'A birth chart of your own, minted on Algorand', icon: 'starprint', group: 'Discover & create', keywords: 'starprint star chart birth chart zodiac astrology horoscope sign rising moon nft mint weekly' },
+  // left out while Cozmlings are hidden (COZMLINGS_HIDDEN)
+  ...(COZMLINGS_HIDDEN ? [] : [{ path: 'cozmling', label: 'Cozmling', description: 'Your cosmic companion', icon: 'cozmling', group: 'Discover & create', keywords: 'pet companion care feed check in check-in' } satisfies Destination]),
+  { path: 'holo-studio', label: 'Holo Studio', description: 'Make the gallery’s art your own · Free, no wallet', icon: 'holo', group: 'Discover & create', keywords: 'holo studio holographic foil sparkle glow card look zodiac bex originals og guardians six paths create customize personalize' },
+  { path: 'community/gallery', label: 'Gallery', description: 'Featured artwork & collections', icon: 'gallery', group: 'Discover & create', keywords: 'gallery art artwork artists nft nfts collections pictures' },
+  { path: 'arcade/card', label: 'My player card', description: 'Your profile & achievements', icon: 'card', group: 'Discover & create', keywords: 'player card my card your card profile badges achievements unlocks' },   // next to the Gallery, as in the header
+  { path: 'community/holders', label: 'Community', description: 'Holders, ranks & community', icon: 'holders', group: 'Community', keywords: 'holders rankings tiers people token balance' },
+  { path: 'community/bonfire', label: 'The Bonfire', description: 'Burn COZMC and make a wish', icon: 'fire', group: 'Community', keywords: 'bonfire burn fire wishes goal supply' },
+  { path: 'community/wisdom', label: 'Wisdom', description: 'The philosophy behind COZMC', icon: 'philosophy', group: 'Community', keywords: 'philosophy ideas principles' },
+  { path: 'community/token', label: 'COZMC token', description: 'Supply, official wallets & history', icon: 'lock', group: 'Community', keywords: 'token asa supply tokenomics wallets creator prize wallet burn clawback freeze allocation' },
 ]
+
+const MENU_GROUPS = ['Start here', 'Play & build', 'Discover & create', 'Community']
 
 const DESTINATIONS: Destination[] = [
   ...PAGES,
   ...GAMES.map(game => ({ path: `arcade/${game.id}`, label: game.title, description: game.tagline, icon: 'arcade' as const, group: 'Games', keywords: `play game ${game.id.replaceAll('-', ' ')}` })),
   // found by searching only: the way there is the gallery
-  { path: 'community/gallery/zodiac-starprints', label: 'Zodiac artworks', description: 'BEX’s twelve pictures, one for each sign', icon: 'gallery', group: 'Explore more', keywords: 'zodiac starprints reapers bex gallery art aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces' },
-  { path: 'holo-studio', label: 'Holo Studio', description: 'Try holographic looks on the gallery’s artworks, free', icon: 'gallery', group: 'Explore more', keywords: 'holo studio holographic foil sparkle glow card look zodiac bex originals og guardians six paths' },
+  { path: 'community/gallery/zodiac-starprints', label: 'Zodiac artworks', description: 'BEX’s twelve pictures, one for each sign', icon: 'gallery', group: 'Discover & create', keywords: 'zodiac starprints reapers bex gallery art aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces' },
   { path: 'arcade/adrift', label: 'Adrift', description: 'Word rescue: the daily word, or a five-explorer Rescue Run', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue run astronaut letters guess hangman' },
 ]
 
@@ -100,7 +104,7 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
   }, [open])
 
   function destination(item: Destination) {
-    const active = currentPath === item.path
+    const active = currentPath === item.path || (item.path === 'holo-studio' && currentPath.startsWith('holo-studio'))
     return (
       <a key={item.path} className={`site-menu__link${item.path === 'cozmling' ? ' site-menu__link--cz' : ''}${item.path === 'community/holders' ? ' site-menu__link--community' : ''}${item.path === 'community/bonfire' ? ' site-menu__link--fire' : ''}`} href={`#/${item.path}`} aria-current={active ? 'page' : undefined} onClick={() => close(true)}>
         <span className="site-menu__icon">{item.path === 'community/bonfire' ? <span className="site-menu__emoji" aria-hidden="true">🔥</span> : <Icon name={item.icon} size={18} />}</span>
@@ -135,11 +139,11 @@ export function SiteMenu({ currentPath }: { currentPath: string }) {
           </form>
           <p id="site-search-status" className="site-menu__status" role="status">{searching ? `${results.length} ${results.length === 1 ? 'result' : 'results'} for “${query.trim()}”` : 'Your next stop is one click away.'}</p>
           <nav aria-label={searching ? 'Site search results' : 'All site pages'} className={`site-menu__destinations${searching ? ' site-menu__destinations--results' : ''}`}>
-            {searching ? results.map(destination) : ['Start here', 'Explore more'].map(group => (
+            {searching ? results.map(destination) : MENU_GROUPS.map(group => (
               <div className="site-menu__group" key={group}><h3>{group}</h3>{results.filter(item => item.group === group).map(destination)}</div>
             ))}
           </nav>
-          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, “Starprints”, “holders”, or “philosophy”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
+          {searching && results.length === 0 && <div className="site-menu__empty"><p>No matches yet.</p><span>Try “arcade”, “Holo Studio”, “Starprints” or “holders”.</span><button type="button" onClick={() => { setQuery(''); inputRef.current?.focus() }}>Browse all pages <ArrowRightIcon size={16} aria-hidden="true" /></button></div>}
           <div className="site-menu__foot"><span>Community. Philosophy. Play.</span><span><kbd>Esc</kbd> to close</span></div>
         </section>
       )}

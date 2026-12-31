@@ -74,6 +74,12 @@ wide, so a larger original would look sharper.
    (RELEASE-COZMC-BILLIARDS-PRIZES.md), and try it on real phones.
 7. **What crashes for Mark?** The crash repairs of 30 Dec are live, but whether they cure what Mark saw isn't known: a picture of it, the page it was
    on, and the code under "Aw, Snap!" if Chrome shows that, would tell.
+8. **Deploy the website review?** In `main` since 31 Dec (merged at Mark's request), not deployed: the header's grouped
+   row with the Holo Studio beside the Gallery (order approved by Mark), the Holo Studio showcase and five ways in on
+   Home, the showcase on the Gallery's front page, lighter game covers, and brand kit v4 (for approval). Tests: all 33
+   browser runs and all unit tests pass. Still open from it: approve brand kit v4; rename "Zodiac - Starprints" (with
+   BEX)?; new words for the Six Paths collection, whose description still says the Guardian NFTs aren't live; text-free
+   game covers (asked of ChatGPT). Details: review/README.md.
 
 ## Next: Starprint NFTs on MainNet
 
@@ -133,7 +139,6 @@ On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`.
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card. **Replaced** by the live Zodiac gallery and Holo Studio (30 Dec): don't merge or build from it. Kept only for its research on how Algorand wallets show NFTs, and for one open question: the live site credits the Zodiac art to BEX, the plan to "Art From SOL" | 31 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |
-| `claude/gallant-rubin-ww42tc` | the COZMC brand kit PDF | 3 Dec |
 | `claude/dazzling-rubin-badny5` | early quantum-account work, probably replaced by `main`'s own (30 Nov and 17 Dec); compare them before merging | 28 Nov |
 | `fix/discord-invite`, `cozmc-site-update` and the ten `cozmling-*` branches | from an older history (they start at a 14 Oct "Initial commit") and share no commit with `main`. Don't merge them; Mark decides whether to delete them. | 13–24 Nov |
 
