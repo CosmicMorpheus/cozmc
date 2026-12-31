@@ -10,6 +10,10 @@
 - **Their own minting wallet**, apart from Starprints and player cards.
 - **No TestNet rehearsal**: MainNet, paused first, and Mark buys the first copy.
 
+- **The COZMC frame is a paid extra, as a new NFT** (Mark, 31 Dec): a Zodiac copy is the plain artwork. In the
+  Holo Studio its holder can pay to add the COZMC frame, which mints a separate "framed" NFT of their copy; the
+  original never changes. The framed NFT is planned below ("The COZMC frame"); its price is still open.
+
 How the existing minting works, and what it taught us: `docs/minting-notes.md`.
 
 ## What a Zodiac edition is
@@ -59,6 +63,39 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
    covers the first 150 copies, topped up from sales.
 6. **Tests:** the supply limit under two buyers at once, the price check, the metadata, and a browser test of the
    buy button. Then an independent review.
+
+## Each copy's details (the ARC-3 metadata)
+
+What `/api/zodiac-meta/<serial>` returns, as built (31 Dec) for copy 7 of Aries:
+
+| Field | Value |
+|---|---|
+| Asset name (on the chain, fixed) | `Zodiac Aries #7` |
+| Unit (fixed) | `ZODIAC` |
+| Asset URL (fixed) | `https://cozmc.live/api/zodiac-meta/<serial>#arc3` (the serial counts every Zodiac copy sold, not the sign's copy number) |
+| `description` | "The Pathfinder, the Aries artwork of the COZMC Zodiac - Starprints collection: copy 7 of 100. Art From SOL." |
+| `image` | the plain artwork, the gallery's `/gallery/zodiac-starprints/bex-v31-aries-1600.webp`, with its SHA-256 in `image_integrity` |
+| `properties` | collection, series ("The Zodiac Reapers"), sign, title, edition, supply, artist "Art From SOL", network |
+
+Proposed changes, waiting for Mark's OK before anything is minted:
+1. **A neutral picture address.** The gallery's file names say `bex`; the gallery's files can't be renamed
+   (GALLERY.md), so the NFTs point at an identical copy under `/nft/zodiac/<sign>.webp` (same bytes, same SHA-256).
+2. **Traits Pera shows** (ARC-16 `properties.traits`): Sign, Edition, Supply, Artist.
+3. **The picture on IPFS too**, so a copy doesn't depend on cozmc.live alone.
+4. **What the buyer owns:** the description says the NFT is a collectible copy and the artwork's copyright stays
+   with the artist.
+
+## The COZMC frame (a paid extra, as a new NFT)
+
+Mark's call, 31 Dec: the Holo Studio is the way to add a COZMC frame to an NFT. Today the Studio is free, needs no
+wallet and calls no server (README.md); nothing in `main` prices it. What it needs:
+- **What can be framed:** a Zodiac copy the wallet holds, and later perhaps Starprints, player cards and the Guardians.
+- **The framed NFT:** a new one-of-one, such as "Zodiac Aries #7 · COZMC Frame", whose picture is the Holo Studio's
+  card with its frame, drawn once by the server as a still picture (the Studio's moving foil can't go on the chain;
+  a short video could, later). Its details name the copy it frames, which the buyer must hold.
+- **The price, and where it goes** (**open**). One framed NFT per copy, or one per look.
+- **Building it:** the Studio's card renderer (`public/holo/kit/cozmc-card.js`) runs in the browser; the server needs
+  its own copy to draw the still picture, as player card pictures are drawn (`netlify/functions/card-image.mts`).
 
 ## Before it goes live
 
