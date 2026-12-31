@@ -63,6 +63,10 @@ export async function bindPreviewOrigin(db, origin) {
 
 export async function transaction(pool, run) {
   const client = await pool.connect()
+  // if the database closes this connection meanwhile, the next query on it fails, and with it this request alone. (While
+  // a connection is lent out the pool doesn't listen to it, and an error nobody listens to would end the whole function)
+  const lost = () => {}
+  client.on?.('error', lost)
   let broken
   try {
     await client.query('BEGIN')
@@ -73,6 +77,7 @@ export async function transaction(pool, run) {
     try { await client.query('ROLLBACK') } catch (rollbackError) { broken = rollbackError }
     throw error
   } finally {
+    client.off?.('error', lost)
     client.release(broken)
   }
 }

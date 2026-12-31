@@ -15,10 +15,11 @@ import {
 } from '../cozmling/account/accountClient'
 import { WalletAccess, signingScheme, useWalletVerification, type AccessWords } from '../cozmling/account/walletSession'
 import { checkQuantumSignatures, feeParams, feeText, fitQuantumFees } from '../lib/pq'
-import { INDEXER } from '../config'
+import { declined, refusedByNetwork } from '../lib/errors'
+import { asAsked, isNewest, keepSigned, LONGEST_WINDOW, neverArrives, oneTabAtATime, sendAgain, takeTurn } from '../lib/feePayment'
+import { StartAgain } from '../components/StartAgain'
 
 const TESTNET_ALGOD = 'https://testnet-api.algonode.cloud'
-const INDEXERS = { testnet: 'https://testnet-idx.algonode.cloud', mainnet: INDEXER }
 const TESTNET_FAUCET = 'https://bank.testnet.algorand.network/'
 type Net = 'testnet' | 'mainnet'
 type Info = { net: Net; feeMicro: number; paused: boolean }
@@ -34,16 +35,20 @@ const WORDS: AccessWords = {
 type Paid = { txid: string; lastValid: number }
 const paidKey = (id: string) => `cozmc-card-fee:${id}`
 const remember = (id: string, paid: Paid | null) => {
+  const before = remembered(id)
+  if (before && before.txid !== paid?.txid) keepSigned(before.txid, null)
   try { if (paid) localStorage.setItem(paidKey(id), JSON.stringify(paid)); else localStorage.removeItem(paidKey(id)) } catch { /* private window */ }
 }
 const remembered = (id: string): Paid | null => {
   try {
     const raw = localStorage.getItem(paidKey(id))
-    if (raw && /^[A-Z2-7]{52}$/.test(raw)) return { txid: raw, lastValid: Infinity }   // an earlier version's bare id: never let go
+    if (raw && /^[A-Z2-7]{52}$/.test(raw)) return { txid: raw, lastValid: Infinity }   // an earlier version's bare id (letGoIfDead gives it a last round)
     const v = JSON.parse(raw ?? 'null')
     return v && typeof v.txid === 'string' && Number.isFinite(v.lastValid) ? v : null
   } catch { return null }
 }
+/** Lets go of this payment and of no other: another tab may have sent a new one meanwhile (then false). */
+const forget = (id: string, txid: string) => { const it = remembered(id)?.txid === txid; if (it) remember(id, null); return it }
 
 const REASONS: Record<string, string> = {
   daily_cap_reached: 'Today’s player card mints are used up. Try again tomorrow (UTC).',
@@ -58,6 +63,8 @@ const REASONS: Record<string, string> = {
   not_opted_in: 'Your wallet hasn’t accepted the card yet. Press the button again to approve it.',
   paused: 'Card minting is paused for a moment. Anything already paid for is kept and finishes when it resumes.',
 }
+const OUT_OF_DATE = 'This page is out of date, so nothing was paid. Reload it and try again.'
+const OLDER_REQUEST = 'Your wallet answered an earlier request, so nothing was sent. Try again.'
 const code = (error: unknown) => error instanceof AccountRequestError ? (error.payload as { error?: string } | null)?.error : undefined
 /** A card_weekly refusal's nextMintAt: when this wallet may mint its next card. */
 const nextOf = (error: unknown) => {
@@ -70,10 +77,10 @@ function reason(error: unknown, net: Net) {
   if (c && REASONS[c]) return REASONS[c]
   if (error instanceof AccountRequestError && error.status === 401) return 'Verify this wallet to continue.'
   const text = error instanceof Error ? error.message : ''
-  if (text.startsWith('Connect the verified wallet')) return text
+  if (text.startsWith('Connect the verified wallet') || text === OUT_OF_DATE || text === OLDER_REQUEST) return text
   if (/overspend|below min|needs about|Not enough ALGO/i.test(text)) return net === 'testnet'
     ? 'Your wallet needs a little TestNet ALGO. It’s free from the TestNet faucet.' : text
-  if (/reject|cancel/i.test(text)) return 'Nothing was signed, so nothing happened.'
+  if (declined(text)) return 'Nothing was signed, so nothing happened.'
   return 'That couldn’t be finished just now. Try again: you won’t be charged twice.'
 }
 /** "Thu 31 Dec, 18:50", in the player's own time. */
@@ -86,17 +93,31 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 export function CardMintPanel({ card, onNextMint }: { card: CardSnapshotInput | null; onNextMint?: (at: string | null) => void }) {
   const { activeAddress, activeWallet, isReady } = useWallet()
   const [info, setInfo] = useState<Info | null | undefined>(undefined)   // null: minting isn't on here
+  const [unread, setUnread] = useState(false)                            // no answer, so that isn't known: the page offers to ask again
+  const [asking, setAsking] = useState(0)
 
-  // is card minting switched on here? Until it is, the page shows nothing about it
+  // is card minting switched on here? Until it is, the page shows nothing about it. It is off where the service isn't there
+  // (404, or a page instead of an answer); any other failure says nothing about it
   useEffect(() => {
     const task = new AbortController()
     fetch('/api/card-mint', { signal: task.signal, credentials: 'same-origin', cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
+      .then(r => {
+        if (r.status === 404 || (r.ok && !r.headers.get('content-type')?.includes('json'))) return null
+        if (!r.ok) throw new Error('No answer.')
+        return r.json()
+      })
       .then(r => { if (!task.signal.aborted) setInfo(r ? { net: r.network === 'mainnet' ? 'mainnet' : 'testnet', feeMicro: Number.isInteger(r.feeMicro) ? r.feeMicro : 10_000, paused: r.paused === true } : null) })
-      .catch(() => { if (!task.signal.aborted) setInfo(null) })
+      .catch(() => { if (!task.signal.aborted) setUnread(true) })
     return () => task.abort()
-  }, [])
+  }, [asking])
 
+  if (info === undefined && (unread || asking)) return (
+    <div className="panel pcard-mint">
+      <header className="panel__head"><h2>Mint your card</h2></header>
+      {unread ? <p className="small" role="alert">Minting couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => { setUnread(false); setAsking(n => n + 1) }}>Try again</button></p>
+        : <p className="small muted" role="status">Checking…</p>}
+    </div>
+  )
   if (!info) return null
   const address = isReady && activeWallet ? activeAddress : null
   // a fresh panel for each wallet, so nothing of one wallet's is ever shown under another
@@ -130,11 +151,17 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const signedOut = useRef(onSignedOut)
   signedOut.current = onSignedOut
   const [mints, setMints] = useState<CardMint[] | null>(null)
+  const [unread, setUnread] = useState(false)   // the list couldn't be read, so nothing is known: the page offers to ask again
   const [step, setStep] = useState<'' | 'start' | 'sign' | 'send' | 'check' | 'optin' | 'deliver'>('')
   const [note, setNote] = useState('')
   const [paused, setPaused] = useState(info.paused)
   const [nextMintAt, setNextMintAt] = useState<string | null>(null)   // one card a week: when the next may be minted
   const live = useRef<AbortController | null>(null)
+  const turn = useRef(0)                                // this panel's last press (takeTurn)
+  const asking = useRef(false)                          // the wallet has been asked and hasn't answered yet
+  const receiving = useRef<CardMint | null>(null)       // the card that press is receiving, or null while it mints one
+  const known = useRef(mints)
+  known.current = mints
   const net = info.net
   const T = net === 'testnet' ? 'TestNet ' : ''
   const fee = (info.feeMicro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
@@ -142,6 +169,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const refresh = useCallback(async () => {
     live.current?.abort()
     const task = new AbortController(); live.current = task
+    setUnread(false)
     try {
       const r = await cardMints(wallet, task.signal)
       if (r.signedIn === false) { signedOut.current(); return }    // the session has ended: verify again
@@ -151,19 +179,44 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     } catch (error) {
       if (task.signal.aborted) return
       if (error instanceof AccountRequestError && error.status === 401) signedOut.current()
-      else { setMints([]); setNote(reason(error, net)) }
+      else if (known.current) setMints([...known.current])      // what is known stays, and is asked after again (below)
+      else setUnread(true)
     }
-  }, [wallet, net])
+  }, [wallet])
   useEffect(() => { void refresh(); return () => live.current?.abort() }, [refresh])
 
   const put = (m: CardMint) => setMints(list => [...(list ?? []).filter(x => x.companionId !== m.companionId), m].sort((a, b) => a.serial - b.serial))
-  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it
-  const moving = (mints ?? []).some(m => m.status === 'submitted' || m.status === 'queued' || m.delivery?.status === 'sending')
+  // something on its way (a mint or a delivery): ask again every few seconds until the chain confirms it (after a minute
+  // without news, less often)
+  const moving = (mints ?? []).filter(m => m.status === 'submitted' || m.status === 'queued' || m.delivery?.status === 'sending')
+  const looks = useRef(0)
+  useEffect(() => { looks.current = 0 }, [moving.map(m => m.companionId + m.status).join()])
   useEffect(() => {
-    if (!moving || step) return
-    const timer = setTimeout(() => { void refresh() }, 4000)
+    if (!moving.length || step) return
+    const timer = setTimeout(() => { looks.current++; void carryOn() }, looks.current < 15 ? 4000 : 20_000)
     return () => clearTimeout(timer)
-  }, [moving, step, mints, refresh])
+  }, [mints, step, paused, refresh])
+
+  /** A card still queued, or a transfer still on its way, was held up (the network didn't answer): looking at it never moves
+      it on, asking for it again does. That is safe any number of times: the server never makes or sends a second one. */
+  async function carryOn() {
+    const held = paused ? [] : moving.filter(m => m.status !== 'submitted')
+    let look = held.length < moving.length
+    if (held.length) {
+      live.current?.abort()
+      const task = new AbortController(); live.current = task
+      for (const m of held) {
+        try { put(await (m.status === 'queued' ? mintCard(wallet, m.companionId, {}, task.signal) : deliverCard(wallet, m.companionId, task.signal))) }
+        catch (error) {
+          if (task.signal.aborted) return
+          // the wallet has given the asset up meanwhile: it can accept it again
+          if (code(error) === 'not_opted_in') put({ ...m, delivery: { status: 'awaiting_optin', txid: null } })
+          else look = true
+        }
+      }
+    }
+    if (look) await refresh()
+  }
 
   async function chain() {
     const algosdk = (await import('algosdk')).default
@@ -171,49 +224,70 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   }
   function mustBeVerifiedWallet() { if (activeAddress !== wallet) throw new Error('Connect the verified wallet to continue.') }
 
-  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], onSent?: (txid: string) => void) {
+  /** Sign and send transactions on this panel's network; resolves once they are confirmed, with the id of the first one or of
+      the fee payment among them (paid). That one is remembered before it is sent: if the answer is lost, it may have arrived. */
+  async function signAndSend(algosdk: typeof algosdkType, algod: algosdkType.Algodv2, txns: algosdkType.Transaction[], paid?: Paid & { id: string }) {
+    const mine = turn.current
+    if (!isNewest(mine)) throw new Error(OLDER_REQUEST)
     setStep('sign')
-    const signed = (await signTransactions(txns)).filter((x): x is Uint8Array => !!x)
+    asking.current = true
+    const answer = await signTransactions(txns).finally(() => { if (isNewest(mine)) asking.current = false })
+    if (!isNewest(mine)) throw new Error(OLDER_REQUEST)         // started again meanwhile: what is approved now is never sent
+    const signed = answer.filter((x): x is Uint8Array => !!x)
     if (signed.length !== txns.length) throw new Error('The wallet didn’t sign everything (rejected).')
+    if (!asAsked(algosdk, signed, txns)) throw new Error(OLDER_REQUEST)
     checkQuantumSignatures(signed)
     setStep('send')
-    await algod.sendRawTransaction(signed).do()
-    const first = txns[0].txID()
-    onSent?.(first)
+    if (!paid) await algod.sendRawTransaction(signed).do()
+    else {
+      const { id, txid, lastValid } = paid
+      const other = await oneTabAtATime(id, async () => {
+        // paid for from another tab or device while the wallet was open? Then this payment isn't sent, and the other one counts
+        const now = remembered(id) ? null : await mintCard(wallet, id, {}, new AbortController().signal)
+        const before = remembered(id)?.txid ?? (now?.status === 'awaiting_fee' ? null : now?.feeTxid ?? txid)
+        if (before) return before
+        remember(id, { txid, lastValid })
+        keepSigned(txid, signed)
+        try { await algod.sendRawTransaction(signed).do() } catch (error) {
+          if (refusedByNetwork(error)) forget(id, txid)           // turned down: nothing is on its way, and nothing was paid
+          throw error
+        }
+        return null
+      })
+      if (other) return other
+    }
     await algosdk.waitForConfirmation(algod, txns[txns.length - 1].txID(), 8)
-    return first
+    return paid?.txid ?? txns[0].txID()
   }
 
   async function payFee(id: string, f: StarprintFee) {
     mustBeVerifiedWallet()
+    if (f.network !== net) throw new Error(OUT_OF_DATE)         // never on another network than the page speaks of
     const { algosdk, algod } = await chain()
     if (f.network === 'mainnet') {
       // the same buy-and-burn group as posting a score, with this card's note on the 0.01 ALGO payment
       const { buildCardFeeGroup } = await import('../lib/chain')
       const g = await buildCardFeeGroup(algod, wallet, f.note)
-      const lastValid = Number(g.txns.find(t => t.txID() === g.payTxId)?.lastValid ?? g.txns[0].lastValid)
-      await signAndSend(algosdk, algod, g.txns, () => remember(id, { txid: g.payTxId, lastValid }))
-      return g.payTxId
+      return signAndSend(algosdk, algod, g.txns, { id, txid: g.payTxId, lastValid: Number(g.txns[0].lastValid) })
     }
     const sp = feeParams(await algod.getTransactionParams().do(), wallet)
     const txns = await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({
       sender: wallet, receiver: f.receiver, amount: f.amountMicro, note: new TextEncoder().encode(f.note), suggestedParams: sp,
     })], sp)
-    return signAndSend(algosdk, algod, txns, txid => remember(id, { txid, lastValid: Number(txns[0].lastValid) }))
+    return signAndSend(algosdk, algod, txns, { id, txid: txns[0].txID(), lastValid: Number(txns[0].lastValid) })
   }
 
-  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again)
-      only when it can never confirm: its window has closed AND the indexer answers that it has no such transaction.
-      Anything less (still in its window, the indexer down or erroring) keeps waiting: never charge twice. */
+  /** A payment sent from this device that the server still can't find. It's forgotten (and the player may pay again) only
+      when it can never confirm (neverArrives). Anything less keeps waiting: never charge twice. */
   async function letGoIfDead(id: string, paid: Paid) {
     const { algod } = await chain()
-    const round = Number((await algod.status().do()).lastRound)
-    if (!(round > paid.lastValid)) return false
-    let answer: Response
-    try { answer = await fetch(`${INDEXERS[net]}/v2/transactions/${paid.txid}`, { cache: 'no-store' }) } catch { return false }
-    if (answer.status !== 404) return false          // found (the server will take it once it sees it), or no clear answer
-    remember(id, null)
-    return true
+    if (paid.lastValid === Infinity) {
+      // an earlier version kept it without its last round: nothing sent before now can confirm after the longest window
+      const lastValid = Number((await algod.status().do()).lastRound) + LONGEST_WINDOW
+      if (remembered(id)?.txid === paid.txid) remember(id, { ...paid, lastValid })
+      return false
+    }
+    return await neverArrives(algod, net, paid) && oneTabAtATime(id, async () => forget(id, paid.txid))
   }
 
   /** Hand the server a confirmed fee payment; it may take the network a few seconds to show it. */
@@ -224,13 +298,16 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
         const done = await mintCard(wallet, id, { feeTxid }, new AbortController().signal)
         remember(id, null); put(done); return done
       } catch (error) {
+        if (code(error) === 'fee_invalid') forget(id, feeTxid)
         if (code(error) !== 'fee_pending' || tries >= 10) throw error
+        if (!tries) await sendAgain((await chain()).algod, feeTxid)
         await sleep(3000)
       }
     }
   }
 
   async function receive(m: CardMint) {
+    receiving.current = m
     mustBeVerifiedWallet()
     const { algosdk, algod } = await chain()
     let optedIn = false
@@ -241,19 +318,28 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       await signAndSend(algosdk, algod, await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: wallet, receiver: wallet, assetIndex: m.assetId!, amount: 0, suggestedParams: sp })], sp))
     }
     setStep('deliver')
-    put(await deliverCard(wallet, m.companionId, new AbortController().signal))
+    for (let tries = 0; ; tries++) {
+      try { put(await deliverCard(wallet, m.companionId, new AbortController().signal)); return } catch (error) {
+        // the wallet has accepted it, as the page has just seen: the server's node may be a block or two behind
+        if (code(error) !== 'not_opted_in' || tries >= 4) throw error
+        await sleep(3000)
+      }
+    }
   }
 
-  async function run(task: () => Promise<unknown>, id?: string) {
+  async function run(task: () => Promise<unknown>) {
+    const mine = turn.current = takeTurn()
+    asking.current = false
+    receiving.current = null
     setNote('')
     try { await task() }
     catch (error) {
+      if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
       const next = code(error) === 'card_weekly' ? nextOf(error) : undefined
       if (next) setNextMintAt(next)
-      if (code(error) === 'fee_invalid' && id) remember(id, null)
       if (error instanceof AccountRequestError && error.status === 401) { signedOut.current(); return }   // verify again
       setNote(reason(error, net))
-    } finally { setStep('') }
+    } finally { if (turn.current === mine) setStep('') }
   }
 
   const waiting = mints?.find(m => m.status === 'awaiting_fee')
@@ -263,7 +349,10 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     return run(async () => {
       if (!card) throw new Error('Your card is still loading.')
       setStep('start')
-      let current = await mintCard(wallet, id, { card }, new AbortController().signal)
+      const take = () => mintCard(wallet, id, { card }, new AbortController().signal)
+      // paid for from this device: that is handed in below, also while the server offers nothing (the week isn't over, or it
+      // can't look for a payment just now)
+      let current = await take().catch(error => { if (waiting && remembered(id) && /^(card_weekly|fee_pending)$/.test(code(error) ?? '')) return waiting; throw error })
       put(current)
       // already paid: found on chain by the server (perhaps from another device), or sent from this one
       const mine = current.status === 'awaiting_fee' ? remembered(id) : null
@@ -272,16 +361,26 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
         try { current = await claim(id, mine.txid) } catch (error) {
           // never landed and can't any more: pay again below; still in its window: wait for it, don't pay twice
           if (code(error) !== 'fee_pending' || !(await letGoIfDead(id, mine))) throw error
+          current = await take(); put(current)
         }
       }
       if (current.status === 'awaiting_fee' && current.fee) current = await claim(id, await payFee(id, current.fee))
       if (current.status === 'confirmed' && current.assetId) await receive(current)
-    }, id)
+    })
   }
 
-  // a card whose fee is already found always finishes; otherwise, after a paid mint, wait out the week
+  /** The wallet has left a request unanswered for a minute: this starts over as after a reload, asking the server and the
+      network first whether anything was paid. From here on the earlier request counts no more (takeTurn, in run). */
+  const startAgain = () => {
+    if (!asking.current) return                                  // it has just answered
+    const m = receiving.current
+    void (m ? run(() => receive(m)) : mintNow())
+  }
+
+  // a card whose fee is already paid (found by the server, or sent from here) always finishes; otherwise, after a paid mint,
+  // wait out the week
   const [, tick] = useState(0)
-  const resting = !!nextMintAt && new Date(nextMintAt).getTime() > Date.now() && !waiting?.feeFound
+  const resting = !!nextMintAt && new Date(nextMintAt).getTime() > Date.now() && !waiting?.feeFound && !(waiting && remembered(waiting.companionId))
   useEffect(() => {
     if (!resting || !nextMintAt) return
     const timer = setTimeout(() => tick(n => n + 1), Math.min(new Date(nextMintAt).getTime() - Date.now() + 1000, 2 ** 31 - 1))
@@ -299,7 +398,8 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
 
   return (
     <>
-      {mints === null && <p className="small muted" role="status">Checking your cards…</p>}
+      {mints === null && !unread && <p className="small muted" role="status">Checking your cards…</p>}
+      {unread && <p className="small" role="alert">Your cards couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => void refresh()}>Try again</button></p>}
       {minted.length > 0 && (
         <ul className="pcard-mint__list">
           {minted.map(m => {
@@ -331,6 +431,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
             : `${minted.length ? 'Mint today’s card' : 'Mint my card'} for ${fee} ${T}ALGO`}
         </button>
       </div>
+      <StartAgain className="small" waiting={step === 'sign'} again={startAgain}>Look for the request there, or start over: only the newest request counts, so you won’t be charged twice.</StartAgain>
       {resting && !note && <p className="small muted" role="status">{weekly(nextMintAt)}</p>}
       {!card && mints !== null && <p className="small muted" role="status">Reading your card from the chain…</p>}
       {paused && <p className="small" role="status">{REASONS.paused}</p>}
