@@ -79,9 +79,10 @@ export interface ArcadeGame {
   /** Optional illustrated cabinet artwork; the canvas cover remains the fallback and share preview. A `cover.webp` has a
       640px copy beside it, `cover-640.webp`, which small screens and the shelves use (tests/game-covers.test.ts). */
   coverArt?: string
-  /** The same artwork without its title painted in (the brand kit's cover template, 31 Dec 2026). When there is one, it is shown
-      in place of `coverArt` and the title is set over it in the site's own type, so every cover's title looks the same and
-      reads to screen readers. None yet: see review/README.md, "Asset requests". */
+  /** The game's artwork without any lettering (the brand kit's cover template, page 12): shown in place of `coverArt`, with
+      `coverArt` as its fallback. The page names the game beside it. `cover-clean.webp`, 1280 x 960, with its 640px copy.
+      Moon Bounce and Brick by Brick since 31 Dec 2026. Reaper Relics and Infinity Maze keep their covers (the founder's
+      call, 31 Dec 2026). */
   coverArtClean?: string
   controls: string[]
   /** logical canvas size; the cabinet scales it up with crisp pixels */

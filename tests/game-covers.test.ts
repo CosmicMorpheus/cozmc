@@ -18,6 +18,13 @@ test('each cover.webp has a cover-640.webp beside it', () => {
   }
 })
 
+test('Reaper Relics and Infinity Maze keep their own covers (the founder’s call, 31 Dec 2026)', () => {
+  for (const f of ['reapersRelics', 'stardustRun']) {
+    const src = readFileSync(join(root, `src/arcade/games/${f}.ts`), 'utf8')
+    assert.doesNotMatch(src, /coverArtClean/, `${f} has no text-free replacement cover`)
+  }
+})
+
 test('the twelve signs of the Holo Studio showcase open BEX’s Zodiac artworks, in zodiac order', async () => {
   const { ZODIAC_SIGNS } = await import('../src/components/HoloShowcase.tsx')
   const listed = JSON.parse(readFileSync(join(root, 'src/holo/artworks.json'), 'utf8')) as { id: string; title: string; sign?: string; artist: string }[]

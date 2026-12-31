@@ -2460,13 +2460,6 @@ html[data-background-paused] .holo-show__shine { animation-play-state: paused }
 @media (max-width: 1180px) { .ways__list { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
 @media (max-width: 760px) { .ways__list { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 
-/* The cover template (brand kit, "Arcade covers"): text-free artwork with the title set in the site's type, bottom left, on a
-   soft shade so it reads on any picture. Used when a game has `coverArtClean` (GameThumb.tsx). */
-.thumb--titled::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, transparent, #000000d9); pointer-events: none }
-.thumb__title { position: absolute; left: 6%; right: 6%; bottom: 6%; z-index: 1; display: grid; gap: 2px; color: var(--text); text-shadow: 0 2px 12px #000 }
-.thumb__title b { font: 800 clamp(1.3rem, 5.5cqi, 2.2rem)/.9 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: .005em }
-.thumb__title small { font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .12em; color: var(--gold) }
-.thumb--titled { container-type: inline-size }
 @media (max-width: 600px) {
   .holo-show__verbs { font-size: 13px; letter-spacing: .1em }
   .holo-show__actions .btn { width: 100% }
