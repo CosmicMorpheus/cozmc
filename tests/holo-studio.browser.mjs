@@ -108,7 +108,9 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 const marks = page => page.getByRole('button', { name: /^Glow \d/ })
 const status = page => page.locator('.holo-page__status')
 const kept = page => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('cozmc-holo'))))
-const design = async (page, id = first.id) => JSON.parse((await kept(page))[`cozmc-holo-design:${id}`] ?? 'null')
+/** The look kept for an artwork. One without a sky is kept without the sky's six levels, as before there was one: here they are filled in. */
+const rawDesign = async (page, id = first.id) => JSON.parse((await kept(page))[`cozmc-holo-design:${id}`] ?? 'null')
+const design = async (page, id = first.id) => { const d = await rawDesign(page, id); return d && { ...NO_SKY, ...d } }
 /** The layers of the card on the stage, as last drawn: [seed, sparkle, foil]. */
 const layers = page => page.evaluate(() => window.__layers.filter(l => !l.gone).map(l => [l.seed, l.stars, l.foil]))
 /** The card's own pixels, to see whether something about it changed. */
@@ -260,6 +262,8 @@ await check('the Cosmos tab: six kinds of light over the picture, each off at th
     ['Nebula clouds', 'Energy currents', 'Starlight', 'Aurora', 'Stardust', 'Comets'].map(name => [name, '0', '100', '0', 'Off']))
   const still = async at => { await card(page).evaluate((c, at) => c.poseAt(at), at); return pixels(page) }
   const plain = await still(0)
+  await slider(page, 'Comets').fill('5'); await soon(async () => (await rawDesign(page))?.comets === 5); await slider(page, 'Comets').fill('0')
+  await soon(async () => (await rawDesign(page)) && !('comets' in await rawDesign(page))); assert.deepEqual(Object.keys(await rawDesign(page)).sort(), ['eyes', 'foil', 'glows', 'pulse', 'sparkle', 'speed', 'tilt'], 'without a sky, a look is kept as before there was one')
   let last = plain
   for (const [name, key] of [['Nebula clouds', 'nebula'], ['Energy currents', 'currents'], ['Starlight', 'starlight'], ['Aurora', 'aurora'], ['Stardust', 'stardust'], ['Comets', 'comets']]) {
     await slider(page, name).fill('80')

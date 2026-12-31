@@ -19,7 +19,7 @@ import { galleryHref } from '../gallery/model'
 import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './cardStage'
 import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
 import type { Design, EyeGlow, Glow, Layer } from './design.mjs'
-import { SKY, createSky } from './sky.mjs'
+import { SKY, createSky, hasSky } from './sky.mjs'
 import type { SkyName } from './sky.mjs'
 import { createPreviewPreset } from './holo-adapter.mjs'
 import type { PublicCatalog, PublicCatalogArtwork } from './holo-adapter.mjs'
@@ -158,7 +158,9 @@ export function HoloStudio() {
   /** Keeps a look being tried, for this visit and in this browser. */
   const put = (next: Design | null) => {
     setDesigns(all => ({ ...all, [chosen]: next }))
-    keep(KEPT + chosen, next && !sameDesign(next, START) ? JSON.stringify(next) : null)
+    // (a look without a sky is kept as it was before there was one: a tab still open on the site as it was, or the site put back, reads it)
+    const lean = next && (hasSky(next) ? next : Object.fromEntries(Object.entries(next).filter(([name]) => !(SKY as readonly string[]).includes(name))))
+    keep(KEPT + chosen, next && !sameDesign(next, START) ? JSON.stringify(lean) : null)
   }
   /** moving: the card goes on meanwhile (its speed and its tilt can't be seen while it stands). */
   const change = (next: Design | null, moving = false) => {

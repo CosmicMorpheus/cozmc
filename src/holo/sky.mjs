@@ -132,11 +132,11 @@ export function createSky(win, seed) {
         const foot = 50 + 27 * i + 13 * Math.sin(x * .047 + dir * phase + i * 2.1) + 7 * Math.sin(x * .11 - dir * 2 * phase + i)
         const tall = 46 + 20 * Math.sin(x * .033 + dir * phase + i * 4)
         const fold = (.5 + .5 * Math.sin(x * .31 + dir * 3 * phase + i)) * (.72 + .28 * Math.sin(x * .045 - dir * phase + i * 1.7))
-        w.globalAlpha = (.3 + .7 * fold) * (.9 - .17 * i) * smooth(0, 14, Math.min(x, 158 - x))
+        w.globalAlpha = Math.min(1, 1.5 * (.3 + .7 * fold) * (.9 - .17 * i)) * smooth(0, 14, Math.min(x, 158 - x))
         w.drawImage(strip, x, foot - tall, 2, tall + 5)
       }
     })
-    c.globalAlpha = Math.min(1, level * 1.5)
+    c.globalAlpha = level
     c.imageSmoothingQuality = 'high'
     c.drawImage(work, 0, 0, SIDE, SIDE)
   }
@@ -156,7 +156,7 @@ export function createSky(win, seed) {
       const since = ((time - mid + 12) % 8) - 4, t = since / 1.5 + .5   // 1.5 s in flight, halfway at `mid`
       if (t <= 0 || t >= 1) continue
       const dx = Math.cos(way), dy = Math.sin(way), run = far * SIDE * (t * t * (3 - 2 * t))
-      const x = x0 * SIDE + dx * run, y = y0 * SIDE + dy * run, tail = 340 * size * Math.sin(Math.PI * t), light = Math.sin(Math.PI * t) ** .6 * Math.min(1, .5 + level * .7)
+      const x = x0 * SIDE + dx * run, y = y0 * SIDE + dy * run, tail = 340 * size * Math.sin(Math.PI * t), light = Math.sin(Math.PI * t) ** .6 * (.45 + .55 * level)
       const g = c.createLinearGradient(x, y, x - dx * tail, y - dy * tail)
       g.addColorStop(0, '#ffffff'); g.addColorStop(.12, '#bfeaffcc'); g.addColorStop(.5, '#58a8ff55'); g.addColorStop(1, '#3d7bff00')
       c.globalAlpha = light; c.strokeStyle = g
