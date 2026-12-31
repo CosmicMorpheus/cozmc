@@ -31,9 +31,11 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
    that a sign can't go past its supply even when two people buy the last copy at once), unit `ZODIAC`, label
    "Zodiac <Sign>", note `cozmc:zodiac:v1`, and a check against the edition's supply.
 2. **The price: 10 ALGO a copy** (Mark, 31 Dec). Today every mint costs the player a fixed 0.01 ALGO that buys and
-   burns COZMC; the engine's fee check needs a price of its own per kind, checked on the server the same way. Where
-   the 10 ALGO goes is open (**Mark**): to the team's wallet, through the Pact Vault to buy and burn COZMC, split
-   with BEX, or a mix. This is the largest change to the engine.
+   burns COZMC; the engine's fee check needs a price of its own per kind, checked on the server the same way. The
+   10 ALGO goes **to the team's wallet** (Mark, 31 Dec): a plain payment, checked on the server for the amount, the
+   receiver and the copy's note. The team's main wallet is `32QPUTT3L7CXKRTLCZNM46V6FNO4BPMRECAXDR35JNRKO4SN42U2AAP56M`
+   (PLAN.md, 30 Dec), which is also the assets' manager; Mark to confirm it is the one to receive sales. The receiver
+   is a setting (`COZMC_ZODIAC_PAY_TO`), never typed into the code. This is the largest change to the engine.
 3. **The metadata and picture:** `/api/zodiac-meta/<serial>` (ARC-3: the sign, the copy number, the supply, BEX's
    credit, and BEX's meaning of the sign only if BEX agrees) and the picture served from a fixed address.
    Consider also pinning the picture to IPFS, so the NFT doesn't depend on cozmc.live alone.
@@ -60,14 +62,15 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 5. **MainNet, paused first:** Mark buys the first copy, checks it on the explorer (supply 1, manager `32QP…AAP56M`,
    no freeze or clawback, the payment as set), then unpauses. Deploys are on hold, so it goes live with Mark's
    combined deploy.
-6. **Funding:** with way A the issuer spends about 0.102 ALGO per copy, out of the 10 ALGO a buyer pays. The
+6. **Funding:** with way A the issuer spends about 0.102 ALGO per copy. The buyer's 10 ALGO goes to the team's wallet,
+   not to the issuer, so the team tops the issuer up from it. The
    issuer still needs some ALGO up front for the first copies, on top of Starprints and cards, which today share
    7.39 ALGO.
 
 ## Decisions for Mark
 
 1. ~~How many copies~~: 100 of each sign, 1,200 in all (decided 31 Dec).
-2. ~~The price~~: 10 ALGO a copy (decided 31 Dec). Still open: where the 10 ALGO goes (the team's wallet, a COZMC burn, BEX's share, or a mix)?
+2. ~~The price~~: 10 ALGO a copy, paid to the team's wallet (decided 31 Dec). Still open: confirm it is `32QP…AAP56M`.
 3. Way A (one asset per copy) or B (one asset per sign)?
 4. BEX: permission to sell, and BEX's share?
 5. The credit: BEX or SOL?
