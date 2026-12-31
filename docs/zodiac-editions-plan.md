@@ -1,0 +1,71 @@
+# Zodiac limited editions: plan
+
+Draft, 31 Dec 2026. Mark's call: Zodiac NFTs are **limited editions** of BEX's twelve Zodiac artworks (the ones in
+the gallery's Zodiac - Starprints collection, live since 30 Dec). Nothing is built yet. Decisions marked **Mark**
+are open. How the existing minting works, and what it taught us: `docs/minting-notes.md`.
+
+## What a Zodiac edition is
+
+- Twelve editions, one per sign, Aries to Pisces, each a fixed number of copies (**Mark: how many**).
+- Every copy has the same picture: BEX's artwork as it is in `public/gallery/zodiac-starprints/` (those files must not
+  change: GALLERY.md). A still picture, not the Holo Studio's moving card.
+- Each copy is numbered: "Aries 7 of 100".
+
+## How it's put on the chain: two ways
+
+| | A. One asset per copy (recommended) | B. One asset per sign |
+|---|---|---|
+| What's created | a one-of-one asset for each copy sold, named "Zodiac Aries #7" | twelve assets, each with a supply of N, created once |
+| How the shared engine fits | almost as it is: a new kind (`mint.mjs`), like player cards; the edition limit is a count in its table | a different flow: the issuer sends a copy it already holds |
+| Wallets and explorers | each copy is its own collectible, with its number | copies of one sign look the same and are interchangeable |
+| Cost to COZMC | about 0.102 ALGO per copy (creating plus sending) | about 0.002 ALGO per copy, plus 12 assets created once |
+| Unsold copies | never exist | sit in the issuer wallet |
+
+A is how Starprints and player cards already work, so it reuses tested code and keeps each copy numbered and
+unique. B is cheaper per copy but needs a new delivery flow and can't number copies on the chain.
+
+## What has to be built (way A)
+
+1. **A Zodiac kind** in the mint engine: its own table (with the sign and the copy's number, and a database rule
+   that a sign can't go past its supply even when two people buy the last copy at once), unit `ZODIAC`, label
+   "Zodiac <Sign>", note `cozmc:zodiac:v1`, and a check against the edition's supply.
+2. **A price.** Today every mint costs the player a fixed 0.01 ALGO that buys and burns COZMC. An edition needs its
+   own price (**Mark**), checked on the server the same way: in ALGO through the Pact Vault (burning COZMC), in COZMC,
+   or split with BEX. This is the largest change to the engine.
+3. **The metadata and picture:** `/api/zodiac-meta/<serial>` (ARC-3: the sign, the copy number, the supply, BEX's
+   credit, and BEX's meaning of the sign only if BEX agrees) and the picture served from a fixed address.
+   Consider also pinning the picture to IPFS, so the NFT doesn't depend on cozmc.live alone.
+4. **A buy button** on each Zodiac artwork's enlarged view in the gallery: copies left, the price, connect and
+   verify the wallet, pay, accept the asset. Copied from the player card panel (`src/cards/CardMint.tsx`), with
+   quantum-wallet fees (`src/lib/pq.ts`). The gallery's own rule ("doesn't mint, buy, sell…", GALLERY.md) changes
+   with it.
+5. **Settings** on c0zmc, all starting off and paused: `COZMC_ZODIAC_MINT`, `COZMC_ZODIAC_NETWORK`,
+   `COZMC_ZODIAC_MAINNET`, `COZMC_ZODIAC_PAUSED`, a daily cap and a monthly budget, and the issuer (**Mark**: the same
+   wallet as Starprints and cards, or its own).
+6. **Tests:** the supply limit under two buyers at once, the price check, the metadata, and a browser test of the
+   buy button. Then an independent review.
+
+## Before it goes live
+
+1. **BEX's written permission to sell the art as NFTs**, and what BEX receives (a share of each sale, a fixed fee,
+   or the ARC-19/royalty route). The permission on record covers showing the art only. (**Mark**)
+2. **The credit:** the site credits BEX; an older plan branch said "Art From SOL". Settle which before minting,
+   because the credit is fixed in every copy's metadata forever. (**Mark**)
+3. **Terms and a short public page:** what a buyer gets (the NFT, not the copyright), supply, price, no refunds once
+   minted. The Starprint Genesis terms are still unwritten too; one page could cover both.
+4. **A TestNet rehearsal** on cozmc-preview.netlify.app, with a small supply.
+5. **MainNet, paused first:** Mark buys the first copy, checks it on the explorer (supply 1, manager `32QP…AAP56M`,
+   no freeze or clawback, the payment as set), then unpauses. Deploys are on hold, so it goes live with Mark's
+   combined deploy.
+6. **Funding:** with way A the issuer spends about 0.102 ALGO per copy. Twelve editions of 100 would cost about
+   122 ALGO in all, on top of Starprints and cards, which today share 7.39 ALGO. The price should cover it.
+
+## Decisions for Mark
+
+1. How many copies of each sign (the same for all twelve, or different)?
+2. The price, and what it's paid in (ALGO, COZMC, or a COZMC burn)?
+3. Way A (one asset per copy) or B (one asset per sign)?
+4. BEX: permission to sell, and BEX's share?
+5. The credit: BEX or SOL?
+6. A limit per wallet (for example one copy of each sign)?
+7. The same issuer wallet as Starprints and cards, or its own?
