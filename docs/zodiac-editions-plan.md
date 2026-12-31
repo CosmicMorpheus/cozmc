@@ -37,7 +37,7 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
    (PLAN.md, 30 Dec), which is also the assets' manager; Mark to confirm it is the one to receive sales. The receiver
    is a setting (`COZMC_ZODIAC_PAY_TO`), never typed into the code. This is the largest change to the engine.
 3. **The metadata and picture:** `/api/zodiac-meta/<serial>` (ARC-3: the sign, the copy number, the supply, BEX's
-   credit, and BEX's meaning of the sign only if BEX agrees) and the picture served from a fixed address.
+   credit "Art From SOL", and BEX's meaning of the sign only if BEX agrees) and the picture served from a fixed address.
    Consider also pinning the picture to IPFS, so the NFT doesn't depend on cozmc.live alone.
 4. **A buy button** on each Zodiac artwork's enlarged view in the gallery: copies left, the price, connect and
    verify the wallet, pay, accept the asset. Copied from the player card panel (`src/cards/CardMint.tsx`), with
@@ -54,8 +54,10 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 1. **BEX has agreed to the art being sold as NFTs** (Mark, 31 Dec). Each buyer's 10 ALGO goes whole to the team's
    wallet, so anything BEX receives is settled by the team, off the site. Keep BEX's agreement in writing with the
    team's own records, not in this repository: it is public.
-2. **The credit:** the site credits BEX; an older plan branch said "Art From SOL". Settle which before minting,
-   because the credit is fixed in every copy's metadata forever. (**Mark**)
+2. **The credit: "Art From SOL"** (Mark, 31 Dec), in every copy's metadata, where it is fixed forever. The gallery
+   and Holo Studio credit the same artworks to BEX ("Art by BEX", with BEX's approved mark). Mark to say whether the
+   site should match, or whether both names stay (for example, BEX as the artist and Art From SOL as the
+   collection).
 3. **Terms and a short public page:** what a buyer gets (the NFT, not the copyright), supply, price, no refunds once
    minted. The Starprint Genesis terms are still unwritten too; one page could cover both.
 4. **No TestNet rehearsal** (Mark, 31 Dec): the tests and an independent review stand in for it, as for
@@ -74,6 +76,6 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 2. ~~The price~~: 10 ALGO a copy, paid to the team's wallet (decided 31 Dec). Still open: confirm it is `32QP…AAP56M`.
 3. Way A (one asset per copy) or B (one asset per sign)?
 4. ~~BEX~~: has agreed to the sale (31 Dec); any share is the team's to settle off the site.
-5. The credit: BEX or SOL?
+5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). Still open: does the site's BEX credit change to match?
 6. A limit per wallet (for example one copy of each sign)?
 7. The same issuer wallet as Starprints and cards, or its own?
