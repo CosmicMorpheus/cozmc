@@ -17,7 +17,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode 
 import { HOLO_CATALOGS } from '../config'
 import { galleryHref } from '../gallery/model'
 import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './cardStage'
-import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
+import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, comesAndGoes, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
 import type { Design, EyeGlow, Glow, Layer } from './design.mjs'
 import { SKY, createSky, hasSky } from './sky.mjs'
 import type { SkyName } from './sky.mjs'
@@ -31,7 +31,7 @@ import './holo-studio.css'
 /** An artwork that can be chosen, with the catalog it is in. */
 type Piece = { catalog: PublicCatalog; art: PublicCatalogArtwork }
 /** The renderer's card, as far as the Studio needs it (public/holo/kit/cozmc-card.js). */
-type Drawn = HTMLElement & { configure(patch: object, seconds?: number): unknown; poseAt(seconds: number, x?: number, y?: number): void }
+type Drawn = HTMLElement & { readonly settings: { paused: boolean }; configure(patch: object, seconds?: number): unknown; poseAt(seconds: number, x?: number, y?: number): void }
 
 /* ---------------- the renderer ---------------- */
 
@@ -213,13 +213,16 @@ export function HoloStudio() {
     before() {
       const sky = createSky(window, now.current.seed2)
       nextLayer = { seed: now.current.seed2, amount: () => secondLayer(now.current.design), stars: () => firstLayer(now.current.design),
-        under: (c, o) => sky.see(c, o), over: (c, o) => sky.draw(c, o, skyLevels(now.current.design)) }
+        under: (c, o) => sky.see(c, o, skyLevels(now.current.design)),
+        // (only a card that moves on the page may show its soft light again for a few pictures; a picture that is taken of it is exact)
+        over: (c, o) => sky.draw(c, o, skyLevels(now.current.design), stillAt(now.current.design), c.canvas.isConnected && !(card() as Drawn | null)?.settings.paused),
+        destroy: () => sky.destroy() }
     },
     made: (card: HTMLElement) => dress(card as Drawn),
   }
   function dress(card: Drawn) {
     const { design, eyes, look, paused, stillOnly, held } = now.current
-    const still = stillOnly || held, lit = design.pulse > 0 || design.eyes.power > 0
+    const still = stillOnly || held, lit = comesAndGoes(design)
     // at its brightest moment; with no glow at all it just stops where it is
     card.configure({ ...look, ...cardSettings(design, eyes), paused: paused || still }, still && (stillOnly || lit) ? stillAt(design) : undefined)
   }
@@ -229,7 +232,7 @@ export function HoloStudio() {
     const it = card() as Drawn | null
     if (it) dress(it)
     // paused between two beats, a glow that is being set couldn't be seen
-    if (it && paused && !held && (onCard.pulse || onCard.eyes.power) && drawn.current !== onCard) it.poseAt(stillAt(onCard))
+    if (it && paused && !held && comesAndGoes(onCard) && drawn.current !== onCard) it.poseAt(stillAt(onCard))
     drawn.current = onCard
   }, [onCard, look, paused, stillOnly, held])
 

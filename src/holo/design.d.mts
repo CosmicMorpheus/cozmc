@@ -19,6 +19,7 @@ export function secondLayer(design: Design): number
 export function skyLevels(design: Design): SkyLevels
 /** What the renderer gives its galaxy to draw with. */
 export interface GalaxyDraw { x?: number; y?: number; time: number; foil: number; stars: number; art: { x: number; y: number; size: number } }
-export interface Layer { seed: number; amount(): number; stars?(): number; under?(c: CanvasRenderingContext2D, o: GalaxyDraw): void; over?(c: CanvasRenderingContext2D, o: GalaxyDraw): void }
+export interface Layer { seed: number; amount(): number; stars?(): number; under?(c: CanvasRenderingContext2D, o: GalaxyDraw): void; over?(c: CanvasRenderingContext2D, o: GalaxyDraw): void; destroy?(): void }
 export function addSecondLayer(win: any, layer: (seed: number) => Layer | null): void
 export function stillAt(design: Design): number
+export function comesAndGoes(design: Design): boolean

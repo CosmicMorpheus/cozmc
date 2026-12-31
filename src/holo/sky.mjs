@@ -12,7 +12,12 @@
 
    Everything repeats every 8 seconds, as the renderer's clock does, and is a pure function of the time: a still card
    (poseAt) is always the same picture. The renderer's files stay as supplied: this is drawn through the galaxy it asks its
-   window for (addSecondLayer in design.mjs). */
+   window for (addSecondLayer in design.mjs).
+
+   Clouds, currents and curtains are soft light in a layer of their own; the stars, the dust and the comets are drawn straight
+   onto the card. On a slow device the renderer rests between its pictures, so that the page still answers. For that a picture
+   mustn't take much longer than without a sky: a card that moves then shows the same soft light for a few pictures (AGAIN), and
+   the next is drawn between two of them. */
 
 const TAU = Math.PI * 2
 /** The names of the levels, each 0 to 100. */
@@ -21,6 +26,10 @@ export const hasSky = levels => SKY.some(name => levels[name] > 0)
 
 /** The side of the square everything is drawn in (the renderer's nebula uses the same). */
 const SIDE = 870
+/** Soft light that takes longer to draw than SOON (ms: half of the time from one picture of a card to the next) is shown again
+    until AGAIN times as long has passed. */
+const SOON = 16, AGAIN = 6
+const hasSoft = levels => levels.nebula > 0 || levels.currents > 0 || levels.aurora > 0
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const random = seed => { let n = seed >>> 0; return () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296) }
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
@@ -53,6 +62,13 @@ function cloud(doc, seed, colors) {
   return canvas
 }
 
+/** The same picture, larger and smooth. A small one that is only stretched each time it is drawn shows its dots, or takes long. */
+function larger(doc, small, side) {
+  const canvas = doc.createElement('canvas'); canvas.width = canvas.height = side
+  const c = canvas.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, side, side)
+  return canvas
+}
+
 /** A soft dot, with four rays if it is a star (as the renderer's own). */
 function dot(doc, color, star) {
   const canvas = doc.createElement('canvas'); canvas.width = canvas.height = 64
@@ -78,28 +94,31 @@ function ray(doc, color) {
 
 const DUST = ['#ffe2a8', '#b9f4ff', '#9af9d5', '#d8c2ff'], CURTAINS = ['#3dff8a', '#27e0d0', '#9a6bff']
 /** The comets: where each starts, which way it goes (radians), how far, when in the 8 seconds it is halfway, and how large.
-    The first is in flight at 0 and the second at 2, where a card that stays still is mostly shown (stillAt in design.mjs). */
-const COMETS = [[.86, .1, 2.5, .62, 0, 1], [.2, .08, .8, .58, 2, .85], [.95, .42, 2.75, .5, 4.4, .7], [.4, .04, 1.1, .5, 5.7, .8], [.62, .2, 2.3, .44, 7, .6]]
+    At the moment at which a card that stays still is shown (`still` below) the first is EARLY seconds before halfway: in full
+    flight, and beside the face of every artwork, not on it. */
+const COMETS = [[.86, .1, 2.5, .62, 0, 1], [.2, .08, .8, .58, 2, .85], [.95, .42, 2.75, .5, 4.4, .7], [.4, .04, 1.1, .5, 5.7, .8], [.62, .2, 2.3, .44, 7, .6]], EARLY = .25
 
 /** The sky of one card. win: the window with the renderer's CozmcSky; seed: the card's, for its clouds and dust. */
 export function createSky(win, seed) {
-  let layer, work, mask, made
+  let layer, work, mask, dot1, shown, later
   const surface = size => { const canvas = win.document.createElement('canvas'); canvas.width = canvas.height = size; return canvas }
-  function make() {
-    const rand = random(seed ^ 0x51f15e), doc = win.document
-    made = {
-      clouds: [cloud(doc, seed ^ 0x9e3779b9, ['#1a4dff', '#22c8ff', '#8a4dff']), cloud(doc, seed ^ 0x7f4a7c15, ['#18d6a8', '#62ff3a', '#ff5cc4'])],
-      dots: DUST.map(color => dot(doc, color, false)), stars: DUST.map(color => dot(doc, color, true)), rays: CURTAINS.map(color => ray(doc, color)),
-      dust: Array.from({ length: 170 }, (_, i) => ({ x: rand() * SIDE, y: rand() * SIDE, size: 9 + rand() ** 3 * 40, color: Math.floor(rand() * DUST.length), star: i % 9 === 0,
-        a: 12 + rand() * 46, b: 10 + rand() * 38, m: 1 + Math.floor(rand() * 2), n: 1 + Math.floor(rand() * 2), p: rand() * TAU, q: rand() * TAU, rate: 1 + Math.floor(rand() * 3), depth: .3 + rand() })),
-    }
+  /** What the light is made of. Each is made when it is first needed: all of it at once would hold up a slow device. */
+  const made = {}, parts = {
+    clouds: doc => [cloud(doc, seed ^ 0x9e3779b9, ['#1a4dff', '#22c8ff', '#8a4dff']), cloud(doc, seed ^ 0x7f4a7c15, ['#18d6a8', '#62ff3a', '#ff5cc4'])].map(small => larger(doc, small, 528)),
+    dots: doc => DUST.map(color => dot(doc, color, false)), stars: doc => DUST.map(color => dot(doc, color, true)), rays: doc => CURTAINS.map(color => ray(doc, color)),
+    dust() {
+      const rand = random(seed ^ 0x51f15e)
+      return Array.from({ length: 170 }, (_, i) => ({ x: rand() * SIDE, y: rand() * SIDE, size: 9 + rand() ** 3 * 40, color: Math.floor(rand() * DUST.length), star: i % 9 === 0,
+        a: 12 + rand() * 46, b: 10 + rand() * 38, m: 1 + Math.floor(rand() * 2), n: 1 + Math.floor(rand() * 2), p: rand() * TAU, q: rand() * TAU, rate: 1 + Math.floor(rand() * 3), depth: .3 + rand() }))
+    },
   }
+  const part = name => made[name] ??= parts[name](win.document)
 
-  /** Looks at the picture before any light is on it: where it is bright, the sky will show less. Once for a card. */
-  function see(c, { art }) {
-    if (mask) return
-    mask = surface(48)
-    const m = mask.getContext('2d', { willReadFrequently: true }), k = c.canvas.width / 1000
+  /** Looks at the picture before any light is on it: where it is bright, the soft light will show less. Once for a card. */
+  function see(c, { art }, levels) {
+    if (mask || !hasSoft(levels)) return
+    const small = surface(48), m = small.getContext('2d', { willReadFrequently: true }), k = c.canvas.width / 1000
+    m.imageSmoothingQuality = 'high'   // (the same whatever size the card has)
     try {
       m.drawImage(c.canvas, art.x * k, art.y * k, art.size * k, art.size * k, 0, 0, 48, 48)
       const image = m.getImageData(0, 0, 48, 48), d = image.data
@@ -109,10 +128,11 @@ export function createSky(win, seed) {
       }
       m.putImageData(image, 0, 0)
     } catch { m.fillStyle = '#fff'; m.fillRect(0, 0, 48, 48) }   // a picture that can't be read: the sky shows evenly
+    mask = larger(win.document, small, 192)
   }
 
   function nebula(c, level, phase, tilt) {
-    made.clouds.forEach((tex, i) => {
+    part('clouds').forEach((tex, i) => {
       const way = i ? -1 : 1, side = SIDE * (i ? 1.62 : 1.38), depth = i ? 26 : 14
       c.save()
       c.translate(SIDE / 2 + 34 * Math.cos(way * phase + i * 2) - tilt.x * depth, SIDE / 2 + 28 * Math.sin(way * phase + i * 2) - tilt.y * depth)
@@ -126,7 +146,7 @@ export function createSky(win, seed) {
     work ??= surface(160)
     const w = work.getContext('2d')
     w.globalCompositeOperation = 'source-over'; w.clearRect(0, 0, 160, 160); w.globalCompositeOperation = 'lighter'
-    made.rays.forEach((strip, i) => {
+    part('rays').forEach((strip, i) => {
       const dir = i % 2 ? -1 : 1
       for (let x = 0; x < 160; x += 2) {
         const foot = 50 + 27 * i + 13 * Math.sin(x * .047 + dir * phase + i * 2.1) + 7 * Math.sin(x * .11 - dir * 2 * phase + i)
@@ -137,16 +157,16 @@ export function createSky(win, seed) {
       }
     })
     c.globalAlpha = level
-    c.imageSmoothingQuality = 'high'
     c.drawImage(work, 0, 0, SIDE, SIDE)
   }
   function stardust(c, level, phase, tilt) {
-    for (const p of made.dust) {
+    const pictures = { dots: part('dots'), stars: part('stars') }
+    for (const p of part('dust')) {
       const glint = (.5 + .5 * Math.cos(p.rate * phase + p.p * 3)) ** 3
       const size = p.size * (.6 + .7 * glint)
       const x = p.x + p.a * Math.sin(p.m * phase + p.p) - tilt.x * 22 * p.depth, y = p.y + p.b * Math.cos(p.n * phase + p.q) - tilt.y * 22 * p.depth
       c.globalAlpha = Math.min(1, level * (.38 + 1.1 * glint))
-      c.drawImage((p.star ? made.stars : made.dots)[p.color], x - size / 2, y - size / 2, size, size)
+      c.drawImage((p.star ? pictures.stars : pictures.dots)[p.color], x - size / 2, y - size / 2, size, size)
     }
   }
   function comets(c, level, time) {
@@ -162,42 +182,68 @@ export function createSky(win, seed) {
       c.globalAlpha = light; c.strokeStyle = g
       for (const wide of [16, 6]) { c.globalAlpha = light * (wide > 6 ? .35 : 1); c.lineWidth = wide * size; c.beginPath(); c.moveTo(x, y); c.lineTo(x - dx * tail, y - dy * tail); c.stroke() }
       const head = 120 * size
-      c.drawImage(made.stars[1], x - head / 2, y - head / 2, head, head)
+      c.drawImage(part('stars')[1], x - head / 2, y - head / 2, head, head)
     }
   }
+  /** The renderer's own currents (energy) and stars (twinkle), over the picture. */
+  function own(c, twinkle, energy, time, grow = 1) {
+    if (!(twinkle || energy) || !win.CozmcSky) return
+    win.CozmcSky(c, { x: SIDE * (1 - grow) / 2, y: SIDE * (1 - grow) / 2, size: SIDE * grow }, { nebula: 100, twinkle, energy, flow: 50 }, time, time)
+  }
 
-  /** Draws the sky over the picture. c: the card's canvas, in the renderer's 1000 by 1400; o: what the renderer gives its galaxy. */
-  function draw(c, o, levels) {
-    if (!hasSky(levels)) return
-    if (!made) make()
-    const size = Math.min(768, Math.max(256, Math.round(c.canvas.width * o.art.size / 1000 / 16) * 16))
+  /** Draws clouds, curtains and currents into the layer; they give way to the picture's bright parts. what: their levels and the
+      size of the layer; moment: the time and the tilt they are drawn for. */
+  function soft(o, levels, size, what, moment) {
+    const began = performance.now(), phase = TAU * (o.time % 8) / 8
     if (layer?.width !== size) layer = surface(size)
-    const l = layer.getContext('2d'), phase = TAU * (o.time % 8) / 8, tilt = { x: o.x || 0, y: o.y || 0 }
+    const l = layer.getContext('2d')
     l.setTransform(size / SIDE, 0, 0, size / SIDE, 0, 0)
     l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1
     l.clearRect(0, 0, SIDE, SIDE)
     l.globalCompositeOperation = 'screen'
-    if (levels.nebula) nebula(l, levels.nebula / 100, phase, tilt)
+    if (levels.nebula) nebula(l, levels.nebula / 100, phase, tiltOf(o))
     if (levels.aurora) aurora(l, levels.aurora / 100, phase)
-    const own = (twinkle, energy, time = o.time, grow = 1) => {   // the renderer's own sky, over the picture
-      if (!(twinkle || energy) || !win.CozmcSky) return
-      l.save()
-      win.CozmcSky(l, { x: SIDE * (1 - grow) / 2, y: SIDE * (1 - grow) / 2, size: SIDE * grow }, { nebula: 100, twinkle, energy, flow: 50 }, time, time)
-      l.restore()
-      l.globalCompositeOperation = 'screen'
-    }
-    own(0, levels.currents)
-    // clouds, curtains and currents give way to the picture's bright parts; the points of light after this are small and stay whole
-    if (mask) { l.globalCompositeOperation = 'destination-in'; l.globalAlpha = 1; l.imageSmoothingQuality = 'high'; l.drawImage(mask, 0, 0, SIDE, SIDE); l.globalCompositeOperation = 'screen' }
-    own(levels.starlight, 0)
-    own(levels.starlight, 0, (o.time + 3) % 8, 1.5)   // and once more, larger and at another moment: other stars are lit
-    if (levels.stardust) stardust(l, levels.stardust / 100, phase, tilt)
-    if (levels.comets) comets(l, levels.comets / 100, o.time % 8)
+    own(l, 0, levels.currents, o.time)
+    if (mask) { l.globalCompositeOperation = 'destination-in'; l.globalAlpha = 1; l.drawImage(mask, 0, 0, SIDE, SIDE) }
+    dot1 ??= surface(1)
+    dot1.getContext('2d').drawImage(layer, 0, 0, 1, 1)   // (a browser puts drawing off until somebody looks: now, so that the time it takes is known)
+    shown = { what, moment, at: performance.now(), before: shown?.took ?? 0, took: performance.now() - began }
+  }
+  const tiltOf = o => ({ x: o.x || 0, y: o.y || 0 })
+
+  /** Draws the sky over the picture. c: the card's canvas, in the renderer's 1000 by 1400; o: what the renderer gives its galaxy;
+      still: the moment at which a card that stays still is shown (stillAt in design.mjs), so that a comet is in flight there;
+      moving: whether the card moves, so that a slow device may show its soft light again. */
+  function draw(c, o, levels, still = 0, moving = false) {
+    if (!hasSky(levels)) return
+    const { x, y, size: side } = o.art, phase = TAU * (o.time % 8) / 8
     c.save()
-    c.globalCompositeOperation = 'screen'
-    c.beginPath(); c.rect(o.art.x, o.art.y, o.art.size, o.art.size); c.clip()
-    c.drawImage(layer, o.art.x, o.art.y, o.art.size, o.art.size)
+    c.globalCompositeOperation = 'screen'; c.globalAlpha = 1; c.imageSmoothingQuality = 'low'
+    c.beginPath(); c.rect(x, y, side, side); c.clip()
+    if (hasSoft(levels)) {
+      const size = Math.min(768, Math.max(256, Math.round(c.canvas.width * side / 1000 / 16) * 16))
+      const what = [size, levels.nebula, levels.currents, levels.aurora].join(), moment = [o.time, o.x, o.y].join()
+      const took = shown?.what === what && moving ? Math.min(shown.took, shown.before) : 0   // (one alone can be a hiccup, as in the renderer)
+      if (took > SOON) {
+        if (!later && performance.now() - shown.at > AGAIN * took) later = setTimeout(() => { later = undefined; soft(o, levels, size, what, moment) })
+      } else if (shown?.what !== what || shown.moment !== moment) {
+        later = clearTimeout(later)
+        soft(o, levels, size, what, moment)
+      }
+      c.drawImage(layer, x, y, side, side)
+    }
+    c.translate(x, y); c.scale(side / SIDE, side / SIDE)
+    own(c, levels.starlight, 0, o.time)
+    own(c, levels.starlight, 0, (o.time + 3) % 8, 1.5)   // and once more, larger and at another moment: other stars are lit
+    if (levels.stardust) stardust(c, levels.stardust / 100, phase, tiltOf(o))
+    if (levels.comets) comets(c, levels.comets / 100, (o.time - still - EARLY + 8) % 8)
     c.restore()
   }
-  return { see, draw, destroy() { if (layer) layer.width = 0; if (work) work.width = 0; layer = work = made = undefined } }
+  function destroy() {
+    clearTimeout(later)
+    for (const canvas of [layer, work, mask, dot1]) if (canvas) canvas.width = 0
+    layer = work = mask = dot1 = shown = later = undefined
+    for (const name in made) delete made[name]
+  }
+  return { see, draw, destroy }
 }

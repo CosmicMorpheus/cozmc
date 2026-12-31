@@ -102,7 +102,7 @@ export function addSecondLayer(win, layer) {
         if (stars > 0) second.draw(c, { ...o, foil: 0, stars })
         extra?.over?.(c, o)
       },
-      destroy() { first.destroy(); second?.destroy() },
+      destroy() { first.destroy(); second?.destroy(); extra?.destroy?.() },
     }
   }
 }
@@ -110,3 +110,6 @@ export function addSecondLayer(win, layer) {
 /** The moment at which a card that stays still is shown, in seconds: in the middle of the first beat the eyes and
     the glows are at their brightest. */
 export const stillAt = design => design.pulse > 0 || design.eyes.power > 0 ? 4 / design.speed : 0
+/** Whether something on the card is there only at times: the light of the eyes and the glows, or a comet. A card that stops
+    anywhere may not show it: it must stop at stillAt. */
+export const comesAndGoes = design => design.pulse > 0 || design.eyes.power > 0 || design.comets > 0
