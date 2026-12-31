@@ -22,6 +22,12 @@ and with it everything then in `main`, the same morning the corrected Holders an
 the Zodiac gallery with the Holo Studio (deploy `6b34b89c`), then the Studio's glowing eyes with the whole gallery in it (deploy `6b352761`), and in the evening the crash repairs (deploy `6b354ce6`), then a second round of them with Nightshift Salvage's (deploy `6b359687`), and the update delivery fix (deploy `6b3597b5`), and on 31 Dec the third round of repairs with COZMC Billiards' Daily match and prize start (deploy `6b35ac9b`). The hold still covers any other items of
 his; remove this note once they are live.
 
+**On deploy day, before Mark's combined deploy goes live** (Mark, 31 Dec, after ChatGPT's note): nothing on the site
+presents token rewards (farms, prizes, staking) as guaranteed profit, and the prize rules and the Pact farms are
+checked again that day. The Pact panel (Home, About) says "Rewards vary, aren't guaranteed and farms end… This isn't
+financial advice", as How to play already did; the farm list itself comes live from Pact, and says so when Pact can't
+be reached. Any announcement ChatGPT drafts is Mark's to approve before it's posted, rechecked when it's posted.
+
 COZMC OG BINARY, the sixth picture in the gallery's COZMC Originals, went live on 30 Dec. Its file is only 256 px
 wide, so a larger original would look sharper.
 
@@ -77,7 +83,7 @@ wide, so a larger original would look sharper.
 8. **Deploy the website review?** In `main` since 31 Dec (merged at Mark's request), not deployed: the header's grouped
    row with the Holo Studio beside the Gallery (order approved by Mark), the Holo Studio showcase and five ways in on
    Home, the showcase on the Gallery's front page, lighter game covers, and brand kit v4 (for approval). Tests: all 33
-   browser runs and all unit tests pass. Still open from it: approve brand kit v4; rename "Zodiac - Starprints" (with
+   browser runs and all unit tests pass. Still open from it: approve brand kit v4.1 (ChatGPT's review R1 applied; its last page lists what the site still has to follow, review/chatgpt-r1/); rename "Zodiac - Starprints" (with
    BEX)?; new words for the Six Paths collection, whose description still says the Guardian NFTs aren't live; text-free
    game covers (asked of ChatGPT). Details: review/README.md.
 

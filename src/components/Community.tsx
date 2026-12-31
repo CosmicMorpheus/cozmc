@@ -159,7 +159,7 @@ export function PactPanel() {
         <h3>COZMC on Pact</h3>
         <p>Pact.fi is a separate Algorand exchange. Adding ALGO/COZMC liquidity earns a share of the pool’s trading fees.{farmLine} Staked COZMC still counts toward your rank on the Holders board.</p>
         <FarmList farms={live.length ? live : backup} />
-        <p className="pactp__fine">Rewards vary and farms end. If prices move, liquidity can be worth less than just holding, and network fees apply.</p>
+        <p className="pactp__fine">Rewards vary, aren’t guaranteed and farms end. If prices move, liquidity can be worth less than just holding, and network fees apply. This isn’t financial advice.</p>
         <div className="row">
           <a className="btn btn--pact" href={`${PACT_URL}/pool/${PACT_POOL_APP}?action=add`} target="_blank" rel="noopener">Add liquidity ↗</a>
           <a className="btn btn--ghost" href={`${PACT_URL}/farms`} target="_blank" rel="noopener">All farms ↗</a>
