@@ -4,7 +4,7 @@
 
    The check runs in this browser. The week is public astronomy read against a chart its holder made, so a check
    that someone could get round on their own computer gives away nothing private; it keeps the chart a holder's perk. */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ALGOD, TESTNET_ALGOD } from '../config'
 import { starprintMints, type StarprintMint } from '../cozmling/account/accountClient'
 import type { DailyCelestialReport } from '../cozmling/celestial/daily'
@@ -31,7 +31,9 @@ async function holds(network: 'testnet' | 'mainnet', wallet: string, assetId: nu
   } catch { return null }
 }
 
-export function WeeklyChart({ starprint: s, wallet, tabs }: { starprint: StarprintRecord; wallet: string; tabs: ReactNode }) {
+export function WeeklyChart({ starprint: s, wallet, tabs, onSignedOut }: { starprint: StarprintRecord; wallet: string; tabs: ReactNode; onSignedOut: () => void }) {
+  const signedOut = useRef(onSignedOut)
+  signedOut.current = onSignedOut
   const [gate, setGate] = useState<Gate>({ state: 'checking' })
   const [tries, setTries] = useState(0)
 
@@ -40,6 +42,7 @@ export function WeeklyChart({ starprint: s, wallet, tabs }: { starprint: Starpri
     setGate({ state: 'checking' })
     ;(async () => {
       const info = await starprintMints(wallet, task.signal)
+      if (info.signedIn === false) { signedOut.current(); return { state: 'checking' } as Gate }    // the sign-in has ended: it says nothing of what is minted
       const mint = info.mints.find(m => m.companionId === s.starprintId)
       if (!mint || mint.status === 'awaiting_fee') return { state: 'unminted' } as Gate
       if (mint.status !== 'confirmed' || !mint.assetId) return { state: 'minting' } as Gate
@@ -85,7 +88,7 @@ function TheWeek({ s }: { s: StarprintRecord }) {
 
   useEffect(() => {
     let on = true
-    loadWeek().then(m => { if (on) setWeek(m.readWeek(s.chart, { timeZone, now: Date.now() })) }, () => { if (on) setFailed(true) })
+    loadWeek().then(m => { if (on) setWeek(m.readWeek(s.chart, { timeZone, now: Date.now() })) }).catch(() => { if (on) setFailed(true) })
     return () => { on = false }
   }, [s.chart, timeZone])
 

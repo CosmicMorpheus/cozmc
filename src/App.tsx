@@ -109,12 +109,17 @@ const SECTIONS: Partial<Record<TabId, Section[]>> = {
   ],
 }
 /* links from before the restructure still land in the right place */
-const MOVED: Record<string, string> = { leaderboard: 'arcade/boards', giveaway: 'arcade/giveaway', prizes: 'arcade/prizes', card: 'arcade/card', holders: 'community/holders', philosophy: 'community/wisdom' }
+const MOVED: Record<string, string> = {
+  leaderboard: 'arcade/boards', giveaway: 'arcade/giveaway', prizes: 'arcade/prizes', card: 'arcade/card', holders: 'community/holders', philosophy: 'community/wisdom',
+  // and pages by their own names, as people type them. netlify.toml sends cozmc.live/gallery to #/gallery, and so on: a name here needs its line there
+  'playtest-lab': 'arcade/playtest-lab', gallery: 'community/gallery', bonfire: 'community/bonfire', wisdom: 'community/wisdom', token: 'community/token', slingshot: 'event-horizon/slingshot',
+}
 
 /* #/arcade/moon-bounce/daily → { tab: 'arcade', sub: 'moon-bounce', extra: 'daily' } */
 function parse(): { tab: TabId; sub: string | null; extra: string | null } {
-  let [t, sub, extra] = location.hash.replace(/^#\/?/, '').split('/')
-  if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
+  const [name, ...rest] = location.hash.replace(/^#\/?/, '').split('/'), moved = Object.hasOwn(MOVED, name) ? [MOVED[name], ...rest].join('/') : null
+  if (moved) history.replaceState(null, '', `#/${moved}`)
+  let [t, sub, extra] = moved?.split('/') ?? [name, ...rest]
   t = t.replace(/^holo-studio\?.*/, 'holo-studio')   // #/holo-studio?artwork=<id>: the Studio reads which one itself
   const tab = (TABS.some(x => x.id === t) || t === 'holo-studio' ? t : 'home') as TabId
   // the Minted cards page was taken off the site (the founder's call, 28 Dec 2026): its link opens My player card

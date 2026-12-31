@@ -55,6 +55,11 @@ export function dayState(day: number, today = utcDay()): DayState {
 export const payoutAt = (day: number) => (day + 2) * DAY_MS + 5 * 60_000
 /** When a day ends (its scores stop counting). */
 export const dayEnd = (day: number) => (day + 1) * DAY_MS
+/** When a day begins on the visitor's own clock, and whether that is still the day before there; null where the clock says 00:00 as well. */
+export function localStart(day: number): { time: string; before: boolean } | null {
+  const start = new Date(day * DAY_MS)
+  return start.getHours() || start.getMinutes() ? { time: start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), before: start.getDate() !== start.getUTCDate() } : null
+}
 
 /** The note a payout carries. */
 export const payoutNote = (day: number, rank: number, game: string) => ({ d: day, r: rank, g: game })

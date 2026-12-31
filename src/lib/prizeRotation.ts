@@ -39,6 +39,11 @@ export function nextRotationUpdate(day: number, schedule: PrizeRotationSchedule)
   return next
 }
 
+/** Is the prize game of this day one that wasn't a prize game before, on the first day of the rotation that adds it? */
+export function firstPrizeDay(day: number, schedule: PrizeRotationSchedule): boolean {
+  return (schedule.rotationUpdates ?? []).some(update => dayOf(update.start) === day) && !prizeRotationAt(day - 1, schedule).rotation.includes(prizeGameId(day, schedule))
+}
+
 export function prizeGameId(day: number, schedule: PrizeRotationSchedule): string {
   const active = prizeRotationAt(day, schedule)
   const rotation = active.rotation, start = dayOf(active.start)

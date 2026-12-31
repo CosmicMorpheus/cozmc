@@ -7,7 +7,8 @@
    - One mint per Starprint and network (a database constraint), whoever asks and however often.
    - The transaction is signed and saved (its id, its validity window, the signed bytes) before it is sent.
      A retry, a timeout or a restarted function re-sends those same bytes, or checks the chain, and only
-     signs a new transaction once the old one can no longer confirm. So it never makes a second asset.
+     signs a new transaction on proof that the old one never confirmed and no longer can (neverConfirmed): a
+     missing answer proves nothing. So it never makes a second asset.
    - The asset: supply 1, no decimals, unit name STAR, named "Starprint #<serial>", no freeze or clawback,
      not frozen by default, the manager a separate address from the issuer.
    - Public: the serial, its Sun, Moon and Rising signs, element and archetype, its name only if the player chose
@@ -49,10 +50,16 @@ export const BONFIRE_ADDRESS = 'BNFIREKGRXEHCFOEQLTX3PU5SUCMRKDU7WHNBGZA4SXPW42O
 export const PACT_VAULT_APP = 3656084807
 const VAULT_ADDRESS = algosdk.getApplicationAddress(PACT_VAULT_APP).toString()
 const NAME_BYTES = 32, UNIT_BYTES = 8, URL_BYTES = 96, VALID_ROUNDS = 40
+/** How far (in rounds: about a minute) the indexer may be behind the node and still be believed that nothing has been paid.
+    It usually keeps up to within a block or two. */
+const INDEXER_LAG_ROUNDS = 20
 /** The mint fee: 0.01 ALGO. */
 export const FEE_MICRO = 10_000
 export const feeNote = mintRef => `cozmc:starprint:v1:fee:${mintRef}`
 
+
+/** Did the node or the indexer answer that there's no such thing (404)? Any other failure is no answer at all. */
+const isMissing = error => (error?.status ?? error?.response?.status) === 404
 
 /** UTF-8 bytes, for Algorand's byte limits. */
 const bytes = text => Buffer.byteLength(text, 'utf8')
@@ -333,7 +340,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     return { network: net.network, ...(kind.weekly ? { nextMintAt: nextMintAt(rows) } : {}), mints: await Promise.all(rows.map(async r => view(await look(r)))) }
   }
 
-  /** Has this transaction confirmed? From the node while it remembers it, otherwise from the indexer. */
+  /** Has this transaction confirmed? From the node while it remembers it, otherwise from the indexer. null: not that they
+      know; unknown: the indexer was asked and didn't answer. */
   async function confirmation(txid) {
     try {
       const p = await algod.pendingTransactionInformation(txid).do()
@@ -344,27 +352,45 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     try {
       const t = (await indexer.lookupTransactionByID(txid).do()).transaction
       if (t?.confirmedRound) return { round: Number(t.confirmedRound), assetId: Number(t.createdAssetIndex) }
-    } catch { /* not found */ }
+    } catch (error) { if (!isMissing(error)) return { unknown: true } }
     return null
+  }
+
+  /** A transaction whose window (up to its last valid round) has closed: did it ever confirm? Only the indexer can say, and
+      only in an answer from past that window (each answer says how far the indexer had read):
+      - confirmed: it has the transaction (with round and assetId)
+      - never: it has read past the window and doesn't have it, so it can't confirm any more
+      - unknown: no answer, a refusal, or an indexer that is still behind. Never taken for "never". */
+  async function neverConfirmed(txid, lastValid) {
+    let page
+    try { page = await indexer.searchForTransactions().txid(txid).do() } catch { return { state: 'unknown' } }
+    const t = (page?.transactions ?? []).find(x => x.id === txid)
+    if (t?.confirmedRound) return { state: 'confirmed', round: Number(t.confirmedRound), assetId: Number(t.createdAssetIndex) }
+    return { state: !t && Number(page?.currentRound) > Number(lastValid) ? 'never' : 'unknown' }
+  }
+
+  /** The node's last round, or null if it didn't answer. */
+  async function lastRound() {
+    try { return Number((await algod.status().do()).lastRound) } catch { return null }
   }
 
   /** The fee payment, as the chain records it: confirmed, from this wallet, enough, with this mint's note, to
       the issuer (TestNet) or to the Pact Vault in a group that burns COZMC in the Bonfire (MainNet).
-      null: not found yet. From the node while it remembers it, otherwise the indexer. */
+      null: not found yet, or not known yet. From the node while it remembers it, otherwise the indexer. */
   async function feePaid(txid, row, receiver) {
     let t = null
     try {
       const p = await algod.pendingTransactionInformation(txid).do()
       if (Number(p.confirmedRound ?? 0) > 0) {
         const x = p.txn.txn
-        t = { type: x.type, sender: String(x.sender), receiver: String(x.payment?.receiver ?? ''), amount: Number(x.payment?.amount ?? 0), note: x.note,
+        t = { id: txid, type: x.type, sender: String(x.sender), receiver: String(x.payment?.receiver ?? ''), amount: Number(x.payment?.amount ?? 0), note: x.note,
           group: x.group ? Buffer.from(x.group).toString('base64') : null, round: Number(p.confirmedRound) }
       }
     } catch { /* gone from the node's memory: ask the indexer */ }
     if (!t) {
       try {
         const x = (await indexer.lookupTransactionByID(txid).do()).transaction
-        if (x?.confirmedRound) t = { type: x.txType, sender: String(x.sender), receiver: String(x.paymentTransaction?.receiver ?? ''), amount: Number(x.paymentTransaction?.amount ?? 0), note: x.note,
+        if (x?.confirmedRound) t = { id: txid, type: x.txType, sender: String(x.sender), receiver: String(x.paymentTransaction?.receiver ?? ''), amount: Number(x.paymentTransaction?.amount ?? 0), note: x.note,
           group: x.group ? Buffer.from(x.group).toString('base64') : null, round: Number(x.confirmedRound) }
       } catch { /* not found yet */ }
     }
@@ -378,29 +404,37 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
   /** The fee for this mint, found on chain by its note, for a player who paid on another device (or whose page
       lost the payment's id): the first confirmed payment from this wallet with this mint's note that passes every
-      check feePaid makes. null if there's none yet, or the indexer didn't answer. Only reads. */
-  async function findFee(row, receiver) {
+      check feePaid makes. null if there's none yet; undefined if nobody can say (the indexer didn't answer, or not enough
+      to check a payment that is there; or, asked before a price is offered, it has fallen far behind). Only reads. */
+  async function findFee(row, receiver, { offering = false } = {}) {
     let page
     try {
       page = await indexer.searchForTransactions().address(row.wallet_address).addressRole('sender').txType('pay')
         .notePrefix(new TextEncoder().encode(kindFeeNote(row.mint_ref))).do()
-    } catch { return null }
+    } catch { return undefined }
+    let none = null
     for (const x of page?.transactions ?? []) {
       const id = x?.id
       if (typeof id !== 'string' || !x.confirmedRound) continue
-      if (await feePaid(id, row, receiver)) return id
+      const paid = await feePaid(id, row, receiver)
+      if (paid) return id
+      if (paid === null) none = undefined
     }
-    return null
+    if (offering && page?.currentRound != null && (await lastRound() ?? 0) - Number(page.currentRound) > INDEXER_LAG_ROUNDS) none = undefined
+    return none
   }
 
-  /** MainNet: the fee's group also sent COZMC from the player to the Bonfire. */
+  /** MainNet: the fee's group also sent COZMC from the player to the Bonfire. null: not known. The indexer is often a block
+      behind the node, so its answer says that there's no burn only if it has that block: if it holds the payment itself. */
   async function burnedInGroup(t, wallet) {
     if (!t.group) return false
     let page
     try { page = await indexer.searchForTransactions().address(wallet).round(t.round).do() } catch { return null }
-    return (page.transactions ?? []).some(x => x.group && Buffer.from(x.group).toString('base64') === t.group
+    const inBlock = page?.transactions ?? []
+    const burned = inBlock.some(x => x.group && Buffer.from(x.group).toString('base64') === t.group
       && x.txType === 'axfer' && String(x.sender) === wallet && Number(x.assetTransferTransaction?.assetId) === COZMC_ASA
       && String(x.assetTransferTransaction?.receiver) === BONFIRE_ADDRESS && Number(x.assetTransferTransaction?.amount ?? 0) > 0)
+    return burned || (inBlock.some(x => x.id === t.id) ? false : null)
   }
 
   async function markConfirmed(row, c) {
@@ -409,16 +443,22 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     return done
   }
 
-  /** A submitted mint: confirmed, still pending, or past its window (then it may be signed again). */
+  /** A submitted mint: confirmed, still pending, or proved never to have confirmed (then it may be signed again). While
+      nothing can say which, it stays as it is: signing again on a missing answer could make a second asset. */
   async function settle(row) {
     const c = await confirmation(row.txid)
     if (c?.assetId) return markConfirmed(row, c)
-    const round = Number((await algod.status().do()).lastRound)
+    const round = await lastRound()
+    if (round == null) return row                                 // no answer: nothing is known
     if (round <= Number(row.last_valid)) {
       if (row.signed_txn) { try { await algod.sendRawTransaction(new Uint8Array(row.signed_txn)).do() } catch { /* already in the pool, or confirmed */ } }
       return row
     }
-    // its window has closed without it confirming: it never can now, so a fresh one is safe
+    if (c?.unknown) return row
+    const past = await neverConfirmed(row.txid, row.last_valid)
+    if (past.state === 'confirmed' && past.assetId) return markConfirmed(row, past)
+    if (past.state !== 'never') return row
+    // its window has closed and it isn't on chain: it never can be now, so a fresh one is safe
     const { rows: [back] } = await db.query(`UPDATE ${T} SET status = 'queued', txid = NULL, signed_txn = NULL,
       updated_at = now() WHERE network = $1 AND companion_id = $2 AND status = 'submitted' AND txid = $3 RETURNING *`, [net.network, row.companion_id, row.txid])
     return back ?? row
@@ -457,7 +497,8 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
     if (row.status === 'awaiting_fee') {
       // no payment named: it may already be on chain (paid on another device), found by this mint's note
-      if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address)
+      if (typeof feeTxid !== 'string' || !/^[A-Z2-7]{52}$/.test(feeTxid)) feeTxid = await findFee(row, address, { offering: true })
+      if (feeTxid === undefined) throw new CozmlingRequestError('fee_pending', 409)     // nobody can say whether it's paid: never ask for a payment then
       if (!feeTxid) {
         if (kind.weekly) await mustBeAWeekSinceLast(db, kind, row.wallet_address, row.network)   // the last check before the player is asked to pay
         return view(row)
@@ -503,19 +544,28 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     }
   }
 
-  /** Send a minted asset to the wallet that owns it, once that wallet has opted in to the asset. */
+  /** Send a minted asset to the wallet that owns it, once that wallet has opted in to the asset. Safe to call any number of
+      times: while a transfer is on its way, the page keeps calling it until the asset has arrived. */
   async function deliver(wallet, companionId) {
     const { address, sign } = await issuer()
     const { rows: [row] } = await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])
     if (!row || row.wallet_address !== wallet) throw new CozmlingRequestError('companion_missing', 404)
     if (row.status !== 'confirmed') throw new CozmlingRequestError('not_minted', 409)
     const assetId = Number(row.asset_id)
-    const holding = async who => { try { return Number((await algod.accountAssetInformation(who, assetId).do()).assetHolding?.amount ?? 0) } catch { return null } }
-    const set = async (fields, values) => (await db.query(`UPDATE ${T} SET ${fields}, updated_at = now() WHERE network = $1 AND companion_id = $2 RETURNING *`,
-      [net.network, companionId, ...values])).rows[0]
+    /** How many of it a wallet holds. null: it hasn't opted in; undefined: the node didn't answer, so it isn't known. */
+    const holding = async who => { try { return Number((await algod.accountAssetInformation(who, assetId).do()).assetHolding?.amount ?? 0) } catch (error) { return isMissing(error) ? null : undefined } }
+    const arrived = async () => view((await db.query(`UPDATE ${T} SET delivery_status = 'delivered', delivery_signed = NULL, updated_at = now() WHERE network = $1 AND companion_id = $2 RETURNING *`,
+      [net.network, companionId])).rows[0])
+    const sending = row.delivery_status === 'sending'
+    // a transfer already sent: once it has confirmed the asset has arrived, wherever its owner has taken it since
+    if (sending && (await confirmation(row.delivery_txid))?.round) return arrived()
     const held = await holding(wallet)
-    if (held === 1) return view(row.delivery_status === 'delivered' ? row : await set("delivery_status = 'delivered', delivery_signed = NULL", []))
+    if (held === 1) return row.delivery_status === 'delivered' ? view(row) : arrived()
     if (held === null) throw new CozmlingRequestError('not_opted_in', 409)            // the wallet hasn't opted in yet
+    if (held === undefined) {                                                         // nor is it known whether it has
+      if (sending) return view(row)
+      throw new CozmlingRequestError('temporarily_unavailable', 503)
+    }
     const round = Number((await algod.status().do()).lastRound)
     if (row.delivery_signed && round <= Number(row.delivery_last_valid)) {
       try { await algod.sendRawTransaction(new Uint8Array(row.delivery_signed)).do() } catch { /* already sent */ }
@@ -527,13 +577,16 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const txn = algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender: address, receiver: wallet, assetIndex: assetId, amount: 1, suggestedParams: params,
       note: new TextEncoder().encode(`${kind.note}:deliver:${row.mint_ref}`) })
     const signed = await sign(txn)
-    const saved = await set("delivery_status = 'sending', delivery_txid = $3, delivery_last_valid = $4, delivery_signed = $5", [txn.txID(), Number(params.lastValid), Buffer.from(signed)])
+    // two requests at once (two tabs asking again): only the first one's transfer is saved and sent
+    const { rows: [saved] } = await db.query(`UPDATE ${T} SET delivery_status = 'sending', delivery_txid = $3, delivery_last_valid = $4, delivery_signed = $5, updated_at = now()
+      WHERE network = $1 AND companion_id = $2 AND delivery_txid IS NOT DISTINCT FROM $6 RETURNING *`, [net.network, companionId, txn.txID(), Number(params.lastValid), Buffer.from(signed), row.delivery_txid])
+    if (!saved) return view((await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])).rows[0])
     try { await algod.sendRawTransaction(signed).do() } catch (error) {
       if (/overspend|balance .* below min/i.test(String(error?.message ?? error))) throw new CozmlingRequestError('issuer_unfunded', 503)
       return view(saved)
     }
     try { await algosdk.waitForConfirmation(algod, txn.txID(), 6) } catch { return view(saved) }
-    return view(await set("delivery_status = 'delivered', delivery_signed = NULL", []))
+    return arrived()
   }
 
   const publicRecord = serial => findPublicRecord(db, serial, kind)
