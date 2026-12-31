@@ -501,6 +501,35 @@ try {
     assert.deepEqual(errors, [])
     await close()
   }
+  // 23. paid for from this device, but the answer was lost, and then the server offers nothing: another card of the wallet's was
+  //     paid for elsewhere, so it has to wait out its week, or the server can't look for a payment just now. The card paid for
+  //     from here still finishes; one whose payment never arrived waits like any other, and the wallet isn't asked for anything
+  for (const [refusal, arrived] of [['card_weekly', true], ['card_weekly', false], ['fee_pending', true]]) {
+    const next = new Date(Date.now() + 3 * 864e5).toISOString()
+    const chain = Object.assign(browserChain(), { next: arrived ? ['dropped'] : ['lost', 'lost'] }), service = Object.assign(waitingFor(chain), { blind: true })
+    let refusing = false
+    const answer = (method, body, who) => !refusing ? service.answer(method, body, who)
+      : method === 'GET' ? { json: { ...service.list().json, nextMintAt: refusal === 'card_weekly' ? next : null } }
+      : service.mint.status === 'awaiting_fee' && !body.feeTxid ? { status: refusal === 'card_weekly' ? 429 : 409, json: { error: refusal, nextMintAt: next } } : service.answer(method, body, who)
+    const { page, errors, close } = await open({ clock: true, chain, signs: true, answer })
+    await press(page)
+    assert.equal(chain.sent.length, 1)
+    refusing = true
+    if (!arrived) chain.round += 1100
+    await page.reload(); await opened(page); await page.getByText('Checking your cards…').waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('.pcard-mint .row button').isEnabled(), true, 'what was sent from here isn’t held back')
+    await pressed(page)
+    for (let i = 0; i < 40 && service.mint.delivery?.status !== 'delivered' && !await page.getByRole('alert').count(); i++) await pass(page, 2)
+    assert.deepEqual(await page.evaluate(() => window.__signRequests.map(g => g.map(t => t.type))), arrived ? [['axfer']] : [], 'no other payment is asked for')
+    if (arrived) assert.deepEqual([service.mint.delivery?.status, service.payments().length], ['delivered', 1])
+    else {
+      assert.match(await page.getByRole('alert').innerText(), /^You can mint one card a week\. Your next card can be minted from /)
+      assert.equal(await page.getByRole('button', { name: /^Next card from / }).isDisabled(), true)
+    }
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('fee'))), [])
+    assert.deepEqual(errors, [])
+    await close()
+  }
   console.log('Player card mint panel browser test passed.')
 } finally {
   await browser.close()

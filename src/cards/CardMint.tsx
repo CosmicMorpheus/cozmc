@@ -349,7 +349,10 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     return run(async () => {
       if (!card) throw new Error('Your card is still loading.')
       setStep('start')
-      let current = await mintCard(wallet, id, { card }, new AbortController().signal)
+      const take = () => mintCard(wallet, id, { card }, new AbortController().signal)
+      // paid for from this device: that is handed in below, also while the server offers nothing (the week isn't over, or it
+      // can't look for a payment just now)
+      let current = await take().catch(error => { if (waiting && remembered(id) && /^(card_weekly|fee_pending)$/.test(code(error) ?? '')) return waiting; throw error })
       put(current)
       // already paid: found on chain by the server (perhaps from another device), or sent from this one
       const mine = current.status === 'awaiting_fee' ? remembered(id) : null
@@ -358,6 +361,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
         try { current = await claim(id, mine.txid) } catch (error) {
           // never landed and can't any more: pay again below; still in its window: wait for it, don't pay twice
           if (code(error) !== 'fee_pending' || !(await letGoIfDead(id, mine))) throw error
+          current = await take(); put(current)
         }
       }
       if (current.status === 'awaiting_fee' && current.fee) current = await claim(id, await payFee(id, current.fee))
@@ -373,9 +377,10 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     void (m ? run(() => receive(m)) : mintNow())
   }
 
-  // a card whose fee is already found always finishes; otherwise, after a paid mint, wait out the week
+  // a card whose fee is already paid (found by the server, or sent from here) always finishes; otherwise, after a paid mint,
+  // wait out the week
   const [, tick] = useState(0)
-  const resting = !!nextMintAt && new Date(nextMintAt).getTime() > Date.now() && !waiting?.feeFound
+  const resting = !!nextMintAt && new Date(nextMintAt).getTime() > Date.now() && !waiting?.feeFound && !(waiting && remembered(waiting.companionId))
   useEffect(() => {
     if (!resting || !nextMintAt) return
     const timer = setTimeout(() => tick(n => n + 1), Math.min(new Date(nextMintAt).getTime() - Date.now() + 1000, 2 ** 31 - 1))
