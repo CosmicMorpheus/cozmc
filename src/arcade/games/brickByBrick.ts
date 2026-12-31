@@ -121,6 +121,7 @@ export const brickByBrick: ArcadeGame = {
   title: 'Brick by Brick',
   tagline: 'Stack the bricks. Clear the lines. Don’t top out.',
   coverArt: '/assets/brick-by-brick/cover.webp',
+  coverArtClean: '/assets/brick-by-brick/cover-clean.webp',   // text-free (ChatGPT, 31 Dec 2026); the title comes from the page
   controls: ['← → move · ↓ soft drop', '↑ / X rotate · Z rotate back', 'Space hard drop · C hold', 'Phone: tap rotate, drag, flick down'],
   width: W, height: H,
   maxScore: 10_000_000,

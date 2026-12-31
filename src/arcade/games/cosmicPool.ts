@@ -296,6 +296,7 @@ export const cosmicPool: ArcadeGame = {
   id: 'cosmic-pool', title: 'COZMC Billiards',
   tagline: 'Eight-ball against the computer, for a score in the Daily, and five ranked shots in Free Play.',
   coverArt: '/assets/cosmic-pool/cover.webp',
+  coverArtClean: '/assets/cosmic-pool/cover-clean.webp',   // text-free (ChatGPT, 31 Dec 2026); the title comes from the page
   width: 1200, height: 900, levelLabel: 'Shot', maxLives: 0, maxScore: 5000, maxPerSecond: 2500,
   // a whole match, even with every wait skipped, takes more than half a minute
   dailyLimits: { maxScore: 5000, maxPerSecond: 150 },
