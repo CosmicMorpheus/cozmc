@@ -25,6 +25,8 @@ export class Display {
   portrait = false
   help = false
   menu = false
+  /** the Daily is on the table: its match is the ranked game */
+  daily = false
   pick = 0
   /** the player's wins and losses against each strength, for the menu */
   record: [number, number][] = [[0, 0], [0, 0], [0, 0]]
@@ -208,7 +210,7 @@ export class Display {
     } else {
       const title = s.phase === 'place' ? 'Ball in hand' : s.phase === 'rolling' ? (s.replaying ? 'Replay' : 'In motion') : s.phase === 'think' ? s.rival + (s.lining ? ' lines it up' : ' is thinking') : s.versus ? (s.cleared ? 'You win' : s.rival + ' wins') :
         s.cleared ? 'Nice shot' : s.done ? 'On to the next' : 'Try again'
-      const action = s.phase === 'place' ? (s.cue.pocket < 0 ? 'Tap a new spot, or keep this one.' : 'Choose a spot or use the default.') : s.phase === 'think' ? 'Skip wait plays the shot now.' : s.versus && s.phase === 'result' ? 'Breaks alternate each game.' : s.phase === 'rolling' ?
+      const action = s.phase === 'place' ? (s.cue.pocket < 0 ? 'Tap a new spot, or keep this one.' : 'Choose a spot or use the default.') : s.phase === 'think' ? 'Skip wait plays the shot now.' : s.versus && s.phase === 'result' ? s.today ? 'Results shows how it scored.' : 'Breaks alternate each game.' : s.phase === 'rolling' ?
         (s.replaying ? 'The dotted line tracks the Moon.' : 'Finish roll skips the wait.') : s.practice ? 'Rack up for another break.' :
           s.cleared ? 'Replay the stroke or keep going.' : s.done ? 'Three attempts used.' : s.card.hint
       label(c, title, 32, cy - 24, p ? 40 : 33, 800, s.cleared && !s.replaying ? lime : milk)
@@ -236,6 +238,7 @@ export class Display {
       ['Replay', 'Watch the last shot at half speed.', 'Replays do not change your score.']
     ]
     if (!p) rows[3] = ['Keys', 'Arrows aim and set power. WASD sets spin.', 'Space shoots. R replays. 0 centers spin. ? opens help.']
+    if (s.today) rows[2] = ['Score', '200 a ball. A win: 1,600, and 100 a ball Regular has left.', 'Control: up to 1,300, less 50 a stroke past 8, 100 a foul.']
     if (s.versus) rows[3] = ['Fouls', 'Hit your own balls first, and reach a rail or a pocket.', 'After a foul the other side places the Moon anywhere.']
     rows.forEach(([caption, a, b], i) => {
       const rowY = y + 179 + i * (p ? 141 : 90)
@@ -248,7 +251,7 @@ export class Display {
     const m = this.modeButton
     round(c, m.x, m.y, m.w, m.h, 16, this.hover === 'mode' ? '#243c51' : '#112335', sky, 1.6)
     label(c, 'Change game', m.x + m.w / 2, m.y + m.h / 2 + 1, p ? 32 : 27, 750, sky, 'center', m.w - 28)
-    const note = 'Five shots, the computer or a free rack.'
+    const note = s.today ? 'Leaving ends today’s match, unscored.' : 'Five shots, the computer or a free rack.'
     if (p) {
       label(c, note, w / 2, m.y + 101, 24, 450, gray, 'center')
       label(c, 'Tap to return', w / 2, m.y + 141, 26, 750, lime, 'center')
@@ -265,15 +268,15 @@ export class Display {
     label(c, 'Choose a game', tx, y + 58, 45, 800, milk)
     label(c, '×', x + pw - 55, y + 52, 55, 400, gray, 'center')
     const note = (text: string, top: number) => label(c, text, tx, top, p ? 25 : 22, 500, gray, 'left', box('five').w)
-    note('Ranked: up to 5,000 points for the leaderboard.', at.five + at.h + (p ? 28 : 23))
+    note(this.daily ? 'Ranked: the same rack and the same Regular for everyone today.' : 'Ranked: up to 5,000 points for the leaderboard.', at.five + at.h + (p ? 28 : 23))
     label(c, 'Play the computer', tx, at.match - (p ? 38 : 31), p ? 32 : 29, 750, milk)
-    note(this.record.some(([won, lost]) => won + lost) ? 'Eight-ball, unranked. Wins and losses are kept on this device.' : 'A whole game of eight-ball, just for fun: solids, stripes and the 8.', at.match + at.h + (p ? 28 : 23))
+    note(this.record.some(([won, lost]) => won + lost) ? 'Unranked. Wins and losses are kept on this device.' : 'A whole game of eight-ball, just for fun: solids, stripes and the 8.', at.match + at.h + (p ? 28 : 23))
     note('All 15 balls to yourself. No score.', at.rack + at.h + (p ? 28 : 23))
     CHOICES.forEach((k, i) => {
       const b = box(k), main = k === 'five', chosen = this.pick === i, level = k.startsWith('match') ? Number(k[5]) : -1
       round(c, b.x, b.y, b.w, b.h, 17, main ? lime : this.hover === k ? '#243c51' : '#112335', chosen ? milk : main ? lime : sky, chosen ? 3.5 : 1.5)
       const [won, lost] = level < 0 ? [0, 0] : this.record[level], tally = won + lost > 0
-      label(c, main ? 'Five shots' : level < 0 ? 'Free rack' : LEVELS[level].name, b.x + b.w / 2, b.y + b.h / 2 + (tally ? -11 : 1), p ? 34 : 30, 800, main ? '#06110d' : sky, 'center', b.w - 24)
+      label(c, main ? this.daily ? 'Today’s match' : 'Five shots' : level < 0 ? 'Free rack' : LEVELS[level].name, b.x + b.w / 2, b.y + b.h / 2 + (tally ? -11 : 1), p ? 34 : 30, 800, main ? '#06110d' : sky, 'center', b.w - 24)
       if (tally) label(c, won + ' won, ' + lost + ' lost', b.x + b.w / 2, b.y + b.h - (p ? 23 : 18), p ? 21 : 18, 600, milk, 'center', b.w - 20)
     })
   }

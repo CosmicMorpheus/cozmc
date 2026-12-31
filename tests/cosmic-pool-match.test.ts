@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ball, H, R, W, type Ball, type Hit } from '../src/arcade/games/pool/physics'
 import { rack } from '../src/arcade/games/pool/drills'
-import { legal, respotEight, rule, type Groups } from '../src/arcade/games/pool/eightball'
+import { legal, matchScore, respotEight, rule, type Groups } from '../src/arcade/games/pool/eightball'
 import { plan, type Level } from '../src/arcade/games/pool/rival'
 import { Session, speedFor } from '../src/arcade/games/pool/session'
 import { PoolSound } from '../src/arcade/games/pool/sound'
-import { rng } from '../src/lib/daily'
+import { rng, seedFor } from '../src/lib/daily'
 
 const hit = (other: number): Hit => ({ kind: 'ball', id: 0, other, speed: 1 })
 const rail: Hit = { kind: 'rail', id: 0, other: 0, speed: 1 }
@@ -109,4 +109,52 @@ test('a replay in a match changes neither the table nor whose turn it is', () =>
   if (g.phase === 'result') return
   g.replay(); assert.equal(g.replaying, true); g.finishRoll()
   assert.deepEqual({ balls: g.frame.balls, turn: g.turn, phase: g.phase, groups: g.groups }, was)
+})
+
+test('the Daily’s score: balls, the win and control, 5,000 at most, and never from the clock', () => {
+  assert.equal(matchScore({ won: true, mine: 0, theirs: 7, strokes: 8, fouls: 0 }).score, 5000)
+  assert.equal(matchScore({ won: true, mine: 0, theirs: 7, strokes: 3, fouls: 0 }).score, 5000, 'never more')
+  assert.equal(matchScore({ won: true, mine: 0, theirs: 2, strokes: 12, fouls: 1 }).score, 1400 + 1800 + 1000)
+  assert.equal(matchScore({ won: true, mine: 0, theirs: 0, strokes: 99, fouls: 9 }).score, 3000, 'the worst win beats the best loss')
+  assert.equal(matchScore({ won: false, mine: 0, theirs: 1, strokes: 9, fouls: 0 }).score, 1400)
+  const { score, breakdown } = matchScore({ won: true, mine: 0, theirs: 3, strokes: 10, fouls: 0 })
+  assert.equal(breakdown.reduce((sum, b) => sum + b.points, 0), score)
+  assert.equal(breakdown.reduce((sum, b) => sum + b.max, 0), 5000)
+})
+
+test('the Daily’s rack: every ball once, the 8 in the middle, a solid and a stripe behind, none touching wrongly, the same all day', () => {
+  const orders = new Set<string>()
+  for (let day = 20820; day < 20850; day++) {
+    const seed = seedFor('cosmic-pool', day), b = rack(seed), back = [b[11].id, b[15].id]
+    assert.deepEqual(b, rack(seed))
+    assert.deepEqual(b.map(x => x.id).sort((x, y) => x - y), Array.from({ length: 16 }, (_, i) => i))
+    assert.equal(b[5].id, 8); assert.ok(Math.min(...back) < 8 && Math.max(...back) > 8)
+    for (let i = 0; i < 16; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(b[i].x - b[j].x, b[i].y - b[j].y) >= 2 * R)
+    orders.add(b.map(x => x.id).join())
+  }
+  assert.ok(orders.size > 25)
+})
+
+/** Play a Daily match with a fixed way of shooting; replays and waits must not matter. */
+function today(seed: number, fuss: boolean) {
+  const over: { score: number, breakdown?: { points: number }[] }[] = [], g = new Session({ onHud() {}, onOver: r => over.push(r) }, new PoolSound())
+  let kept = 0
+  g.onMatch = () => { kept++ }
+  g.startToday(seed)
+  for (let i = 0; !over.length && i < 3000; i++) {
+    if (fuss && g.canReplay && i % 5 === 0) { g.replay(); g.tick(); g.finishRoll() }
+    if (g.phase === 'think' && fuss) { g.think(.1, .2); continue }
+    if (g.phase === 'rolling' && fuss) { for (let k = 0; k < 90; k++) g.tick(); continue }
+    if (g.phase === 'aim' && !g.breaking) g.shot.power = 40
+    g.actionPress()
+  }
+  assert.equal(over.length, 1); assert.equal(kept, 0, 'it is not one of the casual matches')
+  g.actionPress(); g.replay()
+  assert.equal(over.length, 1, 'one result per run')
+  assert.equal(over[0].score, g.score); assert.equal(over[0].breakdown!.reduce((s, b) => s + b.points, 0), g.score)
+  return { score: over[0].score, balls: g.frame.balls }
+}
+test('the Daily match is the same for everyone: the same shots give the same game, however slowly they are watched', () => {
+  for (const seed of [11, 12]) assert.deepEqual(today(seed, false), today(seed, true))
+  assert.notDeepEqual(today(11, false).balls, today(12, false).balls)
 })
