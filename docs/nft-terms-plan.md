@@ -85,6 +85,8 @@ The page doesn't go live alone. It lines up with:
 
 ## Building it, once decided
 
+**On hold (Mark, 31 Dec): stays a plan until a lawyer has read the terms.** The law that applies is still open.
+
 - The page itself (`src/tabs/Nfts.tsx`), its address and menu entry, and links from About and from each mint panel
   (`src/cozmling/account/StarprintMint.tsx`, `src/cards/CardMint.tsx`), with the one line above each Mint button.
 - The facts on it read from the same constants the server uses (prices, limits), so the page can't say one thing
