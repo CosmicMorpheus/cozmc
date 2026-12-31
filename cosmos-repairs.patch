@@ -1,5 +1,5 @@
 diff --git a/src/holo/HoloStudio.tsx b/src/holo/HoloStudio.tsx
-index c5695779..c2113bc5 100644
+index dd87099d..cdc2826b 100644
 --- a/src/holo/HoloStudio.tsx
 +++ b/src/holo/HoloStudio.tsx
 @@ -17,7 +17,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode
@@ -9,7 +9,7 @@ index c5695779..c2113bc5 100644
 -import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
 +import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, comesAndGoes, firstLayer, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
  import type { Design, EyeGlow, Glow, Layer } from './design.mjs'
- import { SKY, createSky } from './sky.mjs'
+ import { SKY, createSky, hasSky } from './sky.mjs'
  import type { SkyName } from './sky.mjs'
 @@ -31,7 +31,7 @@ import './holo-studio.css'
  /** An artwork that can be chosen, with the catalog it is in. */
@@ -20,7 +20,7 @@ index c5695779..c2113bc5 100644
  
  /* ---------------- the renderer ---------------- */
  
-@@ -211,13 +211,16 @@ export function HoloStudio() {
+@@ -213,13 +213,16 @@ export function HoloStudio() {
      before() {
        const sky = createSky(window, now.current.seed2)
        nextLayer = { seed: now.current.seed2, amount: () => secondLayer(now.current.design), stars: () => firstLayer(now.current.design),
@@ -39,7 +39,7 @@ index c5695779..c2113bc5 100644
      // at its brightest moment; with no glow at all it just stops where it is
      card.configure({ ...look, ...cardSettings(design, eyes), paused: paused || still }, still && (stillOnly || lit) ? stillAt(design) : undefined)
    }
-@@ -227,7 +230,7 @@ export function HoloStudio() {
+@@ -229,7 +232,7 @@ export function HoloStudio() {
      const it = card() as Drawn | null
      if (it) dress(it)
      // paused between two beats, a glow that is being set couldn't be seen
@@ -115,7 +115,7 @@ index 283589cd..9b999f57 100644
    destroy(): void
  }
 diff --git a/src/holo/sky.mjs b/src/holo/sky.mjs
-index 11cfc81d..9c05ffee 100644
+index 213ad79b..f75567ff 100644
 --- a/src/holo/sky.mjs
 +++ b/src/holo/sky.mjs
 @@ -12,7 +12,12 @@
@@ -230,7 +230,7 @@ index 11cfc81d..9c05ffee 100644
 @@ -137,16 +157,16 @@ export function createSky(win, seed) {
        }
      })
-     c.globalAlpha = Math.min(1, level * 1.5)
+     c.globalAlpha = level
 -    c.imageSmoothingQuality = 'high'
      c.drawImage(work, 0, 0, SIDE, SIDE)
    }
