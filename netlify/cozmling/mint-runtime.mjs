@@ -2,10 +2,12 @@
    watch. Each has its own network switch, limits and pause. */
 import { createMintService, MAINNET, TESTNET } from './mint.mjs'
 import { CARD_KIND } from './card-mint.mjs'
+import { createHoloMint, HOLO_KIND } from './holo-mint.mjs'
 import { ZODIAC_KIND } from './zodiac-mint.mjs'
 import { createZodiacSale } from './zodiac-sale.mjs'
 import { publicNode } from './public-node.mjs'
 import terms from './zodiac-sale.json' with { type: 'json' }
+import holoTerms from './holo-mint.json' with { type: 'json' }
 
 const num = (value, fallback, ok) => { const n = Number(value ?? ''); return value != null && value !== '' && ok(n) ? n : fallback }
 
@@ -56,4 +58,13 @@ export function zodiacSaleFor(accountConfig, db, env = process.env) {
     issuerMnemonic: env.COZMC_ZODIAC_ISSUER_MNEMONIC, managerAddress: env.COZMC_ZODIAC_MANAGER, issuerAddress: env.COZMC_ZODIAC_ISSUER_ADDRESS || null,
   })
   return createZodiacSale({ db, copies, algod, indexer, terms, mainnet, dailyCap: num(env.COZMC_ZODIAC_DAILY_CAP, 200, n => Number.isInteger(n) && n >= 0) })
+}
+
+/** The Holo cards from the Studio (holo-mint.mjs): on the Zodiac sale's network and from its minting wallet, for they are the cards of its copies. What they cost and who is paid stands in
+    holo-mint.json. Limit: COZMC_HOLO_DAILY_CAP (100 new cards a day). */
+export function holoMintFor(accountConfig, db, env = process.env) {
+  const mainnet = env.COZMC_ZODIAC_NETWORK === 'mainnet' && env.COZMC_ZODIAC_MAINNET === '1', { algod, indexer } = publicNode(mainnet ? MAINNET : TESTNET), { origin } = accountConfig
+  const cards = createMintService({ db, origin, kind: HOLO_KIND, algod, indexer, mainnet,
+    issuerMnemonic: env.COZMC_ZODIAC_ISSUER_MNEMONIC, managerAddress: env.COZMC_ZODIAC_MANAGER, issuerAddress: env.COZMC_ZODIAC_ISSUER_ADDRESS || null })
+  return createHoloMint({ db, cards, algod, indexer, terms: holoTerms, origin, mainnet, dailyCap: num(env.COZMC_HOLO_DAILY_CAP, 100, n => Number.isInteger(n) && n >= 0) })
 }

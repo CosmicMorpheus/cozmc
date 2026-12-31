@@ -162,7 +162,20 @@ export function saleChain() {
     const to = round - reads.behind
     return { currentRound: BigInt(to), transactions: [...blocks.values()].flat().filter(t => t.round! <= to && keep(t)).map(indexed) }
   } })
-  const indexer = { reads, searchForTransactions: () => ({ txid: (id: string) => read(t => t.id === id) }), lookupTransactionByID: (id: string) => ({ do: async () => {
+  /** What a wallet holds, as the indexer lists it: `limit` at a time. */
+  const lookupAccountAssets = (who: string) => {
+    let most = 100, from = 0
+    const q: any = { limit: (n: number) => { most = n; return q }, nextToken: (t: string) => { from = Number(t); return q }, do: async () => {
+      await null
+      if (reads.silent) throw new Error('timeout')
+      const account = past.get(round - reads.behind)?.get(who)
+      if (!account) throw missing('no accounts found')
+      const all = [...account.assets].map(([assetId, amount]) => ({ assetId: BigInt(assetId), amount })), assets = all.slice(from, from + most)
+      return { assets, currentRound: BigInt(round - reads.behind), ...(from + most < all.length && { nextToken: String(from + most) }) }
+    } }
+    return q
+  }
+  const indexer = { reads, lookupAccountAssets, searchForTransactions: () => ({ txid: (id: string) => read(t => t.id === id) }), lookupTransactionByID: (id: string) => ({ do: async () => {
     const { transactions: [transaction] } = await read(t => t.id === id).do()
     if (!transaction) throw missing('no transaction found')
     return { transaction }

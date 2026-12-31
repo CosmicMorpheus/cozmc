@@ -13,7 +13,9 @@ import { readFileSync } from 'node:fs'
 
 /** What the sale of the Zodiac editions is on the live site: 'off', 'paused' (also while it is open for one wallet alone) or 'open'. */
 const SALE = 'open'
-const words = process.argv.slice(2), at = words.indexOf('--sale'), sale = at < 0 ? SALE : words.splice(at, 2)[1]
+/** The same for the Holo cards from the Studio (docs/holo-mint.md), with --holo. */
+const HOLO = 'off'
+const words = process.argv.slice(2), asked = (name, usual) => { const at = words.indexOf(name); return at < 0 ? usual : words.splice(at, 2)[1] }, sale = asked('--sale', SALE), holo = asked('--holo', HOLO)
 if (!['off', 'paused', 'open'].includes(sale)) { console.error('Usage: npm run check:live -- [url] [--sale off|paused|open]'); process.exit(1) }
 const site = new URL(words[0] ?? 'https://cozmc.live').origin
 const results = []
@@ -100,6 +102,12 @@ else {
   }))).filter(Boolean)
   check('the pictures of the twelve NFTs are there, byte for byte', !pictures.length, `missing or different: ${pictures.join(', ')}`)
 }
+
+// the Holo cards from the Studio: the same
+const holoTerms = JSON.parse(readFileSync(new URL('../netlify/cozmling/holo-mint.json', import.meta.url), 'utf8')), mint = await fetch(new URL('/api/holo-mint', site), { signal: AbortSignal.timeout(30_000) }).then(async r => ({ status: r.status, ...(r.ok ? await r.json().catch(() => ({})) : {}) }), () => ({ status: 0 }))
+const should = { status: holo === 'off' ? 404 : 200, ...(holo !== 'off' && { network: 'mainnet', issuer: holoTerms.issuer, payTo: holoTerms.payTo, algoMicro: Math.round(holoTerms.algo * 1e6), closed: null, paused: holo === 'paused' }) }
+const differs = Object.keys(should).filter(k => mint[k] !== should[k]).map(k => `${k} is ${JSON.stringify(mint[k])}, not ${JSON.stringify(should[k])}`)
+check(holo === 'off' ? 'the minting of Holo cards is off' : `the minting of Holo cards is ${holo}: ${holoTerms.algo} ALGO a card to the team's wallet`, !differs.length, differs.join('; '))
 
 const failed = results.filter(r => !r.ok).length
 console.log(failed ? `\n${failed} check(s) failed on ${site}. Redeploy from the latest main.` : `\nAll checks passed on ${site}.`)

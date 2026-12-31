@@ -57,6 +57,7 @@ const TESTS = {
   'first-visit.browser.mjs': ['dist'],
   'holo-studio.browser.mjs': ['node'],
   'zodiac-sale.browser.mjs': ['node'],
+  'holo-mint.browser.mjs': ['node'],
   'headers.browser.mjs': ['dist'],
   'updates.browser.mjs': ['dist'],
   'site.browser.mjs': ['preview'],

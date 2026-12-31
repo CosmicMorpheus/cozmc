@@ -14,6 +14,17 @@
 [functions.card-image]
   included_files = ["node_modules/@resvg/resvg-wasm/index_bg.wasm", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf"]
 
+# A Holo card's picture and video (netlify/functions/holo-image.mts and holo-video.mts) are drawn by the site's own card
+# renderer (public/holo/kit) on a native canvas, which can't be bundled. The artworks on sale are gallery files, so every
+# collection's are shipped, without the smaller sizes: a new artwork needs no change here.
+[functions.holo-image]
+  external_node_modules = ["@napi-rs/canvas"]
+  included_files = ["public/holo/kit/*.js", "public/holo/kit/assets/cozmc-*.png", "public/gallery/**/*.webp", "!public/gallery/**/*-480.webp", "!public/gallery/**/*-720.webp", "!public/gallery/**/*-960.webp", "public/artists/**/*.webp", "netlify/fonts/*", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/@napi-rs/canvas/**", "node_modules/@napi-rs/canvas-linux-x64-gnu/**"]
+
+[functions.holo-video]
+  external_node_modules = ["@napi-rs/canvas"]
+  included_files = ["public/holo/kit/*.js", "public/holo/kit/assets/cozmc-*.png", "public/gallery/**/*.webp", "!public/gallery/**/*-480.webp", "!public/gallery/**/*-720.webp", "!public/gallery/**/*-960.webp", "public/artists/**/*.webp", "netlify/fonts/*", "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf", "node_modules/@napi-rs/canvas/**", "node_modules/@napi-rs/canvas-linux-x64-gnu/**"]
+
 [[headers]]
   for = "/static/*"
   [headers.values]

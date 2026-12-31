@@ -64,5 +64,5 @@ ALTER TABLE zodiac_mints DROP CONSTRAINT IF EXISTS zodiac_mints_offer;
 ALTER TABLE zodiac_mints ADD CONSTRAINT zodiac_mints_offer FOREIGN KEY (offer_ref) REFERENCES zodiac_offers (ref);
 -- its own instant pause (scripts/starprint-pause.mjs --zodiac)
 ALTER TABLE cozmc_runtime_flags DROP CONSTRAINT IF EXISTS cozmc_runtime_flags_name_check;
-ALTER TABLE cozmc_runtime_flags ADD CONSTRAINT cozmc_runtime_flags_name_check CHECK (name IN ('starprint_paused', 'card_paused', 'zodiac_paused'));
+ALTER TABLE cozmc_runtime_flags ADD CONSTRAINT cozmc_runtime_flags_name_check CHECK (name IN ('starprint_paused', 'card_paused', 'zodiac_paused', 'holo_paused'));
 `

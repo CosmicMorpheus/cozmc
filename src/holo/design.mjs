@@ -150,6 +150,13 @@ export function addSecondLayer(win, layer) {
   }
 }
 
+/** How long the renderer's clock takes until everything is where it began. */
+export const LOOP_SECONDS = 8
+/** Where the light is at `seconds` in a card's video, as poseAt(seconds, x, y): round an ellipse that starts and ends at rest. */
+export function lightAt(design, seconds) {
+  const a = 2 * Math.PI * (seconds % LOOP_SECONDS) / LOOP_SECONDS, far = design.tilt / 18
+  return [seconds % LOOP_SECONDS, round(.96 * far * Math.sin(a), 6), round(.42 * far * (Math.cos(a) - 1), 6)]
+}
 /** The moment at which a card that stays still is shown, in seconds: in the middle of the first beat the eyes and
     the glows are at their brightest. */
 export const stillAt = design => design.pulse > 0 || design.eyes.power > 0 ? 4 / design.speed : 0

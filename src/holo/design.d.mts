@@ -29,5 +29,7 @@ export function skyLevels(design: Design): SkyLevels
 export interface GalaxyDraw { x?: number; y?: number; time: number; foil: number; stars: number; art: { x: number; y: number; size: number } }
 export interface Layer { seed: number; amount(): number; stars?(): number; under?(c: CanvasRenderingContext2D, o: GalaxyDraw): void; over?(c: CanvasRenderingContext2D, o: GalaxyDraw): void; destroy?(): void }
 export function addSecondLayer(win: any, layer: (seed: number) => Layer | null): void
+export const LOOP_SECONDS: number
+export function lightAt(design: Design, seconds: number): [number, number, number]
 export function stillAt(design: Design): number
 export function comesAndGoes(design: Design): boolean

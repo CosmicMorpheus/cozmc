@@ -78,11 +78,12 @@ test('no new library was added for it', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   // The server functions (netlify/) use these; the star readings call Claude through @anthropic-ai/sdk,
   // falcon-1024 checks quantum-account sign-ins, @netlify/blobs holds progress moving to a new address, and
-  // @resvg/resvg-wasm with the DejaVu fonts draws each Starprint NFT's picture. The site itself gained none.
+  // @resvg/resvg-wasm with the DejaVu fonts draws each Starprint NFT's picture;
+  // @napi-rs/canvas and h264-mp4-encoder draw the picture and the video of a Holo card. The site itself gained none.
   // (three, added later, draws the 3D scene of the arcade's Nightshift Salvage and the 3D pictures of
   // Moonshot, Moon Bounce and Brick by Brick: it loads only when one of those cabinets opens. README,
   // "Nightshift Salvage"; docs/arcade-3d.md. The next test keeps it out of what loads with the page.)
-  const serverOnly = ['@anthropic-ai/sdk', '@netlify/blobs', '@netlify/database', '@noble/curves', '@resvg/resvg-wasm', 'dejavu-fonts-ttf', 'falcon-1024', 'pg']
+  const serverOnly = ['@anthropic-ai/sdk', '@napi-rs/canvas', '@netlify/blobs', '@netlify/database', '@noble/curves', '@resvg/resvg-wasm', 'dejavu-fonts-ttf', 'falcon-1024', 'h264-mp4-encoder', 'pg']
   assert.deepEqual(Object.keys(pkg.dependencies).filter(name => !serverOnly.includes(name)).sort(), ['@galaxypay/use-wallet-lute', '@perawallet/use-wallet-pera', '@phosphor-icons/react', '@txnlab/use-wallet-defly', '@txnlab/use-wallet-exodus', '@txnlab/use-wallet-react', 'algosdk', 'astronomy-engine', 'react', 'react-dom', 'three'])
   const imports = (dir: URL): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
     ? imports(new URL(`${entry.name}/`, dir)) : /\.(ts|tsx)$/.test(entry.name) ? [readFileSync(new URL(entry.name, dir), 'utf8')] : [])

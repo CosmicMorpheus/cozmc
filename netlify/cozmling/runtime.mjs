@@ -28,6 +28,9 @@ function switchesFrom(env, production) {
     // the sale of the Zodiac editions (zodiac-sale.mjs): the same, with its own switch and pause (which holds with any word in it but 0: a slip must not let it run on)
     zodiacSale: env.COZMC_ZODIAC_MINT === '1',
     zodiacSalePaused: !['', '0'].includes((env.COZMC_ZODIAC_PAUSED ?? '').trim()),
+    // the Holo cards from the Studio (holo-mint.mjs): the same
+    holoMint: env.COZMC_HOLO_MINT === '1',
+    holoMintPaused: !['', '0'].includes((env.COZMC_HOLO_PAUSED ?? '').trim()),
   }
 }
 

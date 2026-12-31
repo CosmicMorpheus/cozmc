@@ -12,7 +12,7 @@
      sparkles, which design.mjs adds to it here, before the first card is made.
    - The Cosmos tab's moving light over the picture (nebula, currents, starlight, aurora, stardust, comets) is the sky of sky.mjs,
      drawn with the sparkles in the same way. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 import { HOLO_CATALOGS } from '../config'
 import { galleryHref } from '../gallery/model'
@@ -20,6 +20,7 @@ import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './car
 import { CONTROLS, EYES, FINISH, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, comesAndGoes, firstLayer, leanDesign, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
 import type { Design, EyeGlow, Finish, FinishName, FoilPlace, Glow, Layer, Stroke } from './design.mjs'
 import { FoilBrush } from './FoilBrush'
+import { HOLO_MINT } from './flags'
 import { SKY, createSky } from './sky.mjs'
 import type { SkyName } from './sky.mjs'
 import { createPreviewPreset } from './holo-adapter.mjs'
@@ -37,6 +38,8 @@ type Drawn = HTMLElement & { readonly settings: { paused: boolean }; configure(p
 /* ---------------- the renderer ---------------- */
 
 /** The second layer of sparkles, and the sky, for the next card that is made; the renderer asks for them by itself (addSecondLayer). */
+/** Minting a look as an NFT, for who holds the artwork's own: loaded only in a build made for it. */
+const HoloMint = HOLO_MINT ? lazy(() => import('./HoloMint').then(m => ({ default: m.HoloMint }))) : null
 let nextLayer: Layer | null = null
 let kit: Promise<boolean> | null = null
 /** The renderer with its second layer and its lettering: true when cards can be made. */
@@ -390,6 +393,7 @@ export function HoloStudio() {
               </div>
             </section>
           )}
+          {HoloMint && piece?.art.sign && <Suspense fallback={null}><HoloMint artworkId={chosen} sign={piece.art.sign} design={design} /></Suspense>}
         </div>
       </div>
       {brush && piece && <FoilBrush key={chosen} picture={{ src: piece.art.image.src, srcSet: [...piece.art.image.smaller, piece.art.image].map(i => `${i.src} ${i.width}w`).join(', '), alt: piece.art.image.alt }}

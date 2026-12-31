@@ -1,0 +1,266 @@
+[
+  {
+    "id": "bex-v31-aries",
+    "title": "The Pathfinder",
+    "sign": "aries",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-aries-1600.webp",
+      "sha256": "a93bdf34110b4ef4f7fcaea40a3d02ef8098611800553880cf6a1b7927ea72cb"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 4119517612,
+    "seed2": 4238
+  },
+  {
+    "id": "bex-v31-taurus",
+    "title": "The Keeper",
+    "sign": "taurus",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-taurus-1600.webp",
+      "sha256": "3e4742a131aee0c56dbdb75a5cbf3d4c82e655c8d208d38a8eb3bce012444352"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 4032502589,
+    "seed2": 4239
+  },
+  {
+    "id": "bex-v31-gemini",
+    "title": "The Messenger",
+    "sign": "gemini",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-gemini-1600.webp",
+      "sha256": "76204c69e6e1b21690b0a47dfd40721565714c7c6d63b6bbbc9e04471edc4c5f"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 3697930201,
+    "seed2": 4240
+  },
+  {
+    "id": "bex-v31-cancer",
+    "title": "The Nurturer",
+    "sign": "cancer",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-cancer-1600.webp",
+      "sha256": "09c1d21f68b2cdc36b63cc36708b8f73dac4e7ece0dfa510636c691f998cf370"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 2754321700,
+    "seed2": 4241
+  },
+  {
+    "id": "bex-v31-leo",
+    "title": "The Radiant Heart",
+    "sign": "leo",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-leo-1600.webp",
+      "sha256": "ae9b2e27ddb33998ea710cd50d2e96ebdaafa1bb1bc8597ba64f00d386191345"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 1168357877,
+    "seed2": 4242
+  },
+  {
+    "id": "bex-v31-virgo",
+    "title": "The Inventor",
+    "sign": "virgo",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-virgo-1600.webp",
+      "sha256": "ca65e55e7fa5677ffffad574234b74aa8f4f5a42c7f56675c0d353077eaf71c6"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 344415639,
+    "seed2": 4243
+  },
+  {
+    "id": "bex-v31-libra",
+    "title": "The Harmonizer",
+    "sign": "libra",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-libra-1600.webp",
+      "sha256": "70b84fd6407bf4ecee421895475da4e6b4a3f47638f64f60f4743dbcfade04a8"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 1522538306,
+    "seed2": 4244
+  },
+  {
+    "id": "bex-v31-scorpio",
+    "title": "The Seeker",
+    "sign": "scorpio",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-scorpio-1600.webp",
+      "sha256": "576076cd134c466cb937447c22702949611e6298f818812ab8cafc7e212f16af"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 2072031439,
+    "seed2": 4245
+  },
+  {
+    "id": "bex-v31-sagittarius",
+    "title": "The Wanderer",
+    "sign": "sagittarius",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-sagittarius-1600.webp",
+      "sha256": "3f2a9c9c0969ad4c571d1b896eabae854f9586fd00a525a2e1e160329af35f30"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 3240366054,
+    "seed2": 4246
+  },
+  {
+    "id": "bex-v31-capricorn",
+    "title": "The Builder",
+    "sign": "capricorn",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-capricorn-1600.webp",
+      "sha256": "c97718fe5e5ebcd9b60427c758962477fa97fb7578a0e2b597503d47ec24346e"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 3258656797,
+    "seed2": 4247
+  },
+  {
+    "id": "bex-v31-aquarius",
+    "title": "The Visionary",
+    "sign": "aquarius",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-aquarius-1600.webp",
+      "sha256": "0bb9c4fba198625a70406b642bf0ec122a91a1a462ecc2db098f84130b344b0f"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 1854574209,
+    "seed2": 4248
+  },
+  {
+    "id": "bex-v31-pisces",
+    "title": "The Dreamer",
+    "sign": "pisces",
+    "collection": {
+      "id": "zodiac-starprints",
+      "name": "Zodiac - Starprints"
+    },
+    "series": "The Zodiac Reapers",
+    "artist": "BEX",
+    "cardLine": "Zodiac - Starprints",
+    "art": {
+      "path": "/gallery/zodiac-starprints/bex-v31-pisces-1600.webp",
+      "sha256": "3ff56e97fd0f351c4ada82a2ed7106a229f7c54ddac7d153612bf2b6ac69287f"
+    },
+    "signature": {
+      "path": "/artists/bex/bex-raven-gold.webp",
+      "sha256": "8ea841c77ef6f1d581ff44f21da30ef6afe2eef29d9f23157d5f806942a67345"
+    },
+    "seed": 1953115718,
+    "seed2": 4249
+  }
+]

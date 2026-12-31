@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions'
-import { cardMintServiceFor, mintServiceFor, zodiacSaleFor } from '../cozmling/mint-runtime.mjs'
+import { cardMintServiceFor, holoMintFor, mintServiceFor, zodiacSaleFor } from '../cozmling/mint-runtime.mjs'
 import { previewPool, readConfig } from '../cozmling/runtime.mjs'
 
 /* Every hour, while minting is switched on: is the Starprint minting account running low? If its spendable ALGO is
@@ -17,10 +17,12 @@ const ANSWER_MS = 5_000
 export default async function starprintWatch() {
   const accountConfig = readConfig(process.env.CONTEXT ?? 'production', process.env, process.env.SITE_ID)
   // the same issuer mints player cards (card-mint.mjs), so the watch runs while either is switched on
-  if (!accountConfig?.switches.mint && !accountConfig?.switches.cardMint && !accountConfig?.switches.zodiacSale) return
+  if (!accountConfig?.switches.mint && !accountConfig?.switches.cardMint && !accountConfig?.switches.zodiacSale && !accountConfig?.switches.holoMint) return
   const db = await previewPool(accountConfig)
   const sale = accountConfig.switches.zodiacSale ? () => zodiacSaleFor(accountConfig, db) : null
   const reviewed = Promise.resolve().then(() => sale?.().review()).catch(error => { console.error(`The watch couldn't look at the Zodiac sale: ${(error as Error)?.message ?? error}`) })
+  // the Holo cards (holo-mint.mjs) come from the sale's minting wallet, so only their offers are looked at here
+  const holo = Promise.resolve().then(() => accountConfig.switches.holoMint ? holoMintFor(accountConfig, db).review() : undefined).catch(error => { console.error(`The watch couldn't look at the Holo cards: ${(error as Error)?.message ?? error}`) })
   // the accounts once an hour: a run is at the full hour or at half past, give or take the start
   if (new Date().getUTCMinutes() < 25) {
     const services = [accountConfig.switches.mint && mintServiceFor, accountConfig.switches.cardMint && cardMintServiceFor].filter(Boolean) as (typeof mintServiceFor)[]
@@ -39,7 +41,7 @@ export default async function starprintWatch() {
       await alert(info, service === sale)
     }
   }
-  await reviewed
+  await Promise.all([reviewed, holo])
 }
 
 /** A node that never answers must not keep the rest from being looked at. */

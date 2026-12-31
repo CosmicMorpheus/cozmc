@@ -109,6 +109,8 @@ test('a picture in an open collection is a file of its own folder; a zodiac coll
 test('the Studio uses no wallet, chain or API, and its one request of its own is the catalog', () => {
   const files = readdirSync(at('src/holo')).filter(f => /\.(tsx?|mjs)$/.test(f))
   assert.ok(files.includes('HoloStudio.tsx') && files.includes('cardStage.tsx'))
-  for (const f of files) assert.doesNotMatch(readFileSync(at(`src/holo/${f}`), 'utf8'), /use-wallet|algosdk|algonode|\/api\/|lib\/chain|cozmling\/account|document\.cookie|XMLHttpRequest|WebSocket|sendBeacon/, f)
+  // (minting a look is a part of its own, HoloMint.tsx, which the Studio only loads in a build made for it; purchase.mjs says what a purchase is)
+  assert.match(readFileSync(at('src/holo/HoloStudio.tsx'), 'utf8'), /const HoloMint = HOLO_MINT \? lazy\(\(\) => import\('\.\/HoloMint'\)/)
+  for (const f of files.filter(f => !['HoloMint.tsx', 'purchase.mjs', 'purchase.d.mts'].includes(f))) assert.doesNotMatch(readFileSync(at(`src/holo/${f}`), 'utf8'), /use-wallet|algosdk|algonode|\/api\/|lib\/chain|cozmling\/account|document\.cookie|XMLHttpRequest|WebSocket|sendBeacon/, f)
   assert.match(readFileSync(at('src/holo/cardStage.tsx'), 'utf8'), /fetch\(path, \{ credentials: 'same-origin', redirect: 'error' \}\)/)
 })

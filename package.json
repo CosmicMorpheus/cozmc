@@ -26,6 +26,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
     "@galaxypay/use-wallet-lute": "^1.1.0",
+    "@napi-rs/canvas": "1.2.1",
     "@netlify/blobs": "11.1.9",
     "@netlify/database": "2.0.3",
     "@noble/curves": "2.4.0",
@@ -39,6 +40,7 @@
     "astronomy-engine": "2.1.19",
     "dejavu-fonts-ttf": "2.37.3",
     "falcon-1024": "^0.2.0",
+    "h264-mp4-encoder": "2.0.0",
     "pg": "8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

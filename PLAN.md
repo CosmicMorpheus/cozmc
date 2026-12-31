@@ -95,6 +95,11 @@ wide, so a larger original would look sharper.
 Minting wallet: `R2OM…YS6U` (24.9 ALGO on 31 Dec, about 0.102 ALGO a copy; all 1,200 need about 125). No alert is set up: somebody has to look at it and top it up before it falls below 5 ALGO.
 **Never restore an older snapshot of the database** (`docs/zodiac-go-live.md`, step 2). To pause: `COZMC_ZODIAC_PAUSED=1` and a deploy.
 
+## Opening: Holo cards from the Studio (31 Dec 2026)
+
+Who holds a Zodiac copy can mint it as a Holo card in their own look: 10 ALGO to the team's wallet, one card for each copy. How it works, and its switches: `docs/holo-mint.md`. Mark's go: 31 Dec ("push live"); BEX agrees. It
+opens in steps: deployed switched off, then for one wallet of Mark's, then for everybody. **While this is under way, nobody else deploys `main`.** Then: Six Paths (holders only) and COZMC Originals (everybody; how many of each?).
+
 ## Next: Starprint NFTs on MainNet
 
 Switched on 27 Dec (deploy `6b314260`). On c0zmc: `COZMC_STARPRINTS_ENABLED=1`, `COZMC_STARPRINT_MINT=1`,

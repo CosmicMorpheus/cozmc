@@ -9,6 +9,7 @@ import { tierOf } from '../lib/tiers'
 import { EXPLORER_ACCOUNT } from '../config'
 import { prewarmWallets } from '../lib/wallets'
 import { useChainIf } from '../lib/data'
+import { HOLO_MINT } from '../holo/flags'
 import { ZODIAC_SALE } from '../zodiac/flags'
 
 /* ---------- the connected wallet's COZMC, shared app-wide ----------
@@ -67,8 +68,8 @@ function walletPopupClosed(cancel: { done: boolean }) {
 }
 
 /* ---------- wallet picker ---------- */
-type SignInFor = 'cozmling' | 'starprints' | 'cards' | 'zodiac'
-const SIGN_IN: Partial<Record<SignInFor, string>> = { cozmling: 'your Cozmlings', starprints: 'your Starprints', cards: 'your player card', ...(ZODIAC_SALE ? { zodiac: 'the Zodiac sale' } : {}) }
+type SignInFor = 'cozmling' | 'starprints' | 'cards' | 'zodiac' | 'holo'
+const SIGN_IN: Partial<Record<SignInFor, string>> = { cozmling: 'your Cozmlings', starprints: 'your Starprints', cards: 'your player card', ...(ZODIAC_SALE ? { zodiac: 'the Zodiac sale' } : {}), ...(HOLO_MINT ? { holo: 'the Holo Studio' } : {}) }
 function ConnectModal({ open, signIn, onClose }: { open: boolean; signIn: SignInFor | null; onClose: () => void }) {
   const { wallets, activeAddress } = useWallet()
   const [busy, setBusy] = useState<string | null>(null)
