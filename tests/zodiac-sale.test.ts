@@ -26,7 +26,7 @@ const says = (code: string, status: number) => (e: any) => { assert.deepEqual([e
 test('the terms are Mark’s: 100 of each of the twelve, 20 ALGO, paid to the team’s wallet, credited to SOL', () => {
   assert.equal(termsFault(file), null)
   assert.deepEqual([file.supply, file.algo, priceMicro(file), file.payTo, file.credit, SIGNS.length], [100, 20, 20_000_000, '32QPUTT3L7CXKRTLCZNM46V6FNO4BPMRECAXDR35JNRKO4SN42U2AAP56M', 'SOL', 12])
-  assert.equal(file.issuer, 'TRQKRGZGWUKD4KICC75GHWQ7A2QV2FGOXSYKYCVN2VCUYWYQOFT6ZAR2DA', 'the minting wallet that Mark made for it')
+  assert.equal(file.issuer, 'R2OM4YWUGXVNNPE5NSNULJ3GKMWAFUUC4JVS5BBLVZ2C5VKLIZL5IUYS6U', 'the minting wallet that Mark made for it')
   for (const wallet of [file.payTo, file.issuer]) assert.equal(algosdk.Address.fromString(wallet).toString(), wallet)
   for (const wrong of [null, {}, { ...file, supply: 0 }, { ...file, supply: 1.5 }, { ...file, supply: '100' }, { ...file, algo: 0 }, { ...file, algo: -1 }, { ...file, algo: 0.0000001 }, { ...file, algo: '20' }, { ...file, payTo: 'cozmc.algo' },
     { ...file, issuer: undefined }, { ...file, issuer: file.payTo }, { ...file, credit: ' ' }, { ...file, approved: 'yes' }]) assert.equal(typeof termsFault(wrong), 'string', JSON.stringify(wrong))

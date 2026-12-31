@@ -7,9 +7,9 @@ every deploy: CLAUDE.md.
 
 What only Mark can do:
 
-- [x] **A minting wallet of its own**, used for nothing else: `TRQKRGZGWUKD4KICC75GHWQ7A2QV2FGOXSYKYCVN2VCUYWYQOFT6ZAR2DA` (31 Dec 2026). It is an Algo25 account, with 25 words of its own. (An account added to a Universal
+- [x] **A minting wallet of its own**, used for nothing else: `R2OM4YWUGXVNNPE5NSNULJ3GKMWAFUUC4JVS5BBLVZ2C5VKLIZL5IUYS6U` (31 Dec 2026). It is an ordinary account in a Pera wallet of its own, with 24 words that Pera made new for it: never add another account to that wallet. It replaces `TRQK…R2DA`, a Quantum account. (An account added to a Universal
       Wallet shares that wallet's 24 words, and these words go into Netlify; and the server can't sign for a Quantum account.)
-- [x] Its words on Netlify, entered by Mark alone: c0zmc, `COZMC_ZODIAC_ISSUER_MNEMONIC`, as a secret, for production, with the scope **Functions** (31 Dec 2026; whether they are read right shows in step 3).
+- [ ] Its words on Netlify, entered by Mark alone: c0zmc, `COZMC_ZODIAC_ISSUER_MNEMONIC`, as a secret, for production, with the scope **Functions** (31 Dec 2026; whether they are read right shows in step 3).
       Never in a chat, a file or this repository (`docs/minting-notes.md`, "Pasting the passphrase").
 - [x] **The twelve pictures on IPFS** (31 Dec 2026): Mark uploaded the files of `public/nft/zodiac/` to Pinata. Their addresses stand in `netlify/cozmling/zodiac-ipfs.json`; until all twelve were there,
       MainNet would have sold nothing. `node scripts/zodiac-cids.mjs check` says that each belongs to its picture: it is worked out from the files themselves, so a mix-up can't get into an NFT.
@@ -53,7 +53,7 @@ New settings on c0zmc, for production. Only the words are secret: a "secret" who
 | `COZMC_ZODIAC_MINT` | `1` |
 | `COZMC_ZODIAC_NETWORK` | `mainnet` |
 | `COZMC_ZODIAC_MAINNET` | `1` |
-| `COZMC_ZODIAC_ISSUER_ADDRESS` | `TRQKRGZGWUKD4KICC75GHWQ7A2QV2FGOXSYKYCVN2VCUYWYQOFT6ZAR2DA` |
+| `COZMC_ZODIAC_ISSUER_ADDRESS` | `R2OM4YWUGXVNNPE5NSNULJ3GKMWAFUUC4JVS5BBLVZ2C5VKLIZL5IUYS6U` |
 | `COZMC_ZODIAC_MANAGER` | `32QPUTT3L7CXKRTLCZNM46V6FNO4BPMRECAXDR35JNRKO4SN42U2AAP56M` |
 | `COZMC_ZODIAC_OPEN_FOR` | the address of the wallet that Mark buys the first copy with: **not** the team's `32QP…AAP56M`, which can't buy (the 20 ALGO would go to itself) |
 
