@@ -335,8 +335,12 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     try { await task() }
     catch (error) {
       if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
-      const next = code(error) === 'card_weekly' ? nextOf(error) : undefined
-      if (next) setNextMintAt(next)
+      if (code(error) === 'card_weekly') {
+        // a card was minted since this page last looked (in another tab, say): it is shown too, as it may be waiting to be received
+        await refresh()
+        const next = nextOf(error)
+        if (next) setNextMintAt(next)
+      }
       if (error instanceof AccountRequestError && error.status === 401) { signedOut.current(); return }   // verify again
       setNote(reason(error, net))
     } finally { if (turn.current === mine) setStep('') }

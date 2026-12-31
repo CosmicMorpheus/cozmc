@@ -530,6 +530,27 @@ try {
     assert.deepEqual(errors, [])
     await close()
   }
+  // 24. a card was minted in another tab (or on another device) since this one looked: a press here is refused, as only one a
+  //     week can be minted, and that card is shown, as it may still be waiting to be received
+  {
+    const next = new Date(Date.now() + 6 * 864e5).toISOString()
+    let elsewhere = false
+    const mints = () => elsewhere ? [row({ companionId: '99999999-9999-4999-8999-999999999999', serial: 30, status: 'confirmed', assetId: 9030, fee: undefined, feeTxid: 'F'.repeat(52), delivery: { status: 'awaiting_optin', txid: null } })] : []
+    const { page, errors, close } = await open({ answer: method => method === 'GET'
+      ? { json: { network: 'testnet', issuer, balanceAlgo: 5, dailyCap: 50, feeMicro: 10000, paused: false, signedIn: true, nextMintAt: elsewhere ? next : null, mints: mints() } }
+      : { status: 429, json: { error: 'card_weekly', nextMintAt: next } } })
+    const button = page.getByRole('button', { name: 'Mint my card for 0.01 TestNet ALGO' })
+    await button.waitFor()
+    elsewhere = true
+    await button.click()
+    await page.getByRole('alert').waitFor()
+    assert.match(await page.getByRole('alert').innerText(), /^You can mint one card a week\. Your next card can be minted from /)
+    assert.match(await text(page), /Player Card #30 asset 9030/i)
+    assert.equal(await page.getByRole('button', { name: 'Receive in my wallet' }).isEnabled(), true, 'the card that is waiting can be received')
+    assert.equal(await page.getByRole('button', { name: /^Next card from / }).isDisabled(), true)
+    assert.deepEqual(errors, [])
+    await close()
+  }
   console.log('Player card mint panel browser test passed.')
 } finally {
   await browser.close()
