@@ -1,5 +1,14 @@
 # Starprints zodiac series: holographic gallery card, plan
 
+> **Replaced, 31 Dec 2026.** Kept for its research only; don't build from this plan. What it planned went live in
+> another form on 30 Dec:
+> - BEX's twelve Zodiac artworks are in the gallery as "Zodiac - Starprints".
+> - The free Holo Studio (`#/holo-studio`, `src/holo/`) does the holographic card for every gallery artwork.
+>
+> For the current state, see `main`: `GALLERY.md` and `PLAN.md`. Two points that may still be useful:
+> - The research below on how Algorand wallets show NFTs (Pera's square crop, flat traits).
+> - The artist credit: the live site credits the Zodiac art to BEX, while this plan used "Art From SOL".
+
 Status, 22 Dec 2026: **plan and research done, no code yet.** Waiting on SOL's original Aries artwork, the
 official wordmark and the infinity icon (see "Still needed"). This is the gallery
 presentation; it doesn't mint NFTs or change any on-chain data.
