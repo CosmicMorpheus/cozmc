@@ -91,8 +91,9 @@ wide, so a larger original would look sharper.
 ## Opening: the Zodiac editions (31 Dec 2026)
 
 12 artworks by BEX, 100 numbered NFT copies of each, 20 ALGO a copy to the team's wallet, one of each sign per wallet. How it works: `docs/zodiac-sale.md`. The steps, each with Mark's yes: `docs/zodiac-go-live.md`.
-Mark's go for steps 1 to 3 (open for one wallet of Mark's): 31 Dec. Open for everybody: not yet.
-**On hold since 31 Dec, 06:40 UTC (Mark):** the code is live but switched off and hidden (deploy `6b35f876`; `VITE_COZMC_ZODIAC_MINT` and `COZMC_ZODIAC_MINT` are `0`, the other settings are in). The first minting wallet (`TRQK…R2DA`) was a Pera quantum account, whose key the server can't sign with; the new one is `R2OM…YS6U`, an ordinary account. Missing: its words on Netlify (`COZMC_ZODIAC_ISSUER_MNEMONIC`, by Mark, with the scope Functions). Then both switches to `1` and a deploy. The 25 ALGO for the minting wallet wait until the server has confirmed the words.
+**Open for everybody since 31 Dec 2026 (Mark's yes),** with `COZMC_ZODIAC_OPEN_FOR=everybody`. The first copy, Zodiac Capricorn #1 (asset 3829615085), was bought the same day and checked on the chain: one group of three, exactly 20 ALGO to the team's wallet. `npm run check:live` now expects the sale to be open.
+Minting wallet: `R2OM…YS6U` (24.9 ALGO on 31 Dec, about 0.102 ALGO a copy; all 1,200 need about 125). No alert is set up: somebody has to look at it and top it up before it falls below 5 ALGO.
+**Never restore an older snapshot of the database** (`docs/zodiac-go-live.md`, step 2). To pause: `COZMC_ZODIAC_PAUSED=1` and a deploy.
 
 ## Next: Starprint NFTs on MainNet
 

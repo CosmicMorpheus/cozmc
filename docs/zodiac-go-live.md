@@ -9,7 +9,7 @@ What only Mark can do:
 
 - [x] **A minting wallet of its own**, used for nothing else: `R2OM4YWUGXVNNPE5NSNULJ3GKMWAFUUC4JVS5BBLVZ2C5VKLIZL5IUYS6U` (31 Dec 2026). It is an ordinary account in a Pera wallet of its own, with 24 words that Pera made new for it: never add another account to that wallet. It replaces `TRQK…R2DA`, a Quantum account. (An account added to a Universal
       Wallet shares that wallet's 24 words, and these words go into Netlify; and the server can't sign for a Quantum account.)
-- [ ] Its words on Netlify, entered by Mark alone: c0zmc, `COZMC_ZODIAC_ISSUER_MNEMONIC`, as a secret, for production, with the scope **Functions** (31 Dec 2026; whether they are read right shows in step 3).
+- [x] Its words on Netlify, entered by Mark alone: c0zmc, `COZMC_ZODIAC_ISSUER_MNEMONIC`, as a secret, for production, with the scope **Functions** (31 Dec 2026; whether they are read right shows in step 3).
       Never in a chat, a file or this repository (`docs/minting-notes.md`, "Pasting the passphrase").
 - [x] **The twelve pictures on IPFS** (31 Dec 2026): Mark uploaded the files of `public/nft/zodiac/` to Pinata. Their addresses stand in `netlify/cozmling/zodiac-ipfs.json`; until all twelve were there,
       MainNet would have sold nothing. `node scripts/zodiac-cids.mjs check` says that each belongs to its picture: it is worked out from the files themselves, so a mix-up can't get into an NFT.
