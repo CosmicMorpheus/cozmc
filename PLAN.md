@@ -102,10 +102,10 @@ These dates are in the code; nothing needs deploying.
   `src/config.ts`).
 - **31 Dec, 00:00 UTC:** Nightshift Salvage becomes the prize game and joins the rotation, now six games
   (`DAILY_PRIZES.rotationUpdates` in `src/config.ts`).
-- **2 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards' Daily becomes a scored match (`DAILY_MATCH_FROM`).
-- **6 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards becomes the prize game and joins the rotation, now seven games.
 - **31 Dec, 00:00 UTC:** Reaper Relics leaves the new-game banner on Home (`NEW_GAMES` in
   `src/components/NewGameBanner.tsx`).
+- **2 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards' Daily becomes a scored match (`DAILY_MATCH_FROM`).
+- **6 Jan 2027, 00:00 UTC** (once deployed): COZMC Billiards becomes the prize game and joins the rotation, now seven games.
 - **11 Jan 2027, 00:00 UTC:** Adrift leaves it too.
 - **15 Jan 2027, 00:00 UTC:** Nightshift Salvage leaves it too.
 
