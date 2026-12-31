@@ -67,7 +67,7 @@ wide, so a larger original would look sharper.
    - Is "The host confirms each seat" right, and who is the host?
    - Who answers support, handles account deletion and pays late prizes when Mark is away?
    - Who reviews Lab applications, and who gives and removes roles?
-   - Which email address takes deletion requests?
+   - ~~Which email address takes deletion requests?~~ markus@cozmc.live, also for NFT questions (Mark, 31 Dec).
    - The Lab's private channels and the role that opens them still need making.
    - Bex's review of the Lab is pending.
 4. **Slingshot's open risks.** No outside firm has audited the contract. No answer is recorded to the legal question
