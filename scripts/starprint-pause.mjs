@@ -4,15 +4,16 @@
      DATABASE_URL=… node scripts/starprint-pause.mjs status
      DATABASE_URL=… node scripts/starprint-pause.mjs on      pause
      DATABASE_URL=… node scripts/starprint-pause.mjs off     resume
-   Add --cards to pause or resume player card minting instead (card-mint.mjs), which has its own switch.
+   Add --cards to pause or resume player card minting instead (card-mint.mjs), or --zodiac for Zodiac sales
+   (zodiac-mint.mjs); each has its own switch.
    The URL is never printed. */
 import pg from 'pg'
 
 const url = process.env.DATABASE_URL
 const action = process.argv[2]
-const cards = process.argv.includes('--cards')
-const flag = cards ? 'card_paused' : 'starprint_paused', what = cards ? 'Player card' : 'Starprint'
-if (!url || !['status', 'on', 'off'].includes(action)) { console.error('Usage: DATABASE_URL=… node scripts/starprint-pause.mjs status|on|off [--cards]'); process.exit(1) }
+const cards = process.argv.includes('--cards'), zodiac = process.argv.includes('--zodiac')
+const flag = zodiac ? 'zodiac_paused' : cards ? 'card_paused' : 'starprint_paused', what = zodiac ? 'Zodiac' : cards ? 'Player card' : 'Starprint'
+if (!url || !['status', 'on', 'off'].includes(action)) { console.error('Usage: DATABASE_URL=… node scripts/starprint-pause.mjs status|on|off [--cards | --zodiac]'); process.exit(1) }
 const db = new pg.Pool({ connectionString: url, max: 1 })
 try {
   if (action !== 'status') {

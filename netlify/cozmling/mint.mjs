@@ -58,8 +58,8 @@ export const feeNote = mintRef => `cozmc:starprint:v1:fee:${mintRef}`
 const bytes = text => Buffer.byteLength(text, 'utf8')
 
 /** The asset's fields. The name is always ASCII and inside 32 bytes; the URL inside 96. */
-export function assetFields({ serial, origin, manager, issuer, mintRef, kind = STARPRINT_KIND }) {
-  const assetName = `${kind.label} #${serial}`
+export function assetFields({ serial, origin, manager, issuer, mintRef, kind = STARPRINT_KIND, name = null }) {
+  const assetName = name ?? `${kind.label} #${serial}`
   const assetURL = `${origin}/api/${kind.metaPath}/${serial}#arc3`
   if (bytes(assetName) > NAME_BYTES || bytes(assetURL) > URL_BYTES || bytes(kind.unit) > UNIT_BYTES) throw new Error(`${kind.id}_fields_too_long`)
   return {
@@ -142,7 +142,11 @@ export const ISSUER_COST_MICRO = 100_000 + 2 * 1000
    starts and again each time an unpaid one is about to be offered for payment, never once a fee is found or handed in
    (a paid fee is always honoured); its created_at is set when the fee is handed in, so the week runs from the payment;
    and a wallet's list says when it may mint next (nextMintAt). On TestNet every kind uses the preview database's issuer (starprint_issuer); on MainNet
-   the key a service is given (mint-runtime.mjs). */
+   the key a service is given (mint-runtime.mjs).
+   Optional, for kinds sold as numbered editions (Zodiac, zodiac-mint.mjs): claim(client, row), called inside the
+   transaction that accepts a payment, returns { traits } to save (a copy's number) or { status: 'refund_due' } when what
+   was paid for can't be had any more; assetName(row) names the asset ("Zodiac Aries #7"); details(row) adds what a
+   wallet's list shows of it. A service's payTo sends the price straight to a wallet instead of buying and burning COZMC. */
 export const STARPRINT_KIND = {
   id: 'starprint', table: 'starprint_mints', unit: 'STAR', label: 'Starprint', note: 'cozmc:starprint:v1', metaPath: 'starprint-meta', weekly: true,
   async prepare(client, wallet, id, { publicName }) {
@@ -207,8 +211,16 @@ export function unjoinedPhrases(words, cap = 32) {
 function setupError(message, code) { return Object.assign(new Error(message), { code }) }
 
 export function createMintService({ db, origin, algod, indexer, dailyCap = 20, monthlyBudgetAlgo = null, lowBalanceAlgo = 2,
-  feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, issuerAddress: expectedIssuer = null, managerAddress, kind = STARPRINT_KIND }) {
+  feeMicro = FEE_MICRO, mainnet = false, issuerMnemonic, issuerAddress: expectedIssuer = null, managerAddress, kind = STARPRINT_KIND,
+  payTo = null }) {
   const net = mainnet ? MAINNET : TESTNET
+  // payTo: the price is a plain payment to this wallet (Zodiac editions: the team's), on either network, instead of
+  // the fee that buys and burns COZMC through the Pact Vault (MainNet) or goes to the issuer (TestNet)
+  if (payTo != null) {
+    payTo = String(payTo).trim()
+    if (!algosdk.isValidAddress(payTo)) throw setupError('The wallet sales are paid to must be a full wallet address.', 'mint_setup_bad_pay_to')
+  }
+  const burns = mainnet && !payTo
   const T = kind.table
   const kindFeeNote = mintRef => `${kind.note}:fee:${mintRef}`
   let fixedIssuer = null
@@ -317,10 +329,11 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     companionId: row.companion_id, serial: Number(row.serial), status: row.status,
     assetId: row.asset_id == null ? null : Number(row.asset_id), txid: row.txid,
     explorer: row.asset_id == null ? null : net.explorer(row.asset_id), publicName: row.public_name,
-    ...(row.status === 'awaiting_fee' ? { fee: { network: net.network, receiver: mainnet ? VAULT_ADDRESS : issuerAddress, burnsCozmc: mainnet, amountMicro: feeMicro, note: kindFeeNote(row.mint_ref) } } : {}),
+    ...(row.status === 'awaiting_fee' ? { fee: { network: net.network, receiver: payTo ?? (mainnet ? VAULT_ADDRESS : issuerAddress), burnsCozmc: burns, amountMicro: feeMicro, note: kindFeeNote(row.mint_ref) } } : {}),
     feeTxid: row.fee_txid ?? null,
     ...(row.status === 'awaiting_fee' && row.found_fee ? { feeFound: row.found_fee } : {}),
     delivery: row.status !== 'confirmed' ? null : { status: row.delivery_status ?? 'awaiting_optin', txid: row.delivery_txid ?? null },
+    ...(kind.details ? { details: kind.details(row) } : {}),
   })
   let issuerAddress = null
 
@@ -349,7 +362,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
   }
 
   /** The fee payment, as the chain records it: confirmed, from this wallet, enough, with this mint's note, to
-      the issuer (TestNet) or to the Pact Vault in a group that burns COZMC in the Bonfire (MainNet).
+      payTo when it is set, else to the issuer (TestNet) or to the Pact Vault in a group that burns COZMC in the Bonfire (MainNet).
       null: not found yet. From the node while it remembers it, otherwise the indexer. */
   async function feePaid(txid, row, receiver) {
     let t = null
@@ -370,9 +383,9 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     }
     if (!t) return null
     const note = t.note ? new TextDecoder().decode(t.note) : ''
-    const paid = t.type === 'pay' && t.sender === row.wallet_address && t.receiver === (mainnet ? VAULT_ADDRESS : receiver)
+    const paid = t.type === 'pay' && t.sender === row.wallet_address && t.receiver === (payTo ?? (mainnet ? VAULT_ADDRESS : receiver))
       && t.amount >= feeMicro && note === kindFeeNote(row.mint_ref)
-    if (!paid || !mainnet) return paid
+    if (!paid || !burns) return paid
     return burnedInGroup(t, row.wallet_address)
   }
 
@@ -466,9 +479,16 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
       if (paid === null) throw new CozmlingRequestError('fee_pending', 409)
       if (!paid) throw new CozmlingRequestError('fee_invalid', 402)
       try {
-        const { rows: [next] } = await db.query(`UPDATE ${T} SET status = 'queued', fee_txid = $3, updated_at = now()${kind.weekly ? ', created_at = now()' : ''}
-          WHERE network = $1 AND companion_id = $2 AND status = 'awaiting_fee' RETURNING *`, [net.network, companionId, feeTxid])
-        row = next ?? (await db.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2`, [net.network, companionId])).rows[0]
+        row = await transaction(db, async client => {
+          const { rows: [current] } = await client.query(`SELECT * FROM ${T} WHERE network = $1 AND companion_id = $2 FOR UPDATE`, [net.network, companionId])
+          if (current.status !== 'awaiting_fee') return current
+          // a kind may claim what the payment buys (a Zodiac copy's number), or find it can't be had any more (refund_due)
+          const claimed = kind.claim ? await kind.claim(client, current) : null
+          const { rows: [next] } = await client.query(`UPDATE ${T} SET status = $4, fee_txid = $3, traits = COALESCE($5, traits), updated_at = now()${kind.weekly ? ', created_at = now()' : ''}
+            WHERE network = $1 AND companion_id = $2 AND status = 'awaiting_fee' RETURNING *`,
+            [net.network, companionId, feeTxid, claimed?.status ?? 'queued', claimed?.traits ?? null])
+          return next
+        })
       } catch (error) {
         if (error?.code === '23505') throw new CozmlingRequestError('fee_invalid', 402)   // that payment already paid for a mint
         throw error
@@ -481,7 +501,7 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
     const params = await algod.getTransactionParams().do()
     params.lastValid = BigInt(params.firstValid) + BigInt(VALID_ROUNDS)
     const txn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
-      ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref, kind }), suggestedParams: params,
+      ...assetFields({ serial: row.serial, origin, manager, issuer: address, mintRef: row.mint_ref, kind, name: kind.assetName?.(row) ?? null }), suggestedParams: params,
     })
     const signed = await sign(txn), txid = txn.txID()
     const { rows: [claimed] } = await db.query(`UPDATE ${T} SET status = 'submitted', txid = $3, first_valid = $4, last_valid = $5,
@@ -538,5 +558,5 @@ export function createMintService({ db, origin, algod, indexer, dailyCap = 20, m
 
   const publicRecord = serial => findPublicRecord(db, serial, kind)
 
-  return { info, list, mint, deliver, publicRecord, network: net.network }
+  return { info, list, mint, deliver, publicRecord, network: net.network, priceMicro: feeMicro, payTo }
 }

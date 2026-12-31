@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions'
-import { cardMintServiceFor, mintServiceFor } from '../cozmling/mint-runtime.mjs'
+import { cardMintServiceFor, mintServiceFor, zodiacMintServiceFor } from '../cozmling/mint-runtime.mjs'
 import { previewPool, readConfig } from '../cozmling/runtime.mjs'
 
 /* Every hour, while minting is switched on: is the Starprint minting account running low? If its spendable ALGO is
@@ -10,10 +10,12 @@ export const config: Config = { schedule: '@hourly' }
 
 export default async function starprintWatch() {
   const accountConfig = readConfig(process.env.CONTEXT ?? 'production', process.env, process.env.SITE_ID)
-  // the same issuer mints player cards (card-mint.mjs), so the watch runs while either is switched on
-  if (!accountConfig?.switches.mint && !accountConfig?.switches.cardMint) return
+  // the same issuer mints player cards (card-mint.mjs); Zodiac copies have their own (zodiac-mint.mjs). The watch runs
+  // while any of them is switched on
+  const s = accountConfig?.switches
+  if (!s?.mint && !s?.cardMint && !s?.zodiacMint) return
   const db = await previewPool(accountConfig)
-  const services = [accountConfig.switches.mint && mintServiceFor, accountConfig.switches.cardMint && cardMintServiceFor].filter(Boolean) as (typeof mintServiceFor)[]
+  const services = [s.mint && mintServiceFor, s.cardMint && cardMintServiceFor, s.zodiacMint && zodiacMintServiceFor].filter(Boolean) as (typeof mintServiceFor)[]
   const seen = new Set<string>()
   for (const service of services) {
     let info
@@ -29,7 +31,7 @@ export default async function starprintWatch() {
 }
 
 async function alert(info: { network: string; issuer: string; spendableAlgo: number | null }) {
-  const text = `COZMC Starprints and player cards: the ${info.network} minting account ${info.issuer} has ${info.spendableAlgo?.toFixed(3)} ALGO spendable, `
+  const text = `COZMC minting (Starprints, player cards or Zodiac copies): the ${info.network} minting account ${info.issuer} has ${info.spendableAlgo?.toFixed(3)} ALGO spendable, `
     + `under the ${process.env.COZMC_STARPRINT_LOW_BALANCE_ALGO ?? 2} ALGO alert level. Top it up (see STARPRINT-NFT-REVIEW.md).`
   console.error(text)
   const hook = process.env.COZMC_ALERT_WEBHOOK_URL

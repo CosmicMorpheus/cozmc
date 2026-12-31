@@ -25,6 +25,9 @@ function switchesFrom(env, production) {
     // player card NFTs (card-mint.mjs): their own switch and pause, off unless set, on previews and production alike
     cardMint: env.COZMC_CARD_MINT === '1',
     cardMintPaused: env.COZMC_CARD_PAUSED === '1',
+    // Zodiac limited editions (zodiac-mint.mjs): the same, with their own switch and pause
+    zodiacMint: env.COZMC_ZODIAC_MINT === '1',
+    zodiacMintPaused: env.COZMC_ZODIAC_PAUSED === '1',
   }
 }
 
