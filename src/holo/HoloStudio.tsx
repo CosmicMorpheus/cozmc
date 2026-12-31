@@ -9,14 +9,19 @@
    - The artworks come from the catalogs in HOLO_CATALOGS (config.ts), joined by id with the list of what is on their cards
      (looks.ts). A new collection is one more catalog there: nothing here counts artworks or expects a zodiac sign.
    - The card is drawn by the supplied renderer, with the card's lettering (lettering.ts). Sparkle over 100 is a second layer of
-     sparkles, which design.mjs adds to it here, before the first card is made. */
+     sparkles, which design.mjs adds to it here, before the first card is made.
+   - The Cosmos tab's moving light over the picture (nebula, currents, starlight, aurora, stardust, comets) is the sky of sky.mjs,
+     drawn with the sparkles in the same way. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 import { HOLO_CATALOGS } from '../config'
 import { galleryHref } from '../gallery/model'
 import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './cardStage'
-import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, readDesign, sameDesign, secondLayer, startingDesign, stillAt } from './design.mjs'
-import type { Design, EyeGlow, Glow } from './design.mjs'
+import { CONTROLS, EYES, FINISH, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, comesAndGoes, firstLayer, leanDesign, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from './design.mjs'
+import type { Design, EyeGlow, Finish, FinishName, FoilPlace, Glow, Layer, Stroke } from './design.mjs'
+import { FoilBrush } from './FoilBrush'
+import { SKY, createSky } from './sky.mjs'
+import type { SkyName } from './sky.mjs'
 import { createPreviewPreset } from './holo-adapter.mjs'
 import type { PublicCatalog, PublicCatalogArtwork } from './holo-adapter.mjs'
 import { loadLettering, useLettering } from './lettering'
@@ -27,12 +32,12 @@ import './holo-studio.css'
 /** An artwork that can be chosen, with the catalog it is in. */
 type Piece = { catalog: PublicCatalog; art: PublicCatalogArtwork }
 /** The renderer's card, as far as the Studio needs it (public/holo/kit/cozmc-card.js). */
-type Drawn = HTMLElement & { configure(patch: object, seconds?: number): unknown; poseAt(seconds: number, x?: number, y?: number): void }
+type Drawn = HTMLElement & { readonly settings: { paused: boolean }; configure(patch: object, seconds?: number): unknown; poseAt(seconds: number, x?: number, y?: number): void }
 
 /* ---------------- the renderer ---------------- */
 
-/** The second layer of sparkles for the next card that is made; the renderer asks for it by itself (addSecondLayer). */
-let nextLayer: { seed: number; amount(): number } | null = null
+/** The second layer of sparkles, and the sky, for the next card that is made; the renderer asks for them by itself (addSecondLayer). */
+let nextLayer: Layer | null = null
 let kit: Promise<boolean> | null = null
 /** The renderer with its second layer and its lettering: true when cards can be made. */
 const loadStudioKit = () => kit ??= Promise.all([loadKit(), loadLettering()]).then(([loaded]) => {
@@ -67,6 +72,12 @@ const ICONS = {
   sliders: <><path d="M3 7h4m5 0h9M3 17h9m5 0h4" /><circle cx="9.5" cy="7" r="2.5" /><circle cx="14.5" cy="17" r="2.5" /></>,
   target: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2" /><path d="M12 1v5m0 12v5M1 12h5m12 0h5" /></>,
   foil: <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />, sparkle: <path d="M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Zm9-3v6m-3-3h6m-3 13v4m-2-2h4" />,
+  nebula: <path d="M6.5 19a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.6 1.2A4 4 0 0 1 17.5 19z" />, currents: <path d="M2 8q5-5 10 0t10 0M2 16q5-5 10 0t10 0" />,
+  starlight: <path d="M12 2q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z" />, aurora: <path d="M3 6q3 3 6 0t6 0 6 0M5 10v8m5-9v12m5-11v9m4-9v6" />,
+  stardust: <><circle cx="6" cy="7" r="1.6" /><circle cx="16" cy="5" r="1" /><circle cx="12" cy="13" r="2.2" /><circle cx="19" cy="16" r="1.4" /><circle cx="6" cy="18" r="1" /></>,
+  comets: <><circle cx="7" cy="17" r="3.5" /><path d="M10 14.5 21 3M13 17l6-6M7 11l6-6" /></>,
+  angle: <path d="M4 20h16M4 20 17 5M11 20a8 8 0 0 0-2-5.6" />, sweep: <><path d="M3 16a9 9 0 1 1 18 0M12 15l5-6M4 19h16" /><circle cx="12" cy="15" r="1.5" /></>,
+  brush: <path d="M6 14c-3 0-2 5-4 6 7 2 10-2 8-5-1-1-2-1-4-1Zm2 0L18 3a2 2 0 0 1 3 3L10 16" />,
   pulse: <path d="M2 12h5l3-9 4 18 3-9h5" />, tilt: <path d="m9 2 10 3-4 15-10-3zM2 11q-3 7 19 2m-3-3 4 3-3 4" />,
   reset: <path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6" />,
 }
@@ -75,6 +86,18 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="holo-ic
 const EFFECTS: { name: 'foil' | 'sparkle' | 'tilt'; label: string; unit: string }[] = [
   { name: 'foil', label: 'Foil intensity', unit: '%' }, { name: 'sparkle', label: 'Foil sparkle', unit: '%' },
   { name: 'tilt', label: 'Tilt range', unit: '°' },
+]
+/** The foil's finishes and where it lies, in the Studio's words. */
+const FINISHES: Record<FinishName, string> = { galaxy: 'Galaxy', gold: 'Gold', prism: 'Prism', ice: 'Ice' }
+const PLACES: Record<FoilPlace, { label: string; about: string }> = {
+  auto: { label: 'Auto', about: 'Soft reflections around the edges of the picture.' }, frame: { label: 'Frame', about: 'Only the frame catches the light.' },
+  full: { label: 'Full', about: 'Foil covers both the frame and the artwork.' }, painted: { label: 'Painted', about: 'Foil covers the frame and your painted areas.' },
+}
+const SWEEPS = ['Off', '1 pass / 8 s', '2 passes / 8 s']
+/** The Cosmos tab: light that moves over the picture (sky.mjs). Each starts at 0, which is off. */
+const COSMOS: { name: SkyName; label: string }[] = [
+  { name: 'nebula', label: 'Nebula clouds' }, { name: 'currents', label: 'Energy currents' }, { name: 'starlight', label: 'Starlight' },
+  { name: 'aurora', label: 'Aurora' }, { name: 'stardust', label: 'Stardust' }, { name: 'comets', label: 'Comets' },
 ]
 /** How bright the glows are once the first one is placed, and the eyes once something else about their glow is set. */
 const PULSE_ON = 60, EYES_ON = 80
@@ -91,7 +114,7 @@ const filled = (value: number, { min, max }: { min: number; max: number }) => ({
 
 /** How wide the plain picture shows while the card is on its way (holo-studio.css). */
 const IMAGE_SIZES = '(max-width: 859px) 72vw, 500px'
-type Tab = 'effects' | 'glows'
+type Tab = 'effects' | 'cosmos' | 'glows'
 /** A step that Undo takes back: the glows before it, what it was, and whether it turned the pulse on. */
 type Step = { glows: Glow[]; what: string; lit: boolean }
 /** Numbers the steps, on and on: also after another tab or artwork, no two of them have the same name. */
@@ -104,6 +127,7 @@ export function HoloStudio() {
   const [designs, setDesigns] = useState<Record<string, Design | null>>({})            // changed on this visit; null: reset
   const [before, setBefore] = useState<{ id: string; design: Design } | null>(null)    // what the last reset replaced
   const [tab, setTab] = useState<Tab>('effects')
+  const [brush, setBrush] = useState(false)                                            // the foil brush is open
   const [paused, setPaused] = useState(false)
   const [large, setLarge] = useState(false)
   const [marks, setMarks] = useState(true)                                             // whether the glows' markers show
@@ -145,11 +169,13 @@ export function HoloStudio() {
   /** Keeps a look being tried, for this visit and in this browser. */
   const put = (next: Design | null) => {
     setDesigns(all => ({ ...all, [chosen]: next }))
-    keep(KEPT + chosen, next && !sameDesign(next, START) ? JSON.stringify(next) : null)
+    // (a look without a sky or a finish of its own is kept as it was before there were any: leanDesign)
+    keep(KEPT + chosen, next && !sameDesign(next, START) ? JSON.stringify(leanDesign(next)) : null)
   }
   /** moving: the card goes on meanwhile (its speed and its tilt can't be seen while it stands). */
   const change = (next: Design | null, moving = false) => {
     const checked = next && readDesign(next)
+    if (checked && next!.finish === design.finish) checked.finish = design.finish   // (the same finish stays the same thing: the card isn't told of its strokes again)
     if (next && !checked) return
     put(checked)
     if (!moving) hold()
@@ -187,20 +213,35 @@ export function HoloStudio() {
   const look = useMemo(() => piece && lookOf(piece, listed), [piece, listed])
   const seed2 = listed?.seed2 ?? otherSeed(look?.seed ?? 0)
   const { color, power, size } = design.eyes
-  const bare = useMemo(() => ({ ...design, glows: [] }), [design.foil, design.sparkle, design.pulse, design.tilt, design.speed, color, power, size])
+  const bare = useMemo(() => ({ ...design, glows: [] }), [design.foil, design.sparkle, design.pulse, design.tilt, design.speed, color, power, size, design.finish, ...SKY.map(name => design[name])])
   const onCard = held ? bare : design   // (the same one, however the glows change meanwhile: the card isn't drawn again)
   const eyes = eyesOf(chosen)
+  const { finish } = design
+  const setFinish = (more: Partial<Finish>, moving = false) => change({ ...design, finish: { ...finish, ...more } }, moving)
+  /** What the brush painted goes onto this artwork's look, and shows: Painted with strokes, the frame alone without any; and with
+      neither foil nor sparkle there would be nothing to see of it. */
+  const applyBrush = (strokes: Stroke[]) => {
+    setBrush(false)
+    change({ ...design, finish: { ...finish, strokes, place: strokes.length ? 'painted' : finish.place === 'painted' ? 'frame' : finish.place }, ...(strokes.length && !design.foil && !design.sparkle && { foil: CONTROLS.foil.start }) })
+  }
   /** Sets something about the eyes' glow; what is set while it is off turns it on, or nothing would be seen of it. */
   const setEyes = (more: Partial<EyeGlow>) => change({ ...design, eyes: { ...design.eyes, ...(!power && { power: EYES_ON }), ...more } })
   const now = useRef({ design: onCard, eyes, look, seed2, paused, stillOnly, held })
   now.current = { design: onCard, eyes, look, seed2, paused, stillOnly, held }
   const maker = {
-    before() { nextLayer = { seed: now.current.seed2, amount: () => secondLayer(now.current.design) } },
+    before() {
+      const sky = createSky(window, now.current.seed2)
+      nextLayer = { seed: now.current.seed2, amount: () => secondLayer(now.current.design), stars: () => firstLayer(now.current.design),
+        under: (c, o) => sky.see(c, o, skyLevels(now.current.design)),
+        // (only a card that moves on the page may show its soft light again for a few pictures; a picture that is taken of it is exact)
+        over: (c, o) => sky.draw(c, o, skyLevels(now.current.design), stillAt(now.current.design), c.canvas.isConnected && !(card() as Drawn | null)?.settings.paused),
+        destroy: () => sky.destroy() }
+    },
     made: (card: HTMLElement) => dress(card as Drawn),
   }
   function dress(card: Drawn) {
     const { design, eyes, look, paused, stillOnly, held } = now.current
-    const still = stillOnly || held, lit = design.pulse > 0 || design.eyes.power > 0
+    const still = stillOnly || held, lit = comesAndGoes(design)
     // at its brightest moment; with no glow at all it just stops where it is
     card.configure({ ...look, ...cardSettings(design, eyes), paused: paused || still }, still && (stillOnly || lit) ? stillAt(design) : undefined)
   }
@@ -210,7 +251,7 @@ export function HoloStudio() {
     const it = card() as Drawn | null
     if (it) dress(it)
     // paused between two beats, a glow that is being set couldn't be seen
-    if (it && paused && !held && (onCard.pulse || onCard.eyes.power) && drawn.current !== onCard) it.poseAt(stillAt(onCard))
+    if (it && paused && !held && comesAndGoes(onCard) && drawn.current !== onCard) it.poseAt(stillAt(onCard))
     drawn.current = onCard
   }, [onCard, look, paused, stillOnly, held])
 
@@ -250,7 +291,8 @@ export function HoloStudio() {
     if (canGoBack) { setBefore(null); return change(before!.design) }
     if (!untouched) { setBefore({ id: chosen, design }); steps.current[chosen] = []; change(null) }
   }
-  const TABS: { id: Tab; label: string; icon: keyof typeof ICONS }[] = [{ id: 'effects', label: 'Effects', icon: 'sliders' }, { id: 'glows', label: 'Glows', icon: 'target' }]
+  const TABS: { id: Tab; label: string; icon: keyof typeof ICONS }[] = [{ id: 'effects', label: 'Effects', icon: 'sliders' }, { id: 'cosmos', label: 'Cosmos', icon: 'nebula' }, { id: 'glows', label: 'Glows', icon: 'target' }]
+  const cosmosOn = COSMOS.filter(({ name }) => design[name] > 0).length
   const goToTab = (id: Tab) => { setTab(id); tabs.current?.querySelectorAll('button')[TABS.findIndex(t => t.id === id)].focus() }
   const moveTab = (e: KeyboardEvent) => {
     const at = TABS.findIndex(t => t.id === tab), to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1
@@ -298,15 +340,37 @@ export function HoloStudio() {
                 </select>
               </div>
               <div role="tablist" aria-label="What to change" ref={tabs} onKeyDown={moveTab}>
-                {TABS.map(t => <button key={t.id} type="button" role="tab" id={`holo-tab-${t.id}`} aria-selected={t.id === tab} aria-controls="holo-tab-panel" tabIndex={t.id === tab ? 0 : -1} onClick={() => setTab(t.id)}><Icon name={t.icon} />{t.label}{t.id === 'glows' && design.glows.length > 0 && ` (${design.glows.length})`}</button>)}
+                {TABS.map(t => <button key={t.id} type="button" role="tab" id={`holo-tab-${t.id}`} aria-selected={t.id === tab} aria-controls="holo-tab-panel" tabIndex={t.id === tab ? 0 : -1} onClick={() => setTab(t.id)}><Icon name={t.icon} />{t.label}{t.id === 'glows' && design.glows.length > 0 && ` (${design.glows.length})`}{t.id === 'cosmos' && cosmosOn > 0 && ` (${cosmosOn})`}</button>)}
               </div>
               <div role="tabpanel" id="holo-tab-panel" aria-labelledby={`holo-tab-${tab}`}>
                 <fieldset>
-                  <legend className="sr-only">{tab === 'effects' ? 'Effects' : 'Glows'}</legend>
-                  {tab === 'effects' ? (
+                  <legend className="sr-only">{TABS.find(t => t.id === tab)!.label}</legend>
+                  {tab === 'cosmos' && <p className="small holo-studio__about" id="holo-cosmos-help">Light that moves over the picture, like a nebula. Each one starts off: raise it to add it. The picture’s bright parts stay clear.</p>}
+                  {tab !== 'glows' ? (
                     <div className="holo-studio__sliders">
-                      {EFFECTS.map(({ name, label, unit }) => <Slider key={name} icon={name} label={label} value={design[name]} of={CONTROLS[name]} text={`${design[name]}${unit}`} set={n => change({ ...design, [name]: n }, name === 'tilt')} press={name === 'tilt' ? undefined : press} />)}
-                      {eyes && (
+                      {/* (the card goes on moving while the sky is set: how it moves is what there is to see) */}
+                      {tab === 'cosmos' && COSMOS.map(({ name, label }) => <Slider key={name} icon={name} label={label} value={design[name]} of={CONTROLS[name]} text={design[name] ? `${design[name]}%` : 'Off'} set={n => change({ ...design, [name]: n }, true)} />)}
+                      {tab === 'effects' && (
+                        <div className="holo-studio__finishes" role="group" aria-label="Foil finish">
+                          {FINISH.names.map(name => <button key={name} type="button" data-finish={name} aria-pressed={finish.name === name} onClick={() => setFinish({ name })}><span aria-hidden="true" />{FINISHES[name]}</button>)}
+                        </div>
+                      )}
+                      {tab === 'effects' && EFFECTS.map(({ name, label, unit }) => <Slider key={name} icon={name} label={label} value={design[name]} of={CONTROLS[name]} text={`${design[name]}${unit}`} set={n => change({ ...design, [name]: n }, name === 'tilt')} press={name === 'tilt' ? undefined : press} />)}
+                      {tab === 'effects' && (
+                        <div className="holo-studio__foil" role="group" aria-labelledby="holo-place">
+                          {/* (the card goes on moving while these two are set: the reflection's way and its sweep are what there is to see) */}
+                          <Slider icon="angle" label="Reflection angle" value={finish.angle} of={FINISH.angle} text={`${finish.angle}°`} set={n => setFinish({ angle: n }, true)} />
+                          <Slider icon="sweep" label="Sweep speed" value={finish.sweep} of={FINISH.sweep} text={SWEEPS[finish.sweep]} set={n => setFinish({ sweep: n }, true)} />
+                          <h3 id="holo-place">Foil placement</h3>
+                          <div className="holo-studio__places">
+                            {FINISH.places.map(place => <button key={place} type="button" aria-pressed={finish.place === place} title={PLACES[place].about}
+                              onClick={() => { if (place === 'painted' && !finish.strokes.length) setBrush(true); else setFinish({ place }) }}>{PLACES[place].label}</button>)}
+                          </div>
+                          <p className="small" role="status">{PLACES[finish.place].about}</p>
+                          <button type="button" className="holo-studio__brush" onClick={() => setBrush(true)}><Icon name="brush" />Foil brush{finish.strokes.length > 0 && ` (${finish.strokes.length})`}</button>
+                        </div>
+                      )}
+                      {tab === 'effects' && eyes && (
                         <div className="holo-studio__eyes" role="group" aria-labelledby="holo-eyes">
                           <h3 id="holo-eyes"><Icon name="pulse" />Eye glow</h3>
                           <p className="small">The eyes light up and fade in an even beat.</p>
@@ -328,6 +392,8 @@ export function HoloStudio() {
           )}
         </div>
       </div>
+      {brush && piece && <FoilBrush key={chosen} picture={{ src: piece.art.image.src, srcSet: [...piece.art.image.smaller, piece.art.image].map(i => `${i.src} ${i.width}w`).join(', '), alt: piece.art.image.alt }}
+        strokes={finish.strokes} apply={applyBrush} close={() => setBrush(false)} />}
     </article>
   )
 }
