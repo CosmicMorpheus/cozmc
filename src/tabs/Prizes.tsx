@@ -5,12 +5,13 @@ import { buildOptInTxn, fetchCozmcBalance, signAndSend } from '../lib/chain'
 import { fmt } from '../lib/format'
 import { friendlyError } from '../lib/errors'
 import { DAY_MS, utcDay } from '../lib/daily'
-import { prizeRotationAt } from '../lib/prizeRotation'
+import { nextRotationUpdate, prizeRotationAt, rotationStartDay } from '../lib/prizeRotation'
 import { dailyLive, dayEnd, featuredGame, payoutAt, PRIZE_START_DAY, PRIZE_TOTAL, standings, winners, type DailyPayout, type Standing } from '../lib/dailyPrize'
 import { Addr, Failed, Loading, useToast } from '../components/ui'
 import { Icon } from '../components/Pixel'
 import { GameThumb } from '../components/GameThumb'
 import { gameById } from '../arcade/games'
+import type { ArcadeGame } from '../arcade/types'
 import { Clock, Ladder, PLACES, playHref, useTick, weekday } from '../components/DailyPrize'
 import { useMe } from '../components/Wallet'
 import { DAILY_PRIZES, EXPLORER_TX, GIVEAWAY } from '../config'
@@ -20,13 +21,13 @@ const at = (ms: number) => `${weekday(Math.floor(ms / DAY_MS), 'short')} ${new D
 
 export function Prizes() {
   useTick(1000)
-  const { scores, payouts, reload } = useChain()
+  const { scores, payouts, reload } = useChain('scores', 'payouts')
   const { activeAddress } = useWallet()
   const { openConnect } = useMe()
   const live = dailyLive(), today = utcDay(), day = live ? today : PRIZE_START_DAY
   const game = featuredGame(day)
 
-  if (!scores.data) return <><Head />{scores.error ? <Failed what="today’s board" retry={() => reload('scores')} /> : <Loading what="today’s board" />}</>
+  if (!scores.data) return <><Head /><RotationNotice today={today} />{scores.error ? <Failed what="today’s board" retry={() => reload('scores')} /> : <Loading what="today’s board" />}</>
   const board = live ? standings(today, scores.data) : []
   const mine = activeAddress ? board.find(s => s.player === activeAddress) : undefined
   const past = Array.from({ length: Math.max(0, Math.min(14, today - PRIZE_START_DAY)) }, (_, i) => today - 1 - i)
@@ -35,6 +36,7 @@ export function Prizes() {
   return (
     <>
       <Head />
+      <RotationNotice today={today} />
       <section className="gw dp-hero" aria-labelledby="dp-prize">
         <div className="gw__main">
           <p className="gw__kicker">{live ? <>Today · {weekday(today)}</> : <>Starts {weekday(PRIZE_START_DAY)} · 00:00 UTC</>}</p>
@@ -44,9 +46,9 @@ export function Prizes() {
           <Clock to={live ? dayEnd(today) : PRIZE_START_DAY * DAY_MS} label={live ? 'Today’s competition ends in' : 'The daily prizes start in'} />
           <p className="gw__draw">{live ? <>Board closes at <b>00:00 UTC</b>. {mine ? <>You’re <b>#{mine.rank}</b> with {fmt(mine.score)}.</> : activeAddress ? 'Post a run to get on the board.' : ''}</> : <>It replaces the weekly 100K giveaway, whose <a href="#/arcade/giveaway">final draw</a> is at the same moment.</>}</p>
         </div>
-        <a className="dpb__game" href={playHref(game.id)} aria-label={`Play ${game.title}`}>
+        <a className="dpb__game" href={playHref(game.id)}>
           <GameThumb game={game} />
-          <span className="dpb__tag">{live ? 'Today’s prize game' : 'First prize game'}</span>
+          <span className="dpb__tag">{live ? 'Today’s prize game' : 'First prize game'}</span>{' '/* the link reads “Today’s prize game Moonshot”; both labels sit on the picture, so it takes no room */}
           <span className="dpb__title">{game.title}</span>
         </a>
         <div className="gw__actions">
@@ -143,7 +145,7 @@ function PastDay({ day, rows, paid, me, today }: { day: number; rows: Standing[]
 /** A prize that's due but not paid yet: usually the winner hasn't opted in to COZMC; let them fix that here. */
 function Pending({ winner, amount, me }: { winner: string; amount: number; me?: string | null }) {
   const { algodClient, signTransactions } = useWallet()
-  const { reload } = useChain()
+  const { reload } = useChain()   // asks for nothing: only reloads
   const toast = useToast()
   const [optedIn, setOptedIn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
@@ -157,6 +159,35 @@ function Pending({ winner, amount, me }: { winner: string; amount: number; me?: 
     }}>Opt in to get {fmt(amount)} COZMC</button>
   )
   return <span className="muted small">{optedIn === false ? 'Waiting for the winner to opt in to COZMC' : `${fmt(amount)} COZMC · paid in the next daily run (from 00:05 UTC)`}</span>
+}
+
+/**
+ * A dated change to the prize games (DAILY_PRIZES.rotationUpdates), announced at the top
+ * of this page until it starts, as the rules promise. It goes by itself at 00:00 UTC on the day.
+ */
+function RotationNotice({ today }: { today: number }) {
+  const next = nextRotationUpdate(today, DAILY_PRIZES)
+  if (!next) return null
+  const now = prizeRotationAt(today, DAILY_PRIZES).rotation
+  const games = next.rotation.map(gameById).filter((g): g is ArcadeGame => !!g)
+  if (!games.length) return null
+  const added = games.filter(g => !now.includes(g.id))
+  const when = `${weekday(rotationStartDay(next))} at 00:00 UTC`
+  const name = (g: ArcadeGame) => g.subtitle ? `${g.title}: ${g.subtitle}` : g.title
+  const lead = added[0] ?? games[0]
+  return (
+    <a className="gw-strip newgame-strip dp-change" href={`#/arcade/${lead.id}`}>
+      <span className="gw-strip__icon" aria-hidden="true"><Icon name="trophy" size={18} /></span>
+      <span className="gw-strip__text">
+        <b>{added.length
+          ? <>{added.map(name).join(' and ')} {added.length > 1 ? 'join' : 'joins'} the daily prizes on {when}.</>
+          : <>The prize games change on {when}.</>}</b>
+        {added.length === 1 && <> {added[0].tagline}</>}
+        {' '}From that day the prize game rotates {games.map(g => g.title).join(' → ')}, one a day. Prizes and rules stay the same: {DAILY_PRIZES.prizes.map(fmt).join(' / ')} COZMC for the top three Daily Challenge scores posted that day.
+      </span>
+      <span className="gw-strip__go">Play free →</span>
+    </a>
+  )
 }
 
 function Rules() {

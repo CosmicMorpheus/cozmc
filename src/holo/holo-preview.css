@@ -1,0 +1,7 @@
+/* A Holo card on its stage (src/holo/cardStage.tsx): the plain picture with its title first, then the card. */
+/* what the adapter puts in the stage: figure.holo-preview > img.holo-preview-image, cozmc-card, figcaption.holo-preview-caption */
+.holo-page .holo-preview-image { width: 100%; height: auto; border: 1px solid var(--line-2) }
+.holo-page__stage[data-awaiting-card] .holo-preview-image, .holo-preview[data-holo-status="loading"] .holo-preview-image { aspect-ratio: 5 / 7; object-fit: contain; background: #000 }
+.holo-page .holo-preview-caption { display: grid; gap: 2px; margin-top: 14px; text-align: center }
+.holo-page .holo-preview-title { font: 800 1.5rem/1.1 var(--sans); font-stretch: 70%; text-transform: uppercase; overflow-wrap: anywhere }
+.holo-page .holo-preview-credit { color: var(--mist); font-size: 14px }

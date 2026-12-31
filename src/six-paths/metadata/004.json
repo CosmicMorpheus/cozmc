@@ -1,0 +1,14 @@
+{
+  "name": "COZMC 004 - The Keeper",
+  "description": "A seedling takes root in a crack in the Keeper’s armor. He turns his shoulder toward a break in the canopy.",
+  "image": "COZMC-004-The-Keeper.png",
+  "image_integrity": "sha256-1mr5r2phAjLQKh1Np9w6DEl1y8tigDQVpNrrs7Y/DWM=",
+  "image_mimetype": "image/png",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "The Keeper",
+    "Path": "Nature",
+    "Accent": "Green",
+    "Motif": "Seedling"
+  }
+}

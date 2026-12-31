@@ -4,20 +4,23 @@
      DATABASE_URL=… node scripts/starprint-pause.mjs status
      DATABASE_URL=… node scripts/starprint-pause.mjs on      pause
      DATABASE_URL=… node scripts/starprint-pause.mjs off     resume
+   Add --cards to pause or resume player card minting instead (card-mint.mjs), which has its own switch.
    The URL is never printed. */
 import pg from 'pg'
 
 const url = process.env.DATABASE_URL
 const action = process.argv[2]
-if (!url || !['status', 'on', 'off'].includes(action)) { console.error('Usage: DATABASE_URL=… node scripts/starprint-pause.mjs status|on|off'); process.exit(1) }
+const cards = process.argv.includes('--cards')
+const flag = cards ? 'card_paused' : 'starprint_paused', what = cards ? 'Player card' : 'Starprint'
+if (!url || !['status', 'on', 'off'].includes(action)) { console.error('Usage: DATABASE_URL=… node scripts/starprint-pause.mjs status|on|off [--cards]'); process.exit(1) }
 const db = new pg.Pool({ connectionString: url, max: 1 })
 try {
   if (action !== 'status') {
-    await db.query(`INSERT INTO cozmc_runtime_flags (name, value) VALUES ('starprint_paused', $1)
-      ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [action === 'on'])
+    await db.query(`INSERT INTO cozmc_runtime_flags (name, value) VALUES ($2, $1)
+      ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [action === 'on', flag])
   }
-  const { rows: [row] } = await db.query("SELECT value, updated_at FROM cozmc_runtime_flags WHERE name = 'starprint_paused'")
-  console.log(row?.value ? `Starprint minting is PAUSED (since ${row.updated_at.toISOString()}).` : 'Starprint minting is running.')
+  const { rows: [row] } = await db.query('SELECT value, updated_at FROM cozmc_runtime_flags WHERE name = $1', [flag])
+  console.log(row?.value ? `${what} minting is PAUSED (since ${row.updated_at.toISOString()}).` : `${what} minting is running.`)
 } catch (error) {
   if (error?.code === '42P01') console.error('This database has no pause table yet: run scripts/db-migrate.mjs --apply first.')
   else throw error

@@ -1,0 +1,14 @@
+{
+  "name": "COZMC 003 - The Builder",
+  "description": "The arch will take another season. Tonight, the Builder sets one brick level with the last.",
+  "image": "COZMC-003-The-Builder.png",
+  "image_integrity": "sha256-oaLR0Y9uD5m0Fp/8RhU7bnVsrE4a2GFe8KiZdi83G+0=",
+  "image_mimetype": "image/png",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "The Builder",
+    "Path": "Discipline",
+    "Accent": "Ember",
+    "Motif": "Fireclay brick"
+  }
+}

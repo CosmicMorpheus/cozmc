@@ -1,0 +1,14 @@
+{
+  "name": "COZMC 006 - The Ascendant",
+  "description": "As the moon slips into shadow, whole mountains lift from the earth. The Ascendant holds still for one more breath.",
+  "image": "COZMC-006-The-Ascendant.png",
+  "image_integrity": "sha256-9GP0vTV6sThPHFYLXiTPLTyksIFd7RcqjmrVOFNjc7c=",
+  "image_mimetype": "image/png",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "The Ascendant",
+    "Path": "Self-Mastery",
+    "Accent": "Violet",
+    "Motif": "Eclipsed moon"
+  }
+}

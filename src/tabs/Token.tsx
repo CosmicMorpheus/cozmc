@@ -1,11 +1,13 @@
+import { burnTotalLabel } from '../lib/bonfire'
 import type { ReactNode } from 'react'
 import { useChain } from '../lib/data'
 import { compact, fmt } from '../lib/format'
 import { CopyBtn, Failed, Loading } from '../components/ui'
-import { ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, CREATOR, DAILY_PRIZES, EXPLORER_ACCOUNT, GIVEAWAY, KNOWN_ACCOUNTS, SCORE_FEE_ALGO } from '../config'
+import { ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, BURN_GOAL, BURN_MILESTONES, CREATOR, DAILY_PRIZES, EXPLORER_ACCOUNT, GIVEAWAY, KNOWN_ACCOUNTS, SCORE_FEE_ALGO } from '../config'
 import { dailyLive, PRIZE_START_DAY, PRIZE_TOTAL } from '../lib/dailyPrize'
 import { finalDrawAt, weekStart } from '../lib/giveaway'
 import { DAY_MS } from '../lib/daily'
+import { reachedOn } from '../lib/milestones'
 
 /* Community › Token: the published facts about COZMC, read live from Algorand wherever possible.
    Only what's known: the asset's own settings, where the supply sits right now, the official
@@ -14,7 +16,7 @@ const date = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: '
 const pct = (part: number, total: number) => { const v = (part / total) * 100; return v > 0 && v < 0.1 ? '<0.1%' : `${v.toFixed(v < 10 ? 1 : 0)}%` }
 
 export function Token() {
-  const { asset, holders, burned, reload } = useChain()
+  const { asset, holders, burned, reload } = useChain('asset', 'holders', 'burned')
   const a = asset.data, live = dailyLive()
 
   return (
@@ -67,8 +69,13 @@ export function Token() {
           <Step status="Done" title="Launched on Haystack">COZMC launched on Haystack.</Step>
           <Step status="Done" title="Bonding complete">COZMC now has an ALGO/COZMC liquidity pool on Pact.</Step>
           <Step status="Live" title="Every posted score burns COZMC">Posting an arcade score costs {SCORE_FEE_ALGO} ALGO. In the same transaction it buys COZMC on Pact and burns it in the Bonfire.</Step>
-          <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title="Community burn goal">
-            {compact(BURN_GOAL.amount)} COZMC burned together {BURN_GOAL.reward}.{burned.data != null && <> {compact(burned.data)} burned so far.</>}
+          {BURN_MILESTONES.map(m => (
+            <Step key={m.amount} status="Reached" when={reachedOn(m, 'short')} title={`${compact(m.amount)} burned together`}>
+              The community burned {compact(m.amount)} COZMC in the Bonfire.{m.unlocked && <> It unlocked {m.unlocked}.</>}{m.note && <> {m.note}</>}
+            </Step>
+          ))}
+          <Step status={burned.data != null && burned.data >= BURN_GOAL.amount ? 'Reached' : 'Live'} title={BURN_GOAL.reward ? 'Community burn goal' : 'Next burn goal'}>
+            {compact(BURN_GOAL.amount)} COZMC burned together{BURN_GOAL.reward && <> {BURN_GOAL.reward}</>}.{burned.data != null && <> {burnTotalLabel(burned.data)} burned so far.</>}
           </Step>
           <Step status={live ? 'Ended' : 'Final week'} when={`${date(weekStart(1))} to ${date(finalDrawAt())}`} title="Weekly giveaway">
             {compact(GIVEAWAY.prize)} COZMC a week for {GIVEAWAY.lastWeek} weeks, drawn on-chain every Monday at 00:00 UTC and sent by the team. <a href="#/arcade/giveaway">Draws and winners</a>
@@ -86,14 +93,17 @@ export function Token() {
 
 /** The supply split by where it sits now: live balances, so it always adds up to the total. */
 function Breakdown({ total }: { total: number }) {
-  const { holders, burned } = useChain()
+  const { holders, burned } = useChain('holders', 'burned')
   const bal = (addr: string) => holders.data?.find(h => h.address === addr)?.wallet ?? 0
-  const pools = Object.entries(KNOWN_ACCOUNTS).filter(([addr, k]) => k.exclude && addr !== BONFIRE_ADDRESS).reduce((s, [addr]) => s + bal(addr), 0)
-  const creator = bal(CREATOR), prize = bal(DAILY_PRIZES.payer), gone = burned.data ?? bal(BONFIRE_ADDRESS)
+  const known = Object.entries(KNOWN_ACCOUNTS)
+  const pools = known.filter(([addr, k]) => k.exclude && !k.team && addr !== BONFIRE_ADDRESS).reduce((s, [addr]) => s + bal(addr), 0)
+  // the team's wallets, with the COZMC they have staked (what they put into the pool lies in the pool)
+  const own = known.filter(([, k]) => k.team).map(([addr]) => holders.data?.find(h => h.address === addr)), ownLp = own.reduce((s, h) => s + (h?.lp ?? 0), 0)
+  const team = own.reduce((s, h) => s + (h ? h.wallet + h.staked : 0), 0), prize = bal(DAILY_PRIZES.payer), gone = burned.data ?? bal(BONFIRE_ADDRESS)
   const rows = [
-    { key: 'community', label: 'Community wallets', note: 'Everyone else, including COZMC staked in Pact farms', amount: Math.max(0, total - pools - creator - prize - gone) },
-    { key: 'pools', label: 'Liquidity pools', note: 'The ALGO/COZMC pool on Pact and other pool contracts', amount: pools },
-    { key: 'creator', label: 'Creator wallet', note: 'The COZMC team’s wallet', amount: creator },
+    { key: 'community', label: 'Community wallets', note: 'Everyone else, including COZMC staked in Pact farms', amount: Math.max(0, total - pools - team - prize - gone) },
+    { key: 'pools', label: 'Liquidity pools', note: `The ALGO/COZMC pool on Pact and other pool contracts${ownLp >= 1 ? `. The team put in ${compact(ownLp)} of it` : ''}`, amount: pools },
+    { key: 'creator', label: 'Team wallets', note: 'What the COZMC team holds, including what it has staked in Pact farms', amount: team },
     { key: 'prize', label: 'Prize wallet', note: 'Pays the daily prizes', amount: prize },
     { key: 'burned', label: 'Burned', note: 'In the Bonfire, gone for good', amount: gone },
   ]
@@ -107,7 +117,7 @@ function Breakdown({ total }: { total: number }) {
           <li key={r.key}>
             <span className={`tk-dot tk-bar__${r.key}`} aria-hidden="true" />
             <span className="tk-rows__what"><b>{r.label}</b><small>{r.note}</small></span>
-            <span className="tk-rows__amt"><b>{pct(r.amount, total)}</b><small>{fmt(Math.round(r.amount))}</small></span>
+            <span className="tk-rows__amt"><b>{pct(r.amount, total)}</b><small>{r.key === 'burned' ? fmt(r.amount, 6) : fmt(Math.round(r.amount))}</small></span>
           </li>
         ))}
       </ul>

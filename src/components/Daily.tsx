@@ -13,7 +13,7 @@ import { GameThumb } from './GameThumb'
 
 /* Home's Daily Challenge panel: one row per game, today's leader, your run, a way in. */
 export function DailyPanel({ go }: { go: (t: TabId, sub?: string) => void }) {
-  const { scores } = useChain()
+  const { scores } = useChain('scores')
   const { activeAddress } = useWallet()
   const profile = useProfile()
   const [, tick] = useState(0)

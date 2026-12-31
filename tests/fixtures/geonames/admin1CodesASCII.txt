@@ -1,0 +1,6 @@
+US.CA	California	California	5332921
+US.TX	Texas	Texas	4736286
+US.NY	New York	New York	5128638
+GB.ENG	England	England	6269131
+FR.11	Île-de-France	Ile-de-France	3012874
+CA.08	Ontario	Ontario	6093943

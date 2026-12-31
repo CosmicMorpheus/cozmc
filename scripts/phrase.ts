@@ -62,6 +62,19 @@ export function seedFromTwentyFour(phrase: string): Uint8Array | null {
 }
 
 /* ---------------- 24-word (BIP-39) phrases ---------------- */
+/** What is wrong with 24 words, without saying any of them: 'unknown_word' (one isn't in the standard list),
+    'checksum' (BIP-39's own check on the 24 fails: a word is wrong or out of place), or null for a valid BIP-39 phrase. */
+export function twentyFourProblem(phrase: string): 'unknown_word' | 'checksum' | null {
+  const list = wordList(), idx = phrase.split(' ').map(w => list.indexOf(w))
+  if (idx.length !== 24 || idx.includes(-1)) return 'unknown_word'
+  let bits = 0n
+  for (const v of idx) bits = (bits << 11n) | BigInt(v)                 // BIP-39 reads the first word's bits first
+  const entropy = Buffer.alloc(32)
+  let e = bits >> 8n
+  for (let k = 31; k >= 0; k--) { entropy[k] = Number(e & 0xffn); e >>= 8n }
+  return createHash('sha256').update(entropy).digest()[0] === Number(bits & 0xffn) ? null : 'checksum'
+}
+
 export const bip39Seed = (phrase: string) => pbkdf2Sync(Buffer.from(phrase.normalize('NFKD')), Buffer.from('mnemonic'), 2048, 64, 'sha512')
 const H = (n: number) => (0x80000000 + n) >>> 0
 const u32 = (n: number, little: boolean) => { const b = Buffer.alloc(4); little ? b.writeUInt32LE(n) : b.writeUInt32BE(n); return b }

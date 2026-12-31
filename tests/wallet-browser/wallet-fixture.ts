@@ -32,5 +32,7 @@ Object.assign(window, {
 })
 
 export const ScopeType = { AUTH: 1 }
+// the real scheme detection (ed25519 or Falcon), so sign-in picks the scheme as the site does
+export { getSignDataScheme } from '@txnlab/use-wallet'
 export const useWallet = () => ({ ...useSyncExternalStore(subscribe, () => snapshot), isReady: true, signData })
 export const useMe = () => ({ openConnect: () => { details.connections++ } })

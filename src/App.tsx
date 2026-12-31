@@ -7,7 +7,7 @@ import { MusicButton } from './components/Music'
 import { Ticker } from './components/Ticker'
 import { Unlocks } from './components/Unlocks'
 import { InstallButton } from './components/Install'
-import { CommunityButtons, PactButton, Social } from './components/Community'
+import { CommunityButtons, HaystackLink, PactButton, Social } from './components/Community'
 import { Motto } from './components/Motto'
 import { GiveawayChip } from './components/GiveawayStrip'
 import { DailyChip } from './components/DailyPrize'
@@ -15,58 +15,96 @@ import { dailyLive } from './lib/dailyPrize'
 import { previewAsOf, previewLabel } from './lib/previewDate'
 import { SiteMenu } from './components/SiteMenu'
 import { Home } from './tabs/Home'
-import { ASA_ID, HAYSTACK_INVITE } from './config'
+import { ASA_ID, EVENT_HORIZON_ANNOUNCED, SOCIAL } from './config'
 import { GAMES } from './arcade/games'
 import { unlock } from './lib/profile'
 import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
-import { COZMLING_WALLET_ACCOUNT } from './cozmling/flags'
+import { COZMLING_WALLET_ACCOUNT, COZMLINGS_HIDDEN } from './cozmling/flags'
+import { Recovery } from './components/Recovery'
+import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
 const BACKGROUND_MOTION = 'cozmc:background-motion'
 
 // every tab but Home loads on first visit
-const Companion = lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
+// (with Cozmlings hidden the Cozmling pages aren't in the build: every #/cozmling address goes on to #/starprints, see parse.
+// The Cozmling tab below checks COZMLINGS_HIDDEN too, so no VITE_COZMLING_* switch brings any of it back: the live project
+// sets VITE_COZMLING_WALLET_ACCOUNT=1, and its build should match one made without it)
+const Companion = COZMLINGS_HIDDEN ? null : lazy(() => import('./tabs/Companion').then(m => ({ default: m.Companion })))
+const PlaytestLab = lazy(() => import('./tabs/PlaytestLab'))
 const Arcade = lazy(() => import('./tabs/Arcade').then(m => ({ default: m.Arcade })))
 const Leaderboard = lazy(() => import('./tabs/Leaderboard').then(m => ({ default: m.Leaderboard })))
 const Holders = lazy(() => import('./tabs/Holders').then(m => ({ default: m.Holders })))
 const Card = lazy(() => import('./tabs/Card').then(m => ({ default: m.Card })))
 const Giveaway = lazy(() => import('./tabs/Giveaway').then(m => ({ default: m.Giveaway })))
 const Prizes = lazy(() => import('./tabs/Prizes').then(m => ({ default: m.Prizes })))
+const HowToPlay = lazy(() => import('./tabs/HowToPlay').then(m => ({ default: m.HowToPlay })))
 const Adrift = lazy(() => import('./tabs/Adrift').then(m => ({ default: m.Adrift })))
+const Slingshot = lazy(() => import('./slingshot/Slingshot').then(m => ({ default: m.Slingshot })))
 const Philosophy = lazy(() => import('./tabs/Philosophy').then(m => ({ default: m.Philosophy })))
 const Bonfire = lazy(() => import('./tabs/Bonfire').then(m => ({ default: m.Bonfire })))
+const Gallery = lazy(() => import('./tabs/Gallery').then(m => ({ default: m.Gallery })))
 const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })))
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
+// Starprints: a birth chart of a chosen birthday, kept in a verified wallet and minted as an NFT (src/starprints/)
+const Starprints = lazy(() => import('./starprints/StarprintsPage').then(m => ({ default: m.StarprintsPage })))
+// the free Holo Studio (#/holo-studio), reached from the Zodiac artworks in the gallery and by the menu's search: no tab or footer entry
+const HoloStudio = lazy(() => import('./holo/HoloStudio').then(m => ({ default: m.HoloStudio })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
-const CozmlingV2 = COZMLING_V2 ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
+const CozmlingV2 = COZMLING_V2 && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
-const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
+const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-export type TabId = 'home' | 'cozmling' | 'arcade' | 'community' | 'about'
+/** The header's tabs, and the Holo Studio, which TABS and the footer leave out. */
+export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about' | 'holo-studio'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'cozmling', label: 'Cozmling', icon: 'cozmling' },
+  { id: 'starprints', label: 'Starprints', icon: 'starprint' },
+  { id: 'cozmling', label: 'Cozmling', icon: 'cozmling' },   // left out of the live site while COZMLINGS_ON_LIVE (src/config.ts) is false
   { id: 'arcade', label: 'Arcade', icon: 'arcade' },
+  { id: 'event-horizon', label: 'Event Horizon', icon: 'slingshot' },   // games played for COZMC, kept apart from the free Arcade
   { id: 'community', label: 'Community', icon: 'holders' },
   { id: 'about', label: 'About', icon: 'about' },
 ]
+
+/* Pages with their own tab in the header as well as their place in a section, each right after the tab named:
+   one click from every page. While on one, its own tab is lit, not the section's. */
+const SHORTCUTS: { after: TabId; tab: TabId; sub: string; label: string; icon?: IconName; emoji?: string; className: string }[] = [
+  { after: 'arcade', tab: 'arcade', sub: 'playtest-lab', label: 'Playtest Lab', icon: 'lab', className: 'tabs__tab--lab' },
+  { after: 'community', tab: 'community', sub: 'bonfire', label: 'The Bonfire', emoji: '🔥', className: 'tabs__tab--fire' },
+  { after: 'community', tab: 'community', sub: 'gallery', label: 'Gallery', icon: 'gallery', className: 'tabs__tab--gallery' },
+  // the player's own card, next to the Gallery (the founder's call, 24 Dec 2026); its page stays in the Arcade
+  { after: 'community', tab: 'arcade', sub: 'card', label: 'My player card', icon: 'card', className: 'tabs__tab--card' },
+]
+/** How many tabs the header shows: ten on the live site (Starprints and My player card, no Cozmlings), eleven on the
+    test sites (Cozmlings too). From nine the tabs sit closer together on narrower desktops; from ten they also drop their
+    icons, and below 1440px their words get a touch smaller, the more so at eleven (styles.css). */
+const TAB_COUNT = TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).length + SHORTCUTS.length
+const TABS_CLASS = `tabs${TAB_COUNT >= 9 ? ' tabs--crowded' : ''}${TAB_COUNT >= 10 ? ' tabs--ten' : ''}${TAB_COUNT >= 11 ? ' tabs--eleven' : ''}`
 
 /* Arcade and Community each hold a few pages under one tab. '' is the section's front page. */
 type Section = { id: string; label: string; icon: IconName }
 const SECTIONS: Partial<Record<TabId, Section[]>> = {
   arcade: [
     { id: '', label: 'Games', icon: 'arcade' },
+    { id: 'playtest-lab', label: 'Playtest Lab', icon: 'lab' },
     { id: 'boards', label: 'Leaderboards', icon: 'leaderboard' },
     { id: 'prizes', label: 'Daily prizes', icon: 'trophy' },
     { id: 'giveaway', label: 'Giveaway', icon: 'gift' },     // the weekly giveaway: hidden from the menu once the daily prizes start
-    { id: 'card', label: 'Your card', icon: 'card' },
+    { id: 'card', label: 'My player card', icon: 'card' },
+    { id: 'how-to-play', label: 'How to play', icon: 'play' },
+  ],
+  // Event Horizon: games played for COZMC. Slingshot is in practice mode (pretend COZMC) until its house contract opens (SLINGSHOT_APP_ID).
+  'event-horizon': [
+    { id: 'slingshot', label: 'Slingshot', icon: 'slingshot' },
   ],
   community: [
     { id: 'holders', label: 'Holders', icon: 'holders' },
     { id: 'bonfire', label: 'The Bonfire', icon: 'fire' },
     { id: 'wisdom', label: 'Wisdom', icon: 'philosophy' },
+    { id: 'gallery', label: 'Gallery', icon: 'gallery' },
     { id: 'token', label: 'Token', icon: 'lock' },
   ],
 }
@@ -77,8 +115,15 @@ const MOVED: Record<string, string> = { leaderboard: 'arcade/boards', giveaway: 
 function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   let [t, sub, extra] = location.hash.replace(/^#\/?/, '').split('/')
   if (MOVED[t]) { history.replaceState(null, '', `#/${MOVED[t]}`); [t, sub] = MOVED[t].split('/'); extra = '' }
-  const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
-  return { tab, sub: sub || (tab === 'community' ? 'holders' : null), extra: extra || null }
+  t = t.replace(/^holo-studio\?.*/, 'holo-studio')   // #/holo-studio?artwork=<id>: the Studio reads which one itself
+  const tab = (TABS.some(x => x.id === t) || t === 'holo-studio' ? t : 'home') as TabId
+  // the Minted cards page was taken off the site (the founder's call, 28 Dec 2026): its link opens My player card
+  if (tab === 'arcade' && sub === 'minted-cards') { history.replaceState(null, '', '#/arcade/card'); return { tab, sub: 'card', extra: null } }
+  if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
+  // with Cozmlings hidden (the live site), an old Cozmling link goes on to Starprints (the founder's call, 24 Dec 2026);
+  // and making a Starprint moved from #/starprints/new onto the Starprints page itself
+  if ((tab === 'cozmling' && COZMLINGS_HIDDEN) || (tab === 'starprints' && sub === 'new')) { history.replaceState(null, '', '#/starprints'); return { tab: 'starprints', sub: null, extra: null } }
+  return { tab, sub: sub || (tab === 'community' ? 'holders' : tab === 'event-horizon' ? 'slingshot' : null), extra: extra || null }
 }
 /** The section page a route is on ('' for the Arcade floor and the games themselves). */
 const pageOf = (tab: TabId, sub: string | null) => SECTIONS[tab]?.find(s => s.id && s.id === sub)?.id ?? ''
@@ -89,7 +134,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
   return (
     <nav className="subnav" aria-label={`${TABS.find(t => t.id === tab)?.label} pages`}>
       <div className="subnav__links">
-        {items.filter(s => !(s.id === 'giveaway' && dailyLive())).map(s => (
+        {items.filter(s => s.id !== 'bonfire' && !(s.id === 'giveaway' && dailyLive())).map(s => (
           <a key={s.id} href={`#/${tab}${s.id ? `/${s.id}` : ''}`} className={s.id === 'giveaway' || s.id === 'prizes' ? 'is-gold' : undefined} aria-current={active === s.id ? 'page' : undefined}>
             <Icon name={s.icon} size={11} /><span>{s.label}</span>
           </a>
@@ -101,8 +146,9 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['cozmling', 'Cozmling'], ['arcade', 'Arcade'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'Your card'],
-  ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/token', 'Token'], ['about', 'About'],
+  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'My player card'],
+  ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
+  ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
 /** Focus the page's main heading, or the main area if it has none (the skip link uses this directly). */
@@ -126,7 +172,8 @@ function focusNewPage(main: HTMLElement | null) {
   function settle() {
     if (done) return
     const active = document.activeElement
-    if (active && active !== before && active !== document.body && main!.contains(active)) return finish()
+    // (a dialog the new page opened, such as the gallery's enlarged view, counts as the page's own)
+    if (active && active !== before && active !== document.body && (main!.contains(active) || active.closest('[role="dialog"]'))) return finish()
     const heading = main!.querySelector('h1')
     if ((heading && (heading !== old || heading.textContent !== oldText)) || performance.now() - started > 2000) { finish(); focusPage(main) }
   }
@@ -141,7 +188,7 @@ export function App() {
   const [backgroundPaused, setBackgroundPaused] = useState(() => {
     try { return localStorage.getItem(BACKGROUND_MOTION) === 'paused' } catch { return false }
   })
-  const playingGame = route.tab === 'arcade' && (route.sub === 'adrift' || GAMES.some(game => game.id === route.sub))
+  const playingGame = route.tab === 'event-horizon' || (route.tab === 'arcade' && (route.sub === 'adrift' || GAMES.some(game => game.id === route.sub)))
   // pages with a background of their own (the Star Chart's nebula) follow the same Pause background choice
   useEffect(() => { document.documentElement.toggleAttribute('data-background-paused', backgroundPaused) }, [backgroundPaused])
   const main = useRef<HTMLElement>(null)
@@ -159,12 +206,15 @@ export function App() {
   }, [])
   const go = useCallback((t: TabId, sub?: string) => { location.hash = `#/${t}${sub ? `/${sub}` : ''}` }, [])
   const openBurn = useCallback(() => setBurnOpen(true), [])
-  const onBonfire = route.tab === 'community' && route.sub === 'bonfire'
+  const shortcut = SHORTCUTS.find(x => x.tab === route.tab && x.sub === route.sub)
+  const onBonfire = shortcut?.sub === 'bonfire'
   useEffect(() => { if (import.meta.env.DEV && location.search.includes('legend')) setBurnOpen(true) }, [])
 
   // the browser tab says where you are
   useEffect(() => {
+    if (route.tab === 'community' && route.sub === 'gallery') return   // the gallery names its own collections
     const game = route.tab === 'arcade' && route.sub ? GAMES.find(g => g.id === route.sub) : null
+    if (route.tab === 'holo-studio') return   // named by the page
     const page = SECTIONS[route.tab]?.find(s => s.id && s.id === route.sub)
     const label = page?.label ?? TABS.find(t => t.id === route.tab)?.label
     document.title = game ? `${game.title} | COZMC Arcade` : route.tab === 'arcade' && route.sub === 'adrift' ? 'Adrift | COZMC Arcade' : route.tab === 'home' ? 'COZMC: community & philosophy on Algorand' : `${label} | COZMC`
@@ -207,19 +257,19 @@ export function App() {
       <header className="top">
         <div className="wrap top__in">
           <SiteMenu currentPath={`${route.tab}${route.sub ? `/${route.sub}` : ''}`} />
+          {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
-          <nav className="tabs" aria-label="Sections" ref={tabsRef}>
-            {TABS.map(t => (
+          <nav className={TABS_CLASS} aria-label="Sections" ref={tabsRef}>
+            {TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).map(t => (
               <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}`} aria-current={route.tab === t.id && !onBonfire ? 'page' : undefined}>
+                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'starprints' ? ' tabs__tab--sp' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
                   <Icon name={t.icon} size={13} /><span>{t.label}</span>
                 </a>
-                {/* the Bonfire gets its own tab, one click from every page */}
-                {t.id === 'community' && (
-                  <a href="#/community/bonfire" className="tabs__tab tabs__tab--fire" aria-current={onBonfire ? 'page' : undefined}>
-                    <span className="tabs__emoji" aria-hidden="true">🔥</span><span>The Bonfire</span>
+                {SHORTCUTS.filter(x => x.after === t.id).map(x => (
+                  <a key={x.sub} href={`#/${x.tab}/${x.sub}`} className={`tabs__tab ${x.className}`} aria-current={shortcut === x ? 'page' : undefined}>
+                    {x.emoji ? <span className="tabs__emoji" aria-hidden="true">{x.emoji}</span> : x.icon && <Icon name={x.icon} size={13} />}<span>{x.label}</span>
                   </a>
-                )}
+                ))}
               </Fragment>
             ))}
           </nav>
@@ -234,42 +284,52 @@ export function App() {
 
       <main id="main" className="wrap main" ref={main} tabIndex={-1}>
         <Suspense fallback={<p className="state state--load tab-loading"><span className="blink">▮</span> Loading…</p>}>
-        <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />
+        {/* the Bonfire is a section of its own in the header, so it has no Community sub-tabs */}
+        {!onBonfire && <SubNav tab={route.tab} active={pageOf(route.tab, route.sub)} />}
         <div className="page" key={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
+        <Recovery area={`${route.tab}/${pageOf(route.tab, route.sub)}`}>
         {route.tab === 'home' && <Home go={go} onBurn={openBurn} />}
-        {route.tab === 'cozmling' && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
+        {route.tab === 'starprints' && <Starprints sub={route.sub} extra={route.extra} />}
+        {route.tab === 'cozmling' && !COZMLINGS_HIDDEN && (CozmlingDev && route.sub === 'dev' ? <CozmlingDev />
           : CozmlingV2 ? <CozmlingV2 sub={route.sub} extra={route.extra} />
             : COZMLING_WALLET_ACCOUNT ? <p role="status">The Cozmling wallet-account preview needs the rebuilt Star Loft.</p>
-              : <Companion />)}
+              : Companion && <Companion />)}
         {route.tab === 'arcade' && (
           route.sub === 'boards' ? <Leaderboard go={go} onBurn={openBurn} />
           : route.sub === 'giveaway' ? <Giveaway go={go} />
           : route.sub === 'prizes' ? <Prizes />
-          : route.sub === 'adrift' ? <Adrift />
+          : route.sub === 'playtest-lab' ? <PlaytestLab hash={location.hash} discord={SOCIAL.discord} />
+          : route.sub === 'how-to-play' ? <HowToPlay />
+          : route.sub === 'adrift' ? <Adrift mode={route.extra === 'run' ? 'run' : 'daily'} />
           : route.sub === 'card' ? <Card go={go} />
           : <Arcade playing={route.sub} daily={route.extra === 'daily'} setPlaying={(id, daily) => go('arcade', id ? `${id}${daily ? '/daily' : ''}` : undefined)} />
         )}
+        {route.tab === 'event-horizon' && <Slingshot />}
         {route.tab === 'community' && (
           route.sub === 'bonfire' ? <Bonfire onBurn={openBurn} />
           : route.sub === 'token' ? <Token />
           : route.sub === 'wisdom' ? <Philosophy />
+          : route.sub === 'gallery' ? <Gallery collection={route.extra} />
           : <Holders />
         )}
         {route.tab === 'about' && <About />}
+        {route.tab === 'holo-studio' && <HoloStudio />}
+        </Recovery>
         </div>
         </Suspense>
       </main>
 
       {/* the motto at the foot of every page, except the Star Chart (its nebula is the page) */}
-      {!(route.tab === 'cozmling' && route.sub === 'sky') && <div className="wrap"><Motto /></div>}
+      {!(route.tab === 'cozmling' && route.sub === 'sky' && !COZMLINGS_HIDDEN) && <Motto />}
 
       <footer className="foot">
         <div className="wrap foot__in">
           <img src="/assets/cozmc-wordmark-v2-408.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="167px" alt="COZMC" width={912} height={241} className="foot__mark" loading="lazy" />
           <p className="foot__join">Built with the community, not just for it. Come say hi.</p>
+          {SOCIAL.x && <p className="foot__markus"><a className="link" href={SOCIAL.x} target="_blank" rel="noopener">Connect with Markus on X ↗</a></p>}
           <div className="row row--center">
             <CommunityButtons size="sm" />
-            <a className="btn btn--ghost btn--sm" href={HAYSTACK_INVITE} target="_blank" rel="noopener"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</a>
+            <HaystackLink className="btn btn--ghost btn--sm"><img src="/assets/haystack-logo.png" alt="" width={18} height={18} loading="lazy" /> Haystack ↗</HaystackLink>
             <PactButton />
           </div>
           <nav className="foot__nav" aria-label="Footer">

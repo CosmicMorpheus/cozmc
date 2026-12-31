@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>COZMC — Community &amp; Philosophy on Algorand</title>
-  <meta name="description" content="COZMC (ASA 3739851986) is a community on Algorand built around gaming, philosophy, and good people. Adopt a Cozmling with a real birth chart and daily stories, play the free arcade, climb the on-chain leaderboards, and gather at the Bonfire." />
+  <meta name="description" content="Apply to the COZMC Playtest Lab to try indie games early or get feedback on your own game. Explore Starprints and the free arcade on Algorand." />
   <meta name="theme-color" content="#000000" />
   <!-- the name Pera shows when someone connects (otherwise it uses the page title) -->
   <meta name="name" content="COZMC" />
@@ -16,33 +16,39 @@
   <meta name="apple-mobile-web-app-title" content="COZMC" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="COZMC — Find your people. Build with purpose." />
-  <meta property="og:description" content="Cozmlings, a free arcade, philosophy and good vibes. A community on Algorand. Official site for ASA 3739851986." />
+  <meta property="og:description" content="Apply to the COZMC Playtest Lab to try indie games early or get feedback on your own game. Explore Starprints and the free arcade on Algorand." />
   <meta property="og:site_name" content="COZMC" />
-  <meta property="og:url" content="https://cozmc.us/" />
-  <meta property="og:image" content="https://cozmc.us/assets/cozmc-og-v4.jpg" />
-  <meta property="og:image:secure_url" content="https://cozmc.us/assets/cozmc-og-v4.jpg" />
+  <meta property="og:url" content="%COZMC_SITE_URL%/" />
+  <meta property="og:image" content="%COZMC_SITE_URL%/assets/cozmc-og-v5.jpg" />
+  <meta property="og:image:secure_url" content="%COZMC_SITE_URL%/assets/cozmc-og-v5.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The holographic COZMC logo above a green pixel infinity sign and the motto: Brick by brick, we build, against a green and violet galaxy." />
+  <meta property="og:image:width" content="1690" />
+  <meta property="og:image:height" content="887" />
+  <meta property="og:image:alt" content="The holographic COZMC logo above the words Playtest Lab and the motto: Brick by brick, we build. Two masked Guardians, the Wanderer and the Builder, play at a pixel-art arcade cabinet under a starry sky." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="COZMC — Find your people. Build with purpose." />
-  <meta name="twitter:description" content="Cozmlings, a free arcade, philosophy and good vibes. A community on Algorand. Official site for ASA 3739851986." />
-  <meta name="twitter:image" content="https://cozmc.us/assets/cozmc-og-v4.jpg" />
-  <meta name="twitter:image:alt" content="The holographic COZMC logo above a green pixel infinity sign and the motto: Brick by brick, we build, against a green and violet galaxy." />
-  <link rel="canonical" href="https://cozmc.us/" />
+  <meta name="twitter:description" content="Apply to the COZMC Playtest Lab to try indie games early or get feedback on your own game. Explore Starprints and the free arcade on Algorand." />
+  <meta name="twitter:image" content="%COZMC_SITE_URL%/assets/cozmc-og-v5.jpg" />
+  <meta name="twitter:image:alt" content="The holographic COZMC logo above the words Playtest Lab and the motto: Brick by brick, we build. Two masked Guardians, the Wanderer and the Builder, play at a pixel-art arcade cabinet under a starry sky." />
+  <link rel="canonical" href="%COZMC_SITE_URL%/" />
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/cozmc-favicon-32.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="/icons/cozmc-favicon-48.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/cozmc-icon-192.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,300..600&family=Saira:wdth,wght@62.5..125,300..800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="preload" as="image" href="/assets/card-face.webp" />
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,300..600&family=Saira:wdth,wght@62.5..125,300..800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" media="print" id="fonts" />
+  <style>@keyframes wait { to { opacity: 1 } }</style>
+  <!-- The header wordmark is often the largest thing on a phone's first screen: fetch it with the page, not after the
+       app's code. imagesrcset and imagesizes must match the header <img> in src/App.tsx exactly (tests/speed.test.ts). -->
+  <link rel="preload" as="image" href="/assets/cozmc-wordmark-v2-272.webp" imagesrcset="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" imagesizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" fetchpriority="high" />
+  <!-- Home's card face, beside the welcome on wide screens. On narrower ones it sits below the first screen, so it
+       loads in its turn there (the hero turns to one column at 860px, in styles.css). -->
+  <link rel="preload" as="image" href="/assets/card-face.webp" media="(min-width: 861px)" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"COZMC","description":"Community and philosophy token on Algorand (ASA 3739851986)","founder":{"@type":"Person","name":"Markus"}}</script>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><p style="position:fixed;inset:0;margin:0;padding:30vh 24px 0;background:#000;color:#e8e4f0;font:16px/1.5 system-ui,sans-serif;text-align:center;opacity:0;animation:wait 0s 6s forwards">COZMC is taking a while to load. Check your connection, then <a href="/" style="color:#8dff6a">load it again</a>.</p></div>
   <noscript><p style="color:#fff;font-family:sans-serif;padding:24px">COZMC needs JavaScript for the arcade, wallet and live on-chain data. ASA ID 3739851986.</p></noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>

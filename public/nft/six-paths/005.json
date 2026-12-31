@@ -1,0 +1,18 @@
+{
+  "name": "COZMC 005 - Beaconcaller",
+  "description": "The Beaconcaller opens a hand. A white lotus unfolds, lighting the path for whoever comes next.",
+  "image": "https://cozmc.live/nft/six-paths/COZMC-005-The-Lightbearer.png",
+  "image_integrity": "sha256-hPbUxqPrDD82gcUDbJ5PTedC6ZbAVpi6yZ9Hp+TyQjs=",
+  "image_mimetype": "image/png",
+  "external_url": "https://cozmc.live/#/arcade/playtest-lab/beaconcaller",
+  "decimals": 0,
+  "unitName": "COZMC005",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "Beaconcaller",
+    "Path": "Goodness",
+    "Accent": "Pearl white",
+    "Motif": "Luminous lotus",
+    "Copies": 100
+  }
+}

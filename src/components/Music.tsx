@@ -10,7 +10,9 @@ import { createPreview, type Preview } from '../lib/musicPreview'
    After that the visitor is in charge: their play or pause lasts for this visit (a reload follows it).
    A track that won't play is skipped. The screen shows the current track's title.
    Pause stops the music whether it's playing or still loading. If YouTube can't be reached (blocked,
-   offline, or too slow to answer), the player says the music is unavailable and Play becomes Retry. */
+   offline, or too slow to answer), Play becomes Retry. If every track fails, the player goes away.
+   The player stays small, just its Play button, so it never sits over the page: its screen with the track title
+   opens only while music is playing or loading (on a phone it stays closed). */
 const API = 'https://www.youtube.com/iframe_api'
 const LOAD_TIMEOUT = 15_000
 const shuffled = <T,>(a: T[]) => { const o = [...a]; for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]] } return o }
@@ -128,11 +130,13 @@ export function MusicButton() {
   }, [shown])
 
   if (!MUSIC_IDS.length) return null
+  // every track failed: nothing to offer, so no player (the hidden YouTube host stays for the effect's cleanup)
+  if (broken) return <div className="yt-hidden" aria-hidden="true" ref={host} />
   const status = broken || offline ? 'No signal' : playing ? 'Now playing' : waiting ? 'Tuning in' : started ? 'Paused' : 'COZMC radio'
   const on = playing || waiting
   return (
     <>
-      <div className={`mp${playing ? ' is-on' : ''}${broken || offline ? ' is-broken' : ''}`} role="region" aria-label="Music player">
+      <div className={`mp${playing ? ' is-on' : ''}${on && !offline ? ' is-open' : ''}${broken || offline ? ' is-broken' : ''}`} role="region" aria-label="Music player">
         <span className="mp__grille" aria-hidden="true" />
         <span className="mp__screen">
           <span className="mp__status" aria-hidden="true">

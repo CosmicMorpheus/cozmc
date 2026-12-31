@@ -167,11 +167,19 @@ function CozmlingView({ sub = null, extra = null, account: given }: Route & { ac
     st.accountOwners[c.companionId] === account.address && !c.companionId.startsWith('hatch-')).length : 0
   const mayAdoptOrdinary = !!account?.address && account.loaded && ownedStarprints < STARPRINTS_PER_WALLET
 
+  // until the adoption form can open (signed out, not yet verified, or the account still loading), the page says what it is
+  const adoptionOpen = !account || (!!account.address && account.loaded)
   if (!selected || adopting) return (
     <>
+      {!adoptionOpen && (
+        <header className="page-head">
+          <h1>Meet the Cozmlings</h1>
+          <p>A little adventurer who lives on COZMC. Adoption is free with your verified Algorand wallet: signing in signs a short message, so it costs nothing and sends no transaction.</p>
+        </header>
+      )}
       {walletPanel}
       {!adopting && communityPanel}
-      {(!account || (account.address && account.loaded)) && (
+      {adoptionOpen && (
         <>
           <AdoptedWatcher ids={active.map(c => c.companionId)} onAdopted={() => setAdopting(false)} />
           <AdoptionScreen key="ordinary" onCancel={selected ? () => setAdopting(false) : undefined}

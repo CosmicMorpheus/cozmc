@@ -4,7 +4,7 @@
    copies the PNG to the clipboard (desktop) or hands it to the native
    share sheet (phones), and opens X with the text ready.
    ============================================================ */
-import { ASA_ID, SITE_URL } from '../config'
+import { ASA_ID, SITE_HOST } from '../config'
 import { BADGE_COLOR, FLAME, FLAME_PAL } from '../components/Pixel'
 import { BODIES, drawCozmling, type Look, type Stage } from '../companion/look'
 
@@ -25,7 +25,7 @@ let assets: Promise<{ mark: HTMLImageElement; card: HTMLImageElement }> | null =
 const img = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src })
 async function ready() {
   await Promise.all([`700 40px ${PIXEL}`, `400 40px ${PIXEL}`, `800 60px ${SANS}`, `500 30px ${MONO}`].map(f => document.fonts.load(f).catch(() => null)))
-  assets ??= Promise.all([img('/assets/cozmc-wordmark-v2-408.webp'), img('/assets/card-face.webp')]).then(([mark, card]) => ({ mark, card }))
+  assets ??= Promise.all([img('/assets/cozmc-wordmark-v2-408.webp'), img('/assets/card-face.webp')]).then(([mark, card]) => ({ mark, card }), e => { assets = null; throw e })
   return assets
 }
 
@@ -75,7 +75,7 @@ function frame(ctx: CanvasRenderingContext2D, mark: HTMLImageElement, label: str
   ctx.textAlign = 'right'
   text(ctx, label, W - 54, 80, `700 20px ${PIXEL}`, C.phosDim, 0, '2px')
   ctx.textAlign = 'left'
-  text(ctx, SITE_URL.replace(/^https?:\/\//, '').toUpperCase(), 54, H - 46, `700 22px ${PIXEL}`, C.phos, 10, '2px')
+  text(ctx, SITE_HOST.toUpperCase(), 54, H - 46, `700 22px ${PIXEL}`, C.phos, 10, '2px')
   ctx.textAlign = 'right'
   text(ctx, `ASA ${ASA_ID} · ALGORAND`, W - 54, H - 46, `400 18px ${PIXEL}`, C.dim, 0, '1px')
   ctx.textAlign = 'left'
@@ -112,7 +112,12 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     // the run itself, on a little CRT
     const bx = 760, by = 160, bw = 384, bh = 288
     bezel(ctx, bx, by, bw, bh)
-    if (card.shot) { ctx.imageSmoothingEnabled = false; ctx.drawImage(card.shot, bx, by, bw, bh); ctx.imageSmoothingEnabled = true }
+    if (card.shot) {
+      // pixel games keep hard pixels; a shot drawn at a screen's full resolution is scaled down smoothly
+      const big = Number((card.shot as { width?: unknown }).width) > bw * 1.5
+      ctx.imageSmoothingEnabled = big; if (big) ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(card.shot, bx, by, bw, bh); ctx.imageSmoothingEnabled = true
+    }
     ctx.textAlign = 'center'
     text(ctx, 'INSERT COIN? NAH, IT’S FREE', bx + bw / 2, by + bh + 52, `700 16px ${PIXEL}`, C.dim, 0, '2px')
     ctx.textAlign = 'left'
@@ -131,7 +136,7 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
     ctx.restore()
     pixelArt(ctx, FLAME, FLAME_PAL, 870, 430, 16)
     text(ctx, card.kicker.toUpperCase(), 58, 178, `700 26px ${PIXEL}`, '#c9824a', 0, '2px')
-    const big = fit(ctx, card.amount, px => `700 ${px}px ${PIXEL}`, 640, 1, 160, 70)
+    const big = fit(ctx, card.amount, px => `700 ${px}px ${PIXEL}`, 640, 1, 160, 26)
     text(ctx, card.amount, 54, 178 + big.px * 0.95, `700 ${big.px}px ${PIXEL}`, C.ember, 30)
     let y = 178 + big.px * 0.95 + 70
     text(ctx, '$COZMC INTO THE BONFIRE', 58, y, `800 54px ${SANS}`, C.bone)
@@ -216,7 +221,7 @@ export async function renderCard(card: ShareCard): Promise<Blob> {
       text(ctx, v, xx, yy + 36, `700 30px ${PIXEL}`, C.bone)
     })
     y += Math.ceil(Math.min(card.stats.length, 6) / 2) * 74 + 6
-    text(ctx, 'GET YOURS AT COZMC.US', x, Math.min(y + 20, H - 92), `700 22px ${PIXEL}`, C.ember, 12, '2px')
+    text(ctx, `GET YOURS AT ${SITE_HOST.toUpperCase()}`, x, Math.min(y + 20, H - 92), `700 22px ${PIXEL}`, C.ember, 12, '2px')
   }
 
   if (card.kind === 'cozmling') {

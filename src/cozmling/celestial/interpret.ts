@@ -72,7 +72,7 @@ export function placementReading(sky: CelestialBirthRecord, name: string, id: Po
   if (body?.house) lines.push(`It sits in the ${ORDINAL[body.house - 1]} house, the part of its sky linked with ${HOUSE[body.house - 1]}.`)
   if (body?.retrograde) lines.push(`At its birth, ${POINTS[id].name} appeared to move backward in the sky as seen from Earth. Astronomers call this retrograde motion. As a symbol, it can suggest looking back or trying again.`)
   else if (body?.stationary) lines.push(`${POINTS[id].name} appeared nearly still in the sky as seen from Earth. It was near a reversal in its apparent motion. As a symbol, it can suggest a moment of pause.`)
-  if (SLOW.has(id)) lines.push(`${POINTS[id].name} can spend years in one sign, so many Cozmlings share this placement. ${body?.house ? 'Its house and connections to other points add detail to the birth chart.' : 'Its connections to other points add detail to the chart.'}`)
+  if (SLOW.has(id)) lines.push(`${POINTS[id].name} can spend years in one sign, so many charts share this placement. ${body?.house ? 'Its house and connections to other points add detail to the birth chart.' : 'Its connections to other points add detail to the chart.'}`)
   if (id === 'sun' || id === 'moon' || id === 'ascendant') lines.push('As its experiences grow, this may become part of how it understands the world.')
   return { title, lines }
 }

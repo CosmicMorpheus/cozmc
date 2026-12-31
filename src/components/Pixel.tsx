@@ -1,27 +1,30 @@
-import type { ReactElement } from 'react'
 import { TIERS, type Tier } from '../lib/tiers'
+import { ARCADE_ROWS, COZMLING_ROWS, FLAME, FLAME_PAL } from '../lib/pixelIcons'
+
+export { FLAME, FLAME_PAL }
 
 /* Pixel art from ASCII bitmaps: '.' is empty, letters map to palette colours. */
 export function PixelArt({ rows, palette, size = 22, className, title }: {
   rows: string[]; palette: Record<string, string>; size?: number; className?: string; title?: string
 }) {
   const w = Math.max(...rows.map(r => r.length)), h = rows.length
-  const rects: ReactElement[] = []
+  const paths: Record<string, string> = {}
   rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch !== '.' && palette[ch]) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={palette[ch]} />)
+    if (ch !== '.' && palette[ch]) paths[ch] = (paths[ch] ?? '') + `M${x} ${y}h1.02v1.02h-1.02z`
   }))
   return (
     <svg className={className} width={size} height={size * (h / w)} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
       {title && <title>{title}</title>}
-      {rects}
+      {Object.entries(paths).map(([ch, d]) => <path key={ch} d={d} fill={palette[ch]} />)}
     </svg>
   )
 }
 
 export const ICONS = {
-  cozmling: ['...a.a...', '....a....', '..aaaaa..', '.aaaaaaa.', '.a.aaa.a.', '.aaaaaaa.', '.aa...aa.', '..aaaaa..', '...a.a...'],
+  cozmling: COZMLING_ROWS,
+  starprint: ['....a....', '...aaa...', 'aaaaaaaaa', '.aaaaaaa.', '..aaaaa..', '.aaaaaaa.', '.aa...aa.', 'a.......a', '.........'],   // a five-pointed star
   home: ['....a....', '...aaa...', '..aaaaa..', '.aaaaaaa.', 'aaaaaaaaa', '.a.....a.', '.a.aaa.a.', '.a.a.a.a.', '.a.a.a.a.'],
-  arcade: ['...aaa...', '..aaaaa..', '...aaa...', '....a....', '....a....', '.aaaaaaa.', 'a.......a', 'a.aa.aa.a', 'aaaaaaaaa'],
+  arcade: ARCADE_ROWS,
   leaderboard: ['aaaaaaaaa', 'a.aaaaa.a', 'a.aaaaa.a', '.aaaaaaa.', '..aaaaa..', '...aaa...', '....a....', '...aaa...', '..aaaaa..'],
   holders: ['.aa...aa.', 'aaaa.aaaa', 'aaaa.aaaa', '.aa...aa.', '.........', 'aaaa.aaaa', 'aaaaaaaaa', 'aaaaaaaaa', 'aaaaaaaaa'],
   philosophy: ['.........', '..aaaaa..', '.a.....a.', 'a..aaa..a', 'a.aa.aa.a', 'a..aaa..a', '.a.....a.', '..aaaaa..', '.........'],
@@ -32,6 +35,9 @@ export const ICONS = {
   trophy: ['aaaaaaaaa', 'a.aaaaa.a', 'a.aaaaa.a', '.aaaaaaa.', '..aaaaa..', '...aaa...', '....a....', '...aaa...', '..aaaaa..'],
   fire: ['....a....', '...aa....', '...aaa...', '..aaaa.a.', '.aaaaaaa.', '.aaa.aaa.', 'aaa...aaa', 'aaa...aaa', '.aaaaaaa.'],
   gift: ['..a...a..', '...a.a...', 'aaaaaaaaa', 'a...a...a', 'aaaaaaaaa', '.a..a..a.', '.a..a..a.', '.a..a..a.', '.aaaaaaa.'],
+  gallery: ['aaaaaaaaa', 'a.......a', 'a.....a.a', 'a.......a', 'a...a...a', 'a..aaa..a', 'a.aaaaaaa', 'aaaaaaaaa', '.........'],
+  lab: ['..aaaaa..', '...a.a...', '...a.a...', '..aa.aa..', '.aaaaaaa.', 'aaa.aaaaa', 'aaa..aaaa', 'aaa.aaaaa', '.aaaaaaa.'],   // the Playtest Lab logo's flask, with its play notch
+  slingshot: ['......aa.', '..aaa.aa.', '.a...a...', 'a..a..a..', 'a.aaa.a..', 'a..a..a..', '.a...a...', '..aaa....', '.........'],   // a ring round the hole, and something escaping it
   lock: ['..aaaaa..', '.a.....a.', '.a.....a.', 'aaaaaaaaa', 'aaaa.aaaa', 'aaa...aaa', 'aaaa.aaaa', 'aaaa.aaaa', 'aaaaaaaaa'],
 } as const
 
@@ -62,9 +68,6 @@ export function Medal({ kind, locked = false, size = 44, title }: { kind: string
   })
   return <PixelArt rows={rows} palette={{ a: c, b: c, c: '#2a2a28', d: locked ? '#0c0c0b' : '#0d140b' }} size={size} title={title} />
 }
-
-export const FLAME = ['....a....', '...aa....', '...aba...', '..abba.a.', '.abbbbaa.', '.abbcbba.', 'abbcccbba', 'abcccccba', '.abcccba.', '..aaaaa..']
-export const FLAME_PAL = { a: '#ff2d2d', b: '#ff6a1a', c: '#ffd13a' }
 
 export function Icon({ name, size = 16, color = 'currentColor' }: { name: keyof typeof ICONS; size?: number; color?: string }) {
   return <PixelArt rows={ICONS[name] as unknown as string[]} palette={{ a: color }} size={size} />

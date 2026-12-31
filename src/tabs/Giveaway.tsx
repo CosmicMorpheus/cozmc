@@ -9,6 +9,7 @@ import { Addr, Failed, Loading, useToast } from '../components/ui'
 import { Icon } from '../components/Pixel'
 import { useMe } from '../components/Wallet'
 import { EXPLORER_TX, GIVEAWAY } from '../config'
+import { COZMLINGS_HIDDEN } from '../cozmling/flags'
 import type { TabId } from '../App'
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
@@ -30,7 +31,7 @@ function useDraw(n: number) {
 }
 
 export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
-  const { scores, tickets, pets, prizes, reload } = useChain()
+  const { scores, tickets, pets, prizes, reload } = useChain('scores', 'tickets', 'pets', 'prizes')
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const { openConnect } = useMe()
   const toast = useToast()
@@ -105,7 +106,7 @@ export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
         </dl>
         <div className="gw__actions">
           <button className="btn btn--phos" onClick={() => go('arcade')}><Icon name="play" size={10} /> Play and post a score</button>
-          <a className="btn btn--ghost" href="#/cozmling"><Icon name="cozmling" size={12} /> Check in with your Cozmling</a>
+          {!COZMLINGS_HIDDEN && <a className="btn btn--ghost" href="#/cozmling"><Icon name="cozmling" size={12} /> Check in with your Cozmling</a>}
           {!activeAddress ? <button className="btn btn--ghost" onClick={openConnect}>Connect to claim a free ticket</button>
             : !eligible(activeAddress) ? <span className="muted small">The giveaway wallet can’t enter.</span>
             : claimed ? <span className="gw__claimed">Free ticket claimed for week {week}</span>
@@ -139,7 +140,7 @@ export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
       <details className="gw__rules">
         <summary>How it works and the rules<span className="pm" aria-hidden="true" /></summary>
         <ul>
-          <li><b>Tickets.</b> Each score you post in the arcade during the week is one ticket (posting costs 0.1 ALGO, which buys and burns COZMC). Every wallet can also claim one free ticket per week by signing a 0-ALGO note; you only pay the 0.001 ALGO network fee.</li>
+          <li><b>Tickets.</b> Each score you post in the arcade during the week is one ticket (posting costs 0.1 ALGO, which buys and burns COZMC). Every wallet can also claim one free ticket per week by signing a 0-ALGO note; you only pay the network fee (0.001 ALGO, or 0.003 from a quantum account).</li>
           <li><b>Cozmling bonus.</b> If your wallet’s Cozmling checks in on {GIVEAWAY.checkinDays} different days (UTC) in a week, you get one bonus ticket for that week. Each check-in is a 0-ALGO note from your wallet to itself; days count by the time of the block it lands in.</li>
           <li><b>Weeks</b> run Monday 00:00 UTC to the next Monday 00:00 UTC. Tickets reset each week.</li>
           <li><b>The draw</b> uses the first Algorand block stamped at or after the deadline. Tickets are numbered in block order, and the winning number is SHA-256 of that block’s seed plus “cozmc-giveaway-week-N”, taken modulo the ticket count. Nobody can pick or predict it, and anyone can check it.</li>
@@ -152,7 +153,7 @@ export function Giveaway({ go }: { go: (t: TabId, sub?: string) => void }) {
 }
 
 function PastWeek({ n, all }: { n: number; all: Ticket[] }) {
-  const { prizes, reload } = useChain()
+  const { prizes, reload } = useChain('prizes')
   const { activeAddress, algodClient, signTransactions } = useWallet()
   const toast = useToast()
   const draw = useDraw(n)

@@ -2,7 +2,8 @@
    "Brick by brick, we build." with its digital rain, and "Practice over perfection", on plain black.
    - The rain is a 90 KB looping video (made from the 2.5 MB animated image); it only plays while the motto is
      on screen and the site's background isn't paused (App.tsx sets data-background-paused on <html>).
-   - A still image for anyone who asks for less motion or to save data, and until the video can play.
+   - A still image for anyone who asks for less motion or to save data, and until the video can play. Both load
+     only as the motto nears the screen: it sits at the foot of every page.
    - The words are real text for screen readers: the image's alt, and the two lines around it. */
 import { useEffect, useRef, useState } from 'react'
 import mp4 from '../assets/motto/brick-by-brick.mp4'
@@ -18,6 +19,7 @@ const wantsStill = () => {
 export function Motto() {
   const box = useRef<HTMLElement>(null), video = useRef<HTMLVideoElement>(null)
   const [still] = useState(wantsStill)
+  const [near, setNear] = useState(false)
 
   useEffect(() => {
     const v = video.current, el = box.current
@@ -28,7 +30,7 @@ export function Motto() {
       if (seen && !paused && !document.hidden) void v.play().catch(() => { /* the still frame stays */ })
       else v.pause()
     }
-    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; sync() }, { rootMargin: '120px' })
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) setNear(true); sync() }, { rootMargin: '120px' })
     io.observe(el)
     const watch = new MutationObserver(sync)
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-background-paused'] })
@@ -43,7 +45,7 @@ export function Motto() {
         {still
           ? <img src={STILL} alt="Brick by brick, we build." width={960} height={115} loading="lazy" decoding="async" />
           : (
-            <video ref={video} muted loop playsInline preload="none" poster={STILL} width={960} height={116}
+            <video ref={video} muted loop playsInline preload="none" poster={near ? STILL : undefined} width={960} height={116}
               aria-label="Brick by brick, we build." disablePictureInPicture tabIndex={-1}>
               <source src={webm} type="video/webm" />
               <source src={mp4} type="video/mp4" />

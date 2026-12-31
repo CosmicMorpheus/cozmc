@@ -99,6 +99,8 @@ export interface CelestialBirthRecord {
   kind: 'birth' | 'awakening'
   /** How the moment was chosen. */
   rule: 'chosen-day-hatch-minute' | 'hatch-moment' | 'awakening-moment'
+    /** Starprints (src/starprints/): the chosen birthday at the chosen time, or at midday when the time isn't known */
+    | 'chosen-day-chosen-time' | 'chosen-day-midday'
   moment: BirthMoment
   birthplace: Birthplace
   engine: { name: 'cozmc-celestial'; version: number; library: string; libraryVersion: string }

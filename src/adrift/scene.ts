@@ -4,14 +4,19 @@
    the original trial), plus arcade touches: an idle drift, sparks on every
    miss, a green ping on a right letter, the tether snapping on a loss and a
    burst of light when the airlock seals. Reduced motion shows still poses.
+   Each miss is a stage (engine.ts STAGES): the root's data-misses lets the CSS flicker the signal (1), fray the
+   tether (2), raise the oxygen alarm (3), and turn the ship's lights to emergency red (5); the pose drifts the
+   explorer farther out (4) and the tether snaps at 6. Once a rescue is over, data-ending fades in its ending.
    ============================================================ */
+
+import { stageOf } from './engine'
 
 export interface Pose { x: number; y: number; scale: number; angle: number; opacity: number }
 export type SceneStatus = 'ready' | 'playing' | 'won' | 'lost'
 
 /** Where the tether leaves the ship (the winch) and where a rescue ends (the airlock door), in scene units. */
 export const WINCH = { x: 267, y: 138 }
-export const DOOR = { x: 230, y: 128 }
+export const DOOR = { x: 209, y: 136 }
 const SVGNS = 'http://www.w3.org/2000/svg'
 
 /** Where the astronaut sits: each miss pushes them farther out; a win ends inside the airlock. */
@@ -19,7 +24,8 @@ export function rescuePose(misses: number, status: SceneStatus = 'playing'): Pos
   const n = Math.max(0, Math.min(6, misses))
   if (status === 'won') return { x: DOOR.x, y: DOOR.y, scale: 0.06, angle: -18, opacity: 0 }
   if (status === 'lost') return { x: 430, y: 440, scale: 0.4, angle: 35, opacity: 0.58 }
-  return { x: 300 + n * 20, y: 300 + n * 20, scale: 0.6 - n * 0.022, angle: n * 3, opacity: 1 }
+  const out = n >= 4 ? 22 : 0      // stage 4: a sudden lurch farther out of range
+  return { x: 300 + n * 20 + out, y: 300 + n * 20 + out * 0.6, scale: 0.6 - n * 0.022 - (out ? 0.03 : 0), angle: n * 3 + (out ? 6 : 0), opacity: 1 }
 }
 /** Where the tether clips onto the suit, for a pose. */
 export function tetherPoint(p: Pose) {
@@ -31,7 +37,7 @@ interface State { misses: number; status: SceneStatus; mission: string }
 const part = <T extends Element>(root: Element, name: string) => root.querySelector<T>(`[data-part="${name}"]`)!
 
 export class RescueScene {
-  readonly actor: SVGGElement; readonly rope: SVGPathElement; readonly loose: SVGPathElement; readonly hatch: SVGElement
+  readonly actor: SVGGElement; readonly rope: SVGPathElement; readonly fray: SVGPathElement; readonly loose: SVGPathElement; readonly hatch: SVGElement
   readonly label: SVGTextElement; readonly fx: SVGGElement; readonly beacon: HTMLElement; readonly svg: SVGSVGElement
   pose: Pose = rescuePose(0)
   broken = 0
@@ -42,7 +48,7 @@ export class RescueScene {
   private reduced: MediaQueryList
 
   constructor(readonly root: HTMLElement) {
-    this.actor = part(root, 'actor'); this.rope = part(root, 'rope'); this.loose = part(root, 'loose'); this.hatch = part(root, 'hatch')
+    this.actor = part(root, 'actor'); this.rope = part(root, 'rope'); this.fray = part(root, 'fray'); this.loose = part(root, 'loose'); this.hatch = part(root, 'hatch')
     this.label = part(root, 'readout'); this.fx = part(root, 'fx'); this.beacon = part(root, 'beacon'); this.svg = root.querySelector('svg')!
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)')
     this.reduced.addEventListener('change', () => { cancelAnimationFrame(this.frame); if (this.previous) this.finish(this.previous) })
@@ -69,28 +75,29 @@ export class RescueScene {
     this.actor.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angle}) scale(${p.scale}) translate(-220 -250)`)
     this.actor.style.opacity = String(p.opacity)
     const end = tetherPoint(p), cx = (WINCH.x + end.x) / 2, cy = (WINCH.y + end.y) / 2 + 22 * (1 - b)
-    this.rope.setAttribute('d', `M${WINCH.x} ${WINCH.y} Q${cx} ${cy} ${end.x} ${end.y}`)
-    this.rope.style.opacity = String(1 - b)
+    const d = `M${WINCH.x} ${WINCH.y} Q${cx} ${cy} ${end.x} ${end.y}`
+    this.rope.setAttribute('d', d); this.fray.setAttribute('d', d)
+    this.rope.style.opacity = String(1 - b); this.fray.style.opacity = String(1 - b)
     const sway = this.idle && !this.reduced.matches ? Math.sin(performance.now() / 700) * 6 : 0
     this.loose.setAttribute('d', `M${WINCH.x} ${WINCH.y} Q${WINCH.x + 30 + sway} ${WINCH.y + 50 + b * 20} ${WINCH.x + 50 + b * 30 + sway} ${WINCH.y + 70 + b * 30}`)
     this.loose.style.opacity = String(b)
   }
 
   private describe(s: State) {
-    const { status, misses } = s
-    this.beacon.textContent = status === 'lost' ? 'Signal lost' : status === 'won' ? 'Crew safe' : 'Signal found'
-    this.label.textContent = status === 'won' ? 'AIRLOCK SEALED · CREW SAFE' : status === 'lost' ? 'TETHER DISCONNECTED · SIGNAL LOST'
-      : `${String(misses).padStart(2, '0')} / 06 MISSES · ${misses >= 4 ? 'TETHER AT LIMIT' : 'TETHER CONNECTED'}`
+    const { status, misses } = s, stage = stageOf(misses, status === 'ready' ? 'playing' : status)
+    this.beacon.textContent = status === 'lost' ? 'Signal lost' : status === 'won' ? 'Crew safe' : misses === 0 ? 'Signal found' : stage.title
+    this.label.textContent = status === 'ready' ? 'TETHER SECURE · EXPLORER IN RANGE' : stage.readout
     this.svg.setAttribute('aria-label', status === 'won' ? 'The explorer is safely inside the rescue ship. Airlock sealed.'
-      : status === 'lost' ? 'Rescue tether disconnected. The explorer is drifting away from the ship.'
-      : `The COZMC explorer, tethered to the rescue ship. ${misses} of 6 misses; ${misses === 0 ? 'within rescue range' : 'drifting farther away'}.`)
+      : status === 'lost' ? 'Rescue tether snapped. The explorer is drifting away from the ship.'
+      : `The COZMC explorer, tethered to the rescue ship. ${misses} of 6 misses: ${stage.title.toLowerCase()}.`)
     this.root.dataset.rescue = status
-    this.root.dataset.misses = String(misses)
+    this.root.dataset.misses = String(status === 'lost' ? 6 : misses)
   }
   private finish(s: State) {
     this.paint(rescuePose(s.misses, s.status), s.status === 'lost' ? 1 : 0)
     this.hatch.style.opacity = s.status === 'won' ? '1' : '.18'
     this.describe(s)
+    if (s.status === 'won' || s.status === 'lost') this.root.dataset.ending = s.status; else delete this.root.dataset.ending
   }
 
   /** Show a state. A new mission or a restored saved one jumps straight to its pose; changes within a mission animate. */
@@ -102,11 +109,13 @@ export class RescueScene {
     if (status === 'lost' && last?.status !== 'lost') this.lostAt = performance.now() / 1000
     if (!last || last.mission !== mission || this.reduced.matches) { this.finish(next); return }
     this.describe(next)
+    delete this.root.dataset.ending
     const from = { ...this.pose }, to = rescuePose(misses, status), terminal = status === 'won' || status === 'lost', duration = terminal ? 2600 : 950, t0 = performance.now()
     if (misses > last.misses || status === 'lost') this.alarm()
     if (misses > last.misses && status !== 'lost') this.sparks(tetherPoint(from), ['#ffb020', '#ff7a3d', '#ffd36b'], 14)
     if (status === 'lost') { this.sparks(WINCH, ['#ffb020', '#ff4b3d'], 18, 60); this.sparks(tetherPoint(from), ['#ffb020', '#ff7a3d'], 16) }
-    this.label.textContent = status === 'won' ? 'WINCH ENGAGED · RETURNING TO AIRLOCK' : status === 'lost' ? 'TETHER RELEASED · RESCUE LINK LOST' : `${String(misses).padStart(2, '0')} / 06 MISSES · DRIFTING OUTWARD`
+    if (status === 'won') this.label.textContent = 'WINCH ENGAGED · RETURNING TO AIRLOCK'
+    else if (status === 'lost') this.label.textContent = 'TETHER SNAPPING · RESCUE LINK LOST'
     this.hatch.style.opacity = '.18'
     let burst = false
     const tick = (now: number) => {

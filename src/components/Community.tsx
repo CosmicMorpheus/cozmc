@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import { CopyBtn } from './ui'
-import { useChain } from '../lib/data'
+import { useChainWhenSettled } from '../lib/data'
+import type { PactFarm } from '../lib/chain'
 import { compact } from '../lib/format'
-import { HAYSTACK_INVITE, PACT_LP_ASSET, PACT_POOL_APP, PACT_URL, SOCIAL } from '../config'
+import { HAYSTACK_INVITE, PACT_LP_ASSET, PACT_POOL_APP, PACT_URL, REWARD_COINS, SOCIAL } from '../config'
 
 /* Community links (Discord, X), shared by the header, Home, Arcade, About and footer. */
 const ICON: Record<'discord' | 'x', string> = {
@@ -44,6 +46,16 @@ export function CommunityButtons({ size }: { size?: 'sm' }) {
   )
 }
 
+/** A link to Haystack. Every one uses COZMC's invite, which earns the community Haystack's referral rewards, so it
+    says so right beside the link. (HaystackPanel explains the invite in its own words and doesn't need this.) */
+export function HaystackLink({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className="ref-link">
+      <a className={className} href={HAYSTACK_INVITE} target="_blank" rel="noopener">{children}</a> <span className="ref-note">(referral link)</span>
+    </span>
+  )
+}
+
 export function HaystackPanel() {
   return (
     <div className="haystack">
@@ -63,37 +75,91 @@ export function HaystackPanel() {
   )
 }
 
-/** Pact.fi: add ALGO/COZMC liquidity, or stake in the COZMC farms. APRs come live from Pact. */
+/** "Feb 7, 2027": a farm's last day, which is a UTC date. */
+const lastDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+
+/** Farms from the backup list (Pact unreachable) that pay a known reward and haven't passed their last day.
+    These are never called live: the row says to check Pact. */
+export const backupRewardFarms = (farms: PactFarm[]) => {
+  const today = new Date().toISOString().slice(0, 10)
+  return farms.filter(f => f.status === 'unknown' && f.rewards.length > 0 && f.ends != null && today <= f.ends)
+}
+
+/** The reward tokens' coins, overlapping, for the ones we have a picture of. */
+function RewardCoins({ rewards }: { rewards: string[] }) {
+  const coins = rewards.map(r => REWARD_COINS[r.toUpperCase()]).filter(Boolean)
+  if (!coins.length) return null
+  return (
+    <span className="farms__coins" aria-hidden="true">
+      {coins.map(c => <img key={c.name} src={c.src} srcSet={c.srcSet} sizes="44px" alt="" width={44} height={44} loading="lazy" decoding="async" />)}
+    </span>
+  )
+}
+
+/** Pact farms as rows that open the farm on Pact: the reward coin, what to stake and what it earns.
+    Live farms show Pact's APR (when `apr` is on); backup farms (Pact unreachable) say to check Pact instead. */
+export function FarmList({ farms, apr = true }: { farms: PactFarm[]; apr?: boolean }) {
+  if (!farms.length) return null
+  const rate = (n: number) => `${n >= 10 ? compact(Math.round(n * 100)) : Math.round(n * 100)}%`
+  return (
+    <ul className="farms">
+      {farms.map(f => {
+        const lp = f.stakes === PACT_LP_ASSET, live = f.status === 'live'
+        const earns = f.rewards.length ? f.rewards.join(' + ') : null
+        return (
+          <li key={f.id}>
+            <a className={live ? 'is-live' : 'is-unconfirmed'} href={`${PACT_URL}/farm/${f.id}`} target="_blank" rel="noopener">
+              <RewardCoins rewards={f.rewards} />
+              <span className="farms__text">
+                <span className="farms__name">{lp ? 'Stake ALGO/COZMC LP' : 'Stake COZMC'}{earns && <>, earn <b>{earns}</b></>}</span>
+                <span className="farms__meta">
+                  {live
+                    ? <>{lp ? 'ALGO/COZMC LP farm' : 'COZMC farm'} on Pact{f.tvlUsd != null && `, $${compact(Math.round(f.tvlUsd))} staked`}</>
+                    : <>{lp ? 'ALGO/COZMC LP farm' : 'COZMC farm'} on Pact{f.ends && `, until ${lastDay(f.ends)}`}. Couldn’t reach Pact to confirm it’s live.</>}
+                </span>
+                <span className="farms__go">{live ? 'Stake on Pact' : 'Check it on Pact'} ↗</span>
+              </span>
+              {live && (
+                <span className="farms__side">
+                  {apr && f.apr != null ? <span className="farms__apr">{rate(f.apr)} <small>APR now</small></span> : <span className="farms__live">Live</span>}
+                </span>
+              )}
+            </a>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Pact.fi: add ALGO/COZMC liquidity, or stake in a COZMC farm. Pact is a third party; which farms are live, and
+    their APRs, come live from Pact. Only farms Pact reports as live are listed as live, and nothing here claims a farm
+    is live when Pact can't be reached: then farms from the backup list that are still within their dates are shown
+    with "check Pact". */
 export function PactPanel() {
-  const { farms } = useChain()
-  const list = farms.data ?? []
-  const rewards = [...new Set(list.flatMap(f => f.rewards))]
-  const pct = (apr: number) => `${apr >= 10 ? compact(Math.round(apr * 100)) : Math.round(apr * 100)}%`
+  const { farms } = useChainWhenSettled('farms')   // low on Home and About: after the first screen
+  const all = farms.data ?? []
+  const known = all.some(f => f.status !== 'unknown')    // false: Pact's API is down and these are the backup list
+  const live = all.filter(f => f.status === 'live')
+  const backup = known ? [] : backupRewardFarms(all)
+  const liveCozmc = live.filter(f => f.stakes !== PACT_LP_ASSET), liveLp = live.filter(f => f.stakes === PACT_LP_ASSET)
+  const farmLine = !farms.data ? ''
+    : !known ? (backup.length ? ' Pact also runs a COZMC farm, below.' : ' Check Pact for any farms that are live right now.')
+    : liveCozmc.length && liveLp.length ? ' Pact also has live farms for COZMC and for LP tokens, below.'
+    : liveCozmc.length ? ' Pact also has a live farm for COZMC, below. There’s no live farm for LP tokens right now.'
+    : liveLp.length ? ' Pact also has a live farm for LP tokens, below. There’s no live farm for COZMC on its own right now.'
+    : ' No COZMC farms are live on Pact right now.'
   return (
     <div className="pactp">
       <a className="pactp__logo" href={PACT_URL} target="_blank" rel="noopener" aria-label="Open Pact.fi">
         <img src="/assets/pact-logo.png" alt="Pact logo" width={200} height={200} loading="lazy" />
       </a>
       <div className="pactp__body">
-        <p className="pactp__kicker">Earn on Algorand</p>
-        <h3>Farm COZMC on Pact</h3>
-        <p>Add ALGO/COZMC liquidity or stake COZMC on Pact.fi{rewards.length ? ` and earn ${rewards.join(' + ')}` : ''}. Staked COZMC still counts toward your rank on the Holders board.</p>
-        {list.length > 0 && (
-          <ul className="farms">
-            {list.map(f => {
-              const lp = f.stakes === PACT_LP_ASSET
-              return (
-                <li key={f.id}>
-                  <a href={`${PACT_URL}/farm/${f.id}`} target="_blank" rel="noopener">
-                    <span className="farms__name">{lp ? 'ALGO/COZMC LP farm' : 'COZMC farm'}</span>
-                    <span className="farms__apr">{f.apr != null ? <>{pct(f.apr)} <small>APR</small></> : f.status === 'live' ? 'Live' : f.status}</span>
-                    <span className="farms__meta">{lp ? 'Stake your LP tokens' : 'Stake COZMC'}{f.tvlUsd != null && `, $${compact(Math.round(f.tvlUsd))} staked`}</span>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        <p className="pactp__kicker">Optional · run by Pact</p>
+        <h3>COZMC on Pact</h3>
+        <p>Pact.fi is a separate Algorand exchange. Adding ALGO/COZMC liquidity earns a share of the pool’s trading fees.{farmLine} Staked COZMC still counts toward your rank on the Holders board.</p>
+        <FarmList farms={live.length ? live : backup} />
+        <p className="pactp__fine">Rewards vary and farms end. If prices move, liquidity can be worth less than just holding, and network fees apply.</p>
         <div className="row">
           <a className="btn btn--pact" href={`${PACT_URL}/pool/${PACT_POOL_APP}?action=add`} target="_blank" rel="noopener">Add liquidity ↗</a>
           <a className="btn btn--ghost" href={`${PACT_URL}/farms`} target="_blank" rel="noopener">All farms ↗</a>

@@ -1,6 +1,6 @@
 import algosdk from 'algosdk'
 import {
-  ALGOD, INDEXER, ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, NOTE_BURN, NOTE_SCORE, NOTE_STARPRINT_FEE, STARPRINT_FEE_ALGO,
+  ALGOD, INDEXER, ASA_ID, BONFIRE_ADDRESS, BONFIRE_APP_ID, NOTE_BURN, NOTE_SCORE, NOTE_STARPRINT_FEE, NOTE_CARD_FEE, CARD_FEE_ALGO, STARPRINT_FEE_ALGO,
   ARCADE_START_ROUND, TOKEN_START_ROUND, KNOWN_ACCOUNTS, CREATOR,
   SCORE_FEE_ALGO, PACT_POOL_APP, PACT_VAULT_APP, SCORE_SLIPPAGE, FREE_SCORES_BEFORE_ROUND,
   PACT_LP_ASSET, PACT_URL, PACT_FARMS,
@@ -9,6 +9,7 @@ import {
 import { toWhole } from './format'
 import type { DailyPayout } from './dailyPrize'
 import { previewAsOf } from './previewDate'
+import { checkQuantumSignatures, feeParams, fitQuantumFees, minFeeOf, simulateWithFees, txnFeeMicro } from './pq'
 
 /* ---------------- low-level REST ---------------- */
 async function getJSON<T = any>(url: string): Promise<T> {
@@ -63,9 +64,10 @@ export async function fetchCozmcBalance(addr: string): Promise<number | null> {
 /**
  * A holder's COZMC: what's in the wallet, plus the COZMC inside any ALGO/COZMC LP tokens they hold,
  * plus what they've staked in Pact farms (directly, or as LP). `amount` is the total, used for ranks.
+ * `staked`: the part of `farmed` that is COZMC itself; the rest is LP, whose COZMC lies in the pool.
  */
 export interface Holder {
-  address: string; amount: number; wallet: number; lp: number; farmed: number
+  address: string; amount: number; wallet: number; lp: number; farmed: number; staked: number
   label?: string; excluded: boolean; contract: boolean; since: number
 }
 
@@ -82,9 +84,10 @@ export async function fetchPactPool() {
   return { reserveCozmc: toWhole(reserve), issuedLp: toWhole(issued), cozmcPerLp: issued ? Number(reserve) / Number(issued) : 0, reserveAlgo: Number(g.get('reserve_a') ?? 0n) / 1e6 }
 }
 
-export interface PactFarm { id: number; name: string; stakes: number; status: string; apr: number | null; tvlUsd: number | null; rewards: string[] }
+/** status: Pact's own ('live', 'ended', …), or 'unknown' when Pact can't be reached. `ends` (last day, UTC) only on the backup list. */
+export interface PactFarm { id: number; name: string; stakes: number; status: string; apr: number | null; tvlUsd: number | null; rewards: string[]; ends?: string }
 
-/** Live Pact farms that take COZMC or the ALGO/COZMC LP, with their reward APR (from Pact's public API). */
+/** Pact farms (live and ended) that take COZMC or the ALGO/COZMC LP, with their reward APR (from Pact's public API). */
 export async function fetchPactFarms(): Promise<PactFarm[]> {
   try {
     const d: any = await getJSON(`${PACT_URL}/api/v1/factory-farms?chain=algorand-mainnet`)
@@ -94,11 +97,12 @@ export async function fetchPactFarms(): Promise<PactFarm[]> {
       .map(f => ({
         id: Number(f.farmId), name: f.name as string, stakes: Number(f.state.inputAssets.find((a: unknown) => ours.includes(String(a)))),
         status: f.status as string, apr: typeof f.aprFraction === 'number' ? f.aprFraction : null,
-        tvlUsd: typeof f.tvlUsd === 'number' ? f.tvlUsd : null, rewards: (f.outputs ?? []).map((o: any) => o.symbol as string),
+        tvlUsd: typeof f.tvlUsd === 'number' ? f.tvlUsd : null, rewards: (f.outputs ?? []).map((o: any) => o?.symbol).filter((s: unknown): s is string => typeof s === 'string' && !!s),
       }))
     if (farms.length) return farms.sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1) || (b.tvlUsd ?? 0) - (a.tvlUsd ?? 0))
   } catch { /* Pact's API is down: fall back to the farms we know */ }
-  return PACT_FARMS.map(f => ({ ...f, status: 'live', apr: null, tvlUsd: null, rewards: [] }))
+  // Without Pact we can't tell which farms are live, so never claim one is: status 'unknown'
+  return PACT_FARMS.map(f => ({ ...f, status: 'unknown', apr: null, tvlUsd: null, rewards: f.rewards ?? [] }))
 }
 
 /**
@@ -108,7 +112,9 @@ export async function fetchPactFarms(): Promise<PactFarm[]> {
 async function fetchFarmStakes(farm: number): Promise<Map<string, number>> {
   const g = await globals(farm)
   const decay = (g.get('decay_index') as bigint | undefined) ?? 1_000_000_000_000n
-  const accounts = await paginate<any>(`/v2/accounts?application-id=${farm}`, 'accounts', 20)
+  // only the farm's local state is read: leaving out each staker's assets and created assets/apps cuts the download
+  // by about three quarters (checked 19 Dec 2026: identical stakes on all three farms)
+  const accounts = await paginate<any>(`/v2/accounts?application-id=${farm}&exclude=assets,created-assets,created-apps`, 'accounts', 20)
   const out = new Map<string, number>()
   for (const a of accounts) {
     const ls = (a['apps-local-state'] ?? []).find((x: any) => x.id === farm)
@@ -127,24 +133,28 @@ async function fetchFarmStakes(farm: number): Promise<Map<string, number>> {
 export async function fetchHolders(): Promise<Holder[]> {
   const [rows, lpRows, pool, farms] = await Promise.all([
     paginate<any>(`/v2/assets/${ASA_ID}/balances?currency-greater-than=0`, 'balances'),
-    paginate<any>(`/v2/assets/${PACT_LP_ASSET}/balances?currency-greater-than=0`, 'balances').catch(() => []),
-    fetchPactPool().catch(() => null),
+    paginate<any>(`/v2/assets/${PACT_LP_ASSET}/balances?currency-greater-than=0`, 'balances'),
+    fetchPactPool(),
     fetchPactFarms(),
   ])
-  const stakes = await Promise.all(farms.map(f => fetchFarmStakes(f.id).then(m => ({ f, m }), () => ({ f, m: new Map<string, number>() }))))
-  const perLp = pool?.cozmcPerLp ?? 0
+  const stakes = await Promise.all(farms.map(f => fetchFarmStakes(f.id).then(m => ({ f, m }), e => { if (e?.status !== 404) throw e; return { f, m: new Map<string, number>() } })))
+  const perLp = pool.cozmcPerLp
   const by = new Map<string, Holder>()
   const row = (address: string, since = 0) => {
     let h = by.get(address)
-    if (!h) { h = { address, amount: 0, wallet: 0, lp: 0, farmed: 0, excluded: false, contract: false, since }; by.set(address, h) }
+    if (!h) { h = { address, amount: 0, wallet: 0, lp: 0, farmed: 0, staked: 0, excluded: false, contract: false, since }; by.set(address, h) }
     return h
   }
   for (const b of rows) row(b.address, Number(b['opted-in-at-round']) || 0).wallet = toWhole(b.amount)
   // Label pools/contracts explicitly in config. (Rekey heuristics misfire: Haystack's
   // own accounts are rekeyed too, and those are real people who deserve a rank.)
   const known = (a: string) => KNOWN_ACCOUNTS[a]
-  for (const b of lpRows) if (!known(b.address)?.exclude) row(b.address).lp += toWhole(b.amount) * perLp
-  for (const { f, m } of stakes) for (const [addr, amt] of m) row(addr).farmed += f.stakes === PACT_LP_ASSET ? amt * perLp : amt
+  const isPool = (a: string) => !!known(a)?.exclude && !known(a).team
+  for (const b of lpRows) if (!isPool(b.address)) row(b.address).lp += toWhole(b.amount) * perLp
+  for (const { f, m } of stakes) for (const [addr, amt] of m) {
+    row(addr).farmed += f.stakes === PACT_LP_ASSET ? amt * perLp : amt
+    if (f.stakes === ASA_ID) row(addr).staked += amt
+  }
   // the Vault holds staked COZMC on the stakers' behalf: credited to them above, so don't count it twice
   const stakedCozmc = stakes.filter(x => x.f.stakes === ASA_ID).reduce((t, x) => t + [...x.m.values()].reduce((u, v) => u + v, 0), 0)
   const vault = by.get(VAULT_ADDRESS)
@@ -152,7 +162,7 @@ export async function fetchHolders(): Promise<Holder[]> {
   const holders = [...by.values()]
   holders.forEach(h => {
     h.amount = h.wallet + h.lp + h.farmed
-    const k = known(h.address); if (k) { h.label = k.label; h.excluded = !!k.exclude; h.contract = !!k.exclude }
+    const k = known(h.address); if (k) { h.label = k.label; h.excluded = !!k.exclude; h.contract = isPool(h.address) }
   })
   return holders.filter(h => h.amount > 0).sort((a, b) => b.amount - a.amount)
 }
@@ -230,12 +240,9 @@ export async function fetchBonfireTotal(): Promise<number> {
 }
 
 /* ---------------- writes ---------------- */
-/** A flat fee covering this transaction plus `inner` inner transactions, at the network's current minimum fee,
-    so app calls keep working if Algorand ever raises the minimum (it's 0.001 ALGO today). */
-export const coverInner = (sp: algosdk.SuggestedParams, inner: number): algosdk.SuggestedParams => {
-  const min = BigInt(sp.minFee || 1000) > 1000n ? BigInt(sp.minFee) : 1000n
-  return { ...sp, fee: min * BigInt(inner + 1), flatFee: true }
-}
+/* Fees come from feeParams (pq.ts): a flat fee that covers any inner transactions an app call makes,
+   at the network's current minimum fee (0.001 ALGO today), plus the Falcon surcharge when the sender
+   is a quantum account. */
 const ARC54_OPT_IN = new algosdk.ABIMethod({ name: 'arc54_optIntoASA', args: [{ type: 'asset', name: 'asa' }], returns: { type: 'void' } })
 
 /**
@@ -244,7 +251,8 @@ const ARC54_OPT_IN = new algosdk.ABIMethod({ name: 'arc54_optIntoASA', args: [{ 
  * opt in (ARC-54), funding its minimum balance only if it can't cover it.
  */
 export async function buildBurnGroup(algod: algosdk.Algodv2, sender: string, amountBase: bigint, wish: string) {
-  const [sp, bf] = await Promise.all([algod.getTransactionParams().do(), bonfireState()])
+  const [raw, bf] = await Promise.all([algod.getTransactionParams().do(), bonfireState()])
+  const sp = feeParams(raw, sender)
   const txns: algosdk.Transaction[] = []
   let extraAlgo = 0
   if (!bf.optedIn) {
@@ -254,12 +262,13 @@ export async function buildBurnGroup(algod: algosdk.Algodv2, sender: string, amo
     }
     txns.push(algosdk.makeApplicationNoOpTxnFromObject({
       sender, appIndex: BONFIRE_APP_ID, appArgs: [ARC54_OPT_IN.getSelector(), new Uint8Array([0])], foreignAssets: [ASA_ID],
-      suggestedParams: coverInner(sp, 1), // covers the app's inner opt-in transaction
+      suggestedParams: feeParams(raw, sender, 1), // covers the app's inner opt-in transaction
     }))
   }
   const note = enc.encode(NOTE_BURN + wish.trim())
   txns.push(algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: BONFIRE_ADDRESS, assetIndex: ASA_ID, amount: amountBase, note, suggestedParams: sp }))
   if (txns.length > 1) algosdk.assignGroupID(txns)
+  await fitQuantumFees(algod, txns, raw)
   const fees = txns.reduce((s, t) => s + Number(t.fee), 0) / 1e6
   return { txns, burnTxId: txns[txns.length - 1].txID(), needsOptIn: !bf.optedIn, extraAlgo, fees }
 }
@@ -270,7 +279,9 @@ const hex = (b: Uint8Array) => Array.from(b, x => x.toString(16).padStart(2, '0'
 
 /** Turn a simulator failure into something a player can act on. */
 function explainFailure(msg: string, needAlgo: number) {
-  if (/overspend|below min|balance .* below/i.test(msg)) return `This wallet needs about ${needAlgo.toFixed(2)} ALGO free to post (${SCORE_FEE_ALGO} to burn plus fees).`
+  // an upper estimate, to the microALGO and never rounded down: 0.215 must not read as 0.21
+  const need = (Math.ceil(needAlgo * 1e6 - 1e-6) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
+  if (/overspend|below min|balance .* below/i.test(msg)) return `This wallet needs about ${need} ALGO free to post (${SCORE_FEE_ALGO} to burn plus network fees).`
   if (/frozen/i.test(msg)) return 'COZMC is frozen in this wallet.'
   return `The post wouldn’t go through: ${msg.slice(0, 160)}`
 }
@@ -281,15 +292,11 @@ export async function signerOf(addr: string): Promise<string | null> {
   return (a['auth-addr'] as string | undefined) ?? null
 }
 
-/** Dry-run a group. `signer` is the rekeyed wallet's real signer: without it the simulator rejects the group. */
-async function simulate(algod: algosdk.Algodv2, txns: algosdk.Transaction[], signer: string | null = null) {
-  const sgnr = signer ? algosdk.Address.fromString(signer) : undefined
-  const req = new algosdk.modelsv2.SimulateRequest({
-    txnGroups: [new algosdk.modelsv2.SimulateRequestTransactionGroup({ txns: txns.map(t => new algosdk.SignedTransaction({ txn: t, sgnr })) })],
-    allowEmptySignatures: true,
-  })
-  return (await algod.simulateTransactions(req).do()).txnGroups[0]
-}
+/** Dry-run a group. `signer` is the rekeyed wallet's real signer: without it the simulator rejects the group.
+    A quantum account is simulated with its Falcon envelope, and its fees are first raised to what the
+    network asks for, if that is more than the usual 0.003 ALGO (see pq.ts). */
+const simulate = (algod: algosdk.Algodv2, txns: algosdk.Transaction[], sp: algosdk.SuggestedParams, signer: string | null) =>
+  simulateWithFees(algod, txns, sp, signer)
 
 /**
  * Posting a score, as one atomic group the player signs once:
@@ -314,11 +321,18 @@ export async function buildStarprintFeeGroup(algod: algosdk.Algodv2, sender: str
   return buildBuyAndBurnGroup(algod, sender, Math.round(STARPRINT_FEE_ALGO * 1e6), enc.encode(feeNote))
 }
 
+/** The player card mint fee on MainNet: the same buy-and-burn group as a Starprint's, with cozmc:card:v1:fee:<mintRef>. */
+export async function buildCardFeeGroup(algod: algosdk.Algodv2, sender: string, feeNote: string) {
+  if (!feeNote.startsWith(NOTE_CARD_FEE)) throw new Error('Not a player card fee note.')
+  return buildBuyAndBurnGroup(algod, sender, Math.round(CARD_FEE_ALGO * 1e6), enc.encode(feeNote))
+}
+
 /** Pay `feeMicro` to the Pact Vault (carrying `note`), swap it for COZMC and burn every unit in the Bonfire. */
 async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeMicro: number, note: Uint8Array) {
-  const [sp, held, signer] = await Promise.all([algod.getTransactionParams().do(), fetchCozmcBalance(sender), signerOf(sender)])
+  const [raw, held, signer] = await Promise.all([algod.getTransactionParams().do(), fetchCozmcBalance(sender), signerOf(sender)])
+  const sp = feeParams(raw, sender)
   const optedIn = held != null
-  const needAlgo = feeMicro / 1e6 + 7 * Math.max(1000, Number(sp.minFee || 1000)) / 1e6 + (optedIn ? 0 : 0.1)   // fees: about 7 × the minimum fee
+  const needAlgo = feeMicro / 1e6 + (4 * txnFeeMicro(sender, raw) + 3 * Number(minFeeOf(raw))) / 1e6 + (optedIn ? 0 : 0.1)   // fees: up to 4 transactions plus 3 inner ones
   const group = (minOut: bigint, burn: bigint | null) => {
     const txns: algosdk.Transaction[] = []
     if (!optedIn) txns.push(algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp }))
@@ -327,7 +341,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
       sender, appIndex: PACT_POOL_APP, appArgs: [SWAP.getSelector(), algosdk.encodeUint64(minOut)],
       foreignAssets: [ASA_ID], foreignApps: [PACT_VAULT_APP],
       boxes: [{ appIndex: PACT_VAULT_APP, name: algosdk.encodeUint64(0) }, { appIndex: PACT_VAULT_APP, name: algosdk.encodeUint64(ASA_ID) }],
-      suggestedParams: coverInner(sp, 3),   // covers the pool's and the Vault's inner transactions
+      suggestedParams: feeParams(raw, sender, 3),   // covers the pool's and the Vault's inner transactions
     }))
     if (burn != null) txns.push(algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({
       sender, receiver: BONFIRE_ADDRESS, assetIndex: ASA_ID, amount: burn, note: enc.encode(NOTE_BURN),
@@ -338,7 +352,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
   }
 
   // 1. quote: what does the fee buy right now?
-  const quote = await simulate(algod, group(0n, null), signer)
+  const quote = await simulate(algod, group(0n, null), raw, signer)
   if (quote.failureMessage) throw new Error(explainFailure(quote.failureMessage, needAlgo))
   const logs = quote.txnResults[optedIn ? 1 : 2]?.txnResult.logs ?? []
   const ret = logs.map(hex).reverse().find(h => h.startsWith(RETURN_PREFIX))
@@ -349,7 +363,7 @@ async function buildBuyAndBurnGroup(algod: algosdk.Algodv2, sender: string, feeM
 
   // 2. the real group, checked once more before the wallet sees it
   const txns = group(minOut, minOut)
-  const check = await simulate(algod, txns, signer)
+  const check = await simulate(algod, txns, raw, signer)
   if (check.failureMessage) throw new Error(explainFailure(check.failureMessage, needAlgo))
   const fees = txns.reduce((s, t) => s + Number(t.fee), 0) / 1e6
   return { txns, quoted: toWhole(out), burn: toWhole(minOut), fees, optIn: !optedIn, payTxId: txns[optedIn ? 0 : 1].txID() }
@@ -363,6 +377,7 @@ export async function signAndSend(algod: algosdk.Algodv2, sign: Signer, txns: al
   noPreviewWrites()
   const signed = (await sign(txns)).filter((x): x is Uint8Array => !!x)
   if (signed.length !== txns.length) throw new Error('The wallet did not sign every transaction.')
+  checkQuantumSignatures(signed)
   const { txid } = await algod.sendRawTransaction(signed).do()
   await algosdk.waitForConfirmation(algod, txid, 8)
   return txid
@@ -373,6 +388,7 @@ export async function signSendConfirm(algod: algosdk.Algodv2, sign: Signer, txns
   noPreviewWrites()
   const signed = (await sign(txns)).filter((x): x is Uint8Array => !!x)
   if (signed.length !== txns.length) throw new Error('The wallet did not sign every transaction.')
+  checkQuantumSignatures(signed)
   onSigned?.()
   const { txid } = await algod.sendRawTransaction(signed).do()
   const r = await algosdk.waitForConfirmation(algod, txid, 8)
@@ -437,8 +453,8 @@ export async function fetchDrawBlock(deadlineMs: number): Promise<{ round: numbe
 
 /** Claim this week's free giveaway ticket: a 0-ALGO note to yourself (network fee only). */
 export async function buildTicketTxn(algod: algosdk.Algodv2, sender: string, week: number) {
-  const sp = await algod.getTransactionParams().do()
-  return algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_TICKET + JSON.stringify({ w: week })), suggestedParams: sp })
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
+  return (await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_TICKET + JSON.stringify({ w: week })), suggestedParams: sp })], sp))[0]
 }
 
 /* ---------------- daily prizes ---------------- */
@@ -503,14 +519,14 @@ export async function fetchPetNotes(): Promise<PetNote[]> {
 
 /** Save a Cozmling: a 0-ALGO note to yourself (network fee only). */
 export async function buildPetTxn(algod: algosdk.Algodv2, sender: string, data: object) {
-  const sp = await algod.getTransactionParams().do()
-  return algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_PET + JSON.stringify(data)), suggestedParams: sp })
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
+  return (await fitQuantumFees(algod, [algosdk.makePaymentTxnWithSuggestedParamsFromObject({ sender, receiver: sender, amount: 0, note: enc.encode(NOTE_PET + JSON.stringify(data)), suggestedParams: sp })], sp))[0]
 }
 
 /** Opt in to COZMC (needed to receive a prize). */
 export async function buildOptInTxn(algod: algosdk.Algodv2, sender: string) {
-  const sp = await algod.getTransactionParams().do()
-  return algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp })
+  const sp = feeParams(await algod.getTransactionParams().do(), sender)
+  return (await fitQuantumFees(algod, [algosdk.makeAssetTransferTxnWithSuggestedParamsFromObject({ sender, receiver: sender, assetIndex: ASA_ID, amount: 0, suggestedParams: sp })], sp))[0]
 }
 
 /** Pay a week's prize from the giveaway wallet. */

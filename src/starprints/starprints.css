@@ -1,0 +1,62 @@
+/* Starprints (src/starprints/): the page's own parts. The chart views reuse the observatory's styles
+   (cozmling/celestial/ui/celestial.css) and the birthplace picker the Star Loft's (cozmling/cozmling.css). */
+.sp-page { display: grid; gap: clamp(18px, 3vw, 28px) }
+.sp-hero { max-width: 52rem }
+.sp-hero h1 { font: 800 clamp(2.8rem, 7vw, 5rem)/.88 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: -.01em; margin-top: 12px;
+  background: linear-gradient(100deg, #ccf2ff, #00bffe 55%, #b06bff); -webkit-background-clip: text; background-clip: text; color: transparent }
+.sp-hero__lead { color: var(--text); font-size: clamp(1.05rem, 1.8vw, 1.25rem); margin-top: 14px; max-width: 40rem; text-wrap: pretty }
+.sp-steps { list-style: none; counter-reset: sp; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 22px; padding: 0 }
+.sp-steps li { counter-increment: sp; position: relative; padding: 14px 16px 14px 52px; background: var(--bg-1); border: 1px solid var(--line-2); color: var(--mist); font-size: .95rem }
+.sp-steps li::before { content: counter(sp); position: absolute; left: 14px; top: 13px; width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid #00bffe; color: #00bffe; font: 700 13px var(--label); border-radius: 50% }
+.sp-steps b { color: var(--text); display: block }
+.sp-note { color: var(--text) }
+.sp-fine { max-width: 46rem }
+
+.sp-collection__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px }
+.sp-collection__head h2 { font: 800 1.6rem var(--sans); font-stretch: 75%; text-transform: uppercase }
+.sp-empty { color: var(--mist); margin-bottom: 14px }
+.sp-cards { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) }
+.sp-card { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; align-items: center; padding: 16px; background: var(--bg-1); border: 1px solid var(--line-2); color: var(--text); text-decoration: none; transition: border-color .15s }
+.sp-card:hover, .sp-card:focus-visible { border-color: #00bffe }
+.sp-card__glyph { grid-row: span 3; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; font: 28px var(--sl-sym, sans-serif); background: radial-gradient(circle at 35% 30%, var(--a), var(--b)); color: #04060d }
+.sp-el--fire { --a: #ffa53c; --b: #c4201f }
+.sp-el--earth { --a: #3fe08a; --b: #0e5a34 }
+.sp-el--air { --a: #fdfcf3; --b: #fff2a8 }
+.sp-el--water { --a: #2f86e6; --b: #0a1f5e; color: #fff }
+.sp-card__name { font: 800 1.2rem var(--sans); font-stretch: 80% }
+.sp-card__three { color: var(--text); font-size: .9rem }
+.sp-card__when { color: var(--mist); font-size: .82rem }
+
+.sp-create { max-width: 760px; display: grid; gap: 14px }
+.sp-create__head h2 { font: 800 1.6rem var(--sans); font-stretch: 75%; text-transform: uppercase }
+.sp-create__head p { color: var(--mist); margin-top: 6px; max-width: 40rem; text-wrap: pretty }
+.sp-keep { color: var(--text); padding: 12px 14px; border-left: 3px solid #00bffe; background: rgba(0, 191, 254, .06) }
+.sp-form { display: grid; gap: 18px }
+.sp-field label, .sp-field--row label { display: block; margin-bottom: 8px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist) }
+.sp-field input { width: 100%; max-width: 360px; height: 46px; padding: 0 12px; background: var(--bg-2); border: 2px solid var(--line-3); color: var(--text); font: 600 1.05rem var(--sans); color-scheme: dark }
+.sp-field input:focus { border-color: var(--phos); outline: none }
+.sp-field input:disabled { opacity: .45 }
+.sp-field--row { display: flex; flex-wrap: wrap; gap: 16px }
+.sp-field--row > div { flex: 1 1 200px }
+.sp-check { display: inline-flex; align-items: center; gap: 10px; color: var(--text); cursor: pointer }
+.sp-check input { width: 18px; height: 18px; accent-color: #00bffe }
+.sp-preview { padding: 16px; border: 1px dashed var(--line-3); background: rgba(4, 6, 13, .6) }
+.sp-preview .sk-wheel { max-width: 420px }
+.sp-preview__three { text-align: center; font: 700 14px var(--label); text-transform: uppercase; letter-spacing: .06em; color: #ccf2ff; margin-bottom: 10px }
+
+.sp-when { color: var(--mist); font-size: .95rem; margin: 6px 0 0 }
+.sp-more { display: grid; gap: 18px }
+.sp-more .sl-mint summary { font-size: 1.1rem }
+.sp-remove { display: grid; gap: 10px; justify-items: start }
+.sp-gate { max-width: 46rem; display: grid; gap: 12px }
+
+.sp-week { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; margin-top: 18px }
+.sp-week__wheel { position: sticky; top: 16px; display: grid; gap: 8px }
+.sp-days { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px }
+.sp-day { display: grid; gap: 8px }
+.sp-day h2 { font: 800 1.2rem var(--sans); font-stretch: 80%; text-transform: uppercase; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
+.sp-day__moon { color: #ccf2ff; font-size: .95rem }
+@media (max-width: 900px) {
+  .sp-week { grid-template-columns: 1fr }
+  .sp-week__wheel { position: static }
+}

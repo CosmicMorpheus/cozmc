@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useWallet } from '@txnlab/use-wallet-react'
 import { Modal, useToast } from './ui'
 import { TierBadge } from './Pixel'
@@ -8,12 +8,12 @@ import { fmt, short } from '../lib/format'
 import { tierOf } from '../lib/tiers'
 import { EXPLORER_ACCOUNT } from '../config'
 import { prewarmWallets } from '../lib/wallets'
-import { useChain } from '../lib/data'
+import { useChainIf } from '../lib/data'
 
 /* ---------- the connected wallet's COZMC, shared app-wide ----------
    balance = spendable COZMC in the wallet (burns, max buttons)
    holding = balance + COZMC in ALGO/COZMC LP + COZMC staked in Pact farms (tiers, ranks, skins) */
-/** `openConnect('cozmling')` explains Cozmling sign-in; anything else (a click event, nothing) the general picker. */
+/** `openConnect('cozmling')`, `openConnect('starprints')` and `openConnect('cards')` explain signing in there; anything else (a click event, nothing) the general picker. */
 interface Me { balance: number | null; holding: number | null; loading: boolean; balanceError: boolean; refresh: () => void; openConnect: (purpose?: unknown) => void }
 const MeCtx = createContext<Me>({ balance: null, holding: null, loading: false, balanceError: false, refresh: () => {}, openConnect: () => {} })
 export const useMe = () => useContext(MeCtx)
@@ -24,21 +24,31 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [balanceError, setBalanceError] = useState(false)   // the node didn't answer: not the same as holding no COZMC
   const [connectOpen, setConnectOpen] = useState(false)
-  const [forCozmling, setForCozmling] = useState(false)
+  const [signIn, setSignIn] = useState<SignInFor | null>(null)
+  // Never offer Max from the previous wallet, even when its lookup finishes last.
+  const latest = useRef(0)
   const refresh = useCallback(() => {
+    const id = ++latest.current
     setBalanceError(false)
-    if (!activeAddress) { setBalance(null); return }
+    if (!activeAddress) { setBalance(null); setLoading(false); return }
     setLoading(true)
-    fetchCozmcBalance(activeAddress).then(b => setBalance(b), () => { setBalance(null); setBalanceError(true) }).finally(() => setLoading(false))
+    fetchCozmcBalance(activeAddress).then(
+      b => { if (id === latest.current) setBalance(b) },
+      () => { if (id === latest.current) { setBalance(null); setBalanceError(true) } },
+    ).finally(() => { if (id === latest.current) setLoading(false) })
   }, [activeAddress])
-  useEffect(refresh, [refresh])
-  const { holders } = useChain()
+  useLayoutEffect(() => {
+    setBalance(null)
+    refresh()
+    return () => { latest.current++ }
+  }, [refresh])
+  const { holders } = useChainIf(!!activeAddress, 'holders')   // only a connected wallet's row is read
   const row = activeAddress ? holders.data?.find(h => h.address === activeAddress) : undefined
   const holding = row ? row.amount : balance
   return (
-    <MeCtx.Provider value={{ balance, holding, loading, balanceError, refresh, openConnect: purpose => { setForCozmling(purpose === 'cozmling'); setConnectOpen(true) } }}>
+    <MeCtx.Provider value={{ balance, holding, loading, balanceError, refresh, openConnect: purpose => { setSignIn(purpose === 'cozmling' || purpose === 'starprints' || purpose === 'cards' ? purpose : null); setConnectOpen(true) } }}>
       {children}
-      <ConnectModal open={connectOpen} forCozmling={forCozmling} onClose={() => setConnectOpen(false)} />
+      <ConnectModal open={connectOpen} signIn={signIn} onClose={() => setConnectOpen(false)} />
     </MeCtx.Provider>
   )
 }
@@ -56,7 +66,9 @@ function walletPopupClosed(cancel: { done: boolean }) {
 }
 
 /* ---------- wallet picker ---------- */
-function ConnectModal({ open, forCozmling, onClose }: { open: boolean; forCozmling: boolean; onClose: () => void }) {
+type SignInFor = 'cozmling' | 'starprints' | 'cards'
+const SIGN_IN: Record<SignInFor, string> = { cozmling: 'your Cozmlings', starprints: 'your Starprints', cards: 'your player card' }
+function ConnectModal({ open, signIn, onClose }: { open: boolean; signIn: SignInFor | null; onClose: () => void }) {
   const { wallets, activeAddress } = useWallet()
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -67,8 +79,8 @@ function ConnectModal({ open, forCozmling, onClose }: { open: boolean; forCozmli
   return (
     <Modal open={open} onClose={onClose} labelledBy="connect-title" className="modal__box--narrow">
       <h2 id="connect-title" className="modal__title">Connect a wallet</h2>
-      {forCozmling
-        ? <p className="modal__lede">Connect a wallet to sign in to your Cozmlings. Signing in signs a short message: it costs nothing and sends no transaction. Pera and Lute can sign in to Cozmlings today.</p>
+      {signIn
+        ? <p className="modal__lede">Connect a wallet to sign in to {SIGN_IN[signIn]}. Signing in signs a short message: it costs nothing and sends no transaction. Pera and Lute can sign in today.</p>
         : <p className="modal__lede">Games are free to play. A wallet lets you post scores and burn COZMC. Nothing is signed without your approval.</p>}
       <ul className="wallets">
         {wallets.map(w => (
@@ -134,7 +146,7 @@ export function WalletButton() {
       </button>
       {menu && (
         <div className="acct__menu" role="menu">
-          <p className="acct__bal">{holding == null ? (balanceError ? 'Balance unavailable right now' : 'No COZMC yet') : <><b>{fmt(holding, 2)}</b> COZMC{tier && <> · {tier.name}</>}{holding !== balance && <span className="acct__sub">{fmt(balance ?? 0, 2)} in wallet, the rest in Pact LP and farms</span>}</>}</p>
+          <p className="acct__bal">{holding == null ? (balanceError ? 'Balance unavailable right now' : 'No COZMC yet') : <><b>{fmt(holding, 6)}</b> COZMC{tier && <> · {tier.name}</>}{holding !== balance && <span className="acct__sub">{fmt(balance ?? 0, 6)} in wallet, the rest in Pact LP and farms</span>}</>}</p>
           {activeWallet && activeWallet.accounts.length > 1 && activeWallet.accounts.map(a => (
             <button key={a.address} role="menuitem" className={a.address === activeAddress ? 'on' : ''} onClick={() => { activeWallet.setActiveAccount(a.address); setMenu(false) }}>{a.name || short(a.address)}</button>
           ))}

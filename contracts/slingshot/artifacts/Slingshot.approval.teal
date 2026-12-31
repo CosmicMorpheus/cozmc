@@ -1,0 +1,1896 @@
+#pragma version 11
+#pragma typetrack false
+
+// algopy.arc4.ARC4Contract.approval_program() -> uint64:
+main:
+    intcblock 0 1 8 4 10000 34900 1000000
+    bytecblock "asset" "locked" "burn_due" "open_bets" "admin" "wagered" 0x151f7c75 "rtp_bps" "min_stake" "stale_rounds" "paused" "beacon" "burn_bps" "max_payout_bps" "faucet_amount" "tiers" "bets" "paid" "burned" "faucet_paid" 0x62 0x66 "burn_to"
+    // contracts/slingshot/slingshot.py:121
+    // class Slingshot(ARC4Contract):
+    txn OnCompletion
+    !
+    assert
+    txn ApplicationID
+    bz main_create_NoOp@18
+    pushbytess 0xbec76d87 0xf47f1203 0xe432d1f4 0xcc82ab99 0x5ea97dbc 0x3425a8bb 0x5447df37 0xec0850fd 0x44f2c1be 0x21f1ddff 0xda5bb8b2 0x5faaa2b0 // method "bootstrap()void", method "bet(pay,axfer,uint64,uint64,uint64)uint64", method "settle(address,uint64)(uint64,uint64,uint64,uint64,uint64)", method "claim()uint64", method "flush_burn()uint64", method "set_tiers((uint64,uint64)[])void", method "set_rules(uint64,uint64,uint64,uint64,uint64,uint64)void", method "set_paused(bool)void", method "set_admin(address)void", method "withdraw(uint64)void", method "withdraw_algo(uint64)void", method "resolve_expired(address,uint64,bool)void"
+    txna ApplicationArgs 0
+    match bootstrap bet settle claim flush_burn set_tiers set_rules set_paused set_admin withdraw withdraw_algo resolve_expired
+    err
+
+main_create_NoOp@18:
+    // contracts/slingshot/slingshot.py:121
+    // class Slingshot(ARC4Contract):
+    pushbytes 0xa2d11499 // method "create(uint64,uint64,address)void"
+    txna ApplicationArgs 0
+    match create
+    err
+
+
+// slingshot.Slingshot.create[routing]() -> void:
+create:
+    // contracts/slingshot/slingshot.py:152
+    // @arc4.abimethod(create="require")
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    txna ApplicationArgs 3
+    dup
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    // contracts/slingshot/slingshot.py:154
+    // self.admin.value = Txn.sender
+    bytec 4 // "admin"
+    txn Sender
+    app_global_put
+    // contracts/slingshot/slingshot.py:155
+    // self.asset.value = asset
+    bytec_0 // "asset"
+    uncover 3
+    app_global_put
+    // contracts/slingshot/slingshot.py:156
+    // self.beacon.value = beacon
+    bytec 11 // "beacon"
+    uncover 2
+    app_global_put
+    // contracts/slingshot/slingshot.py:157
+    // self.burn_to.value = burn_to.native
+    bytec 22 // "burn_to"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:158
+    // self.rtp_bps.value = UInt64(9_700)
+    bytec 7 // "rtp_bps"
+    pushint 9700
+    app_global_put
+    // contracts/slingshot/slingshot.py:159
+    // self.burn_bps.value = UInt64(100)
+    bytec 12 // "burn_bps"
+    pushint 100
+    app_global_put
+    // contracts/slingshot/slingshot.py:160
+    // self.min_stake.value = UInt64(1_000_000)
+    bytec 8 // "min_stake"
+    intc 6 // 1000000
+    app_global_put
+    // contracts/slingshot/slingshot.py:161
+    // self.max_payout_bps.value = UInt64(200)
+    bytec 13 // "max_payout_bps"
+    pushint 200
+    app_global_put
+    // contracts/slingshot/slingshot.py:162
+    // self.stale_rounds.value = UInt64(24)
+    bytec 9 // "stale_rounds"
+    pushint 24
+    app_global_put
+    // contracts/slingshot/slingshot.py:163
+    // self.faucet_amount.value = UInt64(1_000_000)
+    bytec 14 // "faucet_amount"
+    intc 6 // 1000000
+    app_global_put
+    // contracts/slingshot/slingshot.py:164
+    // self.tiers.value = Bytes()
+    bytec 15 // "tiers"
+    pushbytes 0x
+    app_global_put
+    // contracts/slingshot/slingshot.py:165
+    // self.paused.value = UInt64(0)
+    bytec 10 // "paused"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:166
+    // self.locked.value = UInt64(0)
+    bytec_1 // "locked"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:167
+    // self.burn_due.value = UInt64(0)
+    bytec_2 // "burn_due"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:168
+    // self.open_bets.value = UInt64(0)
+    bytec_3 // "open_bets"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:169
+    // self.bets.value = UInt64(0)
+    bytec 16 // "bets"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:170
+    // self.wagered.value = UInt64(0)
+    bytec 5 // "wagered"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:171
+    // self.paid.value = UInt64(0)
+    bytec 17 // "paid"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:172
+    // self.burned.value = UInt64(0)
+    bytec 18 // "burned"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:173
+    // self.faucet_paid.value = UInt64(0)
+    bytec 19 // "faucet_paid"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:152
+    // @arc4.abimethod(create="require")
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.bootstrap[routing]() -> void:
+bootstrap:
+    // contracts/slingshot/slingshot.py:178
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:179-184
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=Global.current_application_address,
+    //     asset_amount=0,
+    //     fee=0,
+    // ).submit()
+    itxn_begin
+    // contracts/slingshot/slingshot.py:180
+    // xfer_asset=self.asset.value,
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    // contracts/slingshot/slingshot.py:181
+    // asset_receiver=Global.current_application_address,
+    global CurrentApplicationAddress
+    // contracts/slingshot/slingshot.py:182
+    // asset_amount=0,
+    intc_0 // 0
+    itxn_field AssetAmount
+    itxn_field AssetReceiver
+    itxn_field XferAsset
+    // contracts/slingshot/slingshot.py:179
+    // itxn.AssetTransfer(
+    intc_3 // axfer
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:183
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:179-184
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=Global.current_application_address,
+    //     asset_amount=0,
+    //     fee=0,
+    // ).submit()
+    itxn_submit
+    // contracts/slingshot/slingshot.py:175
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.bet[routing]() -> void:
+bet:
+    pushbytes ""
+    dupn 6
+    // contracts/slingshot/slingshot.py:188
+    // @arc4.abimethod
+    txn GroupIndex
+    pushint 2
+    -
+    dup
+    gtxns TypeEnum
+    intc_1 // pay
+    ==
+    assert // transaction type is pay
+    txn GroupIndex
+    intc_1 // 1
+    -
+    dup
+    gtxns TypeEnum
+    intc_3 // axfer
+    ==
+    assert // transaction type is axfer
+    txna ApplicationArgs 1
+    dup
+    cover 3
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    cover 2
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    cover 2
+    txna ApplicationArgs 3
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // contracts/slingshot/slingshot.py:203
+    // assert self.paused.value == 0, "paused"
+    intc_0 // 0
+    bytec 10 // "paused"
+    app_global_get_ex
+    assert // check self.paused exists
+    !
+    assert // paused
+    // contracts/slingshot/slingshot.py:204
+    // assert rtp_bps == self.rtp_bps.value, "the odds have changed"
+    intc_0 // 0
+    bytec 7 // "rtp_bps"
+    app_global_get_ex
+    assert // check self.rtp_bps exists
+    ==
+    assert // the odds have changed
+    // contracts/slingshot/slingshot.py:205
+    // assert stake.xfer_asset.id == self.asset.value, "wrong asset"
+    dup
+    gtxns XferAsset
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    ==
+    assert // wrong asset
+    // contracts/slingshot/slingshot.py:206
+    // assert stake.asset_receiver == Global.current_application_address, "stake must go to the app"
+    dup
+    gtxns AssetReceiver
+    global CurrentApplicationAddress
+    ==
+    assert // stake must go to the app
+    // contracts/slingshot/slingshot.py:207
+    // assert stake.sender == Txn.sender, "stake must come from the player"
+    dup
+    gtxns Sender
+    txn Sender
+    ==
+    assert // stake must come from the player
+    // contracts/slingshot/slingshot.py:208
+    // assert deposit.receiver == Global.current_application_address, "bet deposit must go to the app"
+    dig 1
+    gtxns Receiver
+    global CurrentApplicationAddress
+    ==
+    assert // bet deposit must go to the app
+    // contracts/slingshot/slingshot.py:209
+    // assert deposit.amount >= BET_BOX_MBR, "bet deposit too small"
+    swap
+    gtxns Amount
+    intc 5 // 34900
+    >=
+    assert // bet deposit too small
+    // contracts/slingshot/slingshot.py:210
+    // amount = stake.asset_amount
+    gtxns AssetAmount
+    dup
+    // contracts/slingshot/slingshot.py:211
+    // assert amount >= self.min_stake.value, "stake too small"
+    intc_0 // 0
+    bytec 8 // "min_stake"
+    app_global_get_ex
+    assert // check self.min_stake exists
+    >=
+    assert // stake too small
+    // contracts/slingshot/slingshot.py:468
+    // tiers = self.tiers.value
+    intc_0 // 0
+    bytec 15 // "tiers"
+    app_global_get_ex
+    swap
+    dup
+    uncover 2
+    assert // check self.tiers exists
+    // contracts/slingshot/slingshot.py:469
+    // limit = UInt64(0)
+    intc_0 // 0
+    swap
+    // contracts/slingshot/slingshot.py:470
+    // for i in urange(tiers.length // TIER_SIZE):
+    len
+    pushint 16
+    /
+    intc_0 // 0
+
+bet_for_header@2:
+    // contracts/slingshot/slingshot.py:470
+    // for i in urange(tiers.length // TIER_SIZE):
+    dup
+    dig 2
+    <
+    bz bet_after_for@6
+    // contracts/slingshot/slingshot.py:471
+    // if op.extract_uint64(tiers, i * TIER_SIZE) == multiplier:
+    dup
+    pushint 16
+    *
+    dup
+    bury 13
+    dig 4
+    swap
+    extract_uint64
+    dig 7
+    ==
+    bz bet_after_if_else@5
+    // contracts/slingshot/slingshot.py:472
+    // limit = op.extract_uint64(tiers, i * TIER_SIZE + 8)
+    dig 11
+    intc_2 // 8
+    +
+    dig 4
+    swap
+    extract_uint64
+    bury 3
+
+bet_after_for@6:
+    // contracts/slingshot/slingshot.py:474
+    // assert limit > 0, "multiplier not on offer"
+    dig 2
+    dup
+    assert // multiplier not on offer
+    // contracts/slingshot/slingshot.py:212
+    // assert amount <= self._max_stake(multiplier), "stake above the limit for this multiplier"
+    dig 5
+    >=
+    assert // stake above the limit for this multiplier
+    // contracts/slingshot/slingshot.py:481
+    // if self.stale_rounds.value == 0:
+    intc_0 // 0
+    bytec 9 // "stale_rounds"
+    app_global_get_ex
+    assert // check self.stale_rounds exists
+    bz bet_after_inlined_slingshot.Slingshot._beacon_is_live@11
+    // contracts/slingshot/slingshot.py:483
+    // state, exists = op.AppGlobal.get_ex_bytes(Application(self.beacon.value), b"")
+    intc_0 // 0
+    bytec 11 // "beacon"
+    app_global_get_ex
+    assert // check self.beacon exists
+    pushbytes 0x
+    app_global_get_ex
+    // contracts/slingshot/slingshot.py:484
+    // assert exists, "beacon state missing"
+    assert // beacon state missing
+    // contracts/slingshot/slingshot.py:485
+    // assert op.extract_uint64(state, 0) + self.stale_rounds.value >= Global.round, "the randomness beacon is behind"
+    intc_0 // 0
+    extract_uint64
+    intc_0 // 0
+    bytec 9 // "stale_rounds"
+    app_global_get_ex
+    assert // check self.stale_rounds exists
+    +
+    global Round
+    >=
+    assert // the randomness beacon is behind
+
+bet_after_inlined_slingshot.Slingshot._beacon_is_live@11:
+    // contracts/slingshot/slingshot.py:215
+    // payout = amount * multiplier
+    dig 4
+    dup
+    dig 8
+    *
+    // contracts/slingshot/slingshot.py:216
+    // burn = amount * self.burn_bps.value // BPS
+    intc_0 // 0
+    bytec 12 // "burn_bps"
+    app_global_get_ex
+    assert // check self.burn_bps exists
+    uncover 2
+    *
+    intc 4 // 10000
+    /
+    dup
+    bury 17
+    // contracts/slingshot/slingshot.py:217-218
+    // # the stake has already arrived, so it counts toward what the house can pay from
+    // free = self._free()
+    callsub _free
+    // contracts/slingshot/slingshot.py:219
+    // assert payout + burn <= free, "the house cannot cover this bet"
+    dig 2
+    uncover 2
+    +
+    dup
+    bury 14
+    dig 1
+    <=
+    assert // the house cannot cover this bet
+    // contracts/slingshot/slingshot.py:462
+    // want_high, want_low = op.mulw(payout, UInt64(BPS))
+    swap
+    intc 4 // 10000
+    mulw
+    bury 11
+    dup
+    bury 12
+    // contracts/slingshot/slingshot.py:463
+    // have_high, have_low = op.mulw(free, self.max_payout_bps.value)
+    intc_0 // 0
+    bytec 13 // "max_payout_bps"
+    app_global_get_ex
+    assert // check self.max_payout_bps exists
+    uncover 2
+    mulw
+    bury 15
+    dup
+    bury 16
+    // contracts/slingshot/slingshot.py:464
+    // return want_high < have_high or (want_high == have_high and want_low <= have_low)
+    <
+    bnz bet_bool_true@15
+    dig 9
+    dig 14
+    ==
+    bz bet_bool_false@16
+    dig 8
+    dig 13
+    <=
+    bz bet_bool_false@16
+
+bet_bool_true@15:
+    intc_1 // 1
+
+bet_bool_merge@17:
+    // contracts/slingshot/slingshot.py:220
+    // assert self._fits(payout, free), "payout above the house limit"
+    assert // payout above the house limit
+    // contracts/slingshot/slingshot.py:222
+    // key = Txn.sender.bytes + op.itob(nonce)
+    txn Sender
+    dig 6
+    itob
+    concat
+    // contracts/slingshot/slingshot.py:223
+    // assert key not in self.bet_boxes, "nonce already in use"
+    bytec 20 // 0x62
+    swap
+    concat
+    dup
+    box_len
+    bury 1
+    !
+    assert // nonce already in use
+    // contracts/slingshot/slingshot.py:224
+    // decided_at = ((Global.round + LEAD_ROUNDS - 1) // BEACON_PERIOD + 1) * BEACON_PERIOD
+    global Round
+    pushint 2
+    +
+    intc_1 // 1
+    -
+    intc_2 // 8
+    /
+    intc_1 // 1
+    +
+    intc_2 // 8
+    *
+    // contracts/slingshot/slingshot.py:226
+    // stake=arc4.UInt64(amount),
+    dig 6
+    dup
+    cover 3
+    itob
+    // contracts/slingshot/slingshot.py:228
+    // round=arc4.UInt64(decided_at),
+    swap
+    itob
+    // contracts/slingshot/slingshot.py:229
+    // rtp_bps=arc4.UInt64(self.rtp_bps.value),
+    intc_0 // 0
+    bytec 7 // "rtp_bps"
+    app_global_get_ex
+    assert // check self.rtp_bps exists
+    itob
+    // contracts/slingshot/slingshot.py:230
+    // burn=arc4.UInt64(burn),
+    dig 19
+    itob
+    // contracts/slingshot/slingshot.py:225-231
+    // self.bet_boxes[key] = Bet(
+    //     stake=arc4.UInt64(amount),
+    //     multiplier=arc4.UInt64(multiplier),
+    //     round=arc4.UInt64(decided_at),
+    //     rtp_bps=arc4.UInt64(self.rtp_bps.value),
+    //     burn=arc4.UInt64(burn),
+    // )
+    uncover 3
+    dig 13
+    concat
+    dig 3
+    concat
+    uncover 2
+    concat
+    swap
+    concat
+    uncover 2
+    swap
+    box_put
+    // contracts/slingshot/slingshot.py:232-234
+    // # both are held back until the bet is decided: the payout in case it wins, and the
+    // # Bonfire's share (which is not owed yet: an expired bet may still be refunded in full)
+    // self.locked.value += payout + burn
+    intc_0 // 0
+    bytec_1 // "locked"
+    app_global_get_ex
+    assert // check self.locked exists
+    dig 13
+    +
+    bytec_1 // "locked"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:235
+    // self.open_bets.value += 1
+    intc_0 // 0
+    bytec_3 // "open_bets"
+    app_global_get_ex
+    assert // check self.open_bets exists
+    intc_1 // 1
+    +
+    bytec_3 // "open_bets"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:236
+    // self.bets.value += 1
+    intc_0 // 0
+    bytec 16 // "bets"
+    app_global_get_ex
+    assert // check self.bets exists
+    intc_1 // 1
+    +
+    bytec 16 // "bets"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:237
+    // self.wagered.value += amount
+    intc_0 // 0
+    bytec 5 // "wagered"
+    app_global_get_ex
+    assert // check self.wagered exists
+    uncover 2
+    +
+    bytec 5 // "wagered"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:188
+    // @arc4.abimethod
+    bytec 6 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_1 // 1
+    return
+
+bet_bool_false@16:
+    intc_0 // 0
+    b bet_bool_merge@17
+
+bet_after_if_else@5:
+    // contracts/slingshot/slingshot.py:470
+    // for i in urange(tiers.length // TIER_SIZE):
+    dup
+    intc_1 // 1
+    +
+    bury 1
+    b bet_for_header@2
+
+
+// slingshot.Slingshot.settle[routing]() -> void:
+settle:
+    // contracts/slingshot/slingshot.py:240
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dupn 2
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // contracts/slingshot/slingshot.py:245
+    // key = player.bytes + op.itob(nonce)
+    itob
+    concat
+    // contracts/slingshot/slingshot.py:246
+    // assert key in self.bet_boxes, "no such bet"
+    bytec 20 // 0x62
+    dig 1
+    concat
+    dup
+    box_len
+    bury 1
+    assert // no such bet
+    // contracts/slingshot/slingshot.py:247
+    // bet = self.bet_boxes[key].copy()
+    dup
+    box_get
+    pop
+    // contracts/slingshot/slingshot.py:248
+    // assert Global.round <= bet.round.native + EXPIRY_ROUNDS, "too late to settle"
+    global Round
+    dig 1
+    extract 16 8
+    dup
+    cover 5
+    cover 5
+    dig 1
+    pushint 16
+    extract_uint64
+    pushint 1500
+    +
+    <=
+    assert // too late to settle
+    // contracts/slingshot/slingshot.py:249
+    // del self.bet_boxes[key]
+    swap
+    box_del
+    pop
+    // contracts/slingshot/slingshot.py:251
+    // stake = bet.stake.native
+    dup
+    extract 0 8
+    cover 3
+    dup
+    intc_0 // 0
+    extract_uint64
+    // contracts/slingshot/slingshot.py:252
+    // multiplier = bet.multiplier.native
+    dig 1
+    extract 8 8
+    cover 4
+    dig 1
+    intc_2 // 8
+    extract_uint64
+    // contracts/slingshot/slingshot.py:253
+    // payout = stake * multiplier
+    swap
+    dig 1
+    *
+    dup
+    cover 5
+    // contracts/slingshot/slingshot.py:254
+    // self.locked.value -= payout + bet.burn.native
+    intc_0 // 0
+    bytec_1 // "locked"
+    app_global_get_ex
+    assert // check self.locked exists
+    dig 3
+    pushint 32
+    extract_uint64
+    uncover 2
+    dig 1
+    +
+    uncover 2
+    swap
+    -
+    bytec_1 // "locked"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:255
+    // self.burn_due.value += bet.burn.native
+    intc_0 // 0
+    bytec_2 // "burn_due"
+    app_global_get_ex
+    assert // check self.burn_due exists
+    +
+    bytec_2 // "burn_due"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:256
+    // self.open_bets.value -= 1
+    intc_0 // 0
+    bytec_3 // "open_bets"
+    app_global_get_ex
+    assert // check self.open_bets exists
+    intc_1 // 1
+    -
+    bytec_3 // "open_bets"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:258-264
+    // randomness, _txn = arc4.abi_call[arc4.DynamicBytes](
+    //     "must_get(uint64,byte[])byte[]",
+    //     bet.round.native,
+    //     key,
+    //     app_id=self.beacon.value,
+    //     fee=0,
+    // )
+    itxn_begin
+    // contracts/slingshot/slingshot.py:261
+    // key,
+    dig 2
+    len
+    itob
+    extract 6 2
+    uncover 3
+    concat
+    // contracts/slingshot/slingshot.py:262
+    // app_id=self.beacon.value,
+    intc_0 // 0
+    bytec 11 // "beacon"
+    app_global_get_ex
+    assert // check self.beacon exists
+    itxn_field ApplicationID
+    // contracts/slingshot/slingshot.py:258-264
+    // randomness, _txn = arc4.abi_call[arc4.DynamicBytes](
+    //     "must_get(uint64,byte[])byte[]",
+    //     bet.round.native,
+    //     key,
+    //     app_id=self.beacon.value,
+    //     fee=0,
+    // )
+    pushbytes 0x47c20c23 // method "must_get(uint64,byte[])byte[]"
+    itxn_field ApplicationArgs
+    uncover 3
+    itxn_field ApplicationArgs
+    itxn_field ApplicationArgs
+    pushint 6 // appl
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:263
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:258-264
+    // randomness, _txn = arc4.abi_call[arc4.DynamicBytes](
+    //     "must_get(uint64,byte[])byte[]",
+    //     bet.round.native,
+    //     key,
+    //     app_id=self.beacon.value,
+    //     fee=0,
+    // )
+    itxn_submit
+    itxn LastLog
+    dup
+    extract 0 4
+    bytec 6 // 0x151f7c75
+    ==
+    assert // application log value is not the result of an ABI return
+    dup
+    extract 4 0
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    pushint 2
+    +
+    swap
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    // contracts/slingshot/slingshot.py:265
+    // roll = op.extract_uint64(randomness.native, 0) % ROLL_RANGE + 1
+    extract 6 0
+    intc_0 // 0
+    extract_uint64
+    intc 6 // 1000000
+    %
+    intc_1 // 1
+    +
+    dup
+    cover 3
+    // contracts/slingshot/slingshot.py:266
+    // won = roll * multiplier <= bet.rtp_bps.native * (ROLL_RANGE // BPS)
+    *
+    swap
+    pushint 24
+    extract_uint64
+    pushint 100
+    *
+    <=
+    // contracts/slingshot/slingshot.py:267
+    // sent = UInt64(0)
+    intc_0 // 0
+    swap
+    // contracts/slingshot/slingshot.py:268
+    // if won:
+    bz settle_after_if_else@7
+    // contracts/slingshot/slingshot.py:269-271
+    // # only a wallet that still holds the token can be paid; one that has left it forfeits
+    // # the win, so that no bet can be made impossible to settle
+    // _held, holds_token = op.AssetHoldingGet.asset_balance(player.native, self.asset.value)
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    dig 7
+    swap
+    asset_holding_get AssetBalance
+    bury 1
+    // contracts/slingshot/slingshot.py:272
+    // if holds_token:
+    bz settle_after_if_else@7
+    // contracts/slingshot/slingshot.py:273-278
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=player.native,
+    //     asset_amount=payout,
+    //     fee=0,
+    // ).submit()
+    itxn_begin
+    // contracts/slingshot/slingshot.py:274
+    // xfer_asset=self.asset.value,
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    dig 3
+    dup
+    cover 2
+    itxn_field AssetAmount
+    dig 8
+    itxn_field AssetReceiver
+    itxn_field XferAsset
+    // contracts/slingshot/slingshot.py:273
+    // itxn.AssetTransfer(
+    intc_3 // axfer
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:277
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:273-278
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=player.native,
+    //     asset_amount=payout,
+    //     fee=0,
+    // ).submit()
+    itxn_submit
+    // contracts/slingshot/slingshot.py:279
+    // self.paid.value += payout
+    intc_0 // 0
+    bytec 17 // "paid"
+    app_global_get_ex
+    assert // check self.paid exists
+    dig 1
+    +
+    bytec 17 // "paid"
+    swap
+    app_global_put
+    bury 1
+
+settle_after_if_else@7:
+    // contracts/slingshot/slingshot.py:281
+    // self._return_deposit(player.native, UInt64(SETTLE_SHARE))
+    dig 6
+    pushint 3000
+    callsub _return_deposit
+    // contracts/slingshot/slingshot.py:286
+    // roll=arc4.UInt64(roll),
+    dig 1
+    itob
+    // contracts/slingshot/slingshot.py:287
+    // payout=arc4.UInt64(sent),
+    dig 1
+    itob
+    // contracts/slingshot/slingshot.py:282-288
+    // return Outcome(
+    //     stake=bet.stake,
+    //     multiplier=bet.multiplier,
+    //     round=bet.round,
+    //     roll=arc4.UInt64(roll),
+    //     payout=arc4.UInt64(sent),
+    // )
+    dig 6
+    dig 6
+    concat
+    dig 8
+    concat
+    uncover 2
+    concat
+    swap
+    concat
+    // contracts/slingshot/slingshot.py:240
+    // @arc4.abimethod
+    bytec 6 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.claim[routing]() -> void:
+claim:
+    // contracts/slingshot/slingshot.py:295
+    // amount = self.faucet_amount.value
+    intc_0 // 0
+    bytec 14 // "faucet_amount"
+    app_global_get_ex
+    swap
+    dup
+    uncover 2
+    assert // check self.faucet_amount exists
+    // contracts/slingshot/slingshot.py:296
+    // assert amount > 0, "the faucet is off"
+    assert // the faucet is off
+    // contracts/slingshot/slingshot.py:297
+    // assert self.paused.value == 0, "paused"
+    intc_0 // 0
+    bytec 10 // "paused"
+    app_global_get_ex
+    assert // check self.paused exists
+    !
+    assert // paused
+    // contracts/slingshot/slingshot.py:298
+    // day = Global.latest_timestamp // 86_400
+    global LatestTimestamp
+    pushint 86400
+    /
+    // contracts/slingshot/slingshot.py:299
+    // if Txn.sender in self.claim_boxes:
+    bytec 21 // 0x66
+    txn Sender
+    concat
+    box_len
+    bury 1
+    bz claim_else_body@3
+    // contracts/slingshot/slingshot.py:300
+    // assert self.claim_boxes[Txn.sender] < day, "already claimed today"
+    bytec 21 // 0x66
+    txn Sender
+    concat
+    box_get
+    assert // check self.claim_boxes entry exists
+    btoi
+    dig 1
+    <
+    assert // already claimed today
+
+claim_after_if_else@4:
+    // contracts/slingshot/slingshot.py:306
+    // self.claim_boxes[Txn.sender] = day
+    bytec 21 // 0x66
+    txn Sender
+    concat
+    dig 1
+    itob
+    box_put
+    // contracts/slingshot/slingshot.py:307
+    // assert amount <= self._free(), "the faucet is dry"
+    callsub _free
+    dig 2
+    dup
+    uncover 2
+    <=
+    assert // the faucet is dry
+    // contracts/slingshot/slingshot.py:308-313
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=Txn.sender,
+    //     asset_amount=amount,
+    //     fee=0,
+    // ).submit()
+    itxn_begin
+    // contracts/slingshot/slingshot.py:309
+    // xfer_asset=self.asset.value,
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    // contracts/slingshot/slingshot.py:310
+    // asset_receiver=Txn.sender,
+    txn Sender
+    dig 2
+    itxn_field AssetAmount
+    itxn_field AssetReceiver
+    itxn_field XferAsset
+    // contracts/slingshot/slingshot.py:308
+    // itxn.AssetTransfer(
+    intc_3 // axfer
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:312
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:308-313
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=Txn.sender,
+    //     asset_amount=amount,
+    //     fee=0,
+    // ).submit()
+    itxn_submit
+    // contracts/slingshot/slingshot.py:314
+    // self.faucet_paid.value += amount
+    intc_0 // 0
+    bytec 19 // "faucet_paid"
+    app_global_get_ex
+    assert // check self.faucet_paid exists
+    dig 1
+    +
+    bytec 19 // "faucet_paid"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:290
+    // @arc4.abimethod
+    itob
+    bytec 6 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_1 // 1
+    return
+
+claim_else_body@3:
+    // contracts/slingshot/slingshot.py:302
+    // assert Txn.group_index > 0, "first claim needs the storage payment"
+    txn GroupIndex
+    assert // first claim needs the storage payment
+    // contracts/slingshot/slingshot.py:303
+    // deposit = gtxn.PaymentTransaction(Txn.group_index - 1)
+    txn GroupIndex
+    intc_1 // 1
+    -
+    dup
+    gtxns TypeEnum
+    intc_1 // pay
+    ==
+    assert // transaction type is pay
+    // contracts/slingshot/slingshot.py:304
+    // assert deposit.receiver == Global.current_application_address, "storage payment must go to the app"
+    dup
+    gtxns Receiver
+    global CurrentApplicationAddress
+    ==
+    assert // storage payment must go to the app
+    // contracts/slingshot/slingshot.py:305
+    // assert deposit.amount >= FAUCET_BOX_MBR, "storage payment too small"
+    gtxns Amount
+    pushint 18900
+    >=
+    assert // storage payment too small
+    b claim_after_if_else@4
+
+
+// slingshot.Slingshot.flush_burn[routing]() -> void:
+flush_burn:
+    // contracts/slingshot/slingshot.py:320
+    // amount = self.burn_due.value
+    intc_0 // 0
+    bytec_2 // "burn_due"
+    app_global_get_ex
+    assert // check self.burn_due exists
+    // contracts/slingshot/slingshot.py:321
+    // assert amount > 0, "nothing to burn"
+    dup
+    assert // nothing to burn
+    // contracts/slingshot/slingshot.py:322
+    // self.burn_due.value = UInt64(0)
+    bytec_2 // "burn_due"
+    intc_0 // 0
+    app_global_put
+    // contracts/slingshot/slingshot.py:323
+    // self.burned.value += amount
+    intc_0 // 0
+    bytec 18 // "burned"
+    app_global_get_ex
+    assert // check self.burned exists
+    dig 1
+    +
+    bytec 18 // "burned"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:324-330
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=self.burn_to.value,
+    //     asset_amount=amount,
+    //     note=b"cozmc:burn:v1:Slingshot: the house share of every launch",
+    //     fee=0,
+    // ).submit()
+    itxn_begin
+    // contracts/slingshot/slingshot.py:325
+    // xfer_asset=self.asset.value,
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    // contracts/slingshot/slingshot.py:326
+    // asset_receiver=self.burn_to.value,
+    intc_0 // 0
+    bytec 22 // "burn_to"
+    app_global_get_ex
+    assert // check self.burn_to exists
+    // contracts/slingshot/slingshot.py:328
+    // note=b"cozmc:burn:v1:Slingshot: the house share of every launch",
+    pushbytes 0x636f7a6d633a6275726e3a76313a536c696e6773686f743a2074686520686f757365207368617265206f66206576657279206c61756e6368
+    itxn_field Note
+    dig 2
+    itxn_field AssetAmount
+    itxn_field AssetReceiver
+    itxn_field XferAsset
+    // contracts/slingshot/slingshot.py:324
+    // itxn.AssetTransfer(
+    intc_3 // axfer
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:329
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:324-330
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=self.burn_to.value,
+    //     asset_amount=amount,
+    //     note=b"cozmc:burn:v1:Slingshot: the house share of every launch",
+    //     fee=0,
+    // ).submit()
+    itxn_submit
+    // contracts/slingshot/slingshot.py:317
+    // @arc4.abimethod
+    itob
+    bytec 6 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.set_tiers[routing]() -> void:
+set_tiers:
+    // contracts/slingshot/slingshot.py:335
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dupn 2
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    dup
+    cover 2
+    dup
+    pushint 16
+    *
+    pushint 2
+    +
+    uncover 2
+    len
+    dup
+    cover 3
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<slingshot.Tier>
+    // contracts/slingshot/slingshot.py:339
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:340
+    // assert tiers.length <= MAX_TIERS, "too many tiers"
+    pushint 7
+    <=
+    assert // too many tiers
+    // contracts/slingshot/slingshot.py:341
+    // previous = UInt64(1)
+    intc_1 // 1
+    // contracts/slingshot/slingshot.py:342
+    // for i in urange(tiers.length):
+    intc_0 // 0
+
+set_tiers_for_header@2:
+    // contracts/slingshot/slingshot.py:342
+    // for i in urange(tiers.length):
+    dup
+    dig 4
+    <
+    bz set_tiers_after_for@5
+    // contracts/slingshot/slingshot.py:343-344
+    // tier = tiers[i].copy()
+    // assert tier.multiplier.native >= 2, "multiplier must be 2 or more"
+    dig 4
+    extract 2 0
+    dig 1
+    dup
+    cover 2
+    pushint 16
+    *
+    pushint 16
+    extract3 // on error: index access is out of bounds
+    // contracts/slingshot/slingshot.py:344
+    // assert tier.multiplier.native >= 2, "multiplier must be 2 or more"
+    dup
+    // contracts/slingshot/slingshot.py:343-344
+    // tier = tiers[i].copy()
+    // assert tier.multiplier.native >= 2, "multiplier must be 2 or more"
+    intc_0 // 0
+    // contracts/slingshot/slingshot.py:344
+    // assert tier.multiplier.native >= 2, "multiplier must be 2 or more"
+    extract_uint64
+    dup
+    pushint 2
+    >=
+    assert // multiplier must be 2 or more
+    // contracts/slingshot/slingshot.py:345
+    // assert tier.multiplier.native > previous, "multipliers must be in rising order"
+    dup
+    dig 5
+    >
+    assert // multipliers must be in rising order
+    // contracts/slingshot/slingshot.py:346
+    // assert tier.multiplier.native <= 10_000, "multiplier too large"
+    dup
+    intc 4 // 10000
+    <=
+    assert // multiplier too large
+    // contracts/slingshot/slingshot.py:347
+    // assert tier.max_stake.native >= self.min_stake.value, "limit below the minimum stake"
+    swap
+    intc_2 // 8
+    extract_uint64
+    intc_0 // 0
+    bytec 8 // "min_stake"
+    app_global_get_ex
+    assert // check self.min_stake exists
+    >=
+    assert // limit below the minimum stake
+    // contracts/slingshot/slingshot.py:342
+    // for i in urange(tiers.length):
+    swap
+    intc_1 // 1
+    +
+    swap
+    bury 3
+    bury 1
+    b set_tiers_for_header@2
+
+set_tiers_after_for@5:
+    // contracts/slingshot/slingshot.py:349
+    // self.tiers.value = tiers.bytes[2:]
+    pushint 2
+    dig 3
+    dup
+    cover 2
+    >=
+    pushint 2
+    dig 2
+    uncover 2
+    select
+    dig 6
+    swap
+    uncover 2
+    substring3
+    bytec 15 // "tiers"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:335
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.set_rules[routing]() -> void:
+set_rules:
+    // contracts/slingshot/slingshot.py:351
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    dup
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    dup
+    cover 2
+    txna ApplicationArgs 3
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    dup
+    cover 3
+    txna ApplicationArgs 4
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    dup
+    cover 4
+    txna ApplicationArgs 5
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    cover 4
+    txna ApplicationArgs 6
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    cover 4
+    // contracts/slingshot/slingshot.py:362
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:363
+    // assert rtp_bps >= 5_000, "return to player too low"
+    dig 3
+    pushint 5000
+    >=
+    assert // return to player too low
+    // contracts/slingshot/slingshot.py:364
+    // assert rtp_bps + burn_bps <= BPS, "the house would pay out more than it takes"
+    uncover 3
+    uncover 3
+    +
+    intc 4 // 10000
+    <=
+    assert // the house would pay out more than it takes
+    // contracts/slingshot/slingshot.py:365
+    // assert min_stake > 0, "minimum stake must be more than zero"
+    swap
+    assert // minimum stake must be more than zero
+    // contracts/slingshot/slingshot.py:366
+    // assert max_payout_bps > 0 and max_payout_bps <= BPS, "payout limit out of range"
+    bz set_rules_bool_false@4
+    dig 2
+    intc 4 // 10000
+    <=
+    bz set_rules_bool_false@4
+    intc_1 // 1
+
+set_rules_bool_merge@5:
+    // contracts/slingshot/slingshot.py:366
+    // assert max_payout_bps > 0 and max_payout_bps <= BPS, "payout limit out of range"
+    assert // payout limit out of range
+    // contracts/slingshot/slingshot.py:367
+    // assert stale_rounds <= 1_000, "beacon check out of range"
+    dig 1
+    dup
+    pushint 1000
+    <=
+    assert // beacon check out of range
+    // contracts/slingshot/slingshot.py:368
+    // self.rtp_bps.value = rtp_bps
+    bytec 7 // "rtp_bps"
+    dig 7
+    app_global_put
+    // contracts/slingshot/slingshot.py:369
+    // self.burn_bps.value = burn_bps
+    bytec 12 // "burn_bps"
+    dig 6
+    app_global_put
+    // contracts/slingshot/slingshot.py:370
+    // self.min_stake.value = min_stake
+    bytec 8 // "min_stake"
+    dig 5
+    app_global_put
+    // contracts/slingshot/slingshot.py:371
+    // self.max_payout_bps.value = max_payout_bps
+    bytec 13 // "max_payout_bps"
+    dig 4
+    app_global_put
+    // contracts/slingshot/slingshot.py:372
+    // self.stale_rounds.value = stale_rounds
+    bytec 9 // "stale_rounds"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:373
+    // self.faucet_amount.value = faucet_amount
+    bytec 14 // "faucet_amount"
+    dig 1
+    app_global_put
+    // contracts/slingshot/slingshot.py:351
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+set_rules_bool_false@4:
+    intc_0 // 0
+    b set_rules_bool_merge@5
+
+
+// slingshot.Slingshot.set_paused[routing]() -> void:
+set_paused:
+    // contracts/slingshot/slingshot.py:375
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_1 // 1
+    ==
+    assert // invalid number of bytes for arc4.bool
+    intc_0 // 0
+    getbit
+    // contracts/slingshot/slingshot.py:378
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:379
+    // self.paused.value = UInt64(1) if paused else UInt64(0)
+    bytec 10 // "paused"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:375
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.set_admin[routing]() -> void:
+set_admin:
+    // contracts/slingshot/slingshot.py:381
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dup
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    // contracts/slingshot/slingshot.py:383
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:384
+    // self.admin.value = admin.native
+    bytec 4 // "admin"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:381
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.withdraw[routing]() -> void:
+withdraw:
+    // contracts/slingshot/slingshot.py:386
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // contracts/slingshot/slingshot.py:389
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:390
+    // assert amount <= self._free(), "that much is not free"
+    callsub _free
+    dig 1
+    >=
+    assert // that much is not free
+    // contracts/slingshot/slingshot.py:391-396
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=self.admin.value,
+    //     asset_amount=amount,
+    //     fee=0,
+    // ).submit()
+    itxn_begin
+    // contracts/slingshot/slingshot.py:392
+    // xfer_asset=self.asset.value,
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    // contracts/slingshot/slingshot.py:393
+    // asset_receiver=self.admin.value,
+    intc_0 // 0
+    bytec 4 // "admin"
+    app_global_get_ex
+    assert // check self.admin exists
+    uncover 2
+    itxn_field AssetAmount
+    itxn_field AssetReceiver
+    itxn_field XferAsset
+    // contracts/slingshot/slingshot.py:391
+    // itxn.AssetTransfer(
+    intc_3 // axfer
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:395
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:391-396
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=self.admin.value,
+    //     asset_amount=amount,
+    //     fee=0,
+    // ).submit()
+    itxn_submit
+    // contracts/slingshot/slingshot.py:386
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.withdraw_algo[routing]() -> void:
+withdraw_algo:
+    // contracts/slingshot/slingshot.py:398
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // contracts/slingshot/slingshot.py:401
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:402
+    // itxn.Payment(receiver=self.admin.value, amount=amount, fee=0).submit()
+    itxn_begin
+    intc_0 // 0
+    bytec 4 // "admin"
+    app_global_get_ex
+    assert // check self.admin exists
+    itxn_field Receiver
+    itxn_field Amount
+    intc_1 // pay
+    itxn_field TypeEnum
+    intc_0 // 0
+    itxn_field Fee
+    itxn_submit
+    // contracts/slingshot/slingshot.py:398
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+
+// slingshot.Slingshot.resolve_expired[routing]() -> void:
+resolve_expired:
+    // contracts/slingshot/slingshot.py:404
+    // @arc4.abimethod
+    txna ApplicationArgs 1
+    dupn 2
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_2 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    txna ApplicationArgs 3
+    dup
+    len
+    intc_1 // 1
+    ==
+    assert // invalid number of bytes for arc4.bool
+    intc_0 // 0
+    getbit
+    // contracts/slingshot/slingshot.py:412
+    // self._only_admin()
+    callsub _only_admin
+    // contracts/slingshot/slingshot.py:413
+    // key = player.bytes + op.itob(nonce)
+    swap
+    itob
+    uncover 2
+    swap
+    concat
+    // contracts/slingshot/slingshot.py:414
+    // assert key in self.bet_boxes, "no such bet"
+    bytec 20 // 0x62
+    swap
+    concat
+    dup
+    box_len
+    bury 1
+    assert // no such bet
+    // contracts/slingshot/slingshot.py:415
+    // bet = self.bet_boxes[key].copy()
+    dup
+    box_get
+    pop
+    // contracts/slingshot/slingshot.py:416
+    // assert Global.round > bet.round.native + EXPIRY_ROUNDS, "not expired yet"
+    global Round
+    dig 1
+    pushint 16
+    extract_uint64
+    pushint 1500
+    +
+    >
+    assert // not expired yet
+    // contracts/slingshot/slingshot.py:417
+    // del self.bet_boxes[key]
+    swap
+    box_del
+    pop
+    // contracts/slingshot/slingshot.py:418
+    // self.locked.value -= bet.stake.native * bet.multiplier.native + bet.burn.native
+    intc_0 // 0
+    bytec_1 // "locked"
+    app_global_get_ex
+    assert // check self.locked exists
+    dig 1
+    intc_0 // 0
+    extract_uint64
+    dup
+    cover 2
+    cover 4
+    dig 2
+    intc_2 // 8
+    extract_uint64
+    uncover 2
+    *
+    uncover 2
+    pushint 32
+    extract_uint64
+    dup
+    cover 4
+    +
+    -
+    bytec_1 // "locked"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:419
+    // self.open_bets.value -= 1
+    intc_0 // 0
+    bytec_3 // "open_bets"
+    app_global_get_ex
+    assert // check self.open_bets exists
+    intc_1 // 1
+    -
+    bytec_3 // "open_bets"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:420
+    // if refund:
+    bz resolve_expired_else_body@4
+    // contracts/slingshot/slingshot.py:421
+    // self.wagered.value -= bet.stake.native
+    intc_0 // 0
+    bytec 5 // "wagered"
+    app_global_get_ex
+    assert // check self.wagered exists
+    dig 2
+    dup
+    cover 2
+    -
+    bytec 5 // "wagered"
+    swap
+    app_global_put
+    // contracts/slingshot/slingshot.py:422-427
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=player.native,
+    //     asset_amount=bet.stake.native,
+    //     fee=0,
+    // ).submit()
+    itxn_begin
+    // contracts/slingshot/slingshot.py:423
+    // xfer_asset=self.asset.value,
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    swap
+    itxn_field AssetAmount
+    dig 3
+    itxn_field AssetReceiver
+    itxn_field XferAsset
+    // contracts/slingshot/slingshot.py:422
+    // itxn.AssetTransfer(
+    intc_3 // axfer
+    itxn_field TypeEnum
+    // contracts/slingshot/slingshot.py:426
+    // fee=0,
+    intc_0 // 0
+    itxn_field Fee
+    // contracts/slingshot/slingshot.py:422-427
+    // itxn.AssetTransfer(
+    //     xfer_asset=self.asset.value,
+    //     asset_receiver=player.native,
+    //     asset_amount=bet.stake.native,
+    //     fee=0,
+    // ).submit()
+    itxn_submit
+
+resolve_expired_after_if_else@5:
+    // contracts/slingshot/slingshot.py:430
+    // self._return_deposit(player.native, UInt64(0))
+    dig 2
+    intc_0 // 0
+    callsub _return_deposit
+    // contracts/slingshot/slingshot.py:404
+    // @arc4.abimethod
+    intc_1 // 1
+    return
+
+resolve_expired_else_body@4:
+    // contracts/slingshot/slingshot.py:429
+    // self.burn_due.value += bet.burn.native
+    intc_0 // 0
+    bytec_2 // "burn_due"
+    app_global_get_ex
+    assert // check self.burn_due exists
+    dig 1
+    +
+    bytec_2 // "burn_due"
+    swap
+    app_global_put
+    b resolve_expired_after_if_else@5
+
+
+// slingshot.Slingshot._only_admin() -> void:
+_only_admin:
+    // contracts/slingshot/slingshot.py:436
+    // assert Txn.sender == self.admin.value, "admin only"
+    txn Sender
+    intc_0 // 0
+    bytec 4 // "admin"
+    app_global_get_ex
+    assert // check self.admin exists
+    ==
+    assert // admin only
+    retsub
+
+
+// slingshot.Slingshot._return_deposit(player: bytes, share: uint64) -> void:
+_return_deposit:
+    // contracts/slingshot/slingshot.py:438-439
+    // @subroutine
+    // def _return_deposit(self, player: Account, share: UInt64) -> None:
+    proto 2 0
+    // contracts/slingshot/slingshot.py:443-444
+    // # (not `player.balance`: that fails outright for an account that does not exist)
+    // _algo, exists = op.AcctParamsGet.acct_balance(player)
+    frame_dig -2
+    acct_params_get AcctBalance
+    bury 1
+    // contracts/slingshot/slingshot.py:445
+    // if not exists:
+    bnz _return_deposit_else_body@3
+    // contracts/slingshot/slingshot.py:446
+    // itxn.Payment(receiver=Txn.sender, amount=BET_BOX_MBR, fee=0).submit()
+    itxn_begin
+    txn Sender
+    intc 5 // 34900
+    itxn_field Amount
+    itxn_field Receiver
+    intc_1 // pay
+    itxn_field TypeEnum
+    intc_0 // 0
+    itxn_field Fee
+    itxn_submit
+    retsub
+
+_return_deposit_else_body@3:
+    // contracts/slingshot/slingshot.py:447
+    // elif share == 0 or Txn.sender == player:
+    frame_dig -1
+    bz _return_deposit_if_body@5
+    txn Sender
+    frame_dig -2
+    ==
+    bz _return_deposit_else_body@7
+
+_return_deposit_if_body@5:
+    // contracts/slingshot/slingshot.py:448
+    // itxn.Payment(receiver=player, amount=BET_BOX_MBR, fee=0).submit()
+    itxn_begin
+    intc 5 // 34900
+    itxn_field Amount
+    frame_dig -2
+    itxn_field Receiver
+    intc_1 // pay
+    itxn_field TypeEnum
+    intc_0 // 0
+    itxn_field Fee
+    itxn_submit
+    retsub
+
+_return_deposit_else_body@7:
+    // contracts/slingshot/slingshot.py:450
+    // itxn.Payment(receiver=player, amount=BET_BOX_MBR - share, fee=0).submit()
+    itxn_begin
+    intc 5 // 34900
+    frame_dig -1
+    -
+    itxn_field Amount
+    frame_dig -2
+    itxn_field Receiver
+    intc_1 // pay
+    itxn_field TypeEnum
+    intc_0 // 0
+    itxn_field Fee
+    itxn_submit
+    // contracts/slingshot/slingshot.py:451
+    // itxn.Payment(receiver=Txn.sender, amount=share, fee=0).submit()
+    itxn_begin
+    txn Sender
+    frame_dig -1
+    itxn_field Amount
+    itxn_field Receiver
+    intc_1 // pay
+    itxn_field TypeEnum
+    intc_0 // 0
+    itxn_field Fee
+    itxn_submit
+    retsub
+
+
+// slingshot.Slingshot._free() -> uint64:
+_free:
+    // contracts/slingshot/slingshot.py:456
+    // balance = Asset(self.asset.value).balance(Global.current_application_address)
+    global CurrentApplicationAddress
+    intc_0 // 0
+    bytec_0 // "asset"
+    app_global_get_ex
+    assert // check self.asset exists
+    asset_holding_get AssetBalance
+    assert // account opted into asset
+    // contracts/slingshot/slingshot.py:457
+    // return balance - self.locked.value - self.burn_due.value
+    intc_0 // 0
+    bytec_1 // "locked"
+    app_global_get_ex
+    assert // check self.locked exists
+    -
+    intc_0 // 0
+    bytec_2 // "burn_due"
+    app_global_get_ex
+    assert // check self.burn_due exists
+    -
+    retsub

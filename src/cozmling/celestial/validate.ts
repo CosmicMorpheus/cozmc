@@ -11,7 +11,7 @@ export function celestialProblem(r: any, companionId: string): string | null {
   if (r.schema !== 1) return 'unknown version'
   if (r.companionId !== companionId) return 'belongs to another companion'
   if (r.kind !== 'birth' && r.kind !== 'awakening') return 'unknown kind'
-  if (!['chosen-day-hatch-minute', 'hatch-moment', 'awakening-moment'].includes(r.rule)) return 'unknown rule'
+  if (!['chosen-day-hatch-minute', 'hatch-moment', 'awakening-moment', 'chosen-day-chosen-time', 'chosen-day-midday'].includes(r.rule)) return 'unknown rule'
   const m = r.moment
   if (!m || !num(m.ms) || typeof m.utc !== 'string' || new Date(m.utc).getTime() !== m.ms || typeof m.displayTimeZone !== 'string') return 'invalid moment'
   const p = r.birthplace

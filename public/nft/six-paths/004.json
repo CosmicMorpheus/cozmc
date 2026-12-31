@@ -1,0 +1,18 @@
+{
+  "name": "COZMC 004 - Nebula Warden",
+  "description": "A seedling takes root in a crack in the Nebula Warden’s armor. He turns his shoulder toward a break in the canopy.",
+  "image": "https://cozmc.live/nft/six-paths/COZMC-004-The-Keeper.png",
+  "image_integrity": "sha256-1mr5r2phAjLQKh1Np9w6DEl1y8tigDQVpNrrs7Y/DWM=",
+  "image_mimetype": "image/png",
+  "external_url": "https://cozmc.live/#/arcade/playtest-lab/nebula-warden",
+  "decimals": 0,
+  "unitName": "COZMC004",
+  "properties": {
+    "Collection": "COZMC - The Six Paths",
+    "Guardian": "Nebula Warden",
+    "Path": "Nature",
+    "Accent": "Green",
+    "Motif": "Seedling",
+    "Copies": 100
+  }
+}

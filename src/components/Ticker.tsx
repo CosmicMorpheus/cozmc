@@ -1,12 +1,14 @@
 import { useMemo, type ReactNode } from 'react'
 import { GAMES } from '../arcade/games'
 import { plausible } from '../arcade/types'
-import { useChain } from '../lib/data'
+import { useChainWhenSettled } from '../lib/data'
 import { dailyNo } from '../lib/daily'
 import { tierOf } from '../lib/tiers'
-import { ago, compact, fmt } from '../lib/format'
+import { ago, fmt } from '../lib/format'
+import { burnTotalLabel } from '../lib/bonfire'
 import { Addr } from './ui'
 import { Flame, Icon } from './Pixel'
+import { useCelebration } from '../lib/milestones'
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /* The live wire under the header: burns, posted runs and new holders, newest first. */
@@ -15,21 +17,22 @@ const BLOCK_S = 2.8      // approx. Algorand block time, to date opt-ins (the in
 type Item = { key: string; round: number; time: number; node: ReactNode }
 
 export function Ticker() {
-  const { burns, scores, holders, round } = useChain()
+  // the ticker is on every page but never the point of it: its data loads once the first screen has
+  const { burns, scores, holders, round } = useChainWhenSettled('burns', 'scores', 'holders', 'round')
 
-  const items = useMemo(() => {
+  const activity = useMemo(() => {
     const out: Item[] = []
     const now = Date.now() / 1000
     for (const b of burns.data ?? []) if (!b.arcade) out.push({   // arcade burns ride along on their score's line
       key: `b${b.txid}`, round: b.round, time: b.time,
-      node: <><Flame size={11} /> <Addr address={b.sender} link={false} /> burned <b className="fire">{compact(b.amount)}</b>{b.wish && <q>{b.wish.length > 48 ? `${b.wish.slice(0, 46).trim()}…` : b.wish}</q>}</>,
+      node: <><Flame size={11} /> <Addr address={b.sender} link={false} /> burned <b className="fire">{burnTotalLabel(b.amount)}</b>{b.wish && <q>{b.wish.length > 48 ? `${b.wish.slice(0, 46).trim()}…` : b.wish}</q>}</>,
     })
     for (const s of scores.data ?? []) {
       const g = GAMES.find(x => x.id === s.game)
-      if (!g || !plausible(g, s.score, s.ms)) continue
+      if (!g || !plausible(g, s.score, s.ms, s.time, s.day)) continue
       out.push({
         key: `s${s.txid}`, round: s.round, time: s.time,
-        node: <><Icon name="arcade" size={11} /> <Addr address={s.player} link={false} /> scored <b className="phos">{fmt(s.score)}</b> in {g.title}{s.day != null && <em> · Daily #{dailyNo(s.day)}</em>}{s.burned ? <> · burned <b className="fire">{compact(s.burned)}</b></> : null}</>,
+        node: <><Icon name="arcade" size={11} /> <Addr address={s.player} link={false} /> scored <b className="phos">{fmt(s.score)}</b> in {g.title}{s.day != null && <em> · Daily #{dailyNo(s.day)}</em>}{s.burned ? <> · burned <b className="fire">{burnTotalLabel(s.burned)}</b></> : null}</>,
       })
     }
     if (round) for (const h of holders.data ?? []) {
@@ -42,6 +45,12 @@ export function Ticker() {
     }
     return out.sort((a, b) => b.round - a.round).slice(0, 24)
   }, [burns.data, scores.data, holders.data, round != null])   // eslint-disable-line react-hooks/exhaustive-deps
+  // a burn goal just reached leads the wire while it's celebrated (BURN_MILESTONES in config.ts)
+  const party = useCelebration()
+  const items = party ? [{
+    key: `m${party.amount}`, round: Infinity, time: Date.parse(party.reached) / 1000,
+    node: <span className="ticker__milestone"><Flame size={11} /> <b className="fire">{fmt(party.amount)} COZMC</b> burned together · the community did it</span>,
+  }, ...activity] : activity
 
   // While the first activity loads, the strip keeps its place (empty), so the page doesn't jump down when it arrives.
   // With too little activity once loaded, there's no strip at all.

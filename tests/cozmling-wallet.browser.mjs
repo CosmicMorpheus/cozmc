@@ -22,13 +22,14 @@ const fixtures = await build({
   format: 'esm',
   target: 'es2022',
   jsx: 'automatic',
-  loader: { '.webp': 'file' },
+  loader: { '.webp': 'file', '.jpg': 'file', '.mp4': 'file', '.webm': 'file' },   // the nebula backdrop (src/cozmling/celestial/ui)
+  // Vite's build settings as one object, so a switch the app adds later reads as off here instead of crashing
+  // the page (as VITE_COZMC_STARPRINT_MINT did: the Starprint mint has its own test, tests/starprint.browser.mjs)
   define: {
-    'import.meta.env.DEV': 'true',
-    'import.meta.env.VITE_COZMLING_V2': '"1"',
-    'import.meta.env.VITE_COZMLING_DEV': '"1"',
-    'import.meta.env.VITE_COZMLING_WALLET_ACCOUNT': '"1"',
-    'import.meta.env.VITE_COZMC_COMMUNITY_HATCH': '"1"',
+    'import.meta.env': JSON.stringify({
+      DEV: true, PROD: false, MODE: 'development',
+      VITE_COZMLING_V2: '1', VITE_COZMLING_DEV: '1', VITE_COZMLING_WALLET_ACCOUNT: '1', VITE_COZMC_COMMUNITY_HATCH: '1',
+    }),
   },
   plugins: [{
     name: 'wallet-review-fixture',
@@ -37,7 +38,17 @@ const fixtures = await build({
     },
   }],
 })
-const contentTypes = { css: 'text/css', js: 'text/javascript', webp: 'image/webp' }
+// The account server's own hatch code, run here in Node as netlify/functions/cozmling-account.mts runs it: the
+// server hatches a wallet's egg with its clock and casts the chart (hatchWithSky), then checks the record
+const serverCode = await build({
+  stdin: {
+    contents: "export { hatchWithSky } from './src/cozmling/celestial/chart'\nexport { companionProblem } from './src/cozmling/store/validators'",
+    resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'ts',
+  },
+  bundle: true, platform: 'node', format: 'esm', target: 'node20', write: false, logLevel: 'error',
+})
+const accountServer = await import('data:text/javascript;base64,' + Buffer.from(serverCode.outputFiles[0].text).toString('base64'))
+const contentTypes = { css: 'text/css', js: 'text/javascript', webp: 'image/webp', jpg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' }
 const files = new Map(fixtures.outputFiles.map(file => ['/' + basename(file.path), file.contents]))
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==', 'base64')
 // the site's own rule for text meant only for screen readers (from src/styles.css)
@@ -139,6 +150,22 @@ async function makeBrowser(legacyFixture) {
       if (!body && accountDelay) await sleep(accountDelay)
       if (!body) return route.fulfill({ json: { companions: records(address) } })
       const companions = records(address)
+      if (body.action === 'hatch') {
+        // as netlify/cozmling/account.mjs hatch() on a preview whose eggs may hatch at once (COZMC_EGG_MINIMUM_MINUTES=0)
+        const existing = companions.find(item => item.snapshot.record.companionId === body.companionId)
+        if (!existing) return route.fulfill({ status: 404, json: { error: 'companion_missing' } })
+        const { record, events } = existing.snapshot
+        if (record.hatch.status === 'hatched') return route.fulfill({ json: { companion: existing } })
+        const now = Date.now()
+        const hatched = accountServer.hatchWithSky(record, now, body.timeZone)
+        assert.equal(hatched?.hatch?.status, 'hatched', 'the server hatches the egg')
+        const next = { ...hatched, revision: record.revision + 1, updatedAt: Math.max(now, record.updatedAt) }
+        assert.equal(accountServer.companionProblem(next), null, 'the hatched record is valid')
+        const hatchedEvent = { eventId: `hatched:${record.companionId}`, companionId: record.companionId, type: 'hatched', at: now }
+        const companion = { revision: existing.revision + 1, snapshot: { record: next, events: [...events.filter(item => item.type !== 'hatched'), hatchedEvent] } }
+        savedAccounts.set(address, companions.map(item => item === existing ? companion : item))
+        return route.fulfill({ json: { companion } })
+      }
       const snapshot = body.snapshot
       const existing = companions.find(item => item.snapshot.record.companionId === snapshot.record.companionId)
       if (body.action === 'adopt') {

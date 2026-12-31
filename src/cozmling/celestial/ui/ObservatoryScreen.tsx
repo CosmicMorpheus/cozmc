@@ -95,8 +95,8 @@ export function ObservatoryScreen({ companion: c, mode = 'birth', readingWallet 
   )
 }
 
-/** The birth sky: the chart that never changes. */
-function BirthSky({ sky, name, wheel, tabs }: { sky: CelestialBirthRecord; name: string; wheel: RefObject<SVGSVGElement | null>; tabs: ReactNode }) {
+/** The birth sky: the chart that never changes. (Also the Starprints page's chart: kicker names the page.) */
+export function BirthSky({ sky, name, wheel, tabs, kicker = 'Observatory' }: { sky: CelestialBirthRecord; name: string; wheel: RefObject<SVGSVGElement | null>; tabs: ReactNode; kicker?: string }) {
   const [pick, setPick] = useState<Pick>({ kind: 'point', id: 'sun' })
   const [all, setAll] = useState(false)
   const readingBox = useRef<HTMLDivElement>(null)
@@ -114,7 +114,7 @@ function BirthSky({ sky, name, wheel, tabs }: { sky: CelestialBirthRecord; name:
     <>
       <header className="sk-head">
         <div>
-          <p className="kicker">Observatory</p>
+          <p className="kicker">{kicker}</p>
           <h1>{name}’s {sky.kind === 'birth' ? 'birth sky' : 'awakening sky'}</h1>
           <p className="sk-when">
             {sky.kind === 'birth' ? 'Born' : 'Given its sky'} {clockText(sky.moment.ms, tz, true)}, {isDefaultPlace(sky.birthplace) ? 'at the Origin Observatory on Mauna Kea (Hawaii time)' : `in ${sky.birthplace.place} (${sky.birthplace.name} time)`}.
@@ -198,7 +198,7 @@ function BirthSky({ sky, name, wheel, tabs }: { sky: CelestialBirthRecord; name:
 }
 
 /** How this chart was worked out, in plain words, and anything that couldn't be. */
-function About({ sky, name, note }: { sky: CelestialBirthRecord; name: string; note: string | null }) {
+export function About({ sky, name, note }: { sky: CelestialBirthRecord; name: string; note: string | null }) {
   const b = sky.birthplace
   return (
     <div className="panel sk-about">
