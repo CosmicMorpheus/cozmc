@@ -90,7 +90,8 @@ wide, so a larger original would look sharper.
 ## Opening: the Zodiac editions (31 Dec 2026)
 
 12 artworks by BEX, 100 numbered NFT copies of each, 20 ALGO a copy to the team's wallet, one of each sign per wallet. How it works: `docs/zodiac-sale.md`. The steps, each with Mark's yes: `docs/zodiac-go-live.md`.
-Mark's go for steps 1 to 3 (open for one wallet of Mark's): 31 Dec. Open for everybody: not yet. **While this is under way, nobody else deploys `main`.**
+Mark's go for steps 1 to 3 (open for one wallet of Mark's): 31 Dec. Open for everybody: not yet.
+**On hold since 31 Dec, 06:40 UTC (Mark):** the code is live but switched off and hidden (deploy `6b35f876`; `VITE_COZMC_ZODIAC_MINT` and `COZMC_ZODIAC_MINT` are `0`, the other settings are in). Missing: the server answers `mint_setup_no_issuer_key`, so `COZMC_ZODIAC_ISSUER_MNEMONIC` has to be entered again on Netlify, by Mark, with the scope Functions. Then both switches to `1` and a deploy. The 25 ALGO for the minting wallet wait until the server has confirmed the words.
 
 ## Next: Starprint NFTs on MainNet
 
