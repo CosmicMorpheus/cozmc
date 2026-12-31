@@ -166,7 +166,8 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   const T = net === 'testnet' ? 'TestNet ' : ''
   const fee = (info.feeMicro / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })
 
-  const refresh = useCallback(async () => {
+  /** stale: what is known here is out of date, so if there's no answer the page says so and offers to ask again. */
+  const refresh = useCallback(async (stale = false) => {
     live.current?.abort()
     const task = new AbortController(); live.current = task
     setUnread(false)
@@ -179,7 +180,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
     } catch (error) {
       if (task.signal.aborted) return
       if (error instanceof AccountRequestError && error.status === 401) signedOut.current()
-      else if (known.current) setMints([...known.current])      // what is known stays, and is asked after again (below)
+      else if (known.current && !stale) setMints([...known.current])   // what is known stays, and is asked after again (below)
       else setUnread(true)
     }
   }, [wallet])
@@ -337,7 +338,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
       if (turn.current !== mine) return                          // started again meanwhile: the later press says how it went
       if (code(error) === 'card_weekly') {
         // a card was minted since this page last looked (in another tab, say): it is shown too, as it may be waiting to be received
-        await refresh()
+        await refresh(true)
         const next = nextOf(error)
         if (next) setNextMintAt(next)
       }
@@ -403,7 +404,7 @@ function Minting({ wallet, card, info, onSignedOut, onNextMint }: { wallet: stri
   return (
     <>
       {mints === null && !unread && <p className="small muted" role="status">Checking your cards…</p>}
-      {unread && <p className="small" role="alert">Your cards couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => void refresh()}>Try again</button></p>}
+      {unread && <p className="small" role="alert">Your cards couldn’t be checked just now. Anything already paid for is kept. <button type="button" className="link" onClick={() => void refresh(true)}>Try again</button></p>}
       {minted.length > 0 && (
         <ul className="pcard-mint__list">
           {minted.map(m => {
