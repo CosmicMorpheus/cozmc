@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>COZMC Brand Kit</title>
+<link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500&family=Saira:wght@400;500;700&family=Saira+Condensed:wght@700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+@page { size: Letter; margin: 0 }
+:root {
+  --bg:#000; --bg1:#070707; --bg2:#0e0e0e; --bg3:#151515; --line:#2c2c2c;
+  --text:#f1efe6; --mist:#a3a199; --dim:#7d7c76;
+  --phos:#8dff6a; --ember:#ffb020; --fire:#ff5a1f; --gold:#f2c45c; --cyan:#59e6ff; --violet:#b06bff;
+  --pixel:'Silkscreen', monospace; --label:'Saira', sans-serif; --sans:'Saira', sans-serif; --mono:'Martian Mono', monospace;
+  --rule: linear-gradient(90deg,#61422e,#8a6c42 23%,#614671 51%,#37616a 76%,#375735);
+  --foil: linear-gradient(100deg,#ff8ad8 0%,#ffd88a 18%,#8dffb7 36%,#7fd8ff 54%,#b79bff 72%,#ff8ad8 90%);
+}
+* { box-sizing:border-box; margin:0; padding:0 }
+html, body { background:#000; color:var(--text); font:400 10pt/1.45 var(--sans); -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.page { width:8.5in; height:11in; padding:0.55in 0.65in 0.6in; position:relative; overflow:hidden; page-break-after:always; background:#000 }
+.page:last-child { page-break-after:auto }
+.page::before { content:""; position:absolute; left:0; right:0; top:0; height:4px; background:var(--rule) }
+.foot { position:absolute; left:0.65in; right:0.65in; bottom:0.32in; display:flex; justify-content:space-between; font:600 7pt var(--label); color:var(--dim); text-transform:uppercase; letter-spacing:.05em }
+.kicker { font:700 8.5pt var(--label); color:var(--phos); text-transform:uppercase; letter-spacing:.1em; margin-bottom:6px }
+h1 { font:700 32pt/1.05 'Saira Condensed', var(--sans); letter-spacing:-.01em; margin-bottom:10px }
+h2 { font:700 13pt/1.2 var(--sans); margin:18px 0 8px; color:var(--text) }
+h3 { font:700 8pt var(--label); text-transform:uppercase; letter-spacing:.08em; color:var(--mist); margin:14px 0 6px }
+p { margin-bottom:8px; color:#dcdad1 }
+.lede { font-size:12pt; color:var(--mist); max-width:6.2in; margin-bottom:14px }
+code, .mono { font:400 8.5pt var(--mono) }
+ul.plain { list-style:none } ul.plain li { padding:4px 0 4px 16px; position:relative; color:#dcdad1 }
+ul.plain li::before { content:"▸"; position:absolute; left:0; color:var(--phos) }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px }
+.card { background:var(--bg2); border:1px solid var(--line); padding:12px }
+table { width:100%; border-collapse:collapse; font-size:9pt }
+th { text-align:left; font:700 7.5pt var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--mist); padding:5px 6px; border-bottom:1px solid var(--line) }
+td { padding:5px 6px; border-bottom:1px solid #1a1a1a; vertical-align:top; color:#dcdad1 }
+.sw { display:flex; flex-direction:column; border:1px solid var(--line); background:var(--bg1) }
+.sw i { display:block; height:44px }
+.sw div { padding:6px 7px; font-size:8pt; line-height:1.35 }
+.sw b { display:block; font-weight:700; color:var(--text); font-size:8.5pt }
+.sw span { font:400 7.5pt var(--mono); color:var(--mist) }
+.bar { height:26px; border:1px solid var(--line) }
+.do { border-left:3px solid var(--phos) } .dont { border-left:3px solid #ff2d2d }
+.do h3 { color:var(--phos) } .dont h3 { color:#ff6a6a }
+pre { background:var(--bg1); border:1px solid var(--line); padding:9px 12px; font:400 7.2pt/1.45 var(--mono); color:#cfcdc4; white-space:pre-wrap; overflow-wrap:anywhere }
+.btn { display:inline-flex; align-items:center; height:34px; padding:0 16px; font:700 10pt var(--label); text-transform:uppercase; letter-spacing:.06em; border:2px solid transparent; margin-right:14px }
+</style>
+</head>
+<body>
+
+<!-- 1. COVER -->
+<section class="page" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+  <img src="../public/assets/cozmc-og-v3.jpg" alt="COZMC wordmark above a green pixel infinity sign and the motto Brick by brick, we build." style="width:6.6in;border:1px solid #1e1e1e">
+  <div class="kicker" style="margin-top:36px">Brand kit · v3 "Arcade after dark"</div>
+  <h1 style="font-size:36pt">COZMC Brand Kit</h1>
+  <p class="lede" style="margin-inline:auto">The look, voice and rules of COZMC: a community token on Algorand built around gaming, philosophy and good people. Compiled from the live site at cozmc.live.</p>
+  <p class="mono" style="color:var(--dim);margin-top:10px">Revision: December 17, 2026 · ASA 3739851986</p>
+  <div class="foot"><span>COZMC</span><span>Brick by brick, we build.</span></div>
+</section>
+
+<!-- 2. BRAND CORE -->
+<section class="page">
+  <div class="kicker">01 · Brand core</div>
+  <h1>Who COZMC is</h1>
+  <p class="lede">COZMC is a community and philosophy token on Algorand. It has a free retro arcade with on-chain leaderboards, holder ranks, a daily-wisdom Oracle, a companion game (the Cozmling), and the Bonfire, where anyone can burn COZMC with a wish.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>One-line description</h3>
+      <p>Cozmlings, a free arcade, philosophy and good vibes. A community on Algorand.</p>
+      <h3>Motto</h3>
+      <p style="font:700 13pt var(--sans);color:var(--phos)">Brick by brick, we build.</p>
+      <h3>Secondary line</h3>
+      <p>Practice over perfection.</p>
+      <h3>Rallying line</h3>
+      <p>We are all COZMC.</p>
+    </div>
+    <div class="card">
+      <h3>Visual concept</h3>
+      <p><b>"Arcade after dark."</b> A black canvas, phosphor green, fire and holographic foil. Pixel type for the machine, condensed Saira for the voice, Martian Mono for the chain. Cosmic: starfields, faint galaxies, zodiac and nebula details.</p>
+      <h3>Founder</h3>
+      <p>Launched by Markus ("I'm here to get things started. We decide what comes next."). The brand speaks as "we", never as one person's project.</p>
+    </div>
+  </div>
+
+  <h2>The COZMC way: six principles</h2>
+  <table>
+    <tr><th style="width:1.4in">Principle</th><th>Line</th></tr>
+    <tr><td><b>Purpose</b></td><td>Know what matters. Move toward it.</td></tr>
+    <tr><td><b>Presence</b></td><td>Make space for clarity, wisdom, and new ideas.</td></tr>
+    <tr><td><b>Discipline</b></td><td>Build small habits that support who you want to become.</td></tr>
+    <tr><td><b>Nature</b></td><td>Respect life's rhythm: movement, stillness, growth, and change.</td></tr>
+    <tr><td><b>Goodness</b></td><td>Protect the honest, kind, useful part of yourself.</td></tr>
+    <tr><td><b>Self-mastery</b></td><td>Choose where your energy goes. Keep practicing.</td></tr>
+  </table>
+
+  <h2>Key facts</h2>
+  <table>
+    <tr><td style="width:1.6in"><b>Token</b></td><td>COZMC, Algorand Standard Asset (ASA) ID <code>3739851986</code></td></tr>
+    <tr><td><b>Website</b></td><td>cozmc.live (since Dec 7, 2026). The former address cozmc.us forwards there and carries visitors' saved progress along.</td></tr>
+    <tr><td><b>Official channels</b></td><td>X: x.com/Markus_Cozmc · Discord: discord.gg/VBeBE7MSSq</td></tr>
+    <tr><td><b>Ecosystem partners</b></td><td>Haystack, Pact</td></tr>
+    <tr><td><b>Safety line</b></td><td>"Nobody from the team will DM you first or ask for your seed phrase."</td></tr>
+  </table>
+  <div class="foot"><span>COZMC Brand Kit</span><span>02</span></div>
+</section>
+
+<!-- 3. LOGO -->
+<section class="page">
+  <div class="kicker">02 · Logo &amp; marks</div>
+  <h1>Wordmark and icon</h1>
+  <p class="lede">There are three brand marks: the holographic wordmark, the pixel infinity icon, and the full lockup (wordmark, infinity, motto).</p>
+
+  <h3>Primary wordmark: holographic "COZMC"</h3>
+  <div class="card" style="display:flex;justify-content:center;padding:26px;background:#000">
+    <img src="../public/assets/cozmc-wordmark-v2-912.webp" alt="COZMC holographic rainbow wordmark" style="width:5in">
+  </div>
+  <p style="margin-top:8px">Serif capitals with a gold bevelled edge, filled with rainbow foil (pink, gold, green, cyan, violet) and fine crackle texture, with a warm glow. Always on black or a very dark background. In the site header it is shown 34px tall with a soft amber drop-shadow (<code>#b56d26</code> at 24% opacity).</p>
+
+  <div class="grid2" style="margin-top:14px">
+    <div>
+      <h3>Icon: green pixel infinity</h3>
+      <div class="card" style="display:flex;justify-content:center;background:#000;padding:10px">
+        <img src="../public/icons/cozmc-icon-512.png" alt="Lime-green pixel-art infinity sign on black with faint galaxy wisps" style="width:2.3in">
+      </div>
+      <p style="margin-top:8px">A lime/phosphor green (around <code>#B6FF2E</code>–<code>#8DFF6A</code>) infinity sign drawn in chunky pixels with a neon glow, on black with faint purple/teal galaxy wisps. Used for the favicon, app icon and avatar.</p>
+    </div>
+    <div>
+      <h3>Rules</h3>
+      <ul class="plain">
+        <li>Background: black <code>#000000</code>. The marks are designed for dark only.</li>
+        <li>Clear space: at least the height of the "O" on every side.</li>
+        <li>Minimum size: wordmark 120px wide on screen; icon 32px.</li>
+        <li>Keep the "COZMC" spelling in capitals. Never "Cozmc" or "CozMC" in the logo.</li>
+        <li>Don't recolour, flatten, outline, rotate or stretch the wordmark.</li>
+        <li>Don't put the wordmark on light or busy photographic backgrounds.</li>
+        <li>The infinity can stand alone; the wordmark can stand alone. The full lockup is for share images and hero spots.</li>
+      </ul>
+      <h3>Asset sizes on the site</h3>
+      <p class="mono" style="color:var(--mist)">Wordmark: 136, 272, 408, 912 px wide (webp)<br>Icon: 32, 48, 180, 192, 512 px + maskable 512<br>Social image: 1200×630 (jpg)</p>
+    </div>
+  </div>
+  <div class="foot"><span>COZMC Brand Kit</span><span>03</span></div>
+</section>
+
+<!-- 4. COLOUR -->
+<section class="page">
+  <div class="kicker">03 · Colour</div>
+  <h1>Palette</h1>
+  <p class="lede">Black first. Phosphor green is the action colour. Fire and ember carry burns and heat. Foil and violet are for rarity and celebration.</p>
+
+  <h3>Core neutrals</h3>
+  <div class="grid4">
+    <div class="sw"><i style="background:#000;border-bottom:1px solid #2c2c2c"></i><div><b>Black</b><span>#000000 · bg</span></div></div>
+    <div class="sw"><i style="background:#0e0e0e"></i><div><b>Panel</b><span>#070707 / #0E0E0E / #151515</span></div></div>
+    <div class="sw"><i style="background:#f1efe6"></i><div><b>Bone (text)</b><span>#F1EFE6</span></div></div>
+    <div class="sw"><i style="background:#a3a199"></i><div><b>Mist / Dim</b><span>#A3A199 / #7D7C76</span></div></div>
+  </div>
+
+  <h3>Brand colours</h3>
+  <div class="grid4">
+    <div class="sw"><i style="background:#8dff6a"></i><div><b>Phosphor</b><span>#8DFF6A · primary</span></div></div>
+    <div class="sw"><i style="background:#2c6b1f"></i><div><b>Phosphor deep</b><span>#2C6B1F · shadow</span></div></div>
+    <div class="sw"><i style="background:#ff5a1f"></i><div><b>Fire</b><span>#FF5A1F</span></div></div>
+    <div class="sw"><i style="background:#ffb020"></i><div><b>Ember</b><span>#FFB020</span></div></div>
+    <div class="sw"><i style="background:#ff2d2d"></i><div><b>Blood</b><span>#FF2D2D · alerts</span></div></div>
+    <div class="sw"><i style="background:#f2c45c"></i><div><b>Gold</b><span>#F2C45C</span></div></div>
+    <div class="sw"><i style="background:#59e6ff"></i><div><b>Cyan</b><span>#59E6FF</span></div></div>
+    <div class="sw"><i style="background:#b06bff"></i><div><b>Violet</b><span>#B06BFF</span></div></div>
+  </div>
+  <p style="margin-top:6px;font-size:9pt;color:var(--mist)">Metals for ranks/medals: Gold #F2C45C · Silver #CFD3D8 · Bronze #D08A4E.</p>
+
+  <h3>Gradients</h3>
+  <div class="grid3">
+    <div><div class="bar" style="background:var(--foil)"></div><p style="font-size:8.5pt;margin-top:4px"><b>Holo foil</b> · pink → gold → mint → sky → lilac. Cards, rarity, celebrations.</p></div>
+    <div><div class="bar" style="background:linear-gradient(180deg,#ffd13a,#ff8a1f 45%,#ff3d1f)"></div><p style="font-size:8.5pt;margin-top:4px"><b>Flame</b> · #FFD13A → #FF8A1F → #FF3D1F. Burn buttons.</p></div>
+    <div><div class="bar" style="background:var(--rule)"></div><p style="font-size:8.5pt;margin-top:4px"><b>Brand rule</b> · bronze → gold → violet → teal → green. Thin dividers, header/footer borders.</p></div>
+  </div>
+
+  <h3>Holder tiers (six ranks)</h3>
+  <table>
+    <tr><th>Tier</th><th>Holding</th><th>Colour</th></tr>
+    <tr><td>Stardust</td><td>0+</td><td><span style="color:#c9c9c9">■</span> #C9C9C9</td></tr>
+    <tr><td>Comet</td><td>10,000+</td><td><span style="color:#59e6ff">■</span> #59E6FF</td></tr>
+    <tr><td>Moon</td><td>100,000+</td><td><span style="color:#efe6c2">■</span> #EFE6C2</td></tr>
+    <tr><td>Planet</td><td>1,000,000+</td><td><span style="color:#8dff6a">■</span> #8DFF6A</td></tr>
+    <tr><td>Star</td><td>10,000,000+</td><td><span style="color:#ffb020">■</span> #FFB020</td></tr>
+    <tr><td>Black Hole</td><td>50,000,000+</td><td><span style="color:#b06bff">■</span> #B06BFF (with #FF8AD8 pink)</td></tr>
+  </table>
+
+  <h3>Cozmling / Grove sub-palette (companion game)</h3>
+  <p style="font-size:9pt">Softer and warmer than the arcade: Grove night <code>#090917</code> · Story gold <code>#FFDA93</code> · Lilac <code>#D8CBE9</code> · Lantern glow <code>#FFCE83</code> · Grove line <code>#8270B5</code> (50%) · Nebula blue <code>#00BFFE</code>. Midnight-blue panels, gold accents, rounded corners.</p>
+  <div class="foot"><span>COZMC Brand Kit</span><span>04</span></div>
+</section>
+
+<!-- 5. TYPE + UI -->
+<section class="page">
+  <div class="kicker">04 · Typography &amp; UI</div>
+  <h1>Type and interface</h1>
+  <p class="lede">Three Google Fonts, each with one job.</p>
+
+  <div class="grid3">
+    <div class="card"><h3>Display / machine</h3><p style="font:700 24px/1.1 var(--pixel);color:var(--phos)">Silkscreen</p><p style="font-size:9pt">Big display text only: scores, prize amounts, game titles, big numbers. <b>Only at 16, 24, 32 or 40px</b>: its letters sit on an 8-pixel grid, so any size in between looks blurry and uneven. Weights 400/700.</p></div>
+    <div class="card"><h3>Voice / body / labels</h3><p style="font:700 22pt/1.1 var(--sans)">Saira</p><p style="font-size:9pt">Headlines and body copy (400 at ~16.5px / 1.6; headlines condensed and bold). Also all <b>small uppercase labels</b>: buttons, tabs, links, labels at 12–14px, weight 700, letter-spacing +0.06em. Variable width 62.5–125, weight 300–800.</p></div>
+    <div class="card"><h3>Data / chain</h3><p style="font:500 15pt/1.3 var(--mono);color:var(--cyan)">Martian Mono</p><p style="font-size:9pt">Wallet addresses, ASA IDs, amounts, transaction details, code. Weights 300–600.</p></div>
+  </div>
+  <p style="font-size:9pt;color:var(--mist);margin-top:8px">Fallbacks: Silkscreen → ui-monospace; Saira → system-ui, Segoe UI, sans-serif; Martian Mono → ui-monospace, Cascadia Mono, Consolas.</p>
+
+  <h2>Interface style</h2>
+  <div style="margin:8px 0 10px">
+    <span class="btn" style="background:#8dff6a;color:#000;box-shadow:4px 4px 0 #2c6b1f">Play now</span>
+    <span class="btn" style="background:linear-gradient(180deg,#ffd13a,#ff8a1f 45%,#ff3d1f);color:#1a0500;box-shadow:4px 4px 0 #7a2408">Burn</span>
+    <span class="btn" style="background:#070707;color:#f1efe6;border-color:#3d3d3d;box-shadow:4px 4px 0 #1b1b1b">Ghost</span>
+    <span class="btn" style="background:#000;color:#59e6ff;border-color:#59e6ff;box-shadow:4px 4px 0 #0e5563,0 0 14px rgba(89,230,255,.45)">Get COZMC</span>
+  </div>
+  <ul class="plain">
+    <li><b>Chunky buttons with hard offset shadows</b> (4px 4px, no blur) that press down on click. Square corners in the arcade.</li>
+    <li><b>Phosphor green</b> = primary action, focus ring (2px), active tab underline with a soft green glow, text selection.</li>
+    <li><b>Flame gradient</b> = anything that burns tokens. A moving fire line runs under the burn bar.</li>
+    <li><b>Faint CRT scanlines</b> over the whole page; a calm cosmic starfield with two faint galaxies behind everything.</li>
+    <li><b>Dark foil frames</b> and the gold-violet-lime brand rule on the header, footer and hero areas.</li>
+    <li><b>Holographic player cards</b>: foil that gets louder with each holder tier.</li>
+    <li><b>Pixel art</b> for games, Cozmlings and icons. Hand-made, never generic stock.</li>
+    <li><b>Motion is gentle</b>: everything stops for reduced-motion users and in hidden tabs; background capped at 24 fps.</li>
+  </ul>
+
+  <h2>Imagery</h2>
+  <div style="display:grid;grid-template-columns:1.3in 1fr;gap:14px;align-items:start">
+    <img src="../public/assets/cozmc-holographic-card.png" alt="COZMC holographic trading card" style="width:1.1in;justify-self:center">
+    <div>
+      <img src="../public/assets/cozmc-brick-by-brick-v2-still.webp" alt="Brick by brick, we build. in green digital lettering" style="width:100%;border:1px solid #1e1e1e;margin-bottom:8px">
+      <p style="font-size:9pt">Deep space, neon and holographic foil; retro arcade and pixel art; zodiac and celestial motifs; warm lanterns in the Grove. Share images are 1200×675 (X posts) or 1200×630 (link previews) on black.</p>
+    </div>
+  </div>
+  <div class="foot"><span>COZMC Brand Kit</span><span>05</span></div>
+</section>
+
+<!-- 6. VOICE -->
+<section class="page">
+  <div class="kicker">05 · Voice</div>
+  <h1>How COZMC sounds</h1>
+  <p class="lede" style="margin-bottom:10px">Warm, plain and welcoming. Grounded wisdom with a playful arcade wink. We, not I. Invite people in; never hype.</p>
+
+  <div class="grid2">
+    <div class="card do">
+      <h3>Do</h3>
+      <ul class="plain">
+        <li>Say "we" and "together". The community decides what comes next.</li>
+        <li>Short, clear sentences. Plain words.</li>
+        <li>Be welcoming to lurkers: "even if you only want to listen for a while."</li>
+        <li>Pair the cosmic with the grounded: "A cosmic perspective. A grounded way to live."</li>
+        <li>Be honest about what isn't decided yet.</li>
+        <li>Short punchy game taglines, in threes.</li>
+        <li>Remind people about safety (seed phrases, DMs).</li>
+      </ul>
+    </div>
+    <div class="card dont">
+      <h3>Don't</h3>
+      <ul class="plain">
+        <li>Promise prices, returns or "moon" talk. COZMC is a community, not an investment pitch.</li>
+        <li>Make it about one person.</li>
+        <li>Use crypto jargon where a plain word works.</li>
+        <li>Shout in ALL CAPS in body copy (caps are for buttons, tabs and labels).</li>
+        <li>Use fake urgency, FOMO or pressure.</li>
+        <li>Misattribute quotes; every wisdom line is checked against its source.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Copy from the site (reference examples)</h2>
+  <table style="font-size:8.5pt">
+    <tr><th style="width:1.5in">Context</th><th>Copy</th></tr>
+    <tr><td>About</td><td>"COZMC isn't about one person or one idea. It's about bringing together people who believe we can build something better through collaboration, creativity, and open conversation."</td></tr>
+    <tr><td>About</td><td>"We're starting with gaming, community engagement, and supporting projects across Algorand. Where we go from here hasn't been decided yet. That's something we'll figure out together."</td></tr>
+    <tr><td>Sign-off</td><td>"Every voice matters. Every contribution counts. This is just the beginning."</td></tr>
+    <tr><td>Community</td><td>"Communities grow one person at a time." · "Devs, artists, and creators are all welcome."</td></tr>
+    <tr><td>Daily Wisdom</td><td>"A cosmic perspective. A grounded way to live. A new line every day from philosophers, poets, and old proverbs."</td></tr>
+    <tr><td>Cozmling</td><td>"Growing up happens a day at a time, and today counts." · "We are all COZMC. Brick by brick, we build."</td></tr>
+    <tr><td>Game: Moon Bounce</td><td>"Stomp the aliens. Never touch their sides."</td></tr>
+    <tr><td>Game: Brick by Brick</td><td>"Stack the bricks. Clear the lines. Don't top out."</td></tr>
+    <tr><td>Game: Moonshot</td><td>"Fire the astronaut. How far can it go?"</td></tr>
+  </table>
+
+  <h2>Names and terms</h2>
+  <p style="font-size:8.8pt;line-height:1.4"><b>COZMC</b> (always caps) · <b>Cozmling</b> (the companion; plural Cozmlings) · <b>Starprint</b> (a Cozmling's zodiac identity) · <b>Star Loft</b>, <b>Moon Base</b>, <b>Cosmic Grove</b> (Cozmling homes) · <b>the Bonfire</b> (burns with a wish) · <b>the Grove</b> (twelve zodiac lanterns lit by the community) · Cozmling stages: <b>Star Egg → Sprout → Cadet → Explorer → Guardian</b> · Site tabs: <b>Home · Cozmling · Arcade · Community · About</b>.</p>
+  <div class="foot"><span>COZMC Brand Kit</span><span>06</span></div>
+</section>
+
+<!-- 7. TOKENS -->
+<section class="page">
+  <div class="kicker">06 · Quick reference</div>
+  <h1>Design tokens</h1>
+  <p class="lede">Copy-paste CSS straight from the live site. Use these exact values when building anything for COZMC.</p>
+<pre>/* Fonts */
+@import url("https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,300..600&amp;family=Saira:wdth,wght@62.5..125,300..800&amp;family=Silkscreen:wght@400;700&amp;display=swap");
+
+:root {
+  /* surfaces */
+  --bg: #000; --bg-1: #070707; --bg-2: #0e0e0e; --bg-3: #151515;
+  --line: #1e1e1e; --line-2: #2c2c2c; --line-3: #3d3d3d;
+  /* text */
+  --text: #f1efe6; --mist: #a3a199; --dim: #7d7c76;
+  /* brand */
+  --phos: #8dff6a; --phos-deep: #2c6b1f; --phos-ink: #061404;
+  --fire: #ff5a1f; --ember: #ffb020; --blood: #ff2d2d; --fire-deep: #7a2408;
+  --gold: #f2c45c; --silver: #cfd3d8; --bronze: #d08a4e;
+  --cyan: #59e6ff; --violet: #b06bff;
+  /* gradients */
+  --foil: linear-gradient(100deg, #ff8ad8 0%, #ffd88a 18%, #8dffb7 36%,
+          #7fd8ff 54%, #b79bff 72%, #ff8ad8 90%);
+  --flame: linear-gradient(180deg, #ffd13a 0%, #ff8a1f 45%, #ff3d1f 100%);
+  --brand-rule: linear-gradient(90deg, #61422e, #8a6c42 23%, #614671 51%,
+          #37616a 76%, #375735);
+  /* type */
+  --pixel: 'Silkscreen', ui-monospace, monospace; /* big display text only, at
+           16, 24, 32 or 40px: its letters sit on an 8-pixel grid */
+  --label: 'Saira', system-ui, sans-serif; /* small uppercase text: buttons,
+           tabs, labels (12-14px, tracked) */
+  --sans: 'Saira', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Martian Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* layout + motion */
+  --wrap: 1180px; --gutter: clamp(16px, 4vw, 40px);
+  --out: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--text);
+       font: 400 16.5px/1.6 var(--sans); }
+
+/* Primary button */
+.btn { height: 46px; padding: 0 20px; font: 700 14px/1 var(--label);
+       text-transform: uppercase; letter-spacing: .06em;
+       box-shadow: 4px 4px 0 var(--sh); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--sh); }
+.btn--phos  { background: var(--phos); color: #000; --sh: var(--phos-deep); }
+.btn--fire  { background: var(--flame); color: #1a0500; --sh: var(--fire-deep); }
+.btn--ghost { background: var(--bg-1); color: var(--text);
+              border: 2px solid var(--line-3); --sh: #1b1b1b; }
+
+/* CRT scanlines overlay */
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(0,0,0,.13) 0 1px,
+              transparent 1px 3px); mix-blend-mode: multiply; }</pre>
+  <p style="font-size:9pt;color:var(--mist);margin-top:10px">Source: the COZMC website repository (src/styles.css, index.html, src/config.ts, src/lib/tiers.ts, src/data/quotes.ts). Logo files live in public/assets and public/icons. This kit's source is brand/brand-kit.html.</p>
+  <div class="foot"><span>COZMC Brand Kit</span><span>07</span></div>
+</section>
+
+</body>
+</html>
