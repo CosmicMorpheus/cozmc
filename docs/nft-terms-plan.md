@@ -50,8 +50,7 @@ Things every buyer should know, which the page says plainly:
   cozmc.us is kept registered for good.
 - **Numbers can have gaps.** A Starprint or card takes its number when Mint is first pressed, paid or not.
 - **Privacy:** what the site keeps (the wallet address; for a Starprint, what the player entered, of which only the
-  public traits above go on the NFT) and how to ask for it to be deleted (**Mark**: the address for requests,
-  PLAN.md "People and roles").
+  public traits above go on the NFT) and how to ask for it to be deleted: by email to **markus@cozmc.live** (Mark, 31 Dec).
 
 ## The Genesis edition (Starprints)
 
@@ -64,7 +63,7 @@ nobody is left out. Numbers can have gaps (above), so fewer than 1,000 Starprint
 
 1. ~~The licence~~: personal and commercial use while holding the NFT, which can be sold or given away (31 Dec).
 2. ~~The Genesis edition~~: Starprints #1 to #1,000 (31 Dec).
-3. **Contact and deletion requests**: which email address (open in PLAN.md).
+3. ~~Contact and deletion requests~~: markus@cozmc.live (31 Dec).
 4. **The country whose law applies**, and a lawyer's read before it goes live.
 5. ~~Where the page lives~~: under About, at `#/about/nfts`, linked from About, each mint panel and the footer (31 Dec).
 
