@@ -26,13 +26,13 @@ const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executab
 const data = makeData({ holders: 60, scores: 300 })
 
 /** A visitor. change: what a service answers instead (chain-pages.mjs). before(context): more rules for its requests. */
-async function visit(hash, { change, me, before, wait = 'load', width = 1366, using = data } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' })
+async function visit(hash, { change, me, before, wait = 'load', width = 1366, using = data, zone, asOf = '' } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce', ...(zone && { timezoneId: zone }) })
   await chain(context, site, using, change); if (me) await withWallet(context, me)
   await before?.(context)
   const page = await context.newPage(), stopped = []
   page.on('pageerror', e => stopped.push(e.message)); page.on('console', m => { if (m.text().startsWith('[COZMC]')) stopped.push(m.text()) })
-  await page.goto(`${site}/#/${hash}`, { waitUntil: wait }).catch(() => {})
+  await page.goto(`${site}/${asOf && `?as-of=${asOf}`}#/${hash}`, { waitUntil: wait }).catch(() => {})
   return { context, page, stopped, words: async (where = 'main') => (await page.locator(where).first().innerText()).replace(/\s+/g, ' ') }
 }
 const pause = ms => new Promise(done => setTimeout(done, ms))
@@ -66,6 +66,14 @@ await check('only the burns can’t be read: no board and no prize says that nob
   for (const where of ['arcade/prizes', 'arcade/boards', 'arcade']) { await page.evaluate(h => { location.hash = '#/' + h }, where); await pause(900); assert.doesNotMatch(await words(), /Nobody posted a run that day|Nobody yet\. Take the crown|No scores yet today/i, where) }
   bad = false; await page.evaluate(() => { location.hash = '#/arcade/boards' }); await pause(400); await page.getByRole('button', { name: /try again/i }).first().click()
   await soon(async () => /\.algo|[A-Z2-7]{4,5}…/.test(await words()), 'the board is there'); assert.deepEqual(stopped, []); await context.close()
+})
+await check('which game is the prize game on which date: said with the order and the visitor’s own time, also while no score can be read', async () => {
+  for (const [zone, says] of [['America/New_York', /Each day begins at 00:00 UTC, which is 7:00\sPM your time the day before\./], ['Europe/Berlin', /Each day begins at 00:00 UTC, which is 1:00\sAM your time\./], ['UTC', /Each day begins at 00:00 UTC\./]]) {
+    const { context, page, stopped, words } = await visit('arcade/prizes', { zone, asOf: '2026-12-31T12:00', change: busy('scores') }); await page.locator('.dp-sched').waitFor(); await pause(1200)
+    assert.deepEqual(await page.locator('.dp-sched li').evaluateAll(all => all.map(li => li.innerText.replace(/\s+/g, ' ').trim())), ['Today, Dec 31 Nightshift Salvage New 9,000', 'Tomorrow, Jan 1 Reaper Relics 9,000', 'Sat, Jan 2 Moon Bounce 9,000', 'Sun, Jan 3 Moonshot 9,000', 'Mon, Jan 4 Brick by Brick 9,000', 'Tue, Jan 5 Infinity Maze 9,000', 'Wed, Jan 6 COZMC Billiards New 9,000'].map(t => t.replace(' New ', ' NEW ')))
+    const text = await words(); assert.match(text, /The prize games take turns, one a day, in this order\. After the last one it starts over\./); assert.match(text, says); assert.match(text, /COZMC Billiards joins the daily prizes on Wednesday, Jan 6 at 00:00 UTC/); assert.match(text, /try again/i); assert.match(text, /The competition\./i)
+    assert.doesNotMatch(text, /Nobody posted a run that day|No scores yet today/); assert.deepEqual(stopped, []); await context.close()
+  }
 })
 await check('one of the services behind the holdings is down: nobody is shown less than they have', async () => {
   const me = people(12)[8], own = structuredClone({ balances: data.balances }), mine = { ...data, balances: own.balances, farmAccounts: id => { const f = structuredClone(data.farmAccounts(id)), u = Buffer.alloc(10); u.writeBigUInt64BE(30_000_000n * 1_000_000n, 2); f.accounts.find(a => a.address === me)['apps-local-state'][0]['key-value'][0].value.bytes = u.toString('base64'); return f } }

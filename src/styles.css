@@ -1620,6 +1620,12 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
 .dp-sched li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 10px; border: 1px solid transparent; color: var(--mist) }
 .dp-sched li.is-today { border-color: #6b5212; background: #120d03 }
 .dp-sched b { color: var(--text); font-weight: 600 }
+.dp-sched a { text-decoration: none }
+.dp-sched a:hover { text-decoration: underline; text-underline-offset: 3px }
+.dp-sched li > span:first-child { font-size: 14px; white-space: nowrap }
+.dp-new { display: inline-block; margin-left: 2px; padding: 0 5px; border: 1px solid #6b5212; font: 700 11px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }
+.dp-how { margin-bottom: 12px; color: var(--mist); text-wrap: pretty }
+.dp-how b { color: var(--text); font-weight: 600 }
 .dp-archive { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-2) }
 .dp-past { margin-top: 18px }
 .dp-winners { list-style: none; display: grid; gap: 6px }

@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DAILY_PRIZES } from '../src/config'
-import { nextRotationUpdate, prizeGameId, prizeRotationAt, type PrizeRotationSchedule } from '../src/lib/prizeRotation'
+import { firstPrizeDay, nextRotationUpdate, prizeGameId, prizeRotationAt, type PrizeRotationSchedule } from '../src/lib/prizeRotation'
 import { GAMES } from '../src/arcade/games'
 import { DAILY_MATCH_FROM } from '../src/arcade/games/cosmicPool'
-import { featuredGame, standings, winners } from '../src/lib/dailyPrize'
+import { featuredGame, localStart, standings, winners } from '../src/lib/dailyPrize'
 import { joinScoresAndBurns } from '../src/lib/boards'
 import type { Burn, ScoreTx } from '../src/lib/chain'
 
@@ -226,4 +226,22 @@ test('a COZMC Billiards prize day counts believable Daily matches only, the earl
     run(5, 5001, 900_000, 60), run(6, 5000, 20_000, 70), run(7, 5000, 300_000, 80, null), run(8, 5000, 300_000, 90, billiardsDay - 1),
   ])
   assert.deepEqual(rows.map(r => [r.player, r.prize]), [[id(2), 5000], [id(1), 3000], [id(3), 1000], [id(4), 0]])
+})
+
+test('a game is marked as new on its first prize day only', () => {
+  const day = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
+  const marked = Array.from({ length: day('2027-01-31') - originalStart }, (_, i) => originalStart + i).filter(d => firstPrizeDay(d, DAILY_PRIZES))
+  assert.deepEqual(marked.map(d => [new Date(d * 86_400_000).toISOString().slice(0, 10), prizeGameId(d, DAILY_PRIZES)]),
+    [['2026-12-04', 'stardust-run'], ['2026-12-21', 'reapers-relics'], ['2026-12-31', 'nightshift-salvage'], ['2027-01-06', 'cosmic-pool']])
+})
+
+test('when a prize day begins on the visitor’s own clock', () => {
+  const zone = process.env.TZ, day = Math.floor(Date.UTC(2027, 0, 1) / 86_400_000)
+  try {
+    for (const [tz, says] of [['America/New_York', { time: '7:00 PM', before: true }], ['America/Los_Angeles', { time: '4:00 PM', before: true }], ['Europe/Berlin', { time: '1:00 AM', before: false }],
+      ['Asia/Kolkata', { time: '5:30 AM', before: false }], ['Pacific/Kiritimati', { time: '2:00 PM', before: false }], ['UTC', null]] as const) {
+      process.env.TZ = tz; const start = localStart(day)
+      assert.deepEqual(start && { ...start, time: start.time.replace(/\s/g, ' ') }, says, tz)
+    }
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone }
 })
