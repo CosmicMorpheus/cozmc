@@ -88,7 +88,7 @@ function TheWeek({ s }: { s: StarprintRecord }) {
 
   useEffect(() => {
     let on = true
-    loadWeek().then(m => { if (on) setWeek(m.readWeek(s.chart, { timeZone, now: Date.now() })) }, () => { if (on) setFailed(true) })
+    loadWeek().then(m => { if (on) setWeek(m.readWeek(s.chart, { timeZone, now: Date.now() })) }).catch(() => { if (on) setFailed(true) })
     return () => { on = false }
   }, [s.chart, timeZone])
 
