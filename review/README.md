@@ -1,8 +1,8 @@
 # COZMC website, brand and Holo Studio review: 31 Dec 2026
 
 Branch `claude/gallant-rubin-ww42tc`, started from `main` at `412a0904` (30 Dec 2026, "Merge pull request #28"), and
-brought up to `main` at `3fce0d58` (31 Dec 2026) without conflicts. **Nothing here is merged, deployed or announced.** Merging, deploying and every decision
-marked "for Mark" are the founder's (PLAN.md, "Who decides"; deploys are on hold since 28 Dec).
+brought up to `main` at `3fce0d58` (31 Dec 2026) without conflicts. **Merged into `main` on 31 Dec 2026 at Mark's request. Not deployed or announced:** deploying, and every
+decision marked "for Mark", are the founder's (PLAN.md, "Who decides", and "Waiting on Mark", item 8).
 
 This page answers the brief "COZMC — Master Website, Brand & Holo Studio Enhancement". Each part says whether it is
 **done on this branch** (built and tested), a **proposal** (written up, not built) or **already live** (found in place).
@@ -183,7 +183,10 @@ On this branch, 31 Dec 2026:
 - `npm run build`: passes.
 - `npm test`: 649 tests, 639 pass, 0 fail, 10 skipped (they need services this container doesn't
   run, such as PostgreSQL).
-- `npm run test:browser`: the whole suite, 33 runs in Chromium.
+- **After bringing in `main` 3fce0d58:** `npm test` 678 tests, 662 pass, 0 fail, 16 skipped; `npm run test:browser`
+  **33 of 33 pass**. The arcade's "two tabs" failure below was fixed in `main` (4e0b857a). The new
+  `tests/typed-addresses.test.ts` from `main` now counts the Holo Studio once, since it has a tab.
+- Before that, `npm run test:browser`: the whole suite, 33 runs in Chromium.
   - 30 passed on the first run.
   - Two failed because of this branch, were fixed, and pass again on re-run, together with the other tests that
     measure layout (site, cozmlings-hidden, first-visit, gallery):
