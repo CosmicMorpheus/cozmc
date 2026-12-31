@@ -86,7 +86,7 @@ wide, so a larger original would look sharper.
    browser runs and all unit tests pass. Still open from it: approve brand kit v4.1 (ChatGPT's review R1 applied; its last page lists what the site still has to follow, review/chatgpt-r1/); rename "Zodiac - Starprints" (with
    BEX)?; new words for the Six Paths collection, whose description still says the Guardian NFTs aren't live; text-free
    game covers: Moon Bounce, Brick by Brick, Moonshot, COZMC Billiards and Nightshift Salvage are in on the branch
-   `feature/clean-game-covers`, merged into `main` on 31 Dec (not deployed), and Reaper Relics and Infinity Maze keep their covers (Mark's call, 31 Dec; tests/game-covers.test.ts). Details: review/README.md.
+   `feature/clean-game-covers`, live since 31 Dec 06:58 UTC (deploy `6b35fc9330267a869e996f77`, `main` 8b509008, Mark's go-ahead; `npm run check:live` passed all 11 checks; to roll back, republish `6b35f876690991f6afd60cdf`), and Reaper Relics and Infinity Maze keep their covers (Mark's call, 31 Dec; tests/game-covers.test.ts). Details: review/README.md.
 
 ## Opening: the Zodiac editions (31 Dec 2026)
 
