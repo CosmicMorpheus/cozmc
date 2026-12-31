@@ -13,6 +13,7 @@ import listedCards from '../holo/artworks.json'
 import type { ListedArtwork } from '../holo/looks'
 import { findPath, labHref } from '../six-paths/paths'
 import { Enlarged, Picture } from '../gallery/parts'
+import { HoloShowcase } from '../components/HoloShowcase'
 import { artworkIdFromHash, coverOf, galleryHref, galleryView, isHttpsUrl } from '../gallery/model'
 import { approvedOnly, GALLERY_DEMO, useGalleryContent } from '../gallery/source'
 import type { ArtworkMeaning, GalleryArtwork, GalleryCollection } from '../gallery/types'
@@ -152,6 +153,8 @@ function Overview({ collections, artworkOf }: { collections: GalleryCollection[]
           )
         })}
       </ul>
+      {/* discover, then make it your own: the Studio, under the collections (31 Dec 2026) */}
+      <HoloShowcase place="gallery" />
     </>
   )
 }
