@@ -136,7 +136,7 @@ await check('the Studio opens on the starting look, under its own title, in its 
   assert.equal(await page.title(), 'Holo Studio | COZMC')
   assert.deepEqual(await settings(page), { speed: 2, eyes: null, foil: 66, stars: 100, pulse: 0, tilt: 6, points: [], paused: false, sky: 0, character: first.title, collection: 'Zodiac - Starprints', seed: seedOf(first) })
   assert.deepEqual(await page.getByRole('slider').evaluateAll(all => all.map(e => [e.getAttribute('aria-label'), e.min, e.max, e.value, e.getAttribute('aria-valuetext')])),
-    [['Foil intensity', '0', '100', '66', '66%'], ['Foil sparkle', '0', '200', '200', '200%'], ['Tilt range', '0', '18', '6', '6°'],
+    [['Foil intensity', '0', '100', '66', '66%'], ['Foil sparkle', '0', '200', '200', '200%'], ['Tilt range', '0', '18', '6', '6°'], ['Reflection angle', '0', '180', '30', '30°'], ['Sweep speed', '0', '2', '0', 'Off'],
       ['Eye glow brightness', '0', '100', '0', 'Off'], ['Eye glow size', '20', '200', '100', '100%'], ['Pulse speed', '1', '8', '2', 'every 4 s']])
   assert.equal(await page.locator('.holo-studio input:not([type=range]):not([type=color]), .holo-studio textarea').count(), 0, 'nothing to type or upload')
   assert.doesNotMatch(await page.locator('.holo-studio').innerText(), /upload|signature|export|preset/i)
@@ -283,6 +283,96 @@ await check('the Cosmos tab: six kinds of light over the picture, each off at th
   await button(page, 'Reset to the starting look').click()
   await soon(async () => (await onCard(page)).stars === 100)
   assert.equal(await tab(page, 'Cosmos').innerText(), 'Cosmos'); assert.equal(await design(page), null)
+  await s.close()
+})
+await check('the foil tools: a finish, an angle and a sweep; foil painted with the brush stays on what was painted, is kept with its artwork alone, and its mint never reaches the card', async () => {
+  const s = await open(), { page } = s
+  const foil = async () => card(page).evaluate(c => { const { finish, angle, sweep, coverage, strokes, foil, stars } = c.settings; return { finish, angle, sweep, coverage, strokes: strokes.length, foil, stars } })
+  assert.deepEqual(await foil(), { finish: 'galaxy', angle: 30, sweep: 0, coverage: 'auto', strokes: 0, foil: 66, stars: 100 }, 'the starting look: as every card was before')
+  assert.deepEqual(await page.getByRole('group', { name: 'Foil finish' }).getByRole('button').evaluateAll(all => all.map(b => [b.textContent, b.getAttribute('aria-pressed')])), [['Galaxy', 'true'], ['Gold', 'false'], ['Prism', 'false'], ['Ice', 'false']])
+  /** the picture's pixels on the card, in a box given in parts of the picture: [left, top, width, height] */
+  const box = (at, time = 1) => card(page).evaluate((c, [at, time]) => { c.poseAt(time); const k = c._canvas.width / 1000, [x, y, w, h] = at.map(n => Math.round(n * 882 * k)); const d = c._ctx.getImageData(Math.round(59 * k) + x, Math.round(228 * k) + y, w, h).data; let sum = 0, mint = 0; for (let i = 0; i < d.length; i += 4) { sum = (sum * 31 + d[i] * 7 + d[i + 1] * 3 + d[i + 2]) % 1e9; if (Math.abs(d[i] - 154) < 5 && Math.abs(d[i + 1] - 249) < 5 && Math.abs(d[i + 2] - 213) < 5) mint++ } return [sum, mint] }, [at, time])
+  const FACE = [.42, .3, .2, .2], HORN = [.12, .24, .12, .1]
+  // the finish, the angle and the sweep
+  const galaxy = await box([0, 0, 1, 1])
+  await button(page, 'Gold').click(); await soon(async () => (await foil()).finish === 'gold'); assert.notDeepEqual(await box([0, 0, 1, 1]), galaxy)
+  await slider(page, 'Reflection angle').fill('90'); await slider(page, 'Sweep speed').fill('2')
+  await soon(async () => (await design(page))?.finish?.sweep === 2)
+  assert.deepEqual([(await foil()).angle, (await foil()).sweep, await slider(page, 'Sweep speed').getAttribute('aria-valuetext')], [90, 2, '2 passes / 8 s'])
+  // the sweep moves the card with no sparkle, no glow and no sky
+  await slider(page, 'Foil sparkle').fill('0'); await card(page).evaluate(c => c.configure({ paused: false }))
+  await soon(async () => (await foil()).stars === 0)
+  const before = await card(page).evaluate(c => c._time); await pause(900); assert.notEqual(await card(page).evaluate(c => c._time), before, 'the sweep alone keeps the card moving')
+  assert.notDeepEqual(await box([0, 0, 1, 1], 1), await box([0, 0, 1, 1], 3), 'and the reflection is elsewhere two seconds on')
+  assert.deepEqual(await box([0, 0, 1, 1], 0.5), await box([0, 0, 1, 1], 8.5), 'after 8 seconds it is where it began')
+  await slider(page, 'Sweep speed').fill('0'); await slider(page, 'Foil sparkle').fill('200')
+  // Painted with nothing painted opens the brush; Cancel leaves everything as it was
+  await button(page, 'Painted').click()
+  const brush = page.locator('dialog.holo-brush[open]'), paper = brush.locator('canvas')
+  await brush.waitFor()
+  const paint = async points => { const r = await paper.boundingBox(); await page.mouse.move(r.x + points[0][0] * r.width, r.y + points[0][1] * r.height); await page.mouse.down(); for (const [x, y] of points.slice(1)) await page.mouse.move(r.x + x * r.width, r.y + y * r.height, { steps: 5 }); await page.mouse.up() }
+  await paint([[.1, .26], [.2, .3], [.24, .34]])
+  await brush.getByRole('button', { name: 'Cancel', exact: true }).click(); await brush.waitFor({ state: 'detached' })
+  assert.deepEqual([(await foil()).coverage, (await foil()).strokes], ['auto', 0], 'cancelled: nothing painted')
+  // paint the horn, erase a part, undo and redo, apply
+  await button(page, 'Foil brush').click(); await brush.waitFor()
+  await brush.getByRole('slider', { name: 'Size', exact: true }).fill('10')
+  await paint([[.1, .26], [.2, .3], [.24, .34]]); await paint([[.7, .7], [.8, .8]])
+  const b = name => brush.getByRole('button', { name, exact: true }), off = async name => await b(name).getAttribute('aria-disabled') === 'true'
+  assert.deepEqual([await off('Undo'), await off('Redo'), await off('Clear')], [false, true, false])
+  await b('Undo').click(); assert.equal(await off('Redo'), false); await b('Redo').click(); await page.keyboard.press('Control+z'); assert.equal(await off('Redo'), false)   // (the second stroke is taken back)
+  await b('Erase').click(); await paint([[.1, .26], [.11, .26]]); await b('Paint').click()
+  // with the keyboard: the arrow keys move the brush, Space held down paints
+  await paper.focus(); await page.keyboard.down('Space'); await page.keyboard.press('Shift+ArrowRight'); await page.keyboard.up('Space')
+  await b('Apply foil').click(); await brush.waitFor({ state: 'detached' })
+  await soon(async () => (await foil()).strokes === 3)
+  assert.deepEqual([(await foil()).coverage, (await foil()).finish], ['brush', 'gold'])
+  assert.equal(await page.getByRole('button', { name: 'Painted' }).getAttribute('aria-pressed'), 'true'); assert.equal(await page.getByRole('button', { name: /^Foil brush/ }).innerText(), 'Foil brush (3)')
+  const kept = (await rawDesign(page)).finish
+  assert.deepEqual([kept.name, kept.place, kept.strokes.map(k => [k.erase, k.size])], ['gold', 'painted', [[false, 10], [true, 10], [false, 10]]])
+  // the face has neither foil nor sparkle, with sparkle over 100 too; the horn has; and no mint anywhere on the card
+  const painted = { face: await box(FACE), horn: await box(HORN), all: await box([0, 0, 1, 1]) }
+  assert.equal(painted.all[1], 0, 'no mint on the card')
+  await slider(page, 'Foil sparkle').fill('0'); await slider(page, 'Foil intensity').fill('0'); await soon(async () => (await foil()).foil === 0)
+  const bare = { face: await box(FACE), horn: await box(HORN) }
+  assert.deepEqual(painted.face, bare.face, 'the face is as it is painted'); assert.notDeepEqual(painted.horn, bare.horn, 'the horn shines')
+  await slider(page, 'Foil intensity').fill('66'); await slider(page, 'Foil sparkle').fill('200'); await soon(async () => (await foil()).stars === 100)
+  // another finish keeps the strokes; so does a reload; a picture taken of the card has no mint either
+  await button(page, 'Ice').click(); await soon(async () => (await foil()).finish === 'ice'); assert.equal((await foil()).strokes, 3)
+  assert.deepEqual(await box(FACE), bare.face)
+  await page.reload(); await figure(page).waitFor()
+  assert.deepEqual([(await foil()).finish, (await foil()).coverage, (await foil()).strokes, (await foil()).angle], ['ice', 'brush', 3, 90])
+  await button(page, 'Gold').click(); await soon(async () => (await foil()).finish === 'gold')   // (gold has no mint of its own; ice and galaxy sparkle in it)
+  assert.equal(await card(page).evaluate(async c => { const bmp = await createImageBitmap(await c.toPNG(1000, 1)), cv = new OffscreenCanvas(1000, 1400), x = cv.getContext('2d'); x.drawImage(bmp, 0, 0); const d = x.getImageData(59, 228, 882, 882).data; let mint = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 154) < 5 && Math.abs(d[i + 1] - 249) < 5 && Math.abs(d[i + 2] - 213) < 5) mint++; return mint }), 0, 'no mint in a picture taken of the card')
+  // a larger card: the strokes lie where they lay
+  await button(page, 'Show the card large').click(); await pause(400); assert.deepEqual((await box(FACE))[1], 0); assert.equal((await foil()).strokes, 3); await page.keyboard.press('Escape')
+  // another artwork has none of it; coming back, it is all there
+  await page.locator('#holo-page-artwork').selectOption(second.id); await figure(page).waitFor()
+  await soon(async () => (await onCard(page)).character === second.title)
+  assert.deepEqual(await foil(), { finish: 'galaxy', angle: 30, sweep: 0, coverage: 'auto', strokes: 0, foil: 66, stars: 100 })
+  await page.locator('#holo-page-artwork').selectOption(first.id); await figure(page).waitFor(); await soon(async () => (await foil()).strokes === 3)
+  // Frame and back to Painted: the strokes are still there; Clear and Apply leaves the frame alone
+  await button(page, 'Frame').click(); await soon(async () => (await foil()).coverage === 'frame'); await button(page, 'Painted').click(); await soon(async () => (await foil()).coverage === 'brush'); assert.equal((await foil()).strokes, 3)
+  await page.getByRole('button', { name: /^Foil brush/ }).click(); await brush.waitFor(); await b('Clear').click(); await b('Apply foil').click(); await brush.waitFor({ state: 'detached' })
+  await soon(async () => (await foil()).coverage === 'frame'); assert.equal((await foil()).strokes, 0)
+  await button(page, 'Reset to the starting look').click(); await soon(async () => (await foil()).finish === 'galaxy'); assert.equal(await rawDesign(page), null)
+  await s.close()
+})
+await check('the foil brush with a finger, on a phone and with less motion: it paints, the page behind stays put, and the card stays still', async () => {
+  const s = await open({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, reduced: true }), { page } = s
+  await button(page, 'Foil brush').tap()
+  const brush = page.locator('dialog.holo-brush[open]'), paper = brush.locator('canvas'); await brush.waitFor()
+  const r = await paper.boundingBox(), top = await page.evaluate(() => scrollY)
+  assert.ok(r.width >= 220 && r.x >= 0 && r.x + r.width <= 390, `the picture fits the phone: ${r.x} + ${r.width}`)
+  for (const name of ['Paint', 'Erase', 'Undo', 'Redo', 'Clear', 'Cancel', 'Apply foil']) { const k = await brush.getByRole('button', { name, exact: true }).boundingBox(); assert.ok(k.x >= 0 && k.x + k.width <= 390 && k.height >= 34, `${name}: ${k.x} + ${k.width}, ${k.height} high`) }
+  const cdp = await page.context().newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  await touch('touchStart', r.x + r.width * .2, r.y + r.height * .3); for (let i = 1; i <= 6; i++) { await touch('touchMove', r.x + r.width * (.2 + .05 * i), r.y + r.height * (.3 + .04 * i)); await pause(40) }
+  await pause(200); await touch('touchMove', r.x + r.width * .5, r.y + r.height * .54); await pause(60); await touch('touchEnd')   // (the finger comes to rest before it is lifted: a flick would make the browser take the next tap for the end of a fling)
+  assert.equal(await page.evaluate(() => scrollY), top, 'the page behind didn’t scroll')
+  await brush.getByRole('button', { name: 'Apply foil', exact: true }).tap(); await brush.waitFor({ state: 'detached' })
+  await soon(async () => (await card(page).evaluate(c => c.settings.strokes.length)) === 1)
+  assert.deepEqual(await card(page).evaluate(c => [c.settings.coverage, c.settings.paused]), ['brush', true])
+  await slider(page, 'Sweep speed').fill('2'); const t = await card(page).evaluate(c => c._time); await pause(600); assert.equal(await card(page).evaluate(c => c._time), t, 'with less motion the sweep doesn’t move the card')
   await s.close()
 })
 await check('glows by keyboard: add, move with the arrow keys, remove; the keyboard’s place is never lost; twelve at most', async () => {
@@ -523,7 +613,7 @@ await check('in a window as wide as a tablet, what the keyboard goes to is never
     const s = await open({ viewport }), { page } = s
     await page.evaluate(() => { document.body.style.paddingTop = '110px' })   // (the site's header stands there)
     await page.locator('#holo-page-artwork').focus(); await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 9999) }); await button(page, 'Show the card large').focus()
-    for (const name of ['holo-page-artwork', 'holo-tab-effects', 'Foil intensity', 'Foil sparkle', 'Tilt range', 'Eye glow brightness', 'Eye glow size', 'Pulse speed', 'Eye glow color', 'Reset']) {
+    for (const name of ['holo-page-artwork', 'holo-tab-effects', 'Galaxy', 'Gold', 'Prism', 'Ice', 'Foil intensity', 'Foil sparkle', 'Tilt range', 'Reflection angle', 'Sweep speed', 'Auto', 'Frame', 'Full', 'Painted', 'Foil brush', 'Eye glow brightness', 'Eye glow size', 'Pulse speed', 'Eye glow color', 'Reset']) {
       await page.keyboard.press('Tab')
       const [at, top, bottom, card, high] = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(); return [e.id || e.getAttribute('aria-label') || e.textContent, r.top, r.bottom, document.querySelector('.holo-studio__stage').getBoundingClientRect().bottom, innerHeight] })
       assert.ok(at.startsWith(name), `${at}, not ${name}`)

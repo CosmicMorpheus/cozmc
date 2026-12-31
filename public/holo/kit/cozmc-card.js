@@ -1,4 +1,4 @@
-/* COZMC Galaxy • v1.2 • load galaxy.js and nebula.js before this classic script */
+/* COZMC Galaxy • v1.2 with the foil tools of v1.3 (finish, angle, sweep, coverage, strokes; galaxy.js is v1.3's) • load galaxy.js and nebula.js before this classic script */
 (() => {
   'use strict'
   if (customElements.get('cozmc-card')) return
@@ -8,10 +8,25 @@
   const defaults = Object.freeze({
     character: 'RYZE', collection: 'COZMC', artist: 'BEX', signature: '', art: '',
     foil: 72, stars: 68, pulse: 58, tilt: 12, nebula: 0, seed: 8087, paused: false,
-    twinkle: 78, energy: 70, flow: 50, speed: 2
+    twinkle: 78, energy: 70, flow: 50, speed: 2,
+    finish: 'galaxy', angle: 30, sweep: 0, coverage: 'auto', strokes: Object.freeze([])   // (sweep: v1.3 starts at 1; here a card sweeps only when asked to)
   })
   const limits = { foil: 100, stars: 100, pulse: 100, tilt: 18, nebula: 100,
-    twinkle: 100, energy: 100, flow: 100, seed: 4294967295, speed: 8 }
+    twinkle: 100, energy: 100, flow: 100, seed: 4294967295, speed: 8, angle: 180, sweep: 2 }
+  const modes = { finish: ['galaxy','gold','prism','ice'], coverage: ['auto','frame','full','brush'] }
+  // Keep a stable reference for the renderer and never share mutable arrays with callers.
+  function copyStrokes(strokes) {
+    if (!Array.isArray(strokes) || strokes.length > 200) throw Error('Use up to 200 foil strokes.')
+    let remaining = 40000
+    return strokes.map(stroke => {
+      const {erase,size,path} = stroke || {}
+      if (typeof erase !== 'boolean' || !Number.isFinite(size) || size < 1 || size > 40 ||
+          !Array.isArray(path) || path.length < 2 || path.length % 2 || path.length > remaining ||
+          !path.every(v=>Number.isFinite(v) && v>=0 && v<=1)) throw Error('Invalid foil brush data.')
+      remaining -= path.length
+      return {erase,size,path:path.slice()}
+    })
+  }
   const portrait = Object.freeze({ x: 59, y: 228, size: 882 })
   const points8087 = [
     [768,542,'#149aff',82], [939,610,'#149aff',63],
@@ -42,6 +57,11 @@
     for (const [key,value] of Object.entries(patch)) {
       if (key === 'points') settings.points = checkPoints(value)
       else if (key === 'eyes') settings.eyes = checkEyes(value)
+      else if (key === 'strokes') settings.strokes = copyStrokes(value)
+      else if (Object.hasOwn(modes,key)) {
+        if (!modes[key].includes(value)) throw Error('Invalid '+key)
+        settings[key] = value
+      }
       else if (Object.hasOwn(limits, key)) {
         if (!Number.isFinite(+value)) throw Error('Invalid ' + key)
         settings[key] = clamp(Math.round(+value), key === 'speed' ? 1 : 0, limits[key])
@@ -208,7 +228,8 @@
     // Composite the character last so sky light cannot spill onto the artwork.
     c.drawImage(backing,0,0,1000,1400)
     if (cfg.foil || cfg.stars) galaxy.draw(c, {
-      x:pos.x, y:pos.y, time, foil:cfg.foil/100, stars:cfg.stars/100, art:portrait
+      x:pos.x, y:pos.y, time, foil:cfg.foil/100, stars:cfg.stars/100, art:portrait,
+      angle:cfg.angle, sweep:cfg.sweep, finish:cfg.finish, coverage:cfg.coverage, strokes:cfg.strokes
     })
     const lit=cfg.eyes && cfg.eyes.size>0 && cfg.eyes.power>0
     if (cfg.pulse || lit) {
@@ -231,7 +252,7 @@
   class CozmcCard extends HTMLElement {
     static defaults = defaults
     static get samplePoints() { return checkPoints(points8087) }
-    static get observedAttributes() { return Object.keys(defaults) }
+    static get observedAttributes() { return Object.keys(defaults).filter(k=>k!=='strokes') }
     constructor() {
       super()
       this._cfg={...defaults,points:CozmcCard.samplePoints,eyes:null}
@@ -259,7 +280,9 @@
     }
     get points() { return checkPoints(this._cfg.points) }
     set points(value) { this.configure({points:value}) }
-    get settings() { return {...this._cfg,points:this.points} }
+    get strokes() { return copyStrokes(this._cfg.strokes) }
+    set strokes(value) { this.configure({strokes:value}) }
+    get settings() { return {...this._cfg,points:this.points,strokes:this.strokes} }
     get ready() { return this._ready || Promise.resolve() }
     attributeChangedCallback(k,old,v) {
       if (old!==v) this.configure({[k]:k==='paused'?v!==null:v??defaults[k]})
@@ -271,6 +294,12 @@
       const refresh=changed('art') || changed('signature') ||
         (changed('nebula') && config.nebula>0 && !this._cfg.nebula && !this._images?.sky)
       if (changed('art') && !config.points) config.points=config.art?[]:CozmcCard.samplePoints
+      if (changed('art') && !config.strokes) {
+        config.strokes=[]
+        if (!config.coverage && this._cfg.coverage==='brush') config.coverage='auto'
+      }
+      // The same strokes again are the ones the card has: the foil's mask is made anew only for other ones.
+      if (config.strokes && JSON.stringify(config.strokes)===JSON.stringify(this._cfg.strokes)) delete config.strokes
       const seedChanged=changed('seed')
       const rebuild=['character','artist','collection'].some(changed)
       Object.assign(this._cfg,config)
@@ -418,8 +447,8 @@
       this._flowTime=(this._flowTime+dt*this._cfg.flow/50)%8
       const f=1-Math.exp(-dt*15)
       for(const k of ['x','y']) this._pos[k]=moving?this._pos[k]+(this._aim[k]-this._pos[k])*f:this._aim[k]
-      const {stars,pulse,nebula,twinkle,energy,flow,eyes}=this._cfg
-      this._paint(moving || stars>0 || pulse>0 || eyes?.power>0 || (nebula>0 && (twinkle>0 || (energy>0 && flow>0))))
+      const {stars,pulse,nebula,twinkle,energy,flow,eyes,foil,sweep}=this._cfg
+      this._paint(moving || stars>0 || pulse>0 || (foil>0 && sweep>0) || eyes?.power>0 || (nebula>0 && (twinkle>0 || (energy>0 && flow>0))))
       this._drawn=now
     }
     _paint(animate=true) {

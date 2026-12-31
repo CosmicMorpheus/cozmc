@@ -1,6 +1,14 @@
 export interface Glow { x: number; y: number; radius: number; color: string }
 import type { SkyLevels, SkyName } from './sky.mjs'
-export interface Design extends SkyLevels { foil: number; sparkle: number; pulse: number; tilt: number; speed: number; glows: Glow[]; eyes: EyeGlow }
+export interface Design extends SkyLevels { foil: number; sparkle: number; pulse: number; tilt: number; speed: number; glows: Glow[]; eyes: EyeGlow; finish: Finish }
+export type FinishName = 'galaxy' | 'gold' | 'prism' | 'ice'
+export type FoilPlace = 'auto' | 'frame' | 'full' | 'painted'
+/** What the foil brush painted or erased: its size in percent of the picture's side, and x, y pairs from 0 to 1. */
+export interface Stroke { erase: boolean; size: number; path: number[] }
+export interface Finish { name: FinishName; angle: number; sweep: number; place: FoilPlace; strokes: Stroke[] }
+type Range = Readonly<{ min: number; max: number; start: number }>
+export const FINISH: Readonly<{ names: readonly FinishName[]; places: readonly FoilPlace[]; angle: Range; sweep: Range; maxStrokes: number; maxPoints: number; size: Range }>
+export function leanDesign(design: Design): Partial<Design>
 export interface EyeGlow { color: string; power: number; size: number }
 /** An eye on an artwork: its middle x and y, its two half axes, in parts of the picture's side, and how it is turned (radians). */
 export type Eye = [x: number, y: number, a: number, b: number, turn: number]

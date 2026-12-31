@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addSecondLayer, cardSettings, CONTROLS, designText, firstLayer, MAX_GLOWS, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from '../src/holo/design.mjs'
+import { addSecondLayer, cardSettings, CONTROLS, designText, FINISH, firstLayer, leanDesign, MAX_GLOWS, readDesign, sameDesign, secondLayer, skyLevels, startingDesign, stillAt } from '../src/holo/design.mjs'
 import { createSky, hasSky, SKY } from '../src/holo/sky.mjs'
 
 const NO_SKY = { nebula: 0, currents: 0, starlight: 0, aurora: 0, stardust: 0, comets: 0 }
@@ -8,7 +8,7 @@ const NO_SKY = { nebula: 0, currents: 0, starlight: 0, aurora: 0, stardust: 0, c
 const glow = { x: .45321, y: .30339, radius: .055, color: '#149AFF' }
 test('a design is stored exactly as it must be, or refused whole', () => {
   const start = startingDesign()
-  assert.deepEqual(readDesign(start), { foil: 66, sparkle: 200, pulse: 0, tilt: 6, speed: 2, ...NO_SKY, glows: [], eyes: { color: '#149aff', power: 0, size: 100 } })
+  assert.deepEqual(readDesign(start), { foil: 66, sparkle: 200, pulse: 0, tilt: 6, speed: 2, ...NO_SKY, glows: [], eyes: { color: '#149aff', power: 0, size: 100 }, finish: { name: 'galaxy', angle: 30, sweep: 0, place: 'auto', strokes: [] } })
   assert.deepEqual(readDesign({ ...start, glows: [glow] })!.glows, [{ x: .4532, y: .3034, radius: .055, color: '#149aff' }])
   for (const [name, { min, max }] of Object.entries(CONTROLS)) {
     for (const ok of [min, max]) assert.ok(readDesign({ ...start, [name]: ok }), `${name} ${ok}`)
@@ -78,4 +78,32 @@ test('the glow of the eyes: checked like everything else; a look from before it 
   assert.deepEqual(cardSettings({ ...start, eyes }, at).eyes, { at, ...eyes })
   assert.equal(cardSettings({ ...start, eyes }).eyes, null, 'an artwork whose eyes nobody listed'); assert.equal(cardSettings(start, at).eyes, null, 'and no brightness, no glow')
   assert.deepEqual([1, 2, 5, 8].map(speed => stillAt({ ...start, eyes, speed })), [4, 2, .8, .5])
+})
+
+const PLAIN = { name: 'galaxy', angle: 30, sweep: 0, place: 'auto', strokes: [] } as const
+test('the foil\'s finish: checked like everything else; a look without one is read as before, keeps its line and is kept in its old words', () => {
+  const start = startingDesign(), stroke = { erase: false, size: 4, path: [.1, .2, .30004, .4] }
+  assert.deepEqual(start.finish, PLAIN)
+  const { finish: _, ...before } = start
+  assert.deepEqual(readDesign(before), start); assert.equal(designText(start), '[66,200,0,6,[]]')
+  assert.deepEqual(readDesign({ foil: 1, sparkle: 2, pulse: 0, tilt: 3, glows: [] })!.finish, PLAIN, 'the oldest look')
+  const gold = { ...start, finish: { ...PLAIN, name: 'gold' as const, angle: 28, sweep: 2, place: 'painted' as const, strokes: [stroke] } }
+  assert.deepEqual(readDesign(gold)!.finish.strokes, [{ erase: false, size: 4, path: [.1, .2, .3, .4] }])
+  assert.equal(designText(gold), '[66,200,0,6,[],["#149aff",0,100],2,[0,0,0,0,0,0],["gold",28,2,"painted",[[0,4,[0.1,0.2,0.3,0.4]]]]]')
+  assert.ok(!sameDesign(gold, { ...gold, finish: { ...gold.finish, strokes: [{ ...stroke, erase: true }] } }))
+  for (const bad of [null, [], {}, { ...PLAIN, name: 'silver' }, { ...PLAIN, place: 'brush' }, { ...PLAIN, angle: 181 }, { ...PLAIN, angle: 1.5 }, { ...PLAIN, sweep: 3 }, { ...PLAIN, sweep: -1 }, { ...PLAIN, art: 'x' },
+    { ...PLAIN, strokes: [{ ...stroke, size: 41 }] }, { ...PLAIN, strokes: [{ ...stroke, size: 0 }] }, { ...PLAIN, strokes: [{ ...stroke, path: [.1] }] }, { ...PLAIN, strokes: [{ ...stroke, path: [.1, 1.1] }] },
+    { ...PLAIN, strokes: [{ ...stroke, path: [] }] }, { ...PLAIN, strokes: [{ ...stroke, erase: 0 }] }, { ...PLAIN, strokes: [{ ...stroke, note: 'x' }] }, { ...PLAIN, strokes: Array(FINISH.maxStrokes + 1).fill(stroke) },
+    { ...PLAIN, strokes: [{ ...stroke, path: Array(FINISH.maxPoints * 2 + 2).fill(.5) }] }])
+    assert.equal(readDesign({ ...start, finish: bad as never }), null, JSON.stringify(bad).slice(0, 80))
+  assert.equal(readDesign({ ...start, finish: undefined as never }), null)
+  assert.ok(readDesign({ ...start, finish: { ...PLAIN, strokes: [{ ...stroke, path: Array(FINISH.maxPoints * 2).fill(.5) }] } }))
+  // kept: as before there was a sky or a finish, until the look has one of its own
+  assert.deepEqual(Object.keys(leanDesign(start)).sort(), ['eyes', 'foil', 'glows', 'pulse', 'sparkle', 'speed', 'tilt'])
+  assert.deepEqual(Object.keys(leanDesign(gold)).sort(), ['eyes', 'finish', 'foil', 'glows', 'pulse', 'sparkle', 'speed', 'tilt'])
+  assert.deepEqual(Object.keys(leanDesign({ ...gold, comets: 5 })).length, 14)
+  for (const d of [start, gold, { ...gold, comets: 5 }, { ...start, aurora: 9 }]) assert.deepEqual(readDesign(leanDesign(d)), readDesign(d))
+  const s = cardSettings(gold)
+  assert.deepEqual([s.finish, s.angle, s.sweep, s.coverage, s.strokes], ['gold', 28, 2, 'brush', [stroke].map(x => ({ ...x, path: [.1, .2, .30004, .4] }))])
+  assert.deepEqual([cardSettings(start).finish, cardSettings(start).angle, cardSettings(start).sweep, cardSettings(start).coverage], ['galaxy', 30, 0, 'auto'], 'the starting look: as every card was before')
 })

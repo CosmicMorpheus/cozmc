@@ -19,14 +19,23 @@ export const CONTROLS = Object.freeze({
 })
 /** The glow of the artwork's own eyes: how bright it gets and how large it is, in percent, and its color (the painted one to start with). */
 export const EYES = Object.freeze({ power: Object.freeze({ min: 0, max: 100, start: 0 }), size: Object.freeze({ min: 20, max: 200, start: 100 }), startColor: '#149aff' })
+/** The foil: its finish, the angle of its reflection in degrees, how often the reflection sweeps across by itself in 8 seconds
+    (0: only with the tilt), where it lies (auto: soft toward the middle of the picture; frame: not on the picture; full: all
+    over; painted: on the frame and where it was painted), and what was painted with the foil brush. A stroke is painted or
+    erased, with a size in percent of the picture's side and a path of x, y pairs from 0 to 1 across the picture. */
+export const FINISH = Object.freeze({ names: Object.freeze(['galaxy', 'gold', 'prism', 'ice']), places: Object.freeze(['auto', 'frame', 'full', 'painted']),
+  angle: Object.freeze({ min: 0, max: 180, start: 30 }), sweep: Object.freeze({ min: 0, max: 2, start: 0 }),
+  maxStrokes: 200, maxPoints: 20000, size: Object.freeze({ min: 1, max: 40, start: 8 }) })
+const startingFinish = () => ({ name: 'galaxy', angle: FINISH.angle.start, sweep: FINISH.sweep.start, place: 'auto', strokes: [] })
 export const MAX_GLOWS = 12
 /** A glow: x and y from 0 to 1 across the artwork, its colour, and its radius from 0.01 to 0.15 of the artwork's width. */
 export const GLOW = Object.freeze({ minRadius: 0.01, maxRadius: 0.15, startRadius: 0.05, startColor: '#149aff' })
 
-export const startingDesign = () => ({ ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.start])), glows: [], eyes: { color: EYES.startColor, power: EYES.power.start, size: EYES.size.start } })
+export const startingDesign = () => ({ ...Object.fromEntries(Object.entries(CONTROLS).map(([k, c]) => [k, c.start])), glows: [], eyes: { color: EYES.startColor, power: EYES.power.start, size: EYES.size.start }, finish: startingFinish() })
 
 const KEYS = [...Object.keys(CONTROLS), 'glows', 'eyes'].sort().join()
-/** What a look had before there was a glow of the eyes, and what it had before there was a sky: each is read as it was. */
+/** What a look had before there was a glow of the eyes, and what it had before there was a sky: each is read as it was.
+    The foil's finish may be missing from any of them: it is then the one every card had before (startingFinish). */
 const EARLIER = 'foil,glows,pulse,sparkle,tilt', BEFORE_SKY = 'eyes,foil,glows,pulse,sparkle,speed,tilt'
 const NO_SKY = Object.fromEntries(SKY.map(name => [name, 0]))
 const COLOR = /^#[0-9a-f]{6}$/i
@@ -35,6 +44,9 @@ const round = (n, places) => { const r = Math.round(n * 10 ** places) / 10 ** pl
 /** A design exactly as it is stored, or null if anything about it isn't as it must be: nothing is guessed or cut to fit. */
 export function readDesign(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const { finish = startingFinish(), ...rest } = value
+  if ('finish' in value && value.finish === undefined) return null
+  value = rest
   const has = Object.keys(value).sort().join()
   if (has === EARLIER) { const { eyes, speed } = startingDesign(); value = { ...value, eyes, speed, ...NO_SKY } }
   else if (has === BEFORE_SKY) value = { ...value, ...NO_SKY }
@@ -59,16 +71,46 @@ export function readDesign(value) {
     || typeof eyes.color !== 'string' || !COLOR.test(eyes.color)) return null
   for (const name of ['power', 'size']) if (!Number.isInteger(eyes[name]) || eyes[name] < EYES[name].min || eyes[name] > EYES[name].max) return null
   design.eyes = { color: eyes.color.toLowerCase(), power: eyes.power === 0 ? 0 : eyes.power, size: eyes.size }
-  return design
+  return (design.finish = readFinish(finish)) && design
+}
+function readFinish(finish) {
+  if (!finish || typeof finish !== 'object' || Array.isArray(finish) || Object.keys(finish).sort().join() !== 'angle,name,place,strokes,sweep') return null
+  const { name, angle, sweep, place, strokes } = finish
+  if (!FINISH.names.includes(name) || !FINISH.places.includes(place)) return null
+  for (const [n, { min, max }] of [[angle, FINISH.angle], [sweep, FINISH.sweep]]) if (!Number.isInteger(n) || n < min || n > max) return null
+  if (!Array.isArray(strokes) || strokes.length > FINISH.maxStrokes) return null
+  let left = FINISH.maxPoints * 2
+  const read = []
+  for (const stroke of strokes) {
+    if (!stroke || typeof stroke !== 'object' || Array.isArray(stroke) || Object.keys(stroke).sort().join() !== 'erase,path,size') return null
+    const { erase, size, path } = stroke
+    if (typeof erase !== 'boolean' || typeof size !== 'number' || !Number.isFinite(size) || size < FINISH.size.min || size > FINISH.size.max
+      || !Array.isArray(path) || path.length < 2 || path.length % 2 || path.length > left || !path.every(n => typeof n === 'number' && n >= 0 && n <= 1)) return null
+    left -= path.length
+    read.push({ erase, size: round(size, 1), path: path.map(n => round(n, 4)) })
+  }
+  return { name, angle: angle === 0 ? 0 : angle, sweep: sweep === 0 ? 0 : sweep, place, strokes: read }
+}
+const finishText = f => JSON.stringify([f.name, f.angle, f.sweep, f.place, f.strokes.map(s => [s.erase ? 1 : 0, s.size, s.path])])
+const plainFinish = finishText(startingFinish())
+
+/** A look as it is kept: with what it had before there was a sky, or a finish, as long as it has none of its own. So a tab
+    still open on the site as it was, or the site put back, reads it. */
+export function leanDesign(design) {
+  const { finish, ...lean } = readDesign(design) ?? {}
+  if (!finish) throw Error('Not a card design.')
+  if (!hasSky(lean)) for (const name of SKY) delete lean[name]
+  return finishText(finish) === plainFinish ? lean : { ...lean, finish }
 }
 
 /** One line of text for a design: the same design always gives the same line. (The eyes and the speed stand in it only when they
-    were changed, and the sky only when there is one, so that every look from before keeps its line.) */
+    were changed, the sky only when there is one, and the finish only when it isn't the plain one, so that every look from before
+    keeps its line.) */
 export function designText(design) {
   const d = readDesign(design)
   if (!d) throw Error('Not a card design.')
-  const { color, power, size } = d.eyes, s = startingDesign(), sky = hasSky(d), more = sky || d.speed !== s.speed || color !== s.eyes.color || power !== s.eyes.power || size !== s.eyes.size
-  return JSON.stringify([d.foil, d.sparkle, d.pulse, d.tilt, d.glows.map(g => [g.x, g.y, g.radius, g.color]), ...(more ? [[color, power, size], d.speed] : []), ...(sky ? [SKY.map(name => d[name])] : [])])
+  const { color, power, size } = d.eyes, s = startingDesign(), finish = finishText(d.finish), other = finish !== plainFinish, sky = other || hasSky(d), more = sky || d.speed !== s.speed || color !== s.eyes.color || power !== s.eyes.power || size !== s.eyes.size
+  return JSON.stringify([d.foil, d.sparkle, d.pulse, d.tilt, d.glows.map(g => [g.x, g.y, g.radius, g.color]), ...(more ? [[color, power, size], d.speed] : []), ...(sky ? [SKY.map(name => d[name])] : []), ...(other ? [JSON.parse(finish)] : [])])
 }
 export const sameDesign = (a, b) => designText(a) === designText(b)
 
@@ -78,6 +120,7 @@ export const sameDesign = (a, b) => designText(a) === designText(b)
     sparkle it is told 1, and firstLayer says how much it really is. */
 export const cardSettings = (design, eyes) => ({ foil: design.foil, stars: Math.max(hasSky(design) ? 1 : 0, Math.min(100, design.sparkle)), pulse: design.pulse, tilt: design.tilt, speed: design.speed,
   eyes: eyes?.length && design.eyes.power > 0 ? { at: eyes, ...design.eyes } : null,
+  finish: design.finish.name, angle: design.finish.angle, sweep: design.finish.sweep, coverage: design.finish.place === 'painted' ? 'brush' : design.finish.place, strokes: design.finish.strokes,
   nebula: 0, twinkle: 0, energy: 0, flow: 0, points: design.glows.map(g => ({ x: g.x, y: g.y, radius: g.radius, color: g.color })) })
 /** How strong the renderer's own sparkles are, 0 to 1. */
 export const firstLayer = design => Math.min(100, design.sparkle) / 100
