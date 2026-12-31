@@ -20,16 +20,17 @@ export type Slots = { [K in SlotKey]: Slot<Awaited<ReturnType<(typeof FETCH)[K]>
 export const SLOT_KEYS = Object.keys(FETCH) as SlotKey[]
 export const emptySlots = () => Object.fromEntries(SLOT_KEYS.map(k => [k, empty()])) as Slots
 
-/** How often a part on screen is fetched again while the tab is visible. The token's own details never change. */
+/** How often a part on screen is fetched again while the tab is visible. The token's own details never change. The list of holders costs the free public service most (54 of its units, chain.ts), stands
+    on every page (the ticker), and hardly changes: after a visitor's own burn or trade it is fetched at once all the same (reload). */
 export const EVERY: Record<SlotKey, number> = {
-  asset: Infinity, holders: 120_000, farms: 120_000,
+  asset: Infinity, holders: 600_000, farms: 120_000,
   burns: 45_000, burned: 45_000, scores: 45_000, tickets: 45_000, prizes: 45_000, pets: 45_000, payouts: 45_000,
 }
 /** A paid score counts only once the burn in its group is found, and a burn shows the score it paid for
     (joinScoresAndBurns), so these two always load together. */
 const TOGETHER: Partial<Record<SlotKey, SlotKey[]>> = { scores: ['burns'], burns: ['scores'] }
-/** The live block round, while something shows it. */
-const ROUND_EVERY = 4000
+/** The live block round, while something shows it. (Every 4 seconds, as it was, that was three quarters of an open page's questions.) */
+const ROUND_EVERY = 12_000
 
 export type ChainKey = SlotKey | 'round'
 type ReloadWhat = 'holders' | 'burns' | 'scores' | 'giveaway' | 'all'

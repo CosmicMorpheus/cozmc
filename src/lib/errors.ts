@@ -3,7 +3,7 @@
    "HTTP 404 for https://mainnet-api.algonode.cloud/v2/accounts/…". Known cases get a sentence;
    anything else (a node rejecting the transaction, say) keeps its own message, trimmed. */
 const LOW_ALGO = /overspend|below min/i
-const NETWORK = /failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|(status|HTTP) (404|408|429|5\d\d)\b/i
+const NETWORK = /failed to fetch|fetch failed|networkerror|network request failed|load failed|timed? ?out|(status|HTTP) (403|404|408|429|5\d\d)\b/i   // (403: the free service's daily units are used up)
 const FROM_NODE = /status 4\d\d|TransactionPool|logic eval/i   // "rejected by…" from the chain is not the visitor cancelling
 const CANCEL = /reject|cancel|closed|denied/i
 
