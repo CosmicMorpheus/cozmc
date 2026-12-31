@@ -35,7 +35,7 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
    burns COZMC; the engine's fee check needs a price of its own per kind, checked on the server the same way. The
    20 ALGO goes **to the team's wallet** (Mark, 31 Dec): a plain payment, checked on the server for the amount, the
    receiver and the copy's note. The team's main wallet is `32QPUTT3L7CXKRTLCZNM46V6FNO4BPMRECAXDR35JNRKO4SN42U2AAP56M`
-   (PLAN.md, 30 Dec), which is also the assets' manager; Mark to confirm it is the one to receive sales. The receiver
+   (PLAN.md, 30 Dec), which is also the assets' manager; Mark confirmed on 31 Dec that sales go there. The receiver
    is a setting (`COZMC_ZODIAC_PAY_TO`), never typed into the code. This is the largest change to the engine.
 3. **The metadata and picture:** `/api/zodiac-meta/<serial>` (ARC-3: the sign, the copy number, the supply, BEX's
    credit "Art From SOL", and BEX's meaning of the sign only if BEX agrees) and the picture served from a fixed address.
@@ -77,7 +77,7 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 ## Decisions for Mark
 
 1. ~~How many copies~~: 100 of each sign, 1,200 in all (decided 31 Dec).
-2. ~~The price~~: 20 ALGO a copy, paid to the team's wallet (decided 31 Dec). Still open: confirm it is `32QP…AAP56M`.
+2. ~~The price~~: 20 ALGO a copy, paid to the team's wallet (decided 31 Dec). To `32QP…AAP56M` (confirmed 31 Dec).
 3. Way A (one asset per copy) or B (one asset per sign)?
 4. ~~BEX~~: has agreed to the sale (31 Dec); any share is the team's to settle off the site.
 5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). The site keeps "Art by BEX" and BEX's raven mark for now:
