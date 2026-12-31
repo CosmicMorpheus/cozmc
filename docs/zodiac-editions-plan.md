@@ -51,8 +51,9 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 
 ## Before it goes live
 
-1. **BEX's written permission to sell the art as NFTs**, and what BEX receives (a share of each sale, a fixed fee,
-   or the ARC-19/royalty route). The permission on record covers showing the art only. (**Mark**)
+1. **BEX has agreed to the art being sold as NFTs** (Mark, 31 Dec). Each buyer's 10 ALGO goes whole to the team's
+   wallet, so anything BEX receives is settled by the team, off the site. Keep BEX's agreement in writing with the
+   team's own records, not in this repository: it is public.
 2. **The credit:** the site credits BEX; an older plan branch said "Art From SOL". Settle which before minting,
    because the credit is fixed in every copy's metadata forever. (**Mark**)
 3. **Terms and a short public page:** what a buyer gets (the NFT, not the copyright), supply, price, no refunds once
@@ -72,7 +73,7 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 1. ~~How many copies~~: 100 of each sign, 1,200 in all (decided 31 Dec).
 2. ~~The price~~: 10 ALGO a copy, paid to the team's wallet (decided 31 Dec). Still open: confirm it is `32QP…AAP56M`.
 3. Way A (one asset per copy) or B (one asset per sign)?
-4. BEX: permission to sell, and BEX's share?
+4. ~~BEX~~: has agreed to the sale (31 Dec); any share is the team's to settle off the site.
 5. The credit: BEX or SOL?
 6. A limit per wallet (for example one copy of each sign)?
 7. The same issuer wallet as Starprints and cards, or its own?
