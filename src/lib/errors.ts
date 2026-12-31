@@ -7,6 +7,10 @@ const NETWORK = /failed to fetch|fetch failed|networkerror|network request faile
 const FROM_NODE = /status 4\d\d|TransactionPool|logic eval/i   // "rejected by…" from the chain is not the visitor cancelling
 const CANCEL = /reject|cancel|closed|denied/i
 
+/** Did the visitor turn the request down in the wallet? ("rejected" is also what the network says of a transaction that was
+    signed and sent.) */
+export const declined = (text: string) => /reject|cancel/i.test(text) && !FROM_NODE.test(text) && !/^Transaction Rejected:/.test(text)
+
 export const NETWORK_TROUBLE = 'Couldn’t reach the Algorand network just now. Try again in a moment, unless your wallet shows it already went through.'
 
 /** After a group was handed to the network: did the node refuse it, so nothing happened? A timeout or a

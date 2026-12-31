@@ -3,12 +3,16 @@
 import algosdk from 'algosdk'
 
 let assetBase = 7000
+/** "There is no such thing", as the real node and indexer say it: HTTP 404. Any other failure is no answer at all. */
+export const notFound = (what: string) => Object.assign(new Error(`Network request error. Received status 404 (Not Found): ${what}`), { status: 404 })
 /** A TestNet node in memory: transactions confirm a few rounds after they're sent, unless told otherwise. */
 export function fakeNode({ lose = 0, dropAnswer = 0, balance = 25_000_000 } = {}) {
   let round = 1000
   const pool = new Map(), created: number[] = [], holdings = new Map<string, number>()   // `${address}:${asset}` -> amount
+  const forgotten = new Set<string>()                       // ids the node no longer remembers: only the indexer has them
   const key = (who: string, asset: number) => `${who}:${asset}`
-  let nextAsset = (assetBase += 1000), losing = lose, dropping = dropAnswer
+  let nextAsset = (assetBase += 1000), losing = lose, dropping = dropAnswer, behind = 0
+  const read = () => round - behind                         // how far the indexer has read
   const call = (fn: () => any) => ({ do: async () => fn() })
   const tick = () => {
     round++
@@ -23,6 +27,10 @@ export function fakeNode({ lose = 0, dropAnswer = 0, balance = 25_000_000 } = {}
   return {
     created, pool,
     advance: (n: number) => { for (let i = 0; i < n; i++) tick() },
+    /** the node drops what it has seen so far from its memory, as a real one does after about 1,000 rounds */
+    forget: () => { for (const id of pool.keys()) forgotten.add(id) },
+    /** the indexer falls this many blocks behind the node: what confirmed since then it doesn't have yet */
+    lag: (blocks: number) => { behind = blocks },
     fund: (who: string, asset: number, amount: number) => holdings.set(key(who, asset), amount),
     getTransactionParams: () => call(() => ({ fee: 0n, minFee: 1000n, flatFee: false, firstValid: BigInt(round), lastValid: BigInt(round + 1000), genesisID: 'testnet-v1.0', genesisHash: new Uint8Array(32) })),
     sendRawTransaction: (raw: Uint8Array) => call(() => {
@@ -34,32 +42,44 @@ export function fakeNode({ lose = 0, dropAnswer = 0, balance = 25_000_000 } = {}
     }),
     pendingTransactionInformation: (id: string) => call(() => {
       const t = pool.get(id)
-      if (!t) throw new Error('not found')
+      if (!t || forgotten.has(id)) throw notFound('txn not found')
       return { confirmedRound: t.confirmedRound ? BigInt(t.confirmedRound) : undefined, assetIndex: t.assetIndex ? BigInt(t.assetIndex) : undefined, poolError: '', txn: { txn: t.txn } }
     }),
     status: () => call(() => ({ lastRound: BigInt(round) })),
     statusAfterBlock: (r: number | bigint) => call(() => { tick(); return { lastRound: BigInt(Math.max(Number(r) + 1, round)) } }),
     accountInformation: () => call(() => ({ amount: BigInt(balance), minBalance: 100_000n })),
     accountAssetInformation: (who: string, asset: number) => call(() => {
-      if (!holdings.has(key(who, asset))) throw new Error('account asset info not found')
+      if (!holdings.has(key(who, asset))) throw notFound('account asset info not found')
       return { assetHolding: { amount: BigInt(holdings.get(key(who, asset))!) } }
     }),
-    /** an indexer over the same pool */
+    /** an indexer over the same pool; each answer says how far it had read (currentRound): as far as the node, or less (lag) */
     indexer: {
-      lookupTransactionByID: () => ({ do: async () => { throw new Error('not found') } }),
+      lookupTransactionByID: (id: string) => ({ do: async () => {
+        const t = pool.get(id)
+        if (!t?.confirmedRound || t.confirmedRound > read()) throw notFound(`no transaction found for transaction id: ${id}`)
+        return { currentRound: BigInt(read()), transaction: indexed(t) }
+      } }),
       searchForTransactions: () => {
-        let who = '', at = 0, type = '', prefix = ''
-        const q = { address: (a: string) => { who = a; return q }, round: (r: number) => { at = r; return q }, addressRole: () => q,
+        let who = '', at = 0, type = '', prefix = '', only = ''
+        const q = { address: (a: string) => { who = a; return q }, round: (r: number) => { at = r; return q }, addressRole: () => q, txid: (id: string) => { only = id; return q },
           txType: (x: string) => { type = x; return q }, notePrefix: (b: Uint8Array) => { prefix = Buffer.from(b).toString(); return q }, do: async () => ({
-          transactions: [...pool.values()].filter(t => t.confirmedRound && (!at || t.confirmedRound === at) && String(t.txn.sender) === who
-            && (!type || t.txn.type === type) && Buffer.from(t.txn.note ?? []).toString().startsWith(prefix)).map(t => ({
-            id: t.txn.txID(), confirmedRound: BigInt(t.confirmedRound), note: t.txn.note,
-            txType: t.txn.type, sender: String(t.txn.sender), group: t.txn.group,
-            assetTransferTransaction: t.txn.assetTransfer ? { assetId: t.txn.assetTransfer.assetIndex, receiver: String(t.txn.assetTransfer.receiver), amount: t.txn.assetTransfer.amount } : undefined,
-          })) }) }
+          currentRound: BigInt(read()),
+          transactions: [...pool.values()].filter(t => t.confirmedRound && t.confirmedRound <= read() && (!at || t.confirmedRound === at) && (only ? t.txn.txID() === only : String(t.txn.sender) === who)
+            && (!type || t.txn.type === type) && Buffer.from(t.txn.note ?? []).toString().startsWith(prefix)).map(indexed) }) }
         return q
       },
     },
   }
 }
-export const noIndexer = { lookupTransactionByID: () => ({ do: async () => { throw new Error('not found') } }) }
+/** A confirmed transaction as the indexer tells it. */
+const indexed = (t: any) => ({
+  id: t.txn.txID(), confirmedRound: BigInt(t.confirmedRound), note: t.txn.note, txType: t.txn.type, sender: String(t.txn.sender), group: t.txn.group,
+  ...(t.assetIndex ? { createdAssetIndex: BigInt(t.assetIndex) } : {}),
+  paymentTransaction: t.txn.payment ? { receiver: String(t.txn.payment.receiver), amount: t.txn.payment.amount } : undefined,
+  assetTransferTransaction: t.txn.assetTransfer ? { assetId: t.txn.assetTransfer.assetIndex, receiver: String(t.txn.assetTransfer.receiver), amount: t.txn.assetTransfer.amount } : undefined,
+})
+/** An indexer that has nothing and doesn't say how far it has read: it can't prove that any transaction never happened. */
+export const noIndexer = {
+  lookupTransactionByID: (id = '') => ({ do: async () => { throw notFound(`no transaction found for transaction id: ${id}`) } }),
+  searchForTransactions: () => { const q: any = { do: async () => ({ transactions: [] }) }; for (const by of ['address', 'round', 'addressRole', 'txid', 'txType', 'notePrefix']) q[by] = () => q; return q },
+}

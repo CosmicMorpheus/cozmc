@@ -48,6 +48,7 @@ type Account = ReturnType<typeof useCloudAccount> & {
   address: string | null
   access: ReactNode
   hatchWalletAction?: CommunityHatchWalletAction
+  signedOut: () => void   // the wallet's sign-in has ended: ask to verify it again
 }
 
 function WalletCozmlingView({ address, route }: { address: string | null; route: Route }) {
@@ -69,7 +70,7 @@ function WalletCozmlingView({ address, route }: { address: string | null; route:
   } else if (!session.verified) {
     hatchWalletAction = { label: session.busy ? 'Checking wallet…' : 'Verify for the Grove', onClick: session.verify, disabled: session.busy }
   }
-  return <CozmlingView key={verifiedAddress ?? 'unverified'} {...route} account={{ ...cloud, address: verifiedAddress, access, hatchWalletAction }} />
+  return <CozmlingView key={verifiedAddress ?? 'unverified'} {...route} account={{ ...cloud, address: verifiedAddress, access, hatchWalletAction, signedOut: session.invalidate }} />
 }
 
 function CozmlingView({ sub = null, extra = null, account: given }: Route & { account?: Account }) {
@@ -231,7 +232,7 @@ function CozmlingView({ sub = null, extra = null, account: given }: Route & { ac
       {isOwned && selected.kind === 'adventurer' && selected.hatch.status === 'hatched'
         && <CozmlingShare companion={selected} />}
       {COZMC_STARPRINT_MINT && isOwned && account?.address && selected.kind === 'adventurer' && selected.hatch.status === 'hatched'
-        && <StarprintMintPanel key={selected.companionId} companion={selected} wallet={account.address} />}
+        && <StarprintMintPanel key={selected.companionId} companion={selected} wallet={account.address} onSignedOut={account.signedOut} />}
       {communityNotice && <p className="sl-fine" role="status">{communityNotice}</p>}
       {(active.length > 1 || (COZMLING_DEV && !account)) && (
         <section className="sl-switch" aria-label="Your Cozmlings">

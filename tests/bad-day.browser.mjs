@@ -26,13 +26,13 @@ const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executab
 const data = makeData({ holders: 60, scores: 300 })
 
 /** A visitor. change: what a service answers instead (chain-pages.mjs). before(context): more rules for its requests. */
-async function visit(hash, { change, me, before, wait = 'load', width = 1366, using = data } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' })
+async function visit(hash, { change, me, before, wait = 'load', width = 1366, using = data, zone, asOf = '' } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce', ...(zone && { timezoneId: zone }) })
   await chain(context, site, using, change); if (me) await withWallet(context, me)
   await before?.(context)
   const page = await context.newPage(), stopped = []
   page.on('pageerror', e => stopped.push(e.message)); page.on('console', m => { if (m.text().startsWith('[COZMC]')) stopped.push(m.text()) })
-  await page.goto(`${site}/#/${hash}`, { waitUntil: wait }).catch(() => {})
+  await page.goto(`${site}/${asOf && `?as-of=${asOf}`}#/${hash}`, { waitUntil: wait }).catch(() => {})
   return { context, page, stopped, words: async (where = 'main') => (await page.locator(where).first().innerText()).replace(/\s+/g, ' ') }
 }
 const pause = ms => new Promise(done => setTimeout(done, ms))
@@ -67,6 +67,14 @@ await check('only the burns can’t be read: no board and no prize says that nob
   bad = false; await page.evaluate(() => { location.hash = '#/arcade/boards' }); await pause(400); await page.getByRole('button', { name: /try again/i }).first().click()
   await soon(async () => /\.algo|[A-Z2-7]{4,5}…/.test(await words()), 'the board is there'); assert.deepEqual(stopped, []); await context.close()
 })
+await check('which game is the prize game on which date: said with the order and the visitor’s own time, also while no score can be read', async () => {
+  for (const [zone, says] of [['America/New_York', /Each day begins at 00:00 UTC, which is 7:00\sPM your time the day before\./], ['Europe/Berlin', /Each day begins at 00:00 UTC, which is 1:00\sAM your time\./], ['UTC', /Each day begins at 00:00 UTC\./]]) {
+    const { context, page, stopped, words } = await visit('arcade/prizes', { zone, asOf: '2026-12-31T12:00', change: busy('scores') }); await page.locator('.dp-sched').waitFor(); await pause(1200)
+    assert.deepEqual(await page.locator('.dp-sched li').evaluateAll(all => all.map(li => li.innerText.replace(/\s+/g, ' ').trim())), ['Today, Dec 31 Nightshift Salvage New 9,000', 'Tomorrow, Jan 1 Reaper Relics 9,000', 'Sat, Jan 2 Moon Bounce 9,000', 'Sun, Jan 3 Moonshot 9,000', 'Mon, Jan 4 Brick by Brick 9,000', 'Tue, Jan 5 Infinity Maze 9,000', 'Wed, Jan 6 COZMC Billiards New 9,000'].map(t => t.replace(' New ', ' NEW ')))
+    const text = await words(); assert.match(text, /The prize games take turns, one a day, in this order\. After the last one it starts over\./); assert.match(text, says); assert.match(text, /COZMC Billiards joins the daily prizes on Wednesday, Jan 6 at 00:00 UTC/); assert.match(text, /try again/i); assert.match(text, /The competition\./i)
+    assert.doesNotMatch(text, /Nobody posted a run that day|No scores yet today/); assert.deepEqual(stopped, []); await context.close()
+  }
+})
 await check('one of the services behind the holdings is down: nobody is shown less than they have', async () => {
   const me = people(12)[8], own = structuredClone({ balances: data.balances }), mine = { ...data, balances: own.balances, farmAccounts: id => { const f = structuredClone(data.farmAccounts(id)), u = Buffer.alloc(10); u.writeBigUInt64BE(30_000_000n * 1_000_000n, 2); f.accounts.find(a => a.address === me)['apps-local-state'][0]['key-value'][0].value.bytes = u.toString('base64'); return f } }
   own.balances.balances.find(b => b.address === me).amount = 4_000_000_000   // 4,000 in the wallet, 30 million staked
@@ -90,6 +98,31 @@ await check('COZMC bought while the page was open: the burn dialog sees it when 
   const { context, page, stopped } = await visit('home', { me, using }), open = () => page.locator('.burnbar').getByRole('button', { name: 'Burn', exact: true }).click(), dialog = page.getByRole('dialog').first()
   await pause(1200); await open(); await soon(async () => /doesn.t hold COZMC yet/i.test(await dialog.innerText()), 'none yet'); await page.keyboard.press('Escape')
   bought = true; await open(); await soon(async () => /250,000/.test(await dialog.innerText()) && !/doesn.t hold COZMC yet/i.test(await dialog.innerText()), 'now there is some'); assert.deepEqual(stopped, []); await context.close()
+})
+await check('the wallet’s own code can’t be downloaded once: the visitor stays connected, now and on the next visit', async () => {
+  const me = people(12)[3], plain = new Set(), js = u => /^\/static\/[\w.-]+\.js$/.test(u.pathname)
+  const without = await visit('about', { before: c => c.on('request', r => plain.add(new URL(r.url()).pathname)) }); await pause(1500); await without.context.close()
+  for (const which of ['lute', 'pera']) {
+    let fail = true; const refused = new Set(), came = new Set(), account = { name: 'Account 1', address: me }
+    const { context, page, stopped } = await visit('about', { before: async c => {
+      await c.addInitScript(s => { if (!localStorage.getItem('@txnlab/use-wallet:v5')) localStorage.setItem('@txnlab/use-wallet:v5', s) }, JSON.stringify({ wallets: { [which]: { accounts: [account], activeAccount: account } }, activeWallet: which, activeNetwork: 'mainnet', customNetworkConfigs: {} }))
+      await c.route(u => js(u) && !plain.has(u.pathname), r => { const { pathname } = new URL(r.request().url()); if (fail) { refused.add(pathname); return r.abort() } came.add(pathname); return r.fallback() })
+    } })
+    const signedIn = () => page.locator('.top .acct__btn').isVisible(), kept = () => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('@txnlab/use-wallet:v5')); return `${s.activeWallet} ${Object.keys(s.wallets)}` })
+    await soon(async () => refused.size > 0, `${which}: its code was asked for`); await pause(500)
+    assert.equal(await signedIn(), true, `${which}: still connected`); assert.equal(await kept(), `${which} ${which}`); assert.deepEqual(stopped, [])
+    fail = false; await page.evaluate(() => dispatchEvent(new Event('online')))
+    if (which === 'lute') {   // (Pera then looks for the session in its own memory, and there is none in this browser)
+      await soon(async () => came.size > 0, 'asked for again as soon as the browser is online'); await page.reload(); await soon(signedIn, 'and connected on the next visit')
+    }
+    await context.close()
+  }
+})
+await check('an open page asks the chain only for what is new, every 45 seconds', async () => {
+  const asked = [], { context, page, stopped } = await visit('home', { before: c => c.clock.install(), change: (part, _body, _arg, url) => { if (part === 'burns' || part === 'scores') asked.push([part, Number(url.searchParams.get('min-round'))]) } })
+  await page.clock.runFor(8000); await soon(async () => asked.length === 2, 'the whole history once'); const [first] = asked; assert.ok(first[1] < 70_000_000)
+  await page.clock.runFor(60_000); await soon(async () => asked.length === 4, 'and again')
+  assert.deepEqual(asked.slice(2).map(([, from]) => from), [data.status['last-round'] - 100, data.status['last-round'] - 100], 'from where it had read to'); assert.deepEqual(stopped, []); await context.close()
 })
 await browser.close(); server.close()
 console.log(`\n${results.filter(Boolean).length} of ${results.length} passed`)

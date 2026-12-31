@@ -120,7 +120,7 @@ export function HowToPlay() {
 
         <div className="panel htp__reward">
           <header className="panel__head"><h3>Arcade prizes</h3><span className="htp__pill">Run by COZMC</span></header>
-          <p><b>Daily prizes.</b> Each UTC day has one prize game.{prizeGame && <> Today it’s <b>{prizeGame.title}</b>.</>} The top three <b>posted Daily Challenge</b> scores on that game when the board closes at 00:00 UTC win <b>{prizes} COZMC</b>.</p>
+          <p><b>Daily prizes.</b> Each UTC day has one prize game, and the games take turns.{prizeGame && <> Today it’s <b>{prizeGame.title}</b>; <a className="link" href="#/arcade/prizes">which game is on which date</a>.</>} The top three <b>posted Daily Challenge</b> scores on that game when the board closes at 00:00 UTC win <b>{prizes} COZMC</b>.</p>
           <ul>
             <li><b>Doesn’t count:</b> free play, other games, and runs you didn’t post.</li>
             <li><b>Payout:</b> after a one-day review, prizes go to winners’ wallets automatically. Your wallet must be opted in to COZMC to receive them.</li>

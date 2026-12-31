@@ -121,6 +121,48 @@ test('real PostgreSQL: the instant pause takes effect on the next request, and r
   }
 })
 
+test('real PostgreSQL: the database closes connections, idle or in use, and the function answers the next visitor', { skip: !testDb }, async () => {
+  const { default: pg } = await import('pg')
+  const { execFile } = await import('node:child_process')
+  const { promisify } = await import('node:util')
+  // the real function in a process of its own, as Netlify runs it: an error nobody listens to would end that process
+  const script = `
+    const { default: starprints } = await import('./netlify/functions/starprints.mts')
+    const { previewPool, readConfig } = await import('./netlify/cozmling/runtime.mjs')
+    const { transaction } = await import('./netlify/cozmling/http.mjs')
+    const { default: pg } = await import('pg')
+    const admin = new pg.Client({ connectionString: process.env.COZMLING_TEST_DATABASE_URL }); await admin.connect()
+    const ours = async () => (await admin.query('SELECT pid FROM pg_stat_activity WHERE application_name = $1', [process.env.OURS])).rows.map(r => r.pid)
+    const close = async pids => { for (const pid of pids) await admin.query('SELECT pg_terminate_backend($1)', [pid]); await new Promise(r => setTimeout(r, 200)) }
+    const visit = async () => (await starprints(new Request('https://preview.example/api/starprints'), { deploy: { context: 'deploy-preview' }, site: {} })).status
+    const said = []; console.error = (...line) => { said.push(line.join(' ')) }
+    const first = await visit(), idle = await ours()
+    await close(idle)
+    const second = await visit(), fresh = await ours(), idleSaid = said.splice(0)
+    const inUse = await transaction(await previewPool(readConfig('deploy-preview')), async client => { await close(await ours()); return client.query('SELECT 1') }).then(() => 'went on', () => 'failed')
+    console.log(JSON.stringify({ first, second, idle: idle.length, reused: fresh.some(pid => idle.includes(pid)), idleSaid, inUse, third: await visit() }))
+    process.exit(0)`
+  const namespace = `idle_${randomUUID().replaceAll('-', '')}`
+  const admin = new pg.Pool({ connectionString: testDb })
+  await admin.query(`CREATE SCHEMA ${namespace}`)
+  const url = new URL(testDb!); url.searchParams.set('options', `-c search_path=${namespace}`); url.searchParams.set('application_name', namespace)
+  const { DATABASE_URL: _, NETLIFY_DB_URL: __, ...env } = process.env
+  try {
+    for (const setting of ['DATABASE_URL', 'NETLIFY_DB_URL']) {       // a database of its own, or the site's Netlify Database
+      const { stdout } = await promisify(execFile)(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+        env: { ...env, [setting]: url.toString(), OURS: namespace, COZMC_ACCOUNT_ENABLED: '1', COZMC_ACCOUNT_ORIGIN: 'https://preview.example' } })
+      const { idleSaid, ...went } = JSON.parse(stdout)
+      assert.deepEqual(went, { first: 401, second: 401, idle: 1, reused: false, inUse: 'failed', third: 401 },
+        `${setting}: a closed idle connection is replaced by a new one; one closed in use fails its own request, and no other`)
+      assert.equal(idleSaid.length, 1, 'one plain line in the log')
+      assert.match(idleSaid[0], /^The database closed a connection that nobody was using\. The next request opens a new one\. 57P01$/, 'with no address or secret in it')
+    }
+  } finally {
+    await admin.query(`DROP SCHEMA ${namespace} CASCADE`)
+    await admin.end()
+  }
+})
+
 test('a preview function start leaves an up-to-date database alone (no table locks to deadlock with a hatch)', async () => {
   const { ensureSchema } = await import('../netlify/cozmling/runtime.mjs')
   const { SCHEMA_VERSION } = await import('../netlify/cozmling/schema.mjs')
