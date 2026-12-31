@@ -1,9 +1,16 @@
 # Zodiac limited editions: plan
 
-Draft, 31 Dec 2026. Mark's calls: Zodiac NFTs are **limited editions** of BEX's twelve Zodiac artworks, a copy
-costs the buyer **20 ALGO**, and there is **no TestNet rehearsal** (31 Dec). They are editions of BEX's artworks (the ones in
-the gallery's Zodiac - Starprints collection, live since 30 Dec). Nothing is built yet. Decisions marked **Mark**
-are open. How the existing minting works, and what it taught us: `docs/minting-notes.md`.
+31 Dec 2026. Every decision is made (Mark, 31 Dec); nothing is built yet. In short:
+- **Limited editions** of BEX's twelve Zodiac artworks (the gallery's Zodiac - Starprints collection, live since 30 Dec):
+  **100 copies of each sign**, 1,200 in all.
+- Each copy is **its own numbered NFT**, such as "Zodiac Aries #7".
+- **20 ALGO a copy**, paid to the team's wallet `32QP…AAP56M`.
+- **One copy of each sign per wallet** (at most 12).
+- The NFTs credit **"Art From SOL"**; BEX has agreed to the sale. The site keeps "Art by BEX" for now.
+- **Their own minting wallet**, apart from Starprints and player cards.
+- **No TestNet rehearsal**: MainNet, paused first, and Mark buys the first copy.
+
+How the existing minting works, and what it taught us: `docs/minting-notes.md`.
 
 ## What a Zodiac edition is
 
@@ -14,7 +21,7 @@ are open. How the existing minting works, and what it taught us: `docs/minting-n
 
 ## How it's put on the chain: two ways
 
-| | A. One asset per copy (recommended) | B. One asset per sign |
+| | A. One asset per copy (**chosen**, Mark, 31 Dec) | B. One asset per sign |
 |---|---|---|
 | What's created | a one-of-one asset for each copy sold, named "Zodiac Aries #7" | twelve assets, each with a supply of N, created once |
 | How the shared engine fits | almost as it is: a new kind (`mint.mjs`), like player cards; the edition limit is a count in its table | a different flow: the issuer sends a copy it already holds |
@@ -25,7 +32,7 @@ are open. How the existing minting works, and what it taught us: `docs/minting-n
 A is how Starprints and player cards already work, so it reuses tested code and keeps each copy numbered and
 unique. B is cheaper per copy but needs a new delivery flow and can't number copies on the chain.
 
-## What has to be built (way A)
+## What has to be built
 
 1. **A Zodiac kind** in the mint engine: its own table (with the sign and the copy's number, and database rules
    that a sign can't go past its supply even when two people buy the last copy at once, and that a wallet holds at
@@ -74,11 +81,11 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
    issuer still needs some ALGO up front for the first copies, on top of Starprints and cards, which today share
    7.39 ALGO.
 
-## Decisions for Mark
+## Decisions (all made by Mark, 31 Dec)
 
 1. ~~How many copies~~: 100 of each sign, 1,200 in all (decided 31 Dec).
 2. ~~The price~~: 20 ALGO a copy, paid to the team's wallet (decided 31 Dec). To `32QP…AAP56M` (confirmed 31 Dec).
-3. Way A (one asset per copy) or B (one asset per sign)?
+3. ~~How it's put on the chain~~: way A, each copy its own numbered NFT, "Zodiac Aries #7" (decided 31 Dec).
 4. ~~BEX~~: has agreed to the sale (31 Dec); any share is the team's to settle off the site.
 5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). The site keeps "Art by BEX" and BEX's raven mark for now:
    a change to "Art From SOL" was made and undone on 31 Dec (Mark).
