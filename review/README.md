@@ -86,11 +86,17 @@ those show as "…" in both.
 8. **Two launch banners at full height** (Nightshift Salvage, Adrift) still sit together on Home. They take themselves
    down on 11 and 15 Jan (`NEW_GAMES`). Not changed.
 
+9. **Out-of-date words on the Gallery's front page.** The Six Paths collection says "Guardian NFTs are planned as a free
+   way to recognize accepted Playtest Lab members; they aren't live yet". PLAN.md records all six minted on 21 Dec, and
+   the team sends them by hand to accepted members. The text is approved gallery content, so it isn't changed here.
+   **For Mark:** approve new words, for example "Guardian NFTs recognize accepted Lab members. Holding one doesn't
+   guarantee a test seat."
+
 **P3: polish (proposals)**
 
-9. **The Playtest Lab's buttons are its own style.** "I Want to Test Games" is title case with no hard shadow, unlike
+10. **The Playtest Lab's buttons are its own style.** "I Want to Test Games" is title case with no hard shadow, unlike
    every other button. Leave it until the Lab's owners review, since the Lab is mid-recruitment.
-10. **Footer links** are one long row. Grouping them like the menu would help (proposal).
+11. **Footer links** are one long row. Grouping them like the menu would help (proposal).
 
 **Already strong:** the Playtest Lab's two audiences and its application form; button colours with one meaning each;
 reduced motion respected everywhere; accessibility (axe clean on 16 pages, 19 Dec); the Gallery's larger view with
@@ -177,16 +183,22 @@ On this branch, 31 Dec 2026:
 - `npm run build`: passes.
 - `npm test`: 649 tests, 639 pass, 0 fail, 10 skipped (they need services this container doesn't
   run, such as PostgreSQL).
-- `npm run test:browser`: see "Browser tests" below. The summary is filled in from the run log.
+- `npm run test:browser`: the whole suite, 33 runs in Chromium.
+  - 30 passed on the first run.
+  - Two failed because of this branch, were fixed, and pass again on re-run, together with the other tests that
+    measure layout (site, cozmlings-hidden, first-visit, gallery):
+    - `six-paths`: the second header row pushed the Playtest Lab's two buttons below the first screen at 1366 × 980.
+      The wordmark's row is now shorter and the page starts closer under the header, so both buttons are back on the
+      first screen.
+    - `cosmic-pool` expected the full 1280 px cover. The arcade now picks the 640 px copy on purpose, and the test
+      accepts either.
+  - One still fails, and fails the same way on unchanged `main` 412a0904: `arcade-play`, "two tabs: what one has saved,
+    the other keeps". It isn't caused by this branch, which doesn't touch saved scores. It's worth its own fix.
 - Viewed in Chromium at 390, 768, 1024 and 1440 px (`review/screens/after/`).
 - Not tested:
   - real phones and Safari;
   - chain numbers (blocked here);
   - Lighthouse (no change was made to how pages load beyond lighter covers and lazy showcase images).
-
-### Browser tests
-
-(see the end of this file)
 
 ## 9. Brand kit, version 4 (for approval)
 
@@ -277,6 +289,11 @@ npx vite preview
 ```
 
 Then open the address it prints. The preview reads the real chain, so anything signed there is real. Don't sign.
+
+**No hosted preview yet.** The Netlify tool available here publishes to a project's main address, with no private
+draft. That would replace either cozmc.live or the existing review preview (cozmc-gallery-preview). **For Mark:** with
+your go-ahead, a new Netlify project can be made just for this branch: a static build with no server functions, like
+cozmc-gallery-preview.
 
 ## 12. Rollback
 

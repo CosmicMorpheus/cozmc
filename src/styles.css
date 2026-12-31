@@ -2469,11 +2469,12 @@ html[data-background-paused] .holo-show__shine { animation-play-state: paused }
   .way__text { font-size: 13px }
   .ways__list > li:last-child { grid-column: 1 / -1 }
 }
-/* With the destinations on their own row, the wordmark's row is shorter from 768px, so the two rows together take about
-   as much room as the one row did plus 28px: the first screen keeps what it showed (the Playtest Lab's two buttons at
-   1366 × 980, tests/six-paths.browser.mjs) */
+/* With the destinations on their own row, the wordmark's row is shorter from 768px and the page starts closer under the
+   header, so the first screen shows what it did with one row (the Playtest Lab's two buttons at 1366 × 980,
+   tests/six-paths.browser.mjs) */
 @media (min-width: 768px) {
-  .top__in { min-height: 60px }
+  .top__in { min-height: 56px }
+  .main { padding-top: clamp(20px, 2vw, 28px) }   /* the second row is the gap now: the page starts where it did with one row */
   .tabs { min-height: 42px }
   .tabs__group + .tabs__group::before { top: 13px; bottom: 13px }
 }

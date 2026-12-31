@@ -70,14 +70,14 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'holo-studio', label: 'Holo Studio', icon: 'holo' },   // a page of its own (no section pages), placed beside the Gallery in NAV below
 ]
 
-/* Pages with their own tab in the header as well as their place in a section, each right after the tab named:
-   one click from every page. While on one, its own tab is lit, not the section's. */
-const SHORTCUTS: { after: TabId; tab: TabId; sub: string; label: string; icon?: IconName; emoji?: string; className: string }[] = [
-  { after: 'arcade', tab: 'arcade', sub: 'playtest-lab', label: 'Playtest Lab', icon: 'lab', className: 'tabs__tab--lab' },
-  { after: 'community', tab: 'community', sub: 'bonfire', label: 'The Bonfire', emoji: '🔥', className: 'tabs__tab--fire' },
-  { after: 'community', tab: 'community', sub: 'gallery', label: 'Gallery', icon: 'gallery', className: 'tabs__tab--gallery' },
+/* Pages with their own tab in the header as well as their place in a section: one click from every page. Where each
+   sits is set by NAV below. While on one, its own tab is lit, not the section's. */
+const SHORTCUTS: { tab: TabId; sub: string; label: string; icon?: IconName; emoji?: string; className: string }[] = [
+  { tab: 'arcade', sub: 'playtest-lab', label: 'Playtest Lab', icon: 'lab', className: 'tabs__tab--lab' },
+  { tab: 'community', sub: 'bonfire', label: 'The Bonfire', emoji: '🔥', className: 'tabs__tab--fire' },
+  { tab: 'community', sub: 'gallery', label: 'Gallery', icon: 'gallery', className: 'tabs__tab--gallery' },
   // the player's own card, next to the Gallery (the founder's call, 24 Dec 2026); its page stays in the Arcade
-  { after: 'community', tab: 'arcade', sub: 'card', label: 'My player card', icon: 'card', className: 'tabs__tab--card' },
+  { tab: 'arcade', sub: 'card', label: 'My player card', icon: 'card', className: 'tabs__tab--card' },
 ]
 /** The header's row of destinations, in groups of related places (31 Dec 2026, a proposal for the founder): Home; things to play
     and build; things to discover and make your own; the community; About. Each entry is a tab (TABS) or a shortcut (SHORTCUTS).
