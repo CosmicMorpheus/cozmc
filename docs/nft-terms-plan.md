@@ -65,6 +65,22 @@ nobody is left out. Numbers can have gaps (above), so fewer than 1,000 Starprint
 4. **The country whose law applies**, and a lawyer's read before it goes live.
 5. ~~Where the page lives~~: under About, at `#/about/nfts`, linked from About, each mint panel and the footer (31 Dec).
 
+## Goes live together (Mark, 31 Dec: everything updates at one time)
+
+The page doesn't go live alone. It lines up with:
+- **ChatGPT's review R1** (`review/chatgpt-r1/`, in `main`): its truthful-wording rules and brand kit v4.1 apply to
+  this page too (gold only for rewards). It proposes this Holo Studio line: "Free to try. No wallet needed. Your look
+  settings stay in this browser. Trying a look does not mint or transfer an NFT or give you ownership of the artwork."
+  That is true until the paid COZMC frame opens in the Studio; on that day the Studio's line and this page change
+  together, so neither contradicts the other.
+- **The Zodiac sale and the frame** (private repository, built by another session): their section of this page, the
+  Studio's wording and the credit (the gallery says "Art by BEX", the copies "SOL"; ChatGPT advises not to rename
+  BEX's collection) are written together and go live in the same deploy as the sale.
+- **Mark's combined deploy** (PLAN.md): the page, the Genesis label in new Starprints' details and the links from the
+  mint panels go live in it, not before.
+- GPT works through Mark (its review came in as files): anything it writes for this page reaches the repository the
+  same way, and is checked against these facts before it goes in.
+
 ## Building it, once decided
 
 - The page itself (`src/tabs/Nfts.tsx`), its address and menu entry, and links from About and from each mint panel
