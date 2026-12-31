@@ -7,7 +7,7 @@ from PIL import Image
 src, dst = sys.argv[1], sys.argv[2]
 pdf = pikepdf.open(src); n = 0; seen = set()
 for page in pdf.pages:
-    for name, raw in list(page.images.items()  # (pikepdf 10)):
+    for name, raw in list(page.images.items()):   # (pikepdf 10: deprecated, still works)
         if raw.objgen in seen: continue
         seen.add(raw.objgen)
         if raw.get('/Filter') == Name.DCTDecode or '/SMask' in raw: continue   # keep JPEGs and anything with transparency
