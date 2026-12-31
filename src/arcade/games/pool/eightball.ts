@@ -56,3 +56,15 @@ export function respotEight(balls: Ball[]) {
   while (x < W - R && balls.some(b => b !== eight && b.pocket < 0 && Math.hypot(b.x - x, b.y - H / 2) < 2 * R + .001)) x += R / 4
   Object.assign(eight, { x: Math.min(x, W - R), y: H / 2, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, pocket: -1 })
 }
+
+/** What the Daily's match is worth, 5,000 at most. Every part comes from the table, never from the clock:
+ *  200 for each of your seven that is down; and for a win 1,600, 100 for each ball the computer still has up, and up to
+ *  1,300 for control, which loses 50 for every stroke past eight and 100 for every foul. */
+export function matchScore(m: { won: boolean, mine: number, theirs: number, strokes: number, fouls: number }) {
+  const balls = 200 * (7 - m.mine)
+  const win = m.won ? 1600 + 100 * m.theirs : 0
+  const control = m.won ? Math.max(0, 1300 - 50 * Math.max(0, m.strokes - 8) - 100 * m.fouls) : 0
+  return { score: balls + win + control, breakdown: [
+    { label: 'Your balls', points: balls, max: 1400 }, { label: 'The win', points: win, max: 2300 }, { label: 'Control', points: control, max: 1300 },
+  ] }
+}

@@ -1,8 +1,9 @@
 import { DT, H, R, W, ball, step, strike, type Ball, type Hit } from './physics'
 import { drills, rack, evaluate } from './drills'
 import { identity, tumble, type Rotation } from './spheres'
-import { legal, left, other, respotEight, rule, type Groups, type Side } from './eightball'
+import { legal, left, matchScore, other, respotEight, rule, type Groups, type Side } from './eightball'
 import { LEVELS, plan, type Level, type Plan } from './rival'
+import { rng } from '../../../lib/daily'
 import type { GameHooks } from '../../types'
 import type { PoolSound } from './sound'
 
@@ -40,7 +41,12 @@ export class Session {
   drops = new Map<number, number>()
   trail: { x: number, y: number }[] = []
   last?: { frame: Frame, shot: Stroke, speed: number }
-  // A match against the computer (side 1). Unranked, like the free rack.
+  // A match against the computer (side 1). Unranked, like the free rack, unless it is the Daily's.
+  /** the Daily's match: a seeded rack, a computer with the same luck for everyone, and a score */
+  today = false
+  private strokes = 0
+  private fouls = 0
+  private random: () => number = Math.random
   level8: Level = 1
   turn: Side = 0
   groups: Groups = [null, null]
@@ -54,10 +60,13 @@ export class Session {
   private wait = 0
   private back?: { frame: Frame, phase: Phase }
   private began = 0
+  private rackSeed?: number
   constructor(private hooks: GameHooks, private sound: PoolSound) { }
   get card() { return this.cards[this.level] }
   /** Anything but the five ranked shots. */
   get practice() { return this.mode !== 'challenges' }
+  /** Does this game end in a score? */
+  get ranked() { return this.mode === 'challenges' || this.today }
   get versus() { return this.mode === 'match' }
   get rival() { return LEVELS[this.level8].name }
   get canReplay() { return !!this.last && !['rolling', 'think', 'over'].includes(this.phase) }
@@ -70,12 +79,17 @@ export class Session {
     if (this.phase === 'think') return 'Skip wait'
     if (this.phase === 'place') return this.cue.pocket < 0 ? 'Keep spot' : 'Place cue'
     if (this.phase === 'aim') return 'Shoot'
+    if (this.today) return 'Results'
     if (this.versus) return 'Rematch'
     if (this.practice) return 'New rack'
     return !this.done ? 'Retry' : this.level === 4 ? 'Results' : 'Next shot'
   }
-  start(mode: Mode, seed?: number) {
+  start(mode: Mode, seed?: number, today = false) {
     this.mode = mode
+    this.today = today && mode === 'match' && seed !== undefined
+    this.random = this.today ? rng(seed!) : Math.random
+    this.rackSeed = this.today ? seed : undefined
+    this.strokes = this.fouls = 0
     this.began = performance.now()
     this.cards = drills(seed)
     this.level = this.score = this.attempts = this.totalShots = 0
@@ -88,6 +102,11 @@ export class Session {
   startMatch(level: Level) {
     this.level8 = level
     this.start('match')
+  }
+  /** The Daily's match: one game against Regular, for a score. */
+  startToday(seed: number) {
+    this.level8 = 1
+    this.start('match', seed, true)
   }
   private rematch() {
     const next = other(this.breaker)
@@ -107,7 +126,7 @@ export class Session {
     }
     this.phase = 'think'; this.wait = .5
     this.planner = plan({ balls: this.frame.balls, side, groups: this.groups, breaking: this.breaking, inHand: this.inHand,
-      level: this.level8, speed: p => speedFor(p, this.breaking) })
+      level: this.level8, speed: p => speedFor(p, this.breaking) }, this.random)
   }
   /** The computer's turn, a little each frame: work out a shot, show it, play it. */
   think(seconds: number, budget = 6) {
@@ -139,6 +158,7 @@ export class Session {
     const speed = speedFor(this.shot.power, this.breaking)
     this.last = { frame: copy(this.frame), shot: { ...this.shot }, speed }
     this.attempts++; this.totalShots++
+    if (!this.turn) this.strokes++
     this.launch(this.shot, speed)
   }
   private setCue(x: number, y: number) { this.frame.balls[0] = ball(0, x, y); this.frame.rotations[0] = identity() }
@@ -156,7 +176,7 @@ export class Session {
   private setup(fresh: boolean) {
     this.phase = 'aim'; this.cleared = this.replaying = false
     this.feedback = ''; this.back = undefined; this.hits = []; this.drops.clear(); this.trail = []
-    const balls = this.practice ? rack() : this.card.balls.map(b => ({ ...b }))
+    const balls = this.practice ? rack(this.rackSeed) : this.card.balls.map(b => ({ ...b }))
     this.frame = { balls, rotations: balls.map(identity) }
     if (fresh) {
       this.attempts = 0
@@ -169,7 +189,8 @@ export class Session {
     this.hud()
   }
   private hud() {
-    this.hooks.onHud({ level: this.level + 1, lives: 0, score: this.practice ? this.potted : this.score })
+    this.hooks.onHud(this.today ? { level: this.strokes + (this.winner === undefined ? 1 : 0), lives: 0, score: this.score }
+      : { level: this.level + 1, lives: 0, score: this.practice ? this.potted : this.score })
   }
   setSpin(side: number, top: number) {
     if (this.phase !== 'aim') return
@@ -204,6 +225,7 @@ export class Session {
       return
     }
     if (this.phase === 'aim') { this.fire(); return }
+    if (this.today) { this.finishToday(); return }
     if (this.versus) { this.rematch(); return }
     if (this.practice) { this.start('rack'); return }
     if (!this.done) { this.setup(false); return }
@@ -285,16 +307,29 @@ export class Session {
     const n = left(this.frame.balls, mine)
     return n ? `You have ${mine}. ${n} to go, then the 8.` : 'Pot the 8 to win.'
   }
+  private tally() {
+    const [mine, theirs] = this.groups.map(g => g ? left(this.frame.balls, g) : 7)
+    return matchScore({ won: this.winner === 0, mine, theirs, strokes: this.strokes, fouls: this.fouls })
+  }
+  private finishToday() {
+    this.phase = 'over'
+    const { score, breakdown } = this.tally(), n = (count: number, one: string) => count + ' ' + one + (count === 1 ? '' : 's')
+    this.hooks.onOver({ score, ms: Math.max(1, Math.round(performance.now() - this.began)), breakdown,
+      ...(this.cleared ? { victory: 'You win' } : {}), detail: (this.cleared ? '' : this.rival + ' wins · ') + n(this.strokes, 'stroke') + ' · ' + n(this.fouls, 'foul') })
+  }
   private settle() {
     const side = this.turn, you = side === 0, had = this.groups[0]
     const r = rule(this.last!.frame.balls, this.frame.balls, this.hits, side, this.groups, this.totalShots === 1)
     this.groups = r.groups
+    if (you && r.foul) this.fouls++
+    if (this.today) this.score = this.tally().score
     if (r.winner !== undefined) {
       this.winner = r.winner; this.cleared = r.winner === 0; this.phase = 'result'
       this.feedback = this.cleared
         ? you ? 'You potted the 8. You win!' : this.rival + ' lost on the 8. You win!'
         : you ? (r.foul ? 'You fouled on the 8. ' : 'The 8 went down too early. ') + this.rival + ' wins.' : this.rival + ' potted the 8 and wins.'
-      this.onMatch?.(this.level8, this.cleared)
+      if (this.today) this.score = this.tally().score
+      else this.onMatch?.(this.level8, this.cleared)
       return
     }
     if (r.respot) respotEight(this.frame.balls)

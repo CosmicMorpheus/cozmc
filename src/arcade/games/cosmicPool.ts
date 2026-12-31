@@ -6,7 +6,14 @@ import { artwork, cover, observatory } from './pool/spheres'
 import { Session, limit, type Mode } from './pool/session'
 import { LEVELS, type Level } from './pool/rival'
 import { DT } from './pool/physics'
+import { DAY_MS, utcDay } from '../../lib/daily'
 import { CHOICES, Display, angleStep, oriented, type Choice, type Control } from './pool/ui'
+
+/** The first UTC day whose Daily is a scored match against the computer. Before it the Daily was the five shots, and a
+    day's board never mixes the two. */
+export const DAILY_MATCH_FROM = '2027-01-02'
+const MATCH_AT = Date.parse(`${DAILY_MATCH_FROM}T00:00:00Z`)
+const matchDay = (day: number) => day >= Math.floor(MATCH_AT / DAY_MS)
 
 /** Wins and losses against the computer, kept in this browser: they are never a score. */
 const RECORD = 'cozmc-pool-matches'
@@ -31,7 +38,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     ...hooks,
     onHud(hud) {
       // Balls potted in practice are shown on the table, never as the cabinet's score.
-      const shown = game.practice ? { ...hud, score: 0 } : hud
+      const shown = !game.ranked ? { ...hud, score: 0 } : hud
       hooks.onHud(shown)
       // The cabinet skips a change within 80 ms of the last one, and a table can stay still for minutes: say it again.
       clearTimeout(settled)
@@ -39,6 +46,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     },
     onOver(result) {
       clearTimeout(settled)
+      if (game.today) { hooks.onOver(result); return }
       const cleared = game.results.filter(Boolean).length
       hooks.onOver({ ...result, victory: cleared === 5 ? 'Table cleared' : 'Run complete',
         detail: cleared + ' of 5 shots made · ' + game.totalShots + ' strokes' })
@@ -70,7 +78,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
     if (destroyed) return
     if (!active) { cover(c); return }
     ui.render(c, game)
-    let description = game.versus ? 'Eight-ball against ' + game.rival + '. ' + (game.phase === 'think' ? game.rival + ' is thinking.' : game.phase === 'rolling' ? '' : game.turn ? '' : 'Your turn.') : game.practice ? 'Free rack. ' + game.potted + ' of 15.' :
+    let description = game.versus ? (game.today ? 'Today’s match. ' : '') + 'Eight-ball against ' + game.rival + '. ' + (game.phase === 'think' ? game.rival + ' is thinking.' : game.phase === 'rolling' ? '' : game.turn ? '' : 'Your turn.') : game.practice ? 'Free rack. ' + game.potted + ' of 15.' :
       'Shot ' + (game.level + 1) + ' of 5. ' + game.card.title + '. ' + game.card.goal
     description = oriented(description, ui.portrait) + ' ' + oriented(game.feedback, ui.portrait) + ' ' + game.action + '.'
     if (game.phase === 'aim') {
@@ -79,8 +87,8 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
       description += ' Angle ' + heading.toFixed(2) + ' degrees. Power ' + power + ' percent. Vertical spin ' + Math.round(top * 100) + '. Side spin ' + Math.round(side * 100) + '.'
     }
     if (ui.offered(game)) description += ' Press F to play the computer instead.'
-    if (ui.help) description = 'Help. Arrows aim and set power. WASD changes spin. Space shoots. R replays. ' + (game.practice ? '' : 'Replays never score. ') + 'F changes the game. Escape closes.'
-    if (ui.menu) description = 'Choose a game. 1, Five shots, ranked. 2, 3 and 4, eight-ball against the computer: Rookie, Regular or Pro. 5, Free rack. ' + ['Five shots', 'Rookie', 'Regular', 'Pro', 'Free rack'][ui.pick] + ' selected. Enter starts it. Escape closes.'
+    if (ui.help) description = 'Help. Arrows aim and set power. WASD changes spin. Space shoots. R replays. ' + (game.ranked ? 'Replays never score. ' : '') + 'F changes the game. Escape closes.'
+    if (ui.menu) description = 'Choose a game. 1, ' + (ui.daily ? 'Today’s match' : 'Five shots') + ', ranked. 2, 3 and 4, eight-ball against the computer: Rookie, Regular or Pro. 5, Free rack. ' + [ui.daily ? 'Today’s match' : 'Five shots', 'Rookie', 'Regular', 'Pro', 'Free rack'][ui.pick] + ' selected. Enter starts it. Escape closes.'
     if (live.textContent !== description) {
       live.textContent = description
       canvas.setAttribute('aria-label', 'COZMC Billiards. ' + description + ' Press ? for controls.')
@@ -152,6 +160,7 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
   let playing: Choice = 'five'
   function choose(next: Choice) {
     playing = next
+    if (next === 'five' && ui.daily) { beginToday(seed!); return }
     begin(next === 'five' ? 'challenges' : next === 'rack' ? 'rack' : 'match', seed, next.startsWith('match') ? Number(next[5]) as Level : 1)
   }
   function activate(control: Control) {
@@ -245,18 +254,22 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
   void artwork().then(refresh)
   void observatory().then(() => { if (!active) draw() })
   void document.fonts?.ready.then(() => { if (!destroyed) resize() })
-  function begin(mode: Mode, next?: number, level: Level = 1) {
+  function beginToday(next: number) { begin('match', next, 1, true) }
+  function begin(mode: Mode, next?: number, level: Level = 1, today = false) {
     if (destroyed) return
     seed = next; ui.offer = next === undefined
     cancel(); ui.help = ui.menu = false; active = true
     then = accumulator = 0
-    if (mode === 'match') game.startMatch(level); else game.start(mode, seed)
+    if (today) game.startToday(next!)
+    else if (mode === 'match') game.startMatch(level); else game.start(mode, seed)
     resize(); draw()
   }
   return {
+    prepare: daily => daily && matchDay(utcDay()) ? MATCH_CONTROLS : cosmicPool.controls,
     start(options) {
       playing = 'five'
-      begin('challenges', options?.seed)
+      ui.daily = options?.seed !== undefined && options.day !== undefined && matchDay(options.day)
+      if (ui.daily) beginToday(options!.seed!); else begin('challenges', options?.seed)
     },
     startRack() { begin('rack', seed) },
     get summary() { return { cleared: game.results.filter(Boolean).length, strokes: game.totalShots, points: game.results.slice() } },
@@ -277,11 +290,17 @@ export function createPool(canvas: HTMLCanvasElement, hooks: GameHooks): PoolHan
   }
 }
 
+const MATCH_CONTROLS = ['One game of eight-ball against Regular. You break.', 'Pot your seven, then the 8. Up to 5,000 points.', 'Tap the cloth to aim. ? for controls, fouls and scoring.']
+
 export const cosmicPool: ArcadeGame = {
   id: 'cosmic-pool', title: 'COZMC Billiards',
-  tagline: 'Five ranked shots, or a whole game of eight-ball against the computer.',
+  tagline: 'Eight-ball against the computer, for a score in the Daily, and five ranked shots in Free Play.',
   coverArt: '/assets/cosmic-pool/cover.webp',
   width: 1200, height: 900, levelLabel: 'Shot', maxLives: 0, maxScore: 5000, maxPerSecond: 2500,
+  // a whole match, even with every wait skipped, takes more than half a minute
+  dailyLimits: { maxScore: 5000, maxPerSecond: 150 },
+  // the five-shot Dailies keep their limits (with the 15 minutes a run ending at midnight has to be posted)
+  limitsBefore: [{ until: MATCH_AT / 1000 + 900, maxScore: 5000, maxPerSecond: 2500 }],
   controls: ['Tap the cloth to aim. Arrows fine-tune.', 'Drag the Moon for spin and slide for power.', 'Space shoots. ? for help and other games.'],
   drawCover: cover, create: createPool,
 }

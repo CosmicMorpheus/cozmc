@@ -176,12 +176,12 @@ try {
     await context.close()
   }
 
-  /* the Daily is one layout for everyone; Free Play is the fixed five */
+  /* until 2 Jan 2027 the Daily is the five shots, one layout for everyone; Free Play is the fixed five */
   {
     const layouts = []
     for (const route of ['arcade/cosmic-pool/daily', 'arcade/cosmic-pool/daily', 'arcade/cosmic-pool']) {
       const { context, page, says, status, start } = await open({ viewport: { width: 1280, height: 860 } })
-      await page.clock.setFixedTime(new Date('2027-01-05T12:00:00Z')); await start(route)
+      await page.clock.setFixedTime(new Date('2026-12-31T12:00:00Z')); await start(route)
       const seen = []
       for (let i = 0; i < 5; i++) {
         await says(`Shot ${i + 1} of 5`); seen.push((await status()).replace(' Press F to play the computer instead.', ''))
@@ -194,8 +194,46 @@ try {
     assert.deepEqual(layouts[0].slice(0, 3), layouts[2].slice(0, 3))
     assert.notDeepEqual(layouts[0].slice(3), layouts[2].slice(3), 'the Daily moves the last two shots')
   }
+
+  /* from 2 Jan 2027 the Daily is a scored match against Regular, on a prize day too */
+  await Promise.all([false, true].map(async touch => {
+    const who = touch ? 'touch' : 'mouse'
+    const { context, page, shot, says, status, scoreIs, best } = await open(touch
+      ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } })
+    const today = () => page.evaluate(() => { const d = Object.values(localStorage).map(v => { try { return JSON.parse(v) } catch { return null } }).find(v => v?.best); return d ? JSON.stringify(d) : '' })
+    await page.clock.setFixedTime(new Date('2027-01-06T12:00:00Z'))
+    await page.goto(`${SITE}/#/arcade/cosmic-pool/daily`)
+    const overlay = page.locator('.screen__overlay')
+    await overlay.getByRole('button', { name: 'Start', exact: true }).waitFor()
+    assert.match(await overlay.innerText(), /one game of eight-ball against regular/i, 'the start screen says what the Daily is')
+    assert.match(await page.locator('.cabinet__mode').innerText(), /Today’s prize game/, '6 Jan is its first prize day')
+    await shot(`${who}-daily-ready`)
+    await overlay.getByRole('button', { name: 'Start', exact: true }).click()
+    await says('Today’s match. Eight-ball against Regular. Your turn.'); await shot(`${who}-daily-start`)
+    const key = k => page.keyboard.press(k)
+    const play = async () => { for (let i = 0; i < 1500 && !/Results\./.test(await status()); i++) await key('Space'); await says('Results.') }
+    if (!touch) {      // the casual games are a menu away, and never score, even here
+      await key('?'); await says('Replays never score'); await shot('daily-help'); await key('f'); await says('1, Today’s match, ranked'); await shot('daily-menu')
+      await key('2'); await says('Eight-ball against Rookie'); assert.doesNotMatch(await status(), /Today’s match/)
+      for (let i = 0; i < 1500 && !/Rematch\./.test(await status()); i++) await key('Space')
+      await says('Rematch.'); await scoreIs(0, 'a casual match shows no score')
+      assert.equal(await page.locator('.screen__overlay--over').count(), 0); assert.equal(await best(), 0); assert.equal(await today(), '')
+      await key('?'); await key('f'); await key('1'); await says('Today’s match')
+    }
+    await play(); await page.waitForTimeout(150); await shot(`${who}-daily-end`); await key('Space')
+    const over = page.locator('.screen__overlay--over'); await over.waitFor(); await page.waitForTimeout(200); await shot(`${who}-daily-results`)
+    const said = (await over.innerText()).replace(/\s+/g, ' ')
+    assert.match(said, /(you win|regular wins)/i); assert.match(said, /stroke/i); assert.match(said, /your balls/i); assert.match(said, /control/i)
+    const parts = (await over.locator('.screen__breakdown dd').allInnerTexts()).map(t => Number(t.split('/')[0].replace(/\D/g, '')))
+    const total = Number((await over.locator('.screen__score').innerText()).match(/[\d,]+/)[0].replace(/,/g, ''))
+    assert.equal(parts.length, 3); assert.equal(parts.reduce((a, b) => a + b, 0), total, `${who}: the parts add up (${parts} = ${total})`)
+    await scoreIs(total, `${who}: the cabinet shows the same score`)
+    await over.getByRole('button', { name: 'Play again' }).click()
+    await says('Today’s match. Eight-ball against Regular. Your turn.'); await scoreIs(0, `${who}: Play again starts over`)
+    await context.close()
+  }))
   assert.deepEqual(errors, [])
-  console.log('COZMC Billiards checks passed: five shots by mouse and touch, scratch and retry, replay, free rack, Daily, sound, leaving mid-roll.')
+  console.log('COZMC Billiards checks passed: five shots by mouse and touch, scratch and retry, replay, free rack, both Dailies, sound, leaving mid-roll.')
 } finally {
   await browser.close()
 }
