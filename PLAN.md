@@ -128,7 +128,7 @@ On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`.
 | Branch | What | Last commit |
 |---|---|---|
 | `claude/trusting-mayer-a72is4` | a Starprint NFT design review package for North Star AI | 23 Dec |
-| `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card | 22 Dec |
+| `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card. **Replaced** by the live Zodiac gallery and Holo Studio (30 Dec): don't merge or build from it. Kept only for its research on how Algorand wallets show NFTs, and for one open question: the live site credits the Zodiac art to BEX, the plan to "Art From SOL" | 31 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |
 | `claude/gallant-rubin-ww42tc` | the COZMC brand kit PDF | 3 Dec |
