@@ -17,9 +17,11 @@ the footer), in two parts:
 2. **The terms**, the same facts written as terms of sale, which each mint panel links to with one line above its
    button ("By minting you accept the NFT terms").
 
-The page grows with what COZMC sells. Today: **Starprints** and **player cards**. The Zodiac copies and the COZMC
-frame are kept private until they launch (Mark, 30 Dec), so their section is written in the private repository and
-added to the page on their launch day.
+The page grows with what COZMC sells: **Starprints**, **player cards**, and the **Zodiac editions**, on sale on
+MainNet since 31 Dec 16:18 UTC (main b3c69916; how they work: `docs/zodiac-sale.md`). Their section states what the
+sale page and each copy's details already say (12 artworks, 100 numbered copies of each, 20 ALGO to the team's
+wallet, one of each sign per wallet, a collectible with no commercial use). The COZMC frame, not built yet, gets its
+section on the day it opens.
 
 ## The facts the page states (as the code has them today)
 
@@ -75,11 +77,12 @@ The page doesn't go live alone. It lines up with:
   settings stay in this browser. Trying a look does not mint or transfer an NFT or give you ownership of the artwork."
   That is true until the paid COZMC frame opens in the Studio; on that day the Studio's line and this page change
   together, so neither contradicts the other.
-- **The Zodiac sale and the frame** (private repository, built by another session): their section of this page, the
-  Studio's wording and the credit (the gallery says "Art by BEX", the copies "SOL"; ChatGPT advises not to rename
-  BEX's collection) are written together and go live in the same deploy as the sale.
-- **Mark's combined deploy** (PLAN.md): the page, the Genesis label in new Starprints' details and the links from the
-  mint panels go live in it, not before.
+- **The Zodiac sale** (live since 31 Dec) and **the frame** (to come; built by the session that built the sale): this
+  page's Zodiac section reads the same as the sale page and the copies' details, credit included (the gallery says
+  "Art by BEX", the copies "SOL"; ChatGPT advises not to rename BEX's collection). The frame's section, the Studio's
+  "doesn't mint" line and the frame itself change in one deploy.
+- **The deploy that brings the page** (the hold on deploys ended on 31 Dec): the page, the Genesis label in new
+  Starprints' details and the links from the mint panels go live together, after the lawyer's read.
 - GPT works through Mark (its review came in as files): anything it writes for this page reaches the repository the
   same way, and is checked against these facts before it goes in.
 
