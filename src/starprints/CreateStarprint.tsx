@@ -3,13 +3,13 @@
    preview, with no wallet. Keeping it needs a verified wallet; the server then casts it again, and that is the copy
    that is kept and minted. What's chosen lives in the page above (StarprintsPage), so connecting a wallet halfway
    through keeps it. */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ORIGIN_OBSERVATORY } from '../cozmling/celestial/observatory'
 import type { Birthplace, CelestialBirthRecord } from '../cozmling/celestial/types'
 import { bigThree } from '../cozmling/celestial/interpret'
 import { ChartWheel } from '../cozmling/celestial/ui/ChartWheel'
 import { parseBirthday } from '../cozmling/domain/starprint'
-import { createStarprint, problemText } from './api'
+import { createStarprint, errorCode, problemText } from './api'
 import { cleanName, inputProblem, NAME_MAX, parseBirthTime, type StarprintInput, type StarprintRecord } from './model'
 import { PlacePicker } from './PlacePicker'
 
@@ -21,8 +21,9 @@ const loadCaster = () => (casting ??= import('./cast').catch(e => { casting = nu
 export interface Draft { name: string; birthday: string; time: string; timeKnown: boolean; place: Birthplace | null }
 export const NEW_DRAFT: Draft = { name: '', birthday: '', time: '12:00', timeKnown: true, place: ORIGIN_OBSERVATORY }
 
-/** Where a Starprint can be kept: a verified wallet whose Starprints have loaded, with room for one more, while making is open. */
-export interface Keeper { wallet: string; count: number; limit: number; onMade: (s: StarprintRecord) => void }
+/** Where a Starprint can be kept: a verified wallet whose Starprints have loaded, with room for one more, while making is open.
+    onSignedOut: told when the wallet's sign-in has ended (the page then asks to verify it again). */
+export interface Keeper { wallet: string; count: number; limit: number; onMade: (s: StarprintRecord) => void; onSignedOut: () => void }
 
 export function CreateStarprint({ draft, onDraft, keeper, note }: {
   draft: Draft
@@ -31,8 +32,10 @@ export function CreateStarprint({ draft, onDraft, keeper, note }: {
   /** Without a keeper: why it can't be kept just now, and what to do (shown where the button would be). */
   note: ReactNode
 }) {
-  // one id for this form, so a retry after a lost answer makes the same Starprint, never two
-  const [starprintId] = useState(() => crypto.randomUUID())
+  // one id for each choice that is sent: a retry after a lost answer makes the same Starprint, never two; with anything
+  // changed since (a corrected birthday) it makes the changed one, instead of getting the first one back
+  const ids = useRef(new Map<string, string>())
+  const [previewId] = useState(() => crypto.randomUUID())
   const [caster, setCaster] = useState<Caster | null>(null)
   const [noCaster, setNoCaster] = useState(false)        // the sky engine couldn't be fetched (offline, on an older copy)
   const [busy, setBusy] = useState(false)
@@ -41,18 +44,20 @@ export function CreateStarprint({ draft, onDraft, keeper, note }: {
 
   useEffect(() => { loadCaster().then(setCaster, () => setNoCaster(true)) }, [])
 
-  const input: StarprintInput | null = place ? { starprintId, name: cleanName(name).trim(), birthday, birthTime: timeKnown ? time : null, birthplace: place } : null
+  const input: StarprintInput | null = place ? { starprintId: previewId, name: cleanName(name).trim(), birthday, birthTime: timeKnown ? time : null, birthplace: place } : null
   const why = !input ? 'invalid_birthplace' : inputProblem(input)
   const preview: CelestialBirthRecord | null = useMemo(() => {
     if (!caster || !input || !parseBirthday(birthday) || (timeKnown && !parseBirthTime(time))) return null
     try { return caster.castStarprintChart({ ...input, name: input.name || 'preview' }, Date.now()) } catch { return null }
-  }, [caster, birthday, time, timeKnown, place, starprintId])
+  }, [caster, birthday, time, timeKnown, place, previewId])
 
   async function make() {
     if (!keeper || !input || why) return
+    const choice = JSON.stringify(input), starprintId = ids.current.get(choice) ?? crypto.randomUUID()
+    ids.current.set(choice, starprintId)
     setBusy(true); setProblem('')
-    try { keeper.onMade(await createStarprint(keeper.wallet, input, new AbortController().signal)) }
-    catch (error) { setProblem(problemText(error)) }
+    try { keeper.onMade(await createStarprint(keeper.wallet, { ...input, starprintId }, new AbortController().signal)) }
+    catch (error) { if (errorCode(error) === 'wallet_required') keeper.onSignedOut(); else setProblem(problemText(error)) }
     finally { setBusy(false) }
   }
 

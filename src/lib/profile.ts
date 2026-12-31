@@ -31,17 +31,21 @@ function load(): Profile {
   } catch { return empty() }
 }
 
-let state = load()
+/** What is saved, as it is written there; null: nothing, or this browser doesn't say. */
+const text = () => { try { return localStorage.getItem(KEY) } catch { return null } }
+let state = load(), known = text()      // known: the text that `state` was read from, or was saved as
 const subs = new Set<() => void>()
 const unlockSubs = new Set<(id: string) => void>()
 function commit(next: Profile) {
   state = next
-  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* private mode: keep it in memory */ }
+  try { localStorage.setItem(KEY, known = JSON.stringify(state)) } catch { /* private mode: keep it in memory */ }
   subs.forEach(f => f())
 }
 
-// what another tab of the site saved counts here too: otherwise the next save from this tab would undo it
-const again = () => { state = load(); subs.forEach(f => f()) }
+// what another tab of the site saved counts here too: it shows as soon as this tab hears of it (again), and every change is made to what is
+// saved at that moment (fresh): a busy tab may hear of it too late, and would undo it with its next save
+const again = () => { state = load(); known = text(); subs.forEach(f => f()) }
+const fresh = () => { const now = text(); if (now !== null && now !== known) { state = load(); known = now } }
 if (typeof addEventListener === 'function') { addEventListener('storage', e => { if (e.key === KEY || e.key === null) again() }); addEventListener('pageshow', e => { if (e.persisted) again() }) }
 
 export const getProfile = () => state
@@ -53,23 +57,28 @@ export const onUnlock = (f: (id: string) => void) => { unlockSubs.add(f); return
 /** Award an achievement once. Returns true the first time. */
 export function unlock(id: string) {
   if (state.achievements[id]) return false
+  fresh()
+  if (state.achievements[id]) return false
   commit({ ...state, achievements: { ...state.achievements, [id]: Date.now() } })
   unlockSubs.forEach(f => f(id))
   return true
 }
 
 export function bump(counter: string, n = 1) {
+  fresh()
   const v = (state.counters[counter] ?? 0) + n
   commit({ ...state, counters: { ...state.counters, [counter]: v } })
   return v
 }
 
 export function setSkin(game: string, skin: string) {
+  fresh()
   commit({ ...state, skins: { ...state.skins, [game]: skin } })
 }
 
 /** Record a finished run. `day` is set for a Daily Challenge run (the day it started); those extend the streak. */
 export function recordRun(game: string, score: number, day: number | null) {
+  fresh()
   const next: Profile = { ...state, best: { ...state.best }, daily: { ...state.daily }, streak: { ...state.streak } }
   const newBest = score > (next.best[game] ?? 0)
   if (newBest) next.best[game] = score
@@ -166,6 +175,8 @@ export function walletBadges(o: { balance: number | null; burned: boolean; poste
 /** Daily Wisdom: count distinct lines read; ten earns Seeker. */
 export function sawQuote(pos: number) {
   const k = `q${pos}`
+  if (state.counters[k]) return
+  fresh()
   if (state.counters[k]) return
   commit({ ...state, counters: { ...state.counters, [k]: 1, quotesSeen: (state.counters.quotesSeen ?? 0) + 1 } })
   if ((state.counters.quotesSeen ?? 0) >= 10) unlock('seeker')

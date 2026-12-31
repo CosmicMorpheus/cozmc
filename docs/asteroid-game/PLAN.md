@@ -37,7 +37,7 @@ from behind the tug:
 | Instruments at screen sharpness; green latch, amber chevron for strain, cyan ring for approach | Done, plus a load scope that shows the load against the ring when it swings out of sight |
 | One thumb to fly, one to tow; left-handed placement | A round thumb pad and a TOW button, with "Swap sides" |
 | Controller: stick and face button, pause, rumble if the pad has it | Written from the standard. **No physical pad has been tried** |
-| Load the 3D code when the cabinet opens | Done: about 156 KB compressed (602 KB unpacked), in its own file. Until it arrives, and on a device that can't draw 3D, a flat 2D view plays |
+| Load the 3D code when the cabinet opens | Done: about 156 KB compressed (602 KB unpacked), in its own file. Until its view is ready, and on a device that can't draw 3D, a flat 2D view plays |
 | Offline | The 3D file is in the offline list of a build that shows the game. **Not yet tried offline in a browser** |
 | Record inputs from the first build | Every run's inputs are recorded; the device keeps the last run and the day's best Daily run. Sending a posted run's recording to be checked is not built. `verify()` replays a recording with nothing drawn and checks its score |
 | One recorded run to compare two devices | The cabinet replays a recorded contract unseen when it opens and shows `CHECK` with the run's code (`DEMO.fingerprint` in `salvageDemo.ts`) and `OK`, or says it differs. Node and Chromium agree here; two real phones are still to do |

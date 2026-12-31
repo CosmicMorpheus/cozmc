@@ -141,9 +141,10 @@ function today(seed: number, fuss: boolean) {
   let kept = 0
   g.onMatch = () => { kept++ }
   g.startToday(seed)
-  for (let i = 0; !over.length && i < 3000; i++) {
+  // (how often the computer has to go on thinking depends on how busy the machine is: that doesn't count as a step)
+  for (let i = 0, thought = 0; !over.length && i < 3000; i++) {
     if (fuss && g.canReplay && i % 5 === 0) { g.replay(); g.tick(); g.finishRoll() }
-    if (g.phase === 'think' && fuss) { g.think(.1, .2); continue }
+    if (g.phase === 'think' && fuss) { g.think(.1, .2); if (thought++ < 1e6) i--; continue }
     if (g.phase === 'rolling' && fuss) { for (let k = 0; k < 90; k++) g.tick(); continue }
     if (g.phase === 'aim' && !g.breaking) g.shot.power = 40
     g.actionPress()

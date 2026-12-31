@@ -98,8 +98,9 @@ export type StarprintMint = {
   feeFound?: string
   delivery: { status: 'awaiting_optin' | 'sending' | 'delivered'; txid: string | null } | null
 }
-/** nextMintAt: when this wallet may mint its next one (one a week), or null if it may now. */
-export type StarprintMintInfo = { network: 'testnet' | 'mainnet'; issuer: string; balanceAlgo: number | null; dailyCap: number; feeMicro?: number; paused?: boolean; nextMintAt?: string | null; mints: StarprintMint[] }
+/** nextMintAt: when this wallet may mint its next one (one a week), or null if it may now. signedIn: false once the wallet
+    session has ended (the list is empty then, whatever the wallet has minted, and the page asks to verify again). */
+export type StarprintMintInfo = { network: 'testnet' | 'mainnet'; issuer: string; balanceAlgo: number | null; dailyCap: number; feeMicro?: number; paused?: boolean; nextMintAt?: string | null; signedIn?: boolean; mints: StarprintMint[] }
 
 export async function starprintMints(address: string, signal: AbortSignal): Promise<StarprintMintInfo> {
   const reply = object(await request(MINT_ENDPOINT, signal, undefined, address))
@@ -131,9 +132,8 @@ export type CardSnapshotInput = {
 /** A card mint: companionId is the snapshot's id, publicName the name on the card. */
 export type CardMint = StarprintMint
 
-/** signedIn: false once the wallet session has ended (the page asks to verify again). nextMintAt: when this wallet
-    may mint its next card (one a week), or null if it may now. */
-export type CardMintInfo = StarprintMintInfo & { signedIn?: boolean }
+/** nextMintAt: when this wallet may mint its next card (one a week), or null if it may now. */
+export type CardMintInfo = StarprintMintInfo
 export async function cardMints(address: string, signal: AbortSignal): Promise<CardMintInfo> {
   const reply = object(await request(CARD_MINT_ENDPOINT, signal, undefined, address))
   if (!reply || !Array.isArray(reply.mints)) throw new Error('The player card mint service did not answer.')
