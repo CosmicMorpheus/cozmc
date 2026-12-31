@@ -124,7 +124,7 @@ test('the round is polled only while something shows it', async () => {
     const stop = h.loader.subscribe(['round'])
     await new Promise(r => setImmediate(r))
     assert.equal(h.rounds(), 1)
-    mock.timers.tick(4000); await new Promise(r => setImmediate(r))
+    mock.timers.tick(12_000); await new Promise(r => setImmediate(r))
     assert.equal(h.rounds(), 2)
     stop()
     mock.timers.tick(20_000); await new Promise(r => setImmediate(r))

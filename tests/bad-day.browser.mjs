@@ -69,7 +69,7 @@ await check('only the burns can’t be read: no board and no prize says that nob
 })
 await check('which game is the prize game on which date: said with the order and the visitor’s own time, also while no score can be read', async () => {
   for (const [zone, says] of [['America/New_York', /Each day begins at 00:00 UTC, which is 7:00\sPM your time the day before\./], ['Europe/Berlin', /Each day begins at 00:00 UTC, which is 1:00\sAM your time\./], ['UTC', /Each day begins at 00:00 UTC\./]]) {
-    const { context, page, stopped, words } = await visit('arcade/prizes', { zone, asOf: '2026-12-31T12:00', change: busy('scores') }); await page.locator('.dp-sched').waitFor(); await pause(1200)
+    const { context, page, stopped, words } = await visit('arcade/prizes', { zone, asOf: '2026-12-31T12:00', change: busy('scores') }); await page.locator('.dp-sched').waitFor(); await soon(async () => /try again/i.test(await words()), 'after asking a few times it says so')
     assert.deepEqual(await page.locator('.dp-sched li').evaluateAll(all => all.map(li => li.innerText.replace(/\s+/g, ' ').trim())), ['Today, Dec 31 Nightshift Salvage New 9,000', 'Tomorrow, Jan 1 Reaper Relics 9,000', 'Sat, Jan 2 Moon Bounce 9,000', 'Sun, Jan 3 Moonshot 9,000', 'Mon, Jan 4 Brick by Brick 9,000', 'Tue, Jan 5 Infinity Maze 9,000', 'Wed, Jan 6 COZMC Billiards New 9,000'].map(t => t.replace(' New ', ' NEW ')))
     const text = await words(); assert.match(text, /The prize games take turns, one a day, in this order\. After the last one it starts over\./); assert.match(text, says); assert.match(text, /COZMC Billiards joins the daily prizes on Wednesday, Jan 6 at 00:00 UTC/); assert.match(text, /try again/i); assert.match(text, /The competition\./i)
     assert.doesNotMatch(text, /Nobody posted a run that day|No scores yet today/); assert.deepEqual(stopped, []); await context.close()
@@ -80,8 +80,8 @@ await check('one of the services behind the holdings is down: nobody is shown le
   own.balances.balances.find(b => b.address === me).amount = 4_000_000_000   // 4,000 in the wallet, 30 million staked
   const well = await visit('community/holders', { me, using: mine }); await soon(async () => /YOUR RANK/i.test(await well.words()) && /3\d,\d{3},\d{3}/.test(await well.words()), 'with everything there, what is staked counts'); await well.context.close()
   for (const part of ['farmAccounts', 'app', 'lp']) {
-    const s = await visit('community/holders', { me, using: mine, change: busy(part) }); await pause(1800)
-    assert.doesNotMatch(await s.words(), /YOUR RANK[^.]{0,160}\b4,000\b/i, part); assert.match(await s.words(), /couldn.t|try again/i, `${part}: it says so instead`); assert.deepEqual(s.stopped, []); await s.context.close()
+    const s = await visit('community/holders', { me, using: mine, change: busy(part) }), less = async () => assert.doesNotMatch(await s.words(), /YOUR RANK[^.]{0,160}\b4,000\b/i, part); await pause(1800); await less()   // (while it is still asking again, too)
+    await soon(async () => /couldn.t|try again/i.test(await s.words()), `${part}: it says so instead`); await less(); assert.match(await s.words(), /couldn.t|try again/i, `${part}: it says so instead`); assert.deepEqual(s.stopped, []); await s.context.close()
   }
 })
 await check('a farm that pays in something without a name: Home, About and How to play stay up', async () => {

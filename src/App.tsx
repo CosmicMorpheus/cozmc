@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { BurnBar, BurnModal } from './components/Burn'
 import { WalletButton } from './components/Wallet'
 import { Icon, ICONS } from './components/Pixel'
@@ -166,6 +166,25 @@ const SITEMAP: [string, string][] = [
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
 
+/** Where the row of tabs is wider than the screen: an arrow at each end behind which there are more. For the pointer only: the keyboard reaches every tab by itself, and the
+    row then moves along. */
+function TabArrows({ row }: { row: RefObject<HTMLElement | null> }) {
+  const [more, setMore] = useState({ back: false, on: false })
+  useEffect(() => {
+    const nav = row.current
+    if (!nav) return
+    const look = () => { const back = nav.scrollLeft > 4, on = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4; setMore(m => m.back === back && m.on === on ? m : { back, on }) }
+    look(); nav.addEventListener('scroll', look, { passive: true })
+    const size = new ResizeObserver(look); size.observe(nav); for (const group of nav.children) size.observe(group)
+    return () => { nav.removeEventListener('scroll', look); size.disconnect() }
+  }, [row])
+  const go = (way: 1 | -1) => row.current?.scrollBy({ left: way * row.current.clientWidth * .6, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  return <>
+    {more.back && <button type="button" className="tabs__more tabs__more--back" tabIndex={-1} aria-hidden="true" title="More pages" onClick={() => go(-1)}>‹</button>}
+    {more.on && <button type="button" className="tabs__more" tabIndex={-1} aria-hidden="true" title="More pages" onClick={() => go(1)}>›</button>}
+  </>
+}
+
 /** Focus the page's main heading, or the main area if it has none (the skip link uses this directly). */
 function focusPage(main: HTMLElement | null, scroll = false) {
   if (!main) return
@@ -279,6 +298,7 @@ export function App() {
           <WalletButton />
         </div>
         <div className="top__nav">
+          <TabArrows row={tabsRef} />
           <nav className="wrap tabs" aria-label="Sections" ref={tabsRef}>
             {NAV.map(group => {
               const items = group.map(key => {

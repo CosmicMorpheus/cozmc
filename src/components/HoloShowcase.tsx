@@ -30,6 +30,7 @@ export function ZodiacPicker({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`zpick${compact ? ' zpick--compact' : ''}`}>
       <p className="zpick__title" id={compact ? 'zpick-g' : 'zpick-h'}>Find your sign</p>
+      <p className="zpick__lead">Choose a Zodiac Reaper by BEX to try in the Holo Studio.</p>
       <ul className="zpick__signs" aria-labelledby={compact ? 'zpick-g' : 'zpick-h'}>
         {ZODIAC_SIGNS.map(([sign, name, title]) => (
           <li key={sign}>
@@ -43,7 +44,7 @@ export function ZodiacPicker({ compact = false }: { compact?: boolean }) {
         ))}
       </ul>
       <p className="zpick__note">
-        Each sign opens its Zodiac Reaper by BEX in the Studio. <a className="link" href={galleryHref('zodiac-starprints')}>Read what BEX put into each one</a>.
+        <a className="link" href={galleryHref('zodiac-starprints')}>Read what BEX put into each one</a>.
         {' '}Looking for your own birth chart? That’s a <a className="link" href="#/starprints">Starprint</a>.
       </p>
     </div>
@@ -74,7 +75,7 @@ export function HoloShowcase({ place = 'home' }: { place?: 'home' | 'gallery' })
             <span className="holo-show__shine" aria-hidden="true" />
           </a>
         ))}
-        <p className="holo-show__credit">{CARDS.map(c => c.title).join(' · ')}</p>
+        <p className="holo-show__credit">Artwork by BEX and COZMC</p>
       </div>
       <ZodiacPicker compact={place === 'gallery'} />
     </section>

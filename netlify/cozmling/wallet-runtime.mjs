@@ -2,6 +2,7 @@ import {
   SESSION_AGE_SECONDS, WalletError, createWalletProof, isWalletAddress, newSessionToken,
   sessionCookie, sessionHash, sessionToken, walletScope,
 } from './wallet.mjs'
+import { askPatiently } from './public-node.mjs'
 
 async function strictVerify(signature, bytes, publicKey) {
   const { ed25519 } = await import('@noble/curves/ed25519.js')
@@ -22,7 +23,7 @@ async function strictVerifyFalcon(signature, bytes, falconKey, authorized) {
 async function resolveAuthorizedSigner(address, config) {
   const endpoint = new URL(`/v2/accounts/${address}`, config.algodUrl)
   endpoint.searchParams.set('exclude', 'all')
-  const result = await fetch(endpoint, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+  const result = await askPatiently(endpoint, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000) })
   if (!result.ok) throw new WalletError('wallet_lookup_unavailable', 503)
   const record = await result.json()
   if (record.address !== address) throw new WalletError('wallet_lookup_unavailable', 503)

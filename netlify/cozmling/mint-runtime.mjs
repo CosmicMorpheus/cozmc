@@ -1,8 +1,8 @@
 /* The Starprint and player card mint services as the site's settings describe them, for the mint endpoints and the
    hourly watch. Each has its own network switch, limits and pause. */
-import algosdk from 'algosdk'
 import { createMintService, MAINNET, TESTNET } from './mint.mjs'
 import { CARD_KIND } from './card-mint.mjs'
+import { publicNode } from './public-node.mjs'
 
 const num = (value, fallback, ok) => { const n = Number(value ?? ''); return value != null && value !== '' && ok(n) ? n : fallback }
 
@@ -14,7 +14,7 @@ export function mintServiceFor(accountConfig, db, env = process.env) {
     dailyCap: num(env.COZMC_STARPRINT_DAILY_CAP, 20, n => Number.isInteger(n) && n >= 0),
     monthlyBudgetAlgo: num(env.COZMC_STARPRINT_MONTHLY_BUDGET_ALGO, null, n => Number.isFinite(n) && n > 0),
     lowBalanceAlgo: num(env.COZMC_STARPRINT_LOW_BALANCE_ALGO, 2, n => Number.isFinite(n) && n >= 0),
-    algod: new algosdk.Algodv2('', net.algod, ''), indexer: new algosdk.Indexer('', net.indexer, ''),
+    ...publicNode(net),
     mainnet, issuerMnemonic: env.COZMC_STARPRINT_ISSUER_MNEMONIC, managerAddress: env.COZMC_STARPRINT_MANAGER,
     issuerAddress: env.COZMC_STARPRINT_ISSUER_ADDRESS || null,
   })
@@ -34,7 +34,7 @@ export function cardMintServiceFor(accountConfig, db, env = process.env) {
     dailyCap: num(env.COZMC_CARD_DAILY_CAP, 50, n => Number.isInteger(n) && n >= 0),
     monthlyBudgetAlgo: num(env.COZMC_CARD_MONTHLY_BUDGET_ALGO, null, n => Number.isFinite(n) && n > 0),
     lowBalanceAlgo: num(env.COZMC_STARPRINT_LOW_BALANCE_ALGO, 2, n => Number.isFinite(n) && n >= 0),
-    algod: new algosdk.Algodv2('', net.algod, ''), indexer: new algosdk.Indexer('', net.indexer, ''),
+    ...publicNode(net),
     mainnet, issuerMnemonic: env.COZMC_CARD_ISSUER_MNEMONIC || env.COZMC_STARPRINT_ISSUER_MNEMONIC,
     managerAddress: env.COZMC_CARD_ISSUER_MNEMONIC ? env.COZMC_CARD_MANAGER : env.COZMC_STARPRINT_MANAGER,
     issuerAddress: (env.COZMC_CARD_ISSUER_MNEMONIC ? env.COZMC_CARD_ISSUER_ADDRESS : env.COZMC_STARPRINT_ISSUER_ADDRESS) || null,

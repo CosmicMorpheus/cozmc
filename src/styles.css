@@ -1035,7 +1035,11 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
    every width, in groups with a thin rule between them. Where the row is wider than the screen it scrolls sideways, with
    the current page brought into view (App.tsx). Phones (below 768px) use the menu, so the first screen stays the page's. */
 .tabs__tab svg { flex: none }   /* never let a tight header squeeze the icons away */
-.top__nav { border-top: 1px solid #ffffff10 }
+.top__nav { position: relative; border-top: 1px solid #ffffff10 }
+/* arrows where more tabs are out of sight (App.tsx, TabArrows) */
+.tabs__more { position: absolute; z-index: 2; top: 0; bottom: 0; right: 0; width: 44px; min-height: 44px; padding: 0 0 3px; border: 0; background: linear-gradient(90deg, transparent, #000 45%); color: var(--phos); font: 700 26px/1 var(--sans); cursor: pointer }
+.tabs__more--back { right: auto; left: 0; background: linear-gradient(270deg, transparent, #000 45%) }
+.tabs__more:hover { color: #fff }
 .top__nav .tabs { max-width: 1440px }
 @media (max-width: 1280px) {
   .top__in { gap: 12px; min-height: 68px }
@@ -1048,6 +1052,7 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 @media (max-width: 1365px) {     /* narrower than the whole row: it starts at the left and scrolls, fading out at the right edge */
   .top__nav .tabs { justify-content: flex-start; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent) }
   .top__nav .tabs::after { content: ""; flex: none; width: 32px }   /* the last tab scrolls clear of the fade */
+  .top__nav .tabs a { scroll-margin-inline: 48px }                    /* and one reached by the keyboard clear of the arrows */
 }
 @media (max-width: 600px) {
   .logo img { height: 30px }
@@ -2414,7 +2419,7 @@ html:has(.cabinet--stardust-run) { background: #03040b }
 .holo-show__card--left .holo-show__shine { animation-delay: -2.4s }
 .holo-show__card--right .holo-show__shine { animation-delay: -4.6s }
 @keyframes holo-sweep { 0%, 55% { background-position: 130% 0 } 85%, 100% { background-position: -30% 0 } }
-.holo-show__credit { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font: 500 12px var(--mono); font-stretch: 87.5%; color: var(--dim) }
+.holo-show__credit { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font: 500 14px var(--label); color: var(--mist) }
 @media (prefers-reduced-motion: reduce) { .holo-show__shine { animation: none; opacity: 0 } .holo-show__card { transition: none } }
 html[data-background-paused] .holo-show__shine { animation-play-state: paused }
 @media (max-width: 899px) {
@@ -2424,7 +2429,8 @@ html[data-background-paused] .holo-show__shine { animation-play-state: paused }
 
 /* Find your sign: twelve signs, each opening its Zodiac Reaper by BEX in the Studio */
 .zpick { grid-column: 1 / -1; padding-top: 22px; border-top: 1px solid var(--line-2) }
-.zpick__title { margin: 0 0 12px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .08em; color: var(--gold) }
+.zpick__title { margin: 0 0 12px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .08em; color: var(--mist) }
+.zpick__lead { margin: -4px 0 14px; font-size: 14px; line-height: 1.5; color: var(--text) }
 .zpick__signs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none }
 .zpick__sign { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; min-height: 44px; background: var(--bg-1); border: 1px solid var(--line-3); color: #d7cbff; text-decoration: none; font: 600 12px var(--label); letter-spacing: .02em; transition: border-color .15s, color .15s, background-color .15s }
 .zpick__sign span { color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
@@ -2462,8 +2468,6 @@ html[data-background-paused] .holo-show__shine { animation-play-state: paused }
 .thumb__title small { font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .12em; color: var(--gold) }
 .thumb--titled { container-type: inline-size }
 @media (max-width: 600px) {
-  .holo-show__credit { display: none }   /* the cards' own titles say it; on a phone the line would wrap under them */
-  .holo-show__stage { padding-bottom: 6px }
   .holo-show__verbs { font-size: 13px; letter-spacing: .1em }
   .holo-show__actions .btn { width: 100% }
   .zpick__sign { font-size: 11.5px; padding-inline: 2px }

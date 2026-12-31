@@ -12,8 +12,13 @@ import { previewAsOf } from './previewDate'
 import { checkQuantumSignatures, feeParams, fitQuantumFees, minFeeOf, simulateWithFees, txnFeeMicro } from './pq'
 
 /* ---------------- low-level REST ---------------- */
+/* The public node and indexer (Nodely's free service) count what is asked in units: 1 for a question to the node, 3 to the indexer, 10 for a search through history. All visitors of this site together have
+   256,000 units a day (since 15 Dec 2026). When they are used up nobody sees scores or balances until 00:00 UTC, and nobody can post or buy. So nothing is asked that isn't needed. And a visitor
+   may ask only so much at a time: then the answer is 429, and the same question a moment later is answered. */
+const BUSY_TRIES = 4, BUSY_MS = 600
 async function getJSON<T = any>(url: string): Promise<T> {
-  const r = await fetch(url)
+  let r = await fetch(url)
+  for (let n = 1; r.status === 429 && n < BUSY_TRIES; n++) { await new Promise(done => setTimeout(done, BUSY_MS * 2 ** (n - 1) * (0.5 + Math.random() / 2))); r = await fetch(url) }
   if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} for ${url}`), { status: r.status })
   return r.json()
 }
@@ -24,16 +29,21 @@ const unb64 = (s?: string) => {
   try { return dec.decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))) } catch { return '' }
 }
 
+/** So many are asked for at a time. The indexer names a next page after the last one as well, and that is empty: to look costs as much as the page before. So a page that isn't full is the last one.
+    Only of transactions it can give fewer although there are more: several transfers inside one count for the page, and it names that one once (seen: 859 of 1,000). So there "not full" means not
+    even half full. */
+const PAGE = 1000, FULL: Record<string, number> = { transactions: PAGE / 2 }
 /** Follow indexer next-tokens until done (or maxPages). upTo: the round up to which all of it was read, 0 if there was more than maxPages. */
 async function pages<T>(path: string, key: string, maxPages = 12): Promise<{ items: T[]; upTo: number }> {
   const items: T[] = []
   let next = '', upTo = Infinity
   for (let i = 0; i < maxPages; i++) {
     const sep = path.includes('?') ? '&' : '?'
-    const d: any = await getJSON(`${INDEXER}${path}${sep}limit=1000${next ? `&next=${next}` : ''}`)
-    items.push(...(d[key] ?? []))
+    const d: any = await getJSON(`${INDEXER}${path}${sep}limit=${PAGE}${next ? `&next=${next}` : ''}`)
+    const some: T[] = d[key] ?? []
+    items.push(...some)
     next = d['next-token']; upTo = Math.min(upTo, Number(d['current-round'] ?? 0))
-    if (!next || !(d[key] ?? []).length) return { items, upTo }
+    if (!next || some.length < (FULL[key] ?? PAGE)) return { items, upTo }
   }
   return { items, upTo: 0 }
 }
