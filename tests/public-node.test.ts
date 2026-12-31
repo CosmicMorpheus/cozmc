@@ -24,7 +24,7 @@ test('“too much at once” is asked again after a moment, and the answer is th
   await answers([busy(), busy(), PARAMS], async asked => {
     const began = Date.now(), params = await algod.getTransactionParams().do(), took = Date.now() - began
     assert.equal(Number(params.firstValid), 77); assert.deepEqual(asked.map(a => `${a.method} ${a.path}`), Array(3).fill('GET testnet-api.algonode.cloud/v2/transactions/params')); assert.ok(took >= 550 && took < 1600, `${took} ms`)
-    assert.ok(asked.every(a => a.name && !/node\b|cozmc/i.test(a.name)), 'under a name that isn’t everybody’s, and names nobody')
+    assert.ok(asked.every(a => a.name && !/node\b|cozmc/i.test(a.name)), 'they name themselves')
   })
   // the questions are put as the library puts them
   await answers([json({ 'current-round': 5, transactions: [] })], async asked => { await indexer.searchForTransactions().txid('A'.repeat(52)).do(); assert.equal(asked[0].path, `testnet-idx.algonode.cloud/v2/transactions?txid=${'A'.repeat(52)}`) })

@@ -2,8 +2,8 @@
 
    - Whoever asks too much at once is refused (429), counted by address. A function has no address of its own: the functions of many sites go out by the same ones. So a quiet site can be refused as
      well, and a moment later it isn't. What was refused so wasn't looked at, and is asked again after a short wait of a random length, also a transaction that is sent.
-   - The day's free quota (403 until 00:00 UTC) isn't helped by asking again: that is passed on at once. It is counted by address, by site, or by the name that a program gives itself. Node.js calls
-     itself "node" wherever it runs, so this asks under another name.
+   - The day's free quota (403 until 00:00 UTC) isn't helped by asking again: that is passed on at once. It is counted by address, by site and by program (User-Agent),
+     so these functions name themselves.
    - If the site ever has a paid plan there (nodely.io/pricing), COZMC_NODELY_TOKEN is its key: a secret on Netlify, scope Functions. It goes to the service's own addresses only. With a wrong key
      everything is refused (403), so look at the site after setting it. What visitors' browsers ask is recognised by the site's name instead, and never carries a key. */
 import algosdk from 'algosdk'
