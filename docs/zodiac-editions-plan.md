@@ -76,6 +76,7 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 2. ~~The price~~: 10 ALGO a copy, paid to the team's wallet (decided 31 Dec). Still open: confirm it is `32QP…AAP56M`.
 3. Way A (one asset per copy) or B (one asset per sign)?
 4. ~~BEX~~: has agreed to the sale (31 Dec); any share is the team's to settle off the site.
-5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). Still open: does the site's BEX credit change to match?
+5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). The site keeps "Art by BEX" and BEX's raven mark for now:
+   a change to "Art From SOL" was made and undone on 31 Dec (Mark).
 6. A limit per wallet (for example one copy of each sign)?
 7. The same issuer wallet as Starprints and cards, or its own?
