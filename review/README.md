@@ -1,7 +1,7 @@
 # COZMC website, brand and Holo Studio review: 31 Dec 2026
 
-Branch `claude/gallant-rubin-ww42tc`, built on `main` at `412a0904` (30 Dec 2026, "Merge pull request #28"), the newest
-`main` when this work started. **Nothing here is merged, deployed or announced.** Merging, deploying and every decision
+Branch `claude/gallant-rubin-ww42tc`, started from `main` at `412a0904` (30 Dec 2026, "Merge pull request #28"), and
+brought up to `main` at `3fce0d58` (31 Dec 2026) without conflicts. **Nothing here is merged, deployed or announced.** Merging, deploying and every decision
 marked "for Mark" are the founder's (PLAN.md, "Who decides"; deploys are on hold since 28 Dec).
 
 This page answers the brief "COZMC — Master Website, Brand & Holo Studio Enhancement". Each part says whether it is
@@ -131,9 +131,9 @@ catalogue checksums. Nothing is tracked or sent anywhere new.
 - **Phone (390):** unchanged on purpose. The menu holds everything, now in the same four groups, so the Arcade's first
   game still shows on the first screen (19 Dec).
 
-**For Mark:** the destination order changed inside the groups. Starprints moved from second place into "Discover &
-create", next to the Studio and the Gallery. My player card still comes right after the Gallery. If you'd rather keep
-Starprints second, it's a one-line change (`NAV` in `src/App.tsx`).
+**Approved by Mark, 31 Dec 2026:** the new order, with Starprints moved from second place into "Discover & create",
+next to the Studio and the Gallery. My player card still comes right after the Gallery. The order is `NAV` in
+`src/App.tsx`.
 
 ## 5. Home: proposed layout
 

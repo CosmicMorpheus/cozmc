@@ -79,7 +79,7 @@ const SHORTCUTS: { tab: TabId; sub: string; label: string; icon?: IconName; emoj
   // the player's own card, next to the Gallery (the founder's call, 24 Dec 2026); its page stays in the Arcade
   { tab: 'arcade', sub: 'card', label: 'My player card', icon: 'card', className: 'tabs__tab--card' },
 ]
-/** The header's row of destinations, in groups of related places (31 Dec 2026, a proposal for the founder): Home; things to play
+/** The header's row of destinations, in groups of related places (approved by the founder, 31 Dec 2026): Home; things to play
     and build; things to discover and make your own; the community; About. Each entry is a tab (TABS) or a shortcut (SHORTCUTS).
     Every group keeps its order from before: the Holo Studio comes right before the Gallery, and My player card right after it
     (the founder's call, 24 Dec 2026). The row has its own line under the wordmark, so its words stay one size however many
@@ -131,7 +131,7 @@ function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   if (moved) history.replaceState(null, '', `#/${moved}`)
   let [t, sub, extra] = moved?.split('/') ?? [name, ...rest]
   t = t.replace(/^holo-studio\?.*/, 'holo-studio')   // #/holo-studio?artwork=<id>: the Studio reads which one itself
-  const tab = (TABS.some(x => x.id === t) || t === 'holo-studio' ? t : 'home') as TabId
+  const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
   // the Minted cards page was taken off the site (the founder's call, 28 Dec 2026): its link opens My player card
   if (tab === 'arcade' && sub === 'minted-cards') { history.replaceState(null, '', '#/arcade/card'); return { tab, sub: 'card', extra: null } }
   if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
