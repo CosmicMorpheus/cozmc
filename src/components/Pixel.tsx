@@ -39,6 +39,7 @@ export const ICONS = {
   lab: ['..aaaaa..', '...a.a...', '...a.a...', '..aa.aa..', '.aaaaaaa.', 'aaa.aaaaa', 'aaa..aaaa', 'aaa.aaaaa', '.aaaaaaa.'],   // the Playtest Lab logo's flask, with its play notch
   slingshot: ['......aa.', '..aaa.aa.', '.a...a...', 'a..a..a..', 'a.aaa.a..', 'a..a..a..', '.a...a...', '..aaa....', '.........'],   // a ring round the hole, and something escaping it
   lock: ['..aaaaa..', '.a.....a.', '.a.....a.', 'aaaaaaaaa', 'aaaa.aaaa', 'aaa...aaa', 'aaaa.aaaa', 'aaaa.aaaa', 'aaaaaaaaa'],
+  holo: ['.aaaaaaa.', '.a....aa.', '.a...a.a.', '.a..a..a.', '.a.a...a.', '.aa....a.', '.a.....a.', '.aaaaaaa.', '.........'],   // the Holo Studio: a card with a streak of light across it
 } as const
 
 /* One glyph per achievement kind, drawn inside the medal. */

@@ -98,8 +98,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .top__in > .acct { flex: none; min-width: 0; max-width: 150px }
 .top__in > .acct .acct__btn { max-width: 100% }
 .top__in > .acct .acct__btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.tabs { display: flex; flex: 1; gap: 2px; align-self: stretch }
-.tabs__tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 10px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--mist); text-decoration: none; transition: color .15s, background-color .15s; white-space: nowrap }
+.logo { margin-right: auto }
+.tabs { display: flex; justify-content: center; align-items: stretch; min-height: 46px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none }
+.tabs::-webkit-scrollbar { display: none }
+.tabs__group { display: flex; flex: none; align-items: stretch }
+.tabs__group + .tabs__group { position: relative; margin-left: 8px; padding-left: 8px }
+.tabs__group + .tabs__group::before { content: ""; position: absolute; left: 0; top: 15px; bottom: 15px; width: 1px; background: var(--line-3) }
+.tabs__tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 10px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .05em; color: var(--mist); text-decoration: none; transition: color .15s, background-color .15s; white-space: nowrap }
 .tabs__tab:hover { color: var(--text) }
 .tabs__tab:hover, .tabs__tab:focus-visible { background: var(--bg-3) }
 .tabs__tab[aria-current="page"] { color: var(--phos) }
@@ -113,9 +118,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .site-menu__ico-find { display: none }
 /* Wide screens show every section as a tab, so the menu button becomes a search button on the right */
 @media (min-width: 1281px) {
-  .top__in > .logo, .top__in > .tabs { order: 0 }
+  .top__in > .logo { order: 0 }
   .top__in > .site-menu { order: 1 }
-  .top__in > :not(.logo, .tabs, .site-menu) { order: 2 }
+  .top__in > :not(.logo, .site-menu) { order: 2 }
   .site-menu__toggle { min-width: 44px; width: 44px; padding: 0 }
   .site-menu__toggle > span, .site-menu__ico-list { display: none }
   .site-menu__ico-find { display: block }
@@ -1026,57 +1031,23 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 }
 
 /* ---------- responsive ---------- */
+/* The header's destinations, on a row of their own under the wordmark (31 Dec 2026): one size of words and every icon at
+   every width, in groups with a thin rule between them. Where the row is wider than the screen it scrolls sideways, with
+   the current page brought into view (App.tsx). Phones (below 768px) use the menu, so the first screen stays the page's. */
 .tabs__tab svg { flex: none }   /* never let a tight header squeeze the icons away */
-@media (max-width: 1280px) {     /* all destinations remain available in the menu; leaves room for a connected wallet (1280 since Event Horizon's tab) */
+.top__nav { border-top: 1px solid #ffffff10 }
+.top__nav .tabs { max-width: 1440px }
+@media (max-width: 1280px) {
   .top__in { gap: 12px; min-height: 68px }
-  .logo { margin-right: auto }
-  .tabs { display: none }
 }
-@media (min-width: 1441px) { .top__in { max-width: 1680px } }   /* room for all the tabs on big screens */
-@media (max-width: 1800px) {     /* Discord and X stay in the footer and the menu; this keeps Connect on screen */
+@media (min-width: 1441px) { .top__in, .top__nav .tabs { max-width: 1680px } }
+@media (max-width: 1099px) {     /* Discord and X stay in the footer and the menu; this keeps Connect on screen */
   .top .top__social { display: none }
 }
-@media (min-width: 1281px) and (max-width: 1600px) {     /* the tabs just fit beside Connect (or a connected wallet) */
-  .top__in { gap: 10px }
-  .tabs__tab { padding: 0 7px; gap: 5px; letter-spacing: .02em }
-  .tabs__tab[aria-current="page"]::after { left: 7px; right: 7px }
-}
-@media (min-width: 1281px) and (max-width: 1559px) {     /* tighter still: the words alone, without their icons (nine tabs since Event Horizon) */
-  .tabs__tab { padding: 0 6px; letter-spacing: 0 }
-  .tabs__tab[aria-current="page"]::after { left: 6px; right: 6px }
-  .tabs__tab > svg, .tabs__tab > .tabs__emoji { display: none }
-}
-@media (min-width: 1560px) and (max-width: 1700px) {     /* nine tabs (Starprints since Dec 2026): the words alone up to 1700 */
-  .tabs--crowded .tabs__tab { padding: 0 6px; letter-spacing: 0 }
-  .tabs--crowded .tabs__tab[aria-current="page"]::after { left: 6px; right: 6px }
-  .tabs--crowded .tabs__tab > svg, .tabs--crowded .tabs__tab > .tabs__emoji { display: none }
-}
-@media (min-width: 1701px) {     /* nine tabs: a little closer, so Discord and X fit beside them from 1800 */
-  .tabs--crowded .tabs__tab { padding: 0 8px; letter-spacing: .04em }
-  .tabs--crowded .tabs__tab[aria-current="page"]::after { left: 8px; right: 8px }
-}
-@media (min-width: 1560px) {     /* ten tabs or more (the live site since My player card, 24 Dec 2026; the test sites have eleven): the words alone at every width */
-  .tabs--ten .tabs__tab { padding: 0 6px; letter-spacing: 0 }
-  .tabs--ten .tabs__tab[aria-current="page"]::after { left: 6px; right: 6px }
-  .tabs--ten .tabs__tab > svg, .tabs--ten .tabs__tab > .tabs__emoji { display: none }
-}
-@media (min-width: 1281px) and (max-width: 1559px) {     /* nine tabs or more (Starprints since Dec 2026): closer together */
-  .top__in:has(.tabs--crowded) { gap: 6px }
-  .tabs--crowded .tabs__tab { padding: 0 3.5px }
-  .tabs--crowded .tabs__tab[aria-current="page"]::after { left: 3.5px; right: 3.5px }
-}
-@media (min-width: 1281px) and (max-width: 1439px) {     /* ten tabs or more: a touch smaller, so they fit beside Connect from 1281 */
-  .tabs--ten { gap: 1px }
-  .tabs--ten .tabs__tab { font-size: 12px; padding: 0 2.5px }
-  .tabs--ten .tabs__tab[aria-current="page"]::after { left: 2.5px; right: 2.5px }
-  .tabs--eleven .tabs__tab { font-size: 11px; padding: 0 2px }     /* eleven: the test sites, with Cozmlings as well */
-  .tabs--eleven .tabs__tab[aria-current="page"]::after { left: 2px; right: 2px }
-}
-/* eleven tabs (the test sites) on wider screens: a little smaller or closer, so a connected wallet's name isn't cut short */
-@media (min-width: 1440px) and (max-width: 1559px) { .tabs--eleven .tabs__tab { font-size: 12px } }
-@media (min-width: 1560px) {
-  .tabs--eleven .tabs__tab { padding: 0 4px }
-  .tabs--eleven .tabs__tab[aria-current="page"]::after { left: 4px; right: 4px }
+@media (max-width: 767px) { .top__nav { display: none } }
+@media (max-width: 1365px) {     /* narrower than the whole row: it starts at the left and scrolls, fading out at the right edge */
+  .top__nav .tabs { justify-content: flex-start; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent) }
+  .top__nav .tabs::after { content: ""; flex: none; width: 32px }   /* the last tab scrolls clear of the fade */
 }
 @media (max-width: 600px) {
   .logo img { height: 30px }
@@ -1467,6 +1438,8 @@ body.konami::before { content: ""; position: fixed; inset: 0; z-index: 250; poin
 .tabs__tab--lab svg { color: var(--cyan) }          /* like Cozmling and Arcade: the name in the shared colour, the icon in the page's own */
 .tabs__tab--gallery svg { color: var(--violet) }
 .tabs__tab--card svg { color: var(--gold) }
+.tabs__tab--holo svg { color: #b79bff }   /* the Holo Studio: the foil's violet, beside the Gallery's */
+.tabs__tab--holo[aria-current="page"]::after { background: var(--foil); box-shadow: 0 0 12px rgba(183, 155, 255, .45) }
 /* Community stands out by its people icon in the foil's gold, steady: no animation, the label like every other tab's,
    and the same thin phosphor underline as any tab when it's the page you're on (North Star review, 18 Dec 2026) */
 .tabs__tab--community svg, .site-menu__link--community .site-menu__icon { color: #ffd88a }
@@ -2403,4 +2376,104 @@ html:has(.cabinet--stardust-run) { background: #03040b }
   .plogo, .plogo__pieces, .plogo__seamed, .plogo__solid, .plogo__shine, .plogo::after { animation: none }
   .plogo__pieces, .plogo__seamed { display: none }
   .plogo__solid, .plogo::after { opacity: 1 }
+}
+
+/* ============ Holo Studio showcase (Home and the Gallery's front page) ============
+   The Studio's sub-identity inside the brand: black, the foil as a hairline and on the cards themselves, violet and cyan
+   light, gold for small highlights, phosphor green for the one main action. The cards are still pictures; only a streak of
+   light crosses them, and not for anyone who asks for less motion. */
+.holo-show { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(20px, 4vw, 48px) clamp(24px, 4vw, 56px); align-items: center; margin-bottom: clamp(40px, 6vw, 64px); padding: clamp(22px, 4vw, 44px); background: radial-gradient(60% 80% at 78% 40%, #b06bff1f, transparent 70%), radial-gradient(40% 60% at 95% 90%, #59e6ff14, transparent 70%), #050507; border: 1px solid var(--line-2); overflow: hidden }
+.holo-show::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--foil); opacity: .85 }
+.holo-show__kicker { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 14px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .08em; color: #c9b4ff }
+.holo-show__title { margin: 0; font: 800 clamp(2.3rem, 4.6vw, 3.7rem)/.9 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance }
+.holo-show__verbs { margin: 12px 0 0; font: 600 15px var(--label); text-transform: uppercase; letter-spacing: .14em; color: var(--gold) }
+.holo-show__verbs span { color: var(--dim); margin-inline: 4px }
+.holo-show__lead { margin: 16px 0 22px; max-width: 46ch; color: #d9d7ce; font-size: 1.05rem; line-height: 1.6 }
+.holo-show__actions { gap: 14px }
+.holo-show__fine { margin: 18px 0 0; max-width: 52ch; font-size: 14px; line-height: 1.55; color: var(--mist) }
+.holo-show__fine b { color: var(--text); font-weight: 600 }
+.holo-show__stage { position: relative; display: grid; grid-template-columns: 1fr 1.32fr 1fr; align-items: center; justify-items: center; padding: 10px 0 30px; isolation: isolate }
+.holo-show__stage::before { content: ""; position: absolute; inset: 8% 14%; z-index: -1; background: radial-gradient(closest-side, #f2c45c26, #b06bff1a 60%, transparent); filter: blur(10px) }
+.holo-show__card { position: relative; display: block; width: 100%; border-radius: 4.5% / 3.2%; overflow: hidden; box-shadow: 0 24px 50px #000c, 0 0 0 1px #ffffff14; transition: transform .35s var(--out), box-shadow .35s }
+.holo-show__card img { display: block; width: 100%; height: auto }
+.holo-show__card--left { transform: translateX(14%) rotate(-7deg) scale(.9); z-index: 0 }
+.holo-show__card--right { transform: translateX(-14%) rotate(7deg) scale(.9); z-index: 0 }
+.holo-show__card--mid { z-index: 1; box-shadow: 0 30px 70px #000e, 0 0 40px #f2c45c2e, 0 0 0 1px #ffffff1f }
+.holo-show__card:hover, .holo-show__card:focus-visible { z-index: 2; box-shadow: 0 30px 70px #000e, 0 0 46px #b79bff4d, 0 0 0 2px #b79bff }
+.holo-show__card--mid:hover, .holo-show__card--mid:focus-visible { transform: translateY(-6px) }
+.holo-show__card--left:hover, .holo-show__card--left:focus-visible { transform: translateX(10%) rotate(-4deg) scale(.94) }
+.holo-show__card--right:hover, .holo-show__card--right:focus-visible { transform: translateX(-10%) rotate(4deg) scale(.94) }
+.holo-show__shine { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, #ffffff2e 48%, #b7f1ff1f 52%, transparent 62%); background-size: 260% 100%; background-position: 130% 0; mix-blend-mode: screen; pointer-events: none; animation: holo-sweep 7s ease-in-out infinite }
+.holo-show__card--left .holo-show__shine { animation-delay: -2.4s }
+.holo-show__card--right .holo-show__shine { animation-delay: -4.6s }
+@keyframes holo-sweep { 0%, 55% { background-position: 130% 0 } 85%, 100% { background-position: -30% 0 } }
+.holo-show__credit { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; font: 500 12px var(--mono); font-stretch: 87.5%; color: var(--dim) }
+@media (prefers-reduced-motion: reduce) { .holo-show__shine { animation: none; opacity: 0 } .holo-show__card { transition: none } }
+html[data-background-paused] .holo-show__shine { animation-play-state: paused }
+@media (max-width: 899px) {
+  .holo-show { grid-template-columns: minmax(0, 1fr) }
+  .holo-show__stage { order: -1; max-width: 560px; width: 100%; margin-inline: auto }
+}
+
+/* Find your sign: twelve signs, each opening its Zodiac Reaper by BEX in the Studio */
+.zpick { grid-column: 1 / -1; padding-top: 22px; border-top: 1px solid var(--line-2) }
+.zpick__title { margin: 0 0 12px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .08em; color: var(--gold) }
+.zpick__signs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none }
+.zpick__sign { display: grid; justify-items: center; gap: 6px; padding: 12px 4px 10px; min-height: 44px; background: var(--bg-1); border: 1px solid var(--line-3); color: #d7cbff; text-decoration: none; font: 600 12px var(--label); letter-spacing: .02em; transition: border-color .15s, color .15s, background-color .15s }
+.zpick__sign span { color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
+.zpick__sign:hover, .zpick__sign:focus-visible { border-color: #b79bff; color: #fff; background: #140f1f }
+.zpick__sign:hover span, .zpick__sign:focus-visible span { color: var(--text) }
+.zpick__note { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--mist) }
+@media (max-width: 1100px) { .zpick__signs { grid-template-columns: repeat(6, minmax(0, 1fr)) } }
+@media (max-width: 560px) { .zpick__signs { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+.holo-show--gallery { margin-top: clamp(32px, 5vw, 56px); margin-bottom: 0 }
+
+/* Home's five ways in */
+.ways { margin-bottom: clamp(40px, 6vw, 64px) }
+.ways__h { margin: 0 0 16px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .08em; color: var(--mist) }
+.ways__list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none }
+.way { --c: var(--phos); position: relative; display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 8px; height: 100%; padding: 20px 18px 18px; background: var(--bg-1); border: 1px solid var(--line-2); border-top: 3px solid var(--c); text-decoration: none; color: var(--text); transition: border-color .15s, transform .12s var(--out), background-color .15s }
+.way:hover, .way:focus-visible { transform: translateY(-2px); border-color: var(--c); background: var(--bg-2) }
+.way--phos { --c: var(--phos) } .way--cyan { --c: var(--cyan) } .way--violet { --c: var(--violet) } .way--gold { --c: var(--gold) }
+.way--foil { --c: #b79bff; border-image: var(--foil) 1; border-width: 3px 1px 1px; border-image-slice: 1 }
+.way--foil:hover, .way--foil:focus-visible { border-image: var(--foil) 1 }
+.way__verb { display: inline-flex; align-items: center; gap: 8px; font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .1em; color: var(--c) }
+.way__title { font: 800 1.55rem/.95 var(--sans); font-stretch: 70%; text-transform: uppercase }
+.way__text { font-size: 14.5px; line-height: 1.5; color: #cfcdc4 }
+.way__wallet { font: 500 12px/1.4 var(--mono); font-stretch: 87.5%; color: var(--dim) }
+.way__go { font: 700 13px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--c) }
+.ways__also { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 14.5px; color: var(--mist) }
+.ways__also svg { color: #00bffe }
+@media (max-width: 1180px) { .ways__list { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+@media (max-width: 760px) { .ways__list { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+
+/* The cover template (brand kit, "Arcade covers"): text-free artwork with the title set in the site's type, bottom left, on a
+   soft shade so it reads on any picture. Used when a game has `coverArtClean` (GameThumb.tsx). */
+.thumb--titled::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, transparent, #000000d9); pointer-events: none }
+.thumb__title { position: absolute; left: 6%; right: 6%; bottom: 6%; z-index: 1; display: grid; gap: 2px; color: var(--text); text-shadow: 0 2px 12px #000 }
+.thumb__title b { font: 800 clamp(1.3rem, 5.5cqi, 2.2rem)/.9 var(--sans); font-stretch: 70%; text-transform: uppercase; letter-spacing: .005em }
+.thumb__title small { font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .12em; color: var(--gold) }
+.thumb--titled { container-type: inline-size }
+@media (max-width: 600px) {
+  .holo-show__credit { display: none }   /* the cards' own titles say it; on a phone the line would wrap under them */
+  .holo-show__stage { padding-bottom: 6px }
+  .holo-show__verbs { font-size: 13px; letter-spacing: .1em }
+  .holo-show__actions .btn { width: 100% }
+  .zpick__sign { font-size: 11.5px; padding-inline: 2px }
+}
+@media (max-width: 420px) { .zpick__signs { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+@media (max-width: 460px) {
+  .ways__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .way { grid-template-rows: auto auto 1fr auto auto; padding: 14px 12px; gap: 6px }
+  .way__title { font-size: 1.25rem }
+  .way__text { font-size: 13px }
+  .ways__list > li:last-child { grid-column: 1 / -1 }
+}
+/* With the destinations on their own row, the wordmark's row is shorter from 768px, so the two rows together take about
+   as much room as the one row did plus 28px: the first screen keeps what it showed (the Playtest Lab's two buttons at
+   1366 × 980, tests/six-paths.browser.mjs) */
+@media (min-width: 768px) {
+  .top__in { min-height: 60px }
+  .tabs { min-height: 42px }
+  .tabs__group + .tabs__group::before { top: 13px; bottom: 13px }
 }

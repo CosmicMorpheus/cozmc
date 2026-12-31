@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BurnBar, BurnModal } from './components/Burn'
 import { WalletButton } from './components/Wallet'
 import { Icon, ICONS } from './components/Pixel'
@@ -49,14 +49,14 @@ const Token = lazy(() => import('./tabs/Token').then(m => ({ default: m.Token })
 const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })))
 // Starprints: a birth chart of a chosen birthday, kept in a verified wallet and minted as an NFT (src/starprints/)
 const Starprints = lazy(() => import('./starprints/StarprintsPage').then(m => ({ default: m.StarprintsPage })))
-// the free Holo Studio (#/holo-studio), reached from the Zodiac artworks in the gallery and by the menu's search: no tab or footer entry
+// the free Holo Studio (#/holo-studio): its own tab beside the Gallery since 31 Dec 2026, in the footer and the menu, and the way on from the gallery's artworks
 const HoloStudio = lazy(() => import('./holo/HoloStudio').then(m => ({ default: m.HoloStudio })))
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
 const CozmlingV2 = COZMLING_V2 && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
 const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-/** The header's tabs, and the Holo Studio, which TABS and the footer leave out. */
+/** The header's tabs. */
 export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about' | 'holo-studio'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
@@ -67,6 +67,7 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'event-horizon', label: 'Event Horizon', icon: 'slingshot' },   // games played for COZMC, kept apart from the free Arcade
   { id: 'community', label: 'Community', icon: 'holders' },
   { id: 'about', label: 'About', icon: 'about' },
+  { id: 'holo-studio', label: 'Holo Studio', icon: 'holo' },   // a page of its own (no section pages), placed beside the Gallery in NAV below
 ]
 
 /* Pages with their own tab in the header as well as their place in a section, each right after the tab named:
@@ -78,11 +79,20 @@ const SHORTCUTS: { after: TabId; tab: TabId; sub: string; label: string; icon?: 
   // the player's own card, next to the Gallery (the founder's call, 24 Dec 2026); its page stays in the Arcade
   { after: 'community', tab: 'arcade', sub: 'card', label: 'My player card', icon: 'card', className: 'tabs__tab--card' },
 ]
-/** How many tabs the header shows: ten on the live site (Starprints and My player card, no Cozmlings), eleven on the
-    test sites (Cozmlings too). From nine the tabs sit closer together on narrower desktops; from ten they also drop their
-    icons, and below 1440px their words get a touch smaller, the more so at eleven (styles.css). */
-const TAB_COUNT = TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).length + SHORTCUTS.length
-const TABS_CLASS = `tabs${TAB_COUNT >= 9 ? ' tabs--crowded' : ''}${TAB_COUNT >= 10 ? ' tabs--ten' : ''}${TAB_COUNT >= 11 ? ' tabs--eleven' : ''}`
+/** The header's row of destinations, in groups of related places (31 Dec 2026, a proposal for the founder): Home; things to play
+    and build; things to discover and make your own; the community; About. Each entry is a tab (TABS) or a shortcut (SHORTCUTS).
+    Every group keeps its order from before: the Holo Studio comes right before the Gallery, and My player card right after it
+    (the founder's call, 24 Dec 2026). The row has its own line under the wordmark, so its words stay one size however many
+    places there are, and it scrolls sideways where the screen is too narrow (from 768px; phones use the menu). */
+const NAV: string[][] = [
+  ['home'],
+  ['arcade', 'playtest-lab', 'event-horizon'],
+  ['starprints', 'cozmling', 'holo-studio', 'gallery', 'card'],
+  ['community', 'bonfire'],
+  ['about'],
+]
+const TAB_CLASS: Partial<Record<TabId, string>> = { arcade: 'tabs__tab--arcade', cozmling: 'tabs__tab--cz', starprints: 'tabs__tab--sp', community: 'tabs__tab--community', 'holo-studio': 'tabs__tab--holo' }
+const shown = (t: typeof TABS[number]) => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)
 
 /* Arcade and Community each hold a few pages under one tab. '' is the section's front page. */
 type Section = { id: string; label: string; icon: IconName }
@@ -146,7 +156,7 @@ function SubNav({ tab, active }: { tab: TabId; active: string }) {
 }
 
 const SITEMAP: [string, string][] = [
-  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'My player card'],
+  ['starprints', 'Starprints'], ...(COZMLINGS_HIDDEN ? [] : [['cozmling', 'Cozmling'] as [string, string]]), ['holo-studio', 'Holo Studio'], ['arcade', 'Arcade'], ['arcade/how-to-play', 'How to play'], ['arcade/playtest-lab', 'Playtest Lab'], ['arcade/boards', 'Leaderboards'], ['arcade/prizes', 'Daily prizes'], ['arcade/card', 'My player card'],
   ...(EVENT_HORIZON_ANNOUNCED ? [['event-horizon/slingshot', 'Slingshot'] as [string, string]] : []),
   ['community/holders', 'Holders'], ['community/bonfire', 'The Bonfire'], ['community/wisdom', 'Wisdom'], ['community/gallery', 'Gallery'], ['community/token', 'Token'], ['about', 'About'],
 ]
@@ -259,23 +269,30 @@ export function App() {
           <SiteMenu currentPath={`${route.tab}${route.sub ? `/${route.sub}` : ''}`} />
           {/* index.html preloads this picture: keep its srcSet and sizes the same there (tests/speed.test.ts checks) */}
           <a className="logo" href="#/home" aria-label="COZMC home"><img src="/assets/cozmc-wordmark-v2-272.webp" srcSet="/assets/cozmc-wordmark-v2-136.webp 136w, /assets/cozmc-wordmark-v2-272.webp 272w, /assets/cozmc-wordmark-v2-408.webp 408w, /assets/cozmc-wordmark-v2-912.webp 912w" sizes="(max-width: 380px) 99px, (max-width: 600px) 114px, 129px" alt="COZMC" width={912} height={241} /></a>
-          <nav className={TABS_CLASS} aria-label="Sections" ref={tabsRef}>
-            {TABS.filter(t => (t.id !== 'event-horizon' || EVENT_HORIZON_ANNOUNCED) && !(t.id === 'cozmling' && COZMLINGS_HIDDEN)).map(t => (
-              <Fragment key={t.id}>
-                <a href={`#/${t.id}`} className={`tabs__tab${t.id === 'arcade' ? ' tabs__tab--arcade' : ''}${t.id === 'cozmling' ? ' tabs__tab--cz' : ''}${t.id === 'starprints' ? ' tabs__tab--sp' : ''}${t.id === 'community' ? ' tabs__tab--community' : ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
-                  <Icon name={t.icon} size={13} /><span>{t.label}</span>
-                </a>
-                {SHORTCUTS.filter(x => x.after === t.id).map(x => (
-                  <a key={x.sub} href={`#/${x.tab}/${x.sub}`} className={`tabs__tab ${x.className}`} aria-current={shortcut === x ? 'page' : undefined}>
-                    {x.emoji ? <span className="tabs__emoji" aria-hidden="true">{x.emoji}</span> : x.icon && <Icon name={x.icon} size={13} />}<span>{x.label}</span>
-                  </a>
-                ))}
-              </Fragment>
-            ))}
-          </nav>
           {dailyLive() ? <DailyChip /> : <GiveawayChip />}
           <Social className="top__social" />
           <WalletButton />
+        </div>
+        <div className="top__nav">
+          <nav className="wrap tabs" aria-label="Sections" ref={tabsRef}>
+            {NAV.map(group => {
+              const items = group.map(key => {
+                const sc = SHORTCUTS.find(x => x.sub === key), t = TABS.find(x => x.id === key)
+                if (sc) return (
+                  <a key={sc.sub} href={`#/${sc.tab}/${sc.sub}`} className={`tabs__tab ${sc.className}`} aria-current={shortcut === sc ? 'page' : undefined}>
+                    {sc.emoji ? <span className="tabs__emoji" aria-hidden="true">{sc.emoji}</span> : sc.icon && <Icon name={sc.icon} size={13} />}<span>{sc.label}</span>
+                  </a>
+                )
+                if (!t || !shown(t)) return null
+                return (
+                  <a key={t.id} href={`#/${t.id}`} className={`tabs__tab ${TAB_CLASS[t.id] ?? ''}`} aria-current={route.tab === t.id && !shortcut ? 'page' : undefined}>
+                    <Icon name={t.icon} size={13} /><span>{t.label}</span>
+                  </a>
+                )
+              }).filter(Boolean)
+              return items.length ? <span className="tabs__group" key={group[0]}>{items}</span> : null
+            })}
+          </nav>
         </div>
       </header>
 

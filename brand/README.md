@@ -1,5 +1,11 @@
 # COZMC brand kit
 
+**Version 4 (31 Dec 2026) is a proposal on the branch `claude/gallant-rubin-ww42tc`, for the founder's approval.** It keeps
+the approved identity and adds pages for navigation and buttons, the Holo Studio, the Gallery and artist credits,
+Starprints and the Zodiac Reapers, the Playtest Lab and the Six Paths, arcade covers, social graphics, and standards. The
+versions before it are in `archive/`: `brand-kit-v3-2026-12-17.*` (the one in `main`) and `brand-kit-v3-2026-12-31.*`
+(sent in chat on 31 Dec). See review/README.md for the review it belongs to.
+
 `COZMC-Brand-Kit.pdf` is the brand kit to share with people and other AIs: the logo and icon, colours, fonts, interface style, voice and the site's design tokens. Its text is real text, so an AI can read every hex code and line.
 
 It is built from the live site's own code (`src/styles.css`, `index.html`, `src/config.ts`, `src/lib/tiers.ts`, `src/data/quotes.ts`) and its artwork in `public/assets` and `public/icons`. Nothing in this folder is part of the website build.
@@ -11,5 +17,8 @@ It is built from the live site's own code (`src/styles.css`, `index.html`, `src/
 ```bash
 node brand/render-pdf.mjs
 ```
+
+Then, to bring the PDF from about 13 MB to about 6 (the pictures recompressed, the text unchanged): `pip install pikepdf`, then
+`python3 brand/shrink-pdf.py brand/COZMC-Brand-Kit.pdf brand/COZMC-Brand-Kit.pdf.tmp && mv brand/COZMC-Brand-Kit.pdf.tmp brand/COZMC-Brand-Kit.pdf`.
 
 It needs Playwright (`npm i -D playwright`, then `npx playwright install chromium`, if it isn't installed) and an internet connection for the Google Fonts.

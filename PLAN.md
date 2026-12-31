@@ -131,7 +131,7 @@ On 25 Dec, 19 of the 59 other branches held commits that aren't in `main`.
 | `claude/relaxed-mccarthy-j35qpz` | plan and research for a Starprints zodiac holographic gallery card. **Replaced** by the live Zodiac gallery and Holo Studio (30 Dec): don't merge or build from it. Kept only for its research on how Algorand wallets show NFTs, and for one open question: the live site credits the Zodiac art to BEX, the plan to "Art From SOL" | 31 Dec |
 | `claude/adoring-pascal-4w6dvn` | a note for docs/slingshot-go-live.md. Its last sentence is out of date: it says the Live burns flame icon and banner are still being drawn, but both were merged on 23 Dec and are live | 21 Dec |
 | `claude/awesome-darwin-ltk99c` | the header's Community link in the wordmark's foil | 18 Dec |
-| `claude/gallant-rubin-ww42tc` | the COZMC brand kit PDF | 3 Dec |
+| `claude/gallant-rubin-ww42tc` | the website, brand and Holo Studio review of 31 Dec (review/README.md): the header's destinations on a row of their own in groups, the Holo Studio beside the Gallery and on Home and the Gallery's front page, Home's five ways in, lighter game covers and a cover template, and brand kit v4 for approval. Not merged or deployed: for Mark | 31 Dec |
 | `claude/dazzling-rubin-badny5` | early quantum-account work, probably replaced by `main`'s own (30 Nov and 17 Dec); compare them before merging | 28 Nov |
 | `fix/discord-invite`, `cozmc-site-update` and the ten `cozmling-*` branches | from an older history (they start at a 14 Oct "Initial commit") and share no commit with `main`. Don't merge them; Mark decides whether to delete them. | 13–24 Nov |
 
