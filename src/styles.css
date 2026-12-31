@@ -1601,8 +1601,9 @@ html:has(.cabinet) { scroll-padding-top: 0 }   /* no sticky header to clear on g
 .dpb__game { position: relative; display: block; border: 2px solid #6b5212; background: #000; text-decoration: none; overflow: hidden; transition: border-color .15s, transform .08s }
 .dpb__game:hover, .dpb__game:focus-visible { border-color: var(--gold); transform: translate(-1px, -1px) }
 .dpb__game canvas { display: block; width: 100%; height: auto; image-rendering: pixelated }
-.dpb__tag { position: absolute; left: 10px; top: 10px; padding: 5px 7px; background: var(--gold); color: #1a1200; font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .06em }
-.dpb__title { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 10px; background: linear-gradient(transparent, #000c 55%); font: 700 16px var(--pixel); text-transform: uppercase; color: var(--text) }
+/* (just above the name: at the top it would cover the title that is in most covers) */
+.dpb__tag { position: absolute; z-index: 1; left: 12px; bottom: 38px; padding: 5px 7px; background: var(--gold); color: #1a1200; font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .06em }
+.dpb__title { position: absolute; left: 0; right: 0; bottom: 0; padding: 64px 12px 10px; background: linear-gradient(transparent, #000c 70%); font: 700 16px var(--pixel); text-transform: uppercase; color: var(--text) }
 .dpb__board { margin: 0; background: rgba(0,0,0,.55); border: 1px solid #3a2d0c; padding: 4px 12px }
 .dp-win { font: 700 12px var(--label); color: var(--gold); text-transform: uppercase; letter-spacing: .06em }
 .dp-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
