@@ -27,8 +27,9 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 
 ## What has to be built (way A)
 
-1. **A Zodiac kind** in the mint engine: its own table (with the sign and the copy's number, and a database rule
-   that a sign can't go past its supply even when two people buy the last copy at once), unit `ZODIAC`, label
+1. **A Zodiac kind** in the mint engine: its own table (with the sign and the copy's number, and database rules
+   that a sign can't go past its supply even when two people buy the last copy at once, and that a wallet holds at
+   most **one copy of each sign**: Mark, 31 Dec), unit `ZODIAC`, label
    "Zodiac <Sign>", note `cozmc:zodiac:v1`, and a check against the edition's supply.
 2. **The price: 20 ALGO a copy** (Mark, 31 Dec). Today every mint costs the player a fixed 0.01 ALGO that buys and
    burns COZMC; the engine's fee check needs a price of its own per kind, checked on the server the same way. The
@@ -78,5 +79,5 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 4. ~~BEX~~: has agreed to the sale (31 Dec); any share is the team's to settle off the site.
 5. ~~The credit~~: "Art From SOL" on the NFTs (decided 31 Dec). The site keeps "Art by BEX" and BEX's raven mark for now:
    a change to "Art From SOL" was made and undone on 31 Dec (Mark).
-6. A limit per wallet (for example one copy of each sign)?
+6. ~~A limit per wallet~~: one copy of each sign per wallet, so at most 12 (decided 31 Dec).
 7. The same issuer wallet as Starprints and cards, or its own?
