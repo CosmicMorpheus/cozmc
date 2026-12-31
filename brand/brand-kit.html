@@ -626,22 +626,23 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
   <div class="kicker">16 · Review R1</div>
   <h1 style="margin-bottom:6px">What this revision changed</h1>
   <p class="lede">ChatGPT's independent review R1 (31 Dec 2026) of the website and of v4. Every point was checked against the live site (<code>main</code> d8011d8b, 31 Dec 2026); this page says where each one stands.</p>
-  <table style="font-size:7.8pt">
-    <tr><th>Point</th><th>In this kit</th><th>On the site</th></tr>
+  <table style="font-size:7.4pt">
+    <tr><th style="width:34%">Point</th><th style="width:13%">In this kit</th><th>On the site</th></tr>
     <tr><td>Wording: provenance, the one-line description, Guardians minted 21 Dec</td><td>Done (pages 1, 2, 11)</td><td>The Gallery's Six Paths text still says Guardian NFTs aren't live: new words await the founder</td></tr>
     <tr><td>Type roles: Silkscreen for pixel moments only, cover titles in Saira</td><td>Done (pages 5, 14)</td><td>Already so</td></tr>
-    <tr><td>Colour roles: gold only for rewards; Studio accents violet and cyan</td><td>Done (pages 4, 8, 12)</td><td>Home's "Discover · Personalize · Create" line is still gold: to change</td></tr>
+    <tr><td>Colour roles: gold only for rewards; Studio accents violet and cyan</td><td>Done (pages 4, 8, 12)</td><td>Done: the line is violet *</td></tr>
     <tr><td>Navigation overflow: ‹ › buttons or More, never smaller type</td><td>Done (page 7)</td><td>Live: ‹ › buttons at the row's ends</td></tr>
-    <tr><td>Touch targets: a 44px hit area for 36px buttons</td><td>Done (page 7)</td><td>To audit</td></tr>
+    <tr><td>Touch targets: a 44px hit area for 36px buttons</td><td>Done (page 7)</td><td>Audited on 12 pages: small buttons, the burn bar, the wordmark, the close button and footer links now reach 44px *. Left: checkboxes (their labels take the tap), the 41px skip link, a few text buttons and the Studio's own controls</td></tr>
     <tr><td>Studio credit under the cards: "Artwork by BEX and COZMC"</td><td>Done (page 8)</td><td>Live</td></tr>
-    <tr><td>Saving and ownership wording</td><td>Done (pages 8, 10)</td><td>Home says much the same; to align word for word</td></tr>
-    <tr><td>One sweep of light, not a loop</td><td>Done (pages 8, 14)</td><td>The shine loops every 7s: to change</td></tr>
-    <tr><td>Find your sign: say what it does first; 6 / 3 columns; focus outline</td><td>Done (page 10)</td><td>Live: the sentence comes first. Still to do: 6 / 3 columns (now 12, 6, 4 and 3) and the 2px green focus outline</td></tr>
+    <tr><td>Saving and ownership wording</td><td>Done (pages 8, 10)</td><td>Done, word for word *</td></tr>
+    <tr><td>One sweep of light, not a loop</td><td>Done (pages 8, 14)</td><td>Done: once as the cards come into view, again on hover *</td></tr>
+    <tr><td>Find your sign: say what it does first; 6 / 3 columns; focus outline</td><td>Done (page 10)</td><td>Live: the sentence comes first. Done: 6 / 3 columns, 72px tiles, the green focus outline *</td></tr>
     <tr><td>Artwork shown whole; crops only as reviewed copies</td><td>Done (page 9)</td><td>Already so for artwork</td></tr>
     <tr><td>Cover contract: files, sizes, no markings, safe zones, one title, Mist subtitles</td><td>Done (page 12)</td><td>Live since 31 Dec: five text-free covers, one title per card, a clean cover falls back to the original</td></tr>
     <tr><td>Motion: approved loops as named exceptions</td><td>Done (page 14)</td><td>Already so</td></tr>
-    <tr><td>Accessibility: a target, not a certificate; Mist on raised panels</td><td>Done (page 14)</td><td>Dim on raised panels: to audit</td></tr>
+    <tr><td>Accessibility: a target, not a certificate; Mist on raised panels</td><td>Done (page 14)</td><td>Audited (axe, 12 pages, phone and desktop): one Dim note on the Starprints page failed at 4.47:1 and is now Mist *; nothing else</td></tr>
   </table>
+  <p style="font-size:7.6pt;color:var(--mist);margin-top:4px">* Done on the branch <code>fix/brand-kit-site-follow-up</code>, not live yet.</p>
   <h2 style="margin-top:10px">For the founder</h2>
   <ul class="plain" style="font-size:8.6pt;line-height:1.38">
     <li><b>Connect</b> as an outlined button while no wallet is connected (review NAV-02).</li>

@@ -1,8 +1,10 @@
 /* The Holo Studio's place on Home and on the Gallery's front page: three of the gallery's artworks as finished holo cards, a way
    into the free Studio, and the twelve signs of BEX's Zodiac artworks. The cards are still pictures of the Studio's own renderer
    (public/assets/holo-showcase, captured on cozmc.live on 31 Dec 2026 with the default look), so no card renderer runs on these
-   pages: the Studio itself (src/holo/) loads only on #/holo-studio. Only the light across them moves, and not for anyone who asks
-   for less motion. */
+   pages: the Studio itself (src/holo/) loads only on #/holo-studio. Only a streak of light moves: once across each card as the
+   cards come into view, and again when one is pointed at or focused; never for anyone who asks for less motion (brand kit,
+   pages 8 and 14). */
+import { useEffect, useRef, useState } from 'react'
 import { ZODIAC_PATHS } from '../cozmling/components/zodiacPaths'
 import { galleryHref } from '../gallery/model'
 import { Icon } from './Pixel'
@@ -35,7 +37,7 @@ export function ZodiacPicker({ compact = false }: { compact?: boolean }) {
         {ZODIAC_SIGNS.map(([sign, name, title]) => (
           <li key={sign}>
             <a className="zpick__sign" href={studioHref(zodiacId(sign))} aria-label={`${name}: open ${title} by BEX in the Holo Studio`}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {ZODIAC_PATHS[sign].map(d => <path key={d} d={d} />)}
               </svg>
               <span>{name}</span>
@@ -44,8 +46,8 @@ export function ZodiacPicker({ compact = false }: { compact?: boolean }) {
         ))}
       </ul>
       <p className="zpick__note">
-        <a className="link" href={galleryHref('zodiac-starprints')}>Read what BEX put into each one</a>.
-        {' '}Looking for your own birth chart? That’s a <a className="link" href="#/starprints">Starprint</a>.
+        Looking for a birth chart? <a className="link" href="#/starprints">Make a Starprint</a>.
+        {' '}Curious about the art? <a className="link" href={galleryHref('zodiac-starprints')}>Read what BEX put into each sign</a>.
       </p>
     </div>
   )
@@ -53,8 +55,17 @@ export function ZodiacPicker({ compact = false }: { compact?: boolean }) {
 
 /** The Holo Studio's showcase. `place` sets the heading level and which way on is offered second. */
 export function HoloShowcase({ place = 'home' }: { place?: 'home' | 'gallery' }) {
+  // the cards' one sweep of light starts when they come into view (at once where the browser can't tell)
+  const stage = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = stage.current
+    if (!el || typeof IntersectionObserver === 'undefined') { setSeen(true); return }
+    const watch = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { setSeen(true); watch.disconnect() } }, { threshold: 0.4 })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
   return (
-    <section className={`holo-show holo-show--${place}`} aria-labelledby={`holo-show-${place}`}>
+    <section className={`holo-show holo-show--${place}${seen ? ' holo-show--seen' : ''}`} aria-labelledby={`holo-show-${place}`}>
       <div className="holo-show__copy">
         <p className="holo-show__kicker"><Icon name="holo" size={12} /> COZMC Holo Studio</p>
         <h2 id={`holo-show-${place}`} className="holo-show__title">Art reimagined by you.</h2>
@@ -65,9 +76,9 @@ export function HoloShowcase({ place = 'home' }: { place?: 'home' | 'gallery' })
           {place === 'home' ? <a className="btn btn--ghost" href={galleryHref()}>Explore the Gallery</a>
             : <a className="btn btn--ghost" href={galleryHref('zodiac-starprints')}>See the Zodiac Reapers</a>}
         </div>
-        <p className="holo-show__fine"><b>Free to explore. No wallet required.</b> Your looks stay in this browser. Trying a look doesn’t mint anything or make you the owner of the artwork.</p>
+        <p className="holo-show__fine"><b>Free to try. No wallet needed.</b> Your look settings stay in this browser. Trying a look does not mint or transfer an NFT or give you ownership of the artwork.</p>
       </div>
-      <div className="holo-show__stage">
+      <div className="holo-show__stage" ref={stage}>
         {CARDS.map(c => (
           <a key={c.id} className={`holo-show__card holo-show__card--${c.side}`} href={studioHref(c.id)} aria-label={`${c.title}, ${c.art}: open it in the Holo Studio`}>
             <img src={`/assets/holo-showcase/${c.src}-${c.w[1]}.webp`} srcSet={`/assets/holo-showcase/${c.src}-${c.w[0]}.webp ${c.w[0]}w, /assets/holo-showcase/${c.src}-${c.w[1]}.webp ${c.w[1]}w`}
