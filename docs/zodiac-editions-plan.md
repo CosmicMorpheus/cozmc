@@ -7,7 +7,7 @@ are open. How the existing minting works, and what it taught us: `docs/minting-n
 
 ## What a Zodiac edition is
 
-- Twelve editions, one per sign, Aries to Pisces, each a fixed number of copies (**Mark: how many**).
+- Twelve editions, one per sign, Aries to Pisces, **100 copies of each** (Mark, 31 Dec): 1,200 in all.
 - Every copy has the same picture: BEX's artwork as it is in `public/gallery/zodiac-starprints/` (those files must not
   change: GALLERY.md). A still picture, not the Holo Studio's moving card.
 - Each copy is numbered: "Aries 7 of 100".
@@ -66,7 +66,7 @@ unique. B is cheaper per copy but needs a new delivery flow and can't number cop
 
 ## Decisions for Mark
 
-1. How many copies of each sign (the same for all twelve, or different)?
+1. ~~How many copies~~: 100 of each sign, 1,200 in all (decided 31 Dec).
 2. ~~The price~~: 10 ALGO a copy (decided 31 Dec). Still open: where the 10 ALGO goes (the team's wallet, a COZMC burn, BEX's share, or a mix)?
 3. Way A (one asset per copy) or B (one asset per sign)?
 4. BEX: permission to sell, and BEX's share?
