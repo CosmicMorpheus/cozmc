@@ -87,6 +87,11 @@ wide, so a larger original would look sharper.
    BEX)?; new words for the Six Paths collection, whose description still says the Guardian NFTs aren't live; text-free
    game covers (asked of ChatGPT). Details: review/README.md.
 
+## Opening: the Zodiac editions (31 Dec 2026)
+
+12 artworks by BEX, 100 numbered NFT copies of each, 20 ALGO a copy to the team's wallet, one of each sign per wallet. How it works: `docs/zodiac-sale.md`. The steps, each with Mark's yes: `docs/zodiac-go-live.md`.
+Mark's go for steps 1 to 3 (open for one wallet of Mark's): 31 Dec. Open for everybody: not yet. **While this is under way, nobody else deploys `main`.**
+
 ## Next: Starprint NFTs on MainNet
 
 Switched on 27 Dec (deploy `6b314260`). On c0zmc: `COZMC_STARPRINTS_ENABLED=1`, `COZMC_STARPRINT_MINT=1`,

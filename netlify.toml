@@ -180,6 +180,10 @@
   from = "/slingshot/*"
   to = "/#/slingshot/:splat"
   status = 302
+[[redirects]]
+  from = "/zodiac/*"
+  to = "/#/zodiac/:splat"
+  status = 302
 # (the pictures are in /gallery/, so only the name itself)
 [[redirects]]
   from = "/gallery"

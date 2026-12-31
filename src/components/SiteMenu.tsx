@@ -6,6 +6,7 @@ import { XIcon } from '@phosphor-icons/react/X'
 import { GAMES } from '../arcade/games'
 import { EVENT_HORIZON_ANNOUNCED } from '../config'
 import { COZMLINGS_HIDDEN } from '../cozmling/flags'
+import { ZODIAC_SALE } from '../zodiac/flags'
 import { Icon, type ICONS } from './Pixel'
 
 type Destination = {
@@ -47,6 +48,7 @@ const DESTINATIONS: Destination[] = [
   ...PAGES,
   ...GAMES.map(game => ({ path: `arcade/${game.id}`, label: game.title, description: game.tagline, icon: 'arcade' as const, group: 'Games', keywords: `play game ${game.id.replaceAll('-', ' ')}` })),
   // found by searching only: the way there is the gallery
+  ...(ZODIAC_SALE ? [{ path: 'zodiac', label: 'Zodiac editions', description: 'Buy a numbered copy of a Zodiac artwork', icon: 'gallery' as const, group: 'Discover & create', keywords: 'zodiac nft buy mint copy edition starprints bex aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces' }] : []),
   { path: 'community/gallery/zodiac-starprints', label: 'Zodiac artworks', description: 'BEX’s twelve pictures, one for each sign', icon: 'gallery', group: 'Discover & create', keywords: 'zodiac starprints reapers bex gallery art aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces' },
   { path: 'arcade/adrift', label: 'Adrift', description: 'Word rescue: the daily word, or a five-explorer Rescue Run', icon: 'arcade', group: 'Games', keywords: 'play game word puzzle daily rescue run astronaut letters guess hangman' },
 ]

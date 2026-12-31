@@ -2135,6 +2135,9 @@ p, li, dd, figcaption { text-wrap: pretty }
 .gal-tile__sign { padding: 10px 12px 0; font: 700 12px var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--phos) }
 .gal-tile__sign + .gal-tile__title { padding-top: 3px }
 .gal-tile:hover .gal-tile__title, .gal-tile:focus-visible .gal-tile__title { color: var(--text) }
+/* below a Zodiac artwork, the button to its sale (in a build made for it): at the same height for a whole row */
+.gal-grid li:has(.gal-buy) { display: grid; grid-template-rows: 1fr auto; gap: 6px }
+.gal-buy { width: 100%; min-height: 44px; padding-inline: 6px; text-align: center }
 
 /* the enlarged view */
 .modal__box--gallery { width: min(1040px, 100%); padding: clamp(14px, 3vw, 26px) }

@@ -14,6 +14,7 @@
     "check:live": "node scripts/check-live.mjs",
     "test:move": "node scripts/test-move.mjs",
     "test:browser": "node scripts/test-browser.mjs",
+    "demo:zodiac": "node scripts/demo/zodiac.mjs",
     "slingshot:build": "node scripts/slingshot/build.mjs",
     "slingshot:test": "tsx --test tests/slingshot-contract.localnet.ts",
     "slingshot:local": "tsx scripts/slingshot/play-local.ts",

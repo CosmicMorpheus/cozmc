@@ -22,6 +22,7 @@ import { sfx } from './arcade/sfx'
 import { COZMLING_DEV, COZMLING_V2, CozmlingProvider } from './cozmling'
 import { COZMLING_WALLET_ACCOUNT, COZMLINGS_HIDDEN } from './cozmling/flags'
 import { Recovery } from './components/Recovery'
+import { ZODIAC_SALE } from './zodiac/flags'
 import './six-paths/six-paths.css'
 
 const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a']
@@ -51,13 +52,15 @@ const About = lazy(() => import('./tabs/About').then(m => ({ default: m.About })
 const Starprints = lazy(() => import('./starprints/StarprintsPage').then(m => ({ default: m.StarprintsPage })))
 // the free Holo Studio (#/holo-studio): its own tab beside the Gallery since 31 Dec 2026, in the footer and the menu, and the way on from the gallery's artworks
 const HoloStudio = lazy(() => import('./holo/HoloStudio').then(m => ({ default: m.HoloStudio })))
+// the sale of the Zodiac editions (#/zodiac/<sign>), reached from the gallery: only in a build made for it, otherwise none of it is in the build
+const ZodiacSale = ZODIAC_SALE ? lazy(() => import('./zodiac/ZodiacSale').then(m => ({ default: m.ZodiacSale }))) : null
 // the rebuilt Cozmling page: only when it is switched on (otherwise none of it is even in the build)
 const CozmlingV2 = COZMLING_V2 && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/screens/CozmlingApp').then(m => ({ default: m.CozmlingApp }))) : null
 // only in local work and on the preview site, and only when the rebuilt Cozmling is switched on
 const CozmlingDev = COZMLING_DEV && !COZMLING_WALLET_ACCOUNT && !COZMLINGS_HIDDEN ? lazy(() => import('./cozmling/dev/DevPanel').then(m => ({ default: m.DevPanel }))) : null
 
-/** The header's tabs. */
-export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about' | 'holo-studio'
+/** The header's tabs, and the Zodiac sale, which TABS and the footer leave out. */
+export type TabId = 'home' | 'starprints' | 'cozmling' | 'arcade' | 'event-horizon' | 'community' | 'about' | 'holo-studio' | 'zodiac'
 type IconName = keyof typeof ICONS
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -131,7 +134,9 @@ function parse(): { tab: TabId; sub: string | null; extra: string | null } {
   if (moved) history.replaceState(null, '', `#/${moved}`)
   let [t, sub, extra] = moved?.split('/') ?? [name, ...rest]
   t = t.replace(/^holo-studio\?.*/, 'holo-studio')   // #/holo-studio?artwork=<id>: the Studio reads which one itself
-  const tab = (TABS.some(x => x.id === t) ? t : 'home') as TabId
+  // while the Zodiac editions aren't for sale, their address opens the same artworks in the gallery
+  if (t === 'zodiac' && !ZODIAC_SALE) { history.replaceState(null, '', '#/community/gallery/zodiac-starprints'); return { tab: 'community', sub: 'gallery', extra: 'zodiac-starprints' } }
+  const tab = (TABS.some(x => x.id === t) || t === 'zodiac' ? t : 'home') as TabId
   // the Minted cards page was taken off the site (the founder's call, 28 Dec 2026): its link opens My player card
   if (tab === 'arcade' && sub === 'minted-cards') { history.replaceState(null, '', '#/arcade/card'); return { tab, sub: 'card', extra: null } }
   if (tab === 'arcade' && sub === 'slingshot') { history.replaceState(null, '', '#/event-horizon/slingshot'); return { tab: 'event-horizon', sub, extra: null } }   // its address before Event Horizon
@@ -248,7 +253,7 @@ export function App() {
   useEffect(() => {
     if (route.tab === 'community' && route.sub === 'gallery') return   // the gallery names its own collections
     const game = route.tab === 'arcade' && route.sub ? GAMES.find(g => g.id === route.sub) : null
-    if (route.tab === 'holo-studio') return   // named by the page
+    if (route.tab === 'holo-studio' || route.tab === 'zodiac') return   // named by the page
     const page = SECTIONS[route.tab]?.find(s => s.id && s.id === route.sub)
     const label = page?.label ?? TABS.find(t => t.id === route.tab)?.label
     document.title = game ? `${game.title} | COZMC Arcade` : route.tab === 'arcade' && route.sub === 'adrift' ? 'Adrift | COZMC Arcade' : route.tab === 'home' ? 'COZMC: community & philosophy on Algorand' : `${label} | COZMC`
@@ -356,6 +361,7 @@ export function App() {
         )}
         {route.tab === 'about' && <About />}
         {route.tab === 'holo-studio' && <HoloStudio />}
+        {ZodiacSale && route.tab === 'zodiac' && <ZodiacSale sign={route.sub} />}
         </Recovery>
         </div>
         </Suspense>

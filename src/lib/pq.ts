@@ -89,10 +89,11 @@ export function simulationTxn(txn: algosdk.Transaction, signer: string | null = 
   return new algosdk.SignedTransaction({ txn, sgnr: signer ? algosdk.Address.fromString(signer) : undefined })
 }
 
-/** Simulate a group the way it will be signed (see simulationTxn); unsigned, nothing is sent. */
-export async function simulateGroup(algod: algosdk.Algodv2, txns: algosdk.Transaction[], signer: string | null = null) {
+/** Simulate a group the way it will be signed (see simulationTxn); unsigned, nothing is sent. signed: the transactions at its end that
+    somebody else has signed already, as they are. */
+export async function simulateGroup(algod: algosdk.Algodv2, txns: algosdk.Transaction[], signer: string | null = null, signed: algosdk.SignedTransaction[] = []) {
   const req = new algosdk.modelsv2.SimulateRequest({
-    txnGroups: [new algosdk.modelsv2.SimulateRequestTransactionGroup({ txns: txns.map(t => simulationTxn(t, signer)) })],
+    txnGroups: [new algosdk.modelsv2.SimulateRequestTransactionGroup({ txns: [...txns.map(t => simulationTxn(t, signer)), ...signed] })],
     allowEmptySignatures: true, fixSigners: true,
   })
   return (await algod.simulateTransactions(req).do()).txnGroups[0]
