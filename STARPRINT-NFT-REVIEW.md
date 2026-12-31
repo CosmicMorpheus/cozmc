@@ -142,7 +142,7 @@ birthday, birth time or anything about the player. A test checks this.
   answer is lost, it sends the very same payment again, which Algorand takes once at most; and it asks the wallet for
   another only once the first can never arrive: its window has closed (about 47 minutes) and an indexer that has read
   past that window doesn't have it. While a wallet is open, the mint may be paid for from another tab or device: the
-  server is asked once more before anything is sent. And while the server can't look for an earlier payment, it offers no
+  server is asked once more before anything is sent, and two tabs do that one after the other. And while the server can't look for an earlier payment, it offers no
   price. When a phone doesn't answer for a minute, the page offers to start again: the server is asked first, and only the
   newest request to the wallet counts, so approving an older one later sends nothing.
 - **Delivery**: only to the owning wallet, only after it opts in, and with a supply of 1 it can only ever be
@@ -274,8 +274,9 @@ To switch MainNet off again, unset `COZMC_STARPRINT_MAINNET` (it falls back to T
 
 ## Known limits
 
-- A fee payment is remembered on the device that paid it. If the player starts again on another device
-  before the mint finishes, they could pay twice.
+- A player who pays for the same mint on two devices within seconds of each other can still pay twice (one asset is made):
+  the server only learns of the first payment once it is on Algorand. Two tabs of one browser take turns, so they can't.
+- While the indexer doesn't answer, or is more than about a minute behind, nobody can start to pay for a mint.
 - The asset's metadata lives at a cozmc.live address (no MainNet Starprint was minted at cozmc.us). If that address ever changes, older Starprints keep
   pointing at the old one (ARC-19 would fix this).
 - The asset's name is "Starprint #N" and the unit name is STAR. Both fit Algorand's limits (32 and 8 bytes).
