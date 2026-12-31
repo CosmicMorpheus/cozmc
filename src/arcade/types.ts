@@ -81,8 +81,8 @@ export interface ArcadeGame {
   coverArt?: string
   /** The game's artwork without any lettering (the brand kit's cover template, page 12): shown in place of `coverArt`, with
       `coverArt` as its fallback. The page names the game beside it. `cover-clean.webp`, 1280 x 960, with its 640px copy.
-      Moon Bounce and Brick by Brick since 31 Dec 2026. Reaper Relics and Infinity Maze keep their covers (the founder's
-      call, 31 Dec 2026). */
+      Moon Bounce, Brick by Brick, Moonshot, Nightshift Salvage and COZMC Billiards since 31 Dec 2026. Reaper Relics and
+      Infinity Maze keep their covers (the founder's call, 31 Dec 2026). */
   coverArtClean?: string
   controls: string[]
   /** logical canvas size; the cabinet scales it up with crisp pixels */

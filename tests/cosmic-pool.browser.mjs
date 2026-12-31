@@ -47,7 +47,7 @@ try {
     await page.goto(`${SITE}/#/arcade`)
     const card = page.locator('.cab', { has: page.getByRole('heading', { name: 'COZMC Billiards', exact: true }) })
     await card.scrollIntoViewIfNeeded()
-    await page.waitForFunction(() => [...document.images].some(i => /\/cosmic-pool\/cover(-640)?\.webp$/.test(i.currentSrc) && i.complete && i.naturalWidth > 0))   // loaded: the 640px copy on most screens (GameThumb's srcset), the full one on sharp, wide ones (with srcset, naturalWidth is the slot's width)
+    await page.waitForFunction(() => [...document.images].some(i => /\/cosmic-pool\/cover(-clean)?(-640)?\.webp$/.test(i.currentSrc) && i.complete && i.naturalWidth > 0))   // loaded: the 640px copy on most screens (GameThumb's srcset), the full one on sharp, wide ones (with srcset, naturalWidth is the slot's width)
     const titles = await page.locator('.cab__screen').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
     assert.deepEqual(titles.slice(0, 7), ['Moon Bounce', 'Brick by Brick', 'Moonshot', 'Infinity Maze', 'Reaper Relics', 'Nightshift Salvage', 'COZMC Billiards'].map(t => `Play ${t}`), 'the cabinets keep their order, with COZMC Billiards last')
     await page.waitForTimeout(500)

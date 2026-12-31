@@ -133,6 +133,7 @@ export const moonshot: ArcadeGame = {
   title: 'Moonshot',
   tagline: 'Fire the astronaut. How far can it go?',
   coverArt: '/assets/moonshot/cover.webp',
+  coverArtClean: '/assets/moonshot/cover-clean.webp',   // text-free (ChatGPT, 31 Dec 2026); the title comes from the page
   controls: ['Space / tap: lock the angle, then the power', 'In flight: tap for a jetpack puff (3 per launch)', 'Fuel cans and pads boost you', 'Skim a black hole to slingshot; octos grab'],
   width: W, height: H,
   maxScore: 250_000,
