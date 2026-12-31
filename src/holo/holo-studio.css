@@ -66,6 +66,51 @@
 .holo-studio__actions { padding: 8px 0; border-top: 1px solid var(--hair) }
 .holo-studio [aria-disabled="true"]:not(.btn) { opacity: .5; cursor: default }
 
+/* ---------- Holo Studio 1.3: choices, the foil's finishes, and the foil brush ---------- */
+.holo-studio__choices { display: grid; gap: 8px }
+.holo-studio__choices h3 { font: 460 15px var(--sans); color: #ebeff6 }
+.holo-studio__choices > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 3px; border: 1px solid #cedcff33; border-radius: 10px; background: #060c16a8 }
+.holo-studio__choices button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 6px; border: 1px solid transparent; border-radius: 7px; color: var(--fog); font: 500 14px var(--sans) }
+.holo-studio__choices button:hover { color: #fff }
+.holo-studio__choices button[aria-pressed="true"] { color: var(--mint); background: #9af9d519; border-color: #9af9d545 }
+.holo-studio__swatch { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1px #0008 }
+.holo-studio__swatch--galaxy { background: conic-gradient(#b242ff, #05ebf7, #76ffa4, #ffe139, #fa43f6, #b242ff) }
+.holo-studio__swatch--gold { background: radial-gradient(circle at 35% 30%, #fffcda, #ffda58 45%, #f7ab4d) }
+.holo-studio__swatch--prism { background: conic-gradient(#00fbdc, #54ceff, #8977ff, #fa74ff, #ff9993, #fff783, #00fbdc) }
+.holo-studio__swatch--ice { background: radial-gradient(circle at 35% 30%, #ffffff, #a4eaff 45%, #95beff) }
+.holo-studio__hint { margin-top: -4px; color: #c5cfe1; text-wrap: pretty }
+.holo-studio__buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 8px }
+@media (max-width: 400px) { .holo-studio__choices[aria-label="Foil finish"] .holo-studio__swatch { display: none } }
+
+.holo-brush { width: min(94vw, 636px, max(364px, 100svh - 210px)); max-width: 94vw; max-height: 96svh; margin: auto; padding: 14px 22px 16px; overflow: auto;
+  border: 1px solid #bed6fc2d; border-radius: 18px; background: #101929; color: var(--text); overscroll-behavior: contain;
+  --mint: #9af9d5; --fog: #a6b0c1 }
+.holo-brush::backdrop { background: #02040acc }
+.holo-brush__bar { display: flex; align-items: center; justify-content: space-between }
+.holo-brush h2 { font: 600 21px var(--sans) }
+.holo-brush > p { margin: 0 0 13px; font-size: 14px; color: #c5cfe1 }
+.holo-brush__tools { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px }
+.holo-brush__mode { display: flex; gap: 3px; padding: 3px; border: 1px solid #cedcff33; border-radius: 10px; background: #060c16a8 }
+.holo-brush__mode button { min-height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; color: var(--fog) }
+.holo-brush__mode button[aria-pressed="true"] { color: var(--mint); background: #9af9d519; border-color: #9af9d545 }
+.holo-brush__size { flex: auto; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px }
+.holo-brush__size input { grid-column: auto !important }
+.holo-brush__paper { position: relative; isolation: isolate; overflow: hidden; width: min(100%, max(220px, 100svh - 266px)); aspect-ratio: 1; margin: auto;
+  border-radius: 11px; background: #05070d; box-shadow: 0 0 0 1px #cedcff33; user-select: none; -webkit-user-select: none }
+.holo-brush__paper img, .holo-brush__paper canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none }
+.holo-brush__paper canvas { z-index: 1; pointer-events: auto; touch-action: none; cursor: none; opacity: .58; outline: none }
+.holo-brush__paper:focus-within { box-shadow: 0 0 0 2px var(--mint) }
+.holo-brush__cursor { position: absolute; z-index: 2; aspect-ratio: 1; translate: -50% -50%; border: 1.5px solid var(--mint); border-radius: 50%;
+  background: #9af9d52b; box-shadow: 0 0 0 1px #000c, inset 0 0 0 1px #000c; pointer-events: none }
+.holo-brush__cursor[data-erase] { border-color: #fff; background: #090d1366 }
+.holo-brush__keys { position: absolute; z-index: 2; inset: auto 0 0; padding: 6px; font-size: 12px; text-align: center; background: #060910dc; pointer-events: none }
+.holo-brush__paper canvas:not(:focus-visible) ~ .holo-brush__keys { display: none }
+.holo-brush__keys[data-above] { inset: 0 0 auto }
+.holo-brush__warning { margin: 0; font-size: 13px; color: #ffd889 }
+.holo-brush__warning:not(:empty) { padding-top: 8px }
+.holo-brush .holo-brush__footer { grid-template-columns: repeat(3, auto) 1fr; margin-top: 14px }
+.holo-brush__apply { justify-self: end; padding: 0 18px !important; border-color: var(--mint) !important; color: var(--mint) !important; background: #9af9d519 !important }
+
 /* the eyes' own controls */
 .holo-studio__eyes { display: grid; gap: 12px; margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--hair) }
 .holo-studio__eyes h3 { display: flex; align-items: center; gap: 11px; font: 460 15px var(--sans); color: #ebeff6 }
@@ -119,9 +164,9 @@
   .holo-studio__stage > :not(canvas) { position: relative }
   @media (max-height: 559px) { .holo-studio__stage:not(:popover-open) { --card: min(60%, max(140px, 58svh)) } }
   @media (min-height: 560px) {
-    .holo-studio__edit[data-tab="effects"] > .holo-studio__stage:not(:popover-open) { position: sticky; top: 66px }
+    .holo-studio__edit:is([data-tab="foil"], [data-tab="cosmos"]) > .holo-studio__stage:not(:popover-open) { position: sticky; top: 66px }
     /* what the keyboard goes to comes to stand below the card, not behind it */
-    .holo-studio__edit[data-tab="effects"] > .holo-studio__panel :is(select, button, input) { scroll-margin-top: calc(160px + 1.4 * min(78vw, 32svh, 420px)) }
+    .holo-studio__edit:is([data-tab="foil"], [data-tab="cosmos"]) > .holo-studio__panel :is(select, button, input) { scroll-margin-top: calc(160px + 1.4 * min(78vw, 32svh, 420px)) }
   }
 }
 @media (min-width: 860px) {

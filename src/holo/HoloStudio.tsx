@@ -9,14 +9,17 @@
    - The artworks come from the catalogs in HOLO_CATALOGS (config.ts), joined by id with the list of what is on their cards
      (looks.ts). A new collection is one more catalog there: nothing here counts artworks or expects a zodiac sign.
    - The card is drawn by the supplied renderer, with the card's lettering (lettering.ts). Sparkle over 100 is a second layer of
-     sparkles, which design.mjs adds to it here, before the first card is made. */
+     sparkles, which design.mjs adds to it here, before the first card is made.
+   - Since Holo Studio 1.3 (31 Dec 2026, Mark's call): the foil's finish, angle, sweep and placement, the foil brush (FoilBrush.tsx)
+     and the sky (Cosmos), beside the eyes' glow and the placed glows the Studio already had. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 import { HOLO_CATALOGS } from '../config'
 import { galleryHref } from '../gallery/model'
 import { loadCatalog, loadKit, signName, useHoloCard, useStillOnly } from './cardStage'
 import { CONTROLS, EYES, GLOW, MAX_GLOWS, addSecondLayer, cardSettings, readDesign, sameDesign, secondLayer, startingDesign, stillAt } from './design.mjs'
-import type { Design, EyeGlow, Glow } from './design.mjs'
+import type { ControlName, Coverage, Design, EyeGlow, Finish, Glow, SkyMode, Stroke } from './design.mjs'
+import { FoilBrush } from './FoilBrush'
 import { createPreviewPreset } from './holo-adapter.mjs'
 import type { PublicCatalog, PublicCatalogArtwork } from './holo-adapter.mjs'
 import { loadLettering, useLettering } from './lettering'
@@ -69,13 +72,38 @@ const ICONS = {
   foil: <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />, sparkle: <path d="M10 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Zm9-3v6m-3-3h6m-3 13v4m-2-2h4" />,
   pulse: <path d="M2 12h5l3-9 4 18 3-9h5" />, tilt: <path d="m9 2 10 3-4 15-10-3zM2 11q-3 7 19 2m-3-3 4 3-3 4" />,
   reset: <path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6" />,
+  angle: <path d="M4 20 20 4M4 20h16M11 20a7 7 0 0 0-2-5" />, sweep: <path d="M3 12h13m-4-5 5 5-5 5M3 6h6M3 18h6" />,
+  brush: <path d="M6 14c-3 0-2 5-4 6 7 2 10-2 8-5-1-1-2-1-4-1Zm2 0L18 3a2 2 0 0 1 3 3L10 16" />,
+  sky: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" /></>,
+  image: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m3 17 5-5 4 4 3-3 6 6" /></>,
+  flow: <path d="M2 9q5-5 10 0t10 0M2 15q5-5 10 0t10 0" />, comet: <path d="M15 9 3 21m14-10L8 20m6-15L4 15" />,
 }
 const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="holo-icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>
 
-const EFFECTS: { name: 'foil' | 'sparkle' | 'tilt'; label: string; unit: string }[] = [
-  { name: 'foil', label: 'Foil intensity', unit: '%' }, { name: 'sparkle', label: 'Foil sparkle', unit: '%' },
-  { name: 'tilt', label: 'Tilt range', unit: '°' },
+type Shown = { name: ControlName; label: string; icon: keyof typeof ICONS; text: (n: number) => string }
+const pct = (n: number) => `${n}%`
+/** The foil's sliders. Tilt and sweep are seen only while the card moves, so it goes on moving while they are set. */
+const FOIL: Shown[] = [
+  { name: 'foil', label: 'Foil intensity', icon: 'foil', text: pct }, { name: 'sparkle', label: 'Foil sparkle', icon: 'sparkle', text: pct },
+  { name: 'angle', label: 'Reflection angle', icon: 'angle', text: n => `${n}°` },
+  { name: 'sweep', label: 'Sweep speed', icon: 'sweep', text: n => n ? `${n}×` : 'Off' },
+  { name: 'tilt', label: 'Tilt range', icon: 'tilt', text: n => `${n}°` },
 ]
+const MOVING: ControlName[] = ['tilt', 'sweep', 'flow']
+/** The sky's sliders (Cosmos). */
+const SKY: Shown[] = [
+  { name: 'nebula', label: 'Nebula background', icon: 'image', text: pct }, { name: 'twinkle', label: 'Star twinkle', icon: 'sparkle', text: pct },
+  { name: 'energy', label: 'Energy currents', icon: 'sky', text: pct }, { name: 'flow', label: 'Flow speed', icon: 'flow', text: pct },
+  { name: 'aurora', label: 'Aurora', icon: 'foil', text: pct }, { name: 'stardust', label: 'Stardust', icon: 'sparkle', text: pct },
+  { name: 'comets', label: 'Comets', icon: 'comet', text: pct },
+]
+const SKY_OFF = { nebula: 0, twinkle: 0, energy: 0, aurora: 0, stardust: 0, comets: 0 }
+const FINISHES: { id: Finish; label: string }[] = [{ id: 'galaxy', label: 'Galaxy' }, { id: 'gold', label: 'Gold' }, { id: 'prism', label: 'Prism' }, { id: 'ice', label: 'Ice' }]
+const PLACES: { id: Coverage; label: string; title: string }[] = [
+  { id: 'auto', label: 'Auto', title: 'Soft foil around the portrait’s edges' }, { id: 'frame', label: 'Frame', title: 'Foil only outside the picture' },
+  { id: 'full', label: 'Full', title: 'Foil across the whole card' }, { id: 'brush', label: 'Painted', title: 'Foil on the frame and on the details you paint' },
+]
+const SKY_PLACES: { id: SkyMode; label: string }[] = [{ id: 'behind', label: 'Behind art' }, { id: 'over', label: 'Over art' }]
 /** How bright the glows are once the first one is placed, and the eyes once something else about their glow is set. */
 const PULSE_ON = 60, EYES_ON = 80
 /** How long the card still stands after the last change, in ms. */
@@ -91,7 +119,7 @@ const filled = (value: number, { min, max }: { min: number; max: number }) => ({
 
 /** How wide the plain picture shows while the card is on its way (holo-studio.css). */
 const IMAGE_SIZES = '(max-width: 859px) 72vw, 500px'
-type Tab = 'effects' | 'glows'
+type Tab = 'foil' | 'cosmos' | 'glows'
 /** A step that Undo takes back: the glows before it, what it was, and whether it turned the pulse on. */
 type Step = { glows: Glow[]; what: string; lit: boolean }
 /** Numbers the steps, on and on: also after another tab or artwork, no two of them have the same name. */
@@ -103,7 +131,8 @@ export function HoloStudio() {
   const [chosen, setChosen] = useState('')                                             // the artwork
   const [designs, setDesigns] = useState<Record<string, Design | null>>({})            // changed on this visit; null: reset
   const [before, setBefore] = useState<{ id: string; design: Design } | null>(null)    // what the last reset replaced
-  const [tab, setTab] = useState<Tab>('effects')
+  const [tab, setTab] = useState<Tab>('foil')
+  const [brushing, setBrushing] = useState(false)                                      // the foil brush is open
   const [paused, setPaused] = useState(false)
   const [large, setLarge] = useState(false)
   const [marks, setMarks] = useState(true)                                             // whether the glows' markers show
@@ -187,7 +216,8 @@ export function HoloStudio() {
   const look = useMemo(() => piece && lookOf(piece, listed), [piece, listed])
   const seed2 = listed?.seed2 ?? otherSeed(look?.seed ?? 0)
   const { color, power, size } = design.eyes
-  const bare = useMemo(() => ({ ...design, glows: [] }), [design.foil, design.sparkle, design.pulse, design.tilt, design.speed, color, power, size])
+  const { glows: _, ...rest } = design, restText = JSON.stringify(rest)
+  const bare = useMemo(() => ({ ...design, glows: [] }), [restText])   // (the same one while only the glows change)
   const onCard = held ? bare : design   // (the same one, however the glows change meanwhile: the card isn't drawn again)
   const eyes = eyesOf(chosen)
   /** Sets something about the eyes' glow; what is set while it is off turns it on, or nothing would be seen of it. */
@@ -250,7 +280,10 @@ export function HoloStudio() {
     if (canGoBack) { setBefore(null); return change(before!.design) }
     if (!untouched) { setBefore({ id: chosen, design }); steps.current[chosen] = []; change(null) }
   }
-  const TABS: { id: Tab; label: string; icon: keyof typeof ICONS }[] = [{ id: 'effects', label: 'Effects', icon: 'sliders' }, { id: 'glows', label: 'Glows', icon: 'target' }]
+  const TABS: { id: Tab; label: string; icon: keyof typeof ICONS }[] = [{ id: 'foil', label: 'Foil', icon: 'foil' }, { id: 'cosmos', label: 'Cosmos', icon: 'sky' }, { id: 'glows', label: 'Glows', icon: 'target' }]
+  const slider = ({ name, label, icon, text }: Shown) => <Slider key={name} icon={icon} label={label} value={design[name]} of={CONTROLS[name]} text={text(design[name])}
+    set={n => change({ ...design, [name]: n }, MOVING.includes(name))} press={MOVING.includes(name) ? undefined : press} />
+  const skyOn = SKY.some(({ name }) => name !== 'flow' && design[name] > 0)
   const goToTab = (id: Tab) => { setTab(id); tabs.current?.querySelectorAll('button')[TABS.findIndex(t => t.id === id)].focus() }
   const moveTab = (e: KeyboardEvent) => {
     const at = TABS.findIndex(t => t.id === tab), to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1
@@ -302,10 +335,28 @@ export function HoloStudio() {
               </div>
               <div role="tabpanel" id="holo-tab-panel" aria-labelledby={`holo-tab-${tab}`}>
                 <fieldset>
-                  <legend className="sr-only">{tab === 'effects' ? 'Effects' : 'Glows'}</legend>
-                  {tab === 'effects' ? (
+                  <legend className="sr-only">{TABS.find(t => t.id === tab)!.label}</legend>
+                  {tab === 'foil' ? (
                     <div className="holo-studio__sliders">
-                      {EFFECTS.map(({ name, label, unit }) => <Slider key={name} icon={name} label={label} value={design[name]} of={CONTROLS[name]} text={`${design[name]}${unit}`} set={n => change({ ...design, [name]: n }, name === 'tilt')} press={name === 'tilt' ? undefined : press} />)}
+                      <Choices label="Foil finish" options={FINISHES} value={design.finish} set={finish => change({ ...design, finish })} swatches />
+                      {FOIL.map(slider)}
+                      <Choices label="Foil placement" options={PLACES} value={design.coverage} set={coverage => change({ ...design, coverage })} />
+                      {design.coverage === 'brush' && !design.strokes.length && <p className="small holo-studio__hint">Paint the details that should shine with the foil brush.</p>}
+                      <div className="holo-studio__buttons">
+                        <button type="button" onClick={() => setBrushing(true)}><Icon name="brush" />Foil brush{design.strokes.length ? ` (${design.strokes.length})` : ''}</button>
+                      </div>
+                    </div>
+                  ) : tab === 'cosmos' ? (
+                    <div className="holo-studio__sliders">
+                      <Choices label="Sky placement" options={SKY_PLACES} value={design.skyMode} set={skyMode => change({ ...design, skyMode })} />
+                      <p className="small holo-studio__hint">{design.skyMode === 'over' ? 'Over art: use it sparingly, for artwork without a see-through background.' : 'Behind art: the sky shows where the artwork is see-through.'}</p>
+                      {SKY.map(slider)}
+                      <div className="holo-studio__buttons">
+                        <button type="button" aria-disabled={!skyOn} onClick={() => { if (skyOn) change({ ...design, ...SKY_OFF }) }}>Turn sky off</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
                       {eyes && (
                         <div className="holo-studio__eyes" role="group" aria-labelledby="holo-eyes">
                           <h3 id="holo-eyes"><Icon name="pulse" />Eye glow</h3>
@@ -317,14 +368,20 @@ export function HoloStudio() {
                           <label className="holo-studio__color">Color<input type="color" value={color} aria-label="Eye glow color" onChange={e => setEyes({ color: e.target.value })} /></label>
                         </div>
                       )}
-                    </div>
-                  ) : <Glows key={chosen} piece={piece} design={design} set={setGlows} press={press} pulse={design.pulse} setPulse={n => change({ ...design, pulse: n })} marks={marks} setMarks={setMarks} undo={undo} canUndo={!!steps.current[chosen]?.length} />}
+                      <Glows key={chosen} piece={piece} design={design} set={setGlows} press={press} pulse={design.pulse} setPulse={n => change({ ...design, pulse: n })} marks={marks} setMarks={setMarks} undo={undo} canUndo={!!steps.current[chosen]?.length} />
+                    </>
+                  )}
                   <div className="holo-studio__actions">
                     <button type="button" className="holo-studio__text" aria-disabled={untouched && !canGoBack} onClick={reset}><Icon name="reset" />{canGoBack ? 'Bring my look back' : 'Reset to the starting look'}</button>
                   </div>
                 </fieldset>
               </div>
             </section>
+          )}
+          {brushing && piece && (
+            <FoilBrush art={{ src: piece.art.image.src, srcSet: [...piece.art.image.smaller, piece.art.image].map(i => `${i.src} ${i.width}w`).join(', '), alt: piece.art.image.alt }}
+              strokes={design.strokes} close={() => setBrushing(false)}
+              apply={(strokes: Stroke[]) => change({ ...design, strokes, coverage: strokes.length ? 'brush' : design.coverage === 'brush' ? 'auto' : design.coverage })} />
           )}
         </div>
       </div>
@@ -342,6 +399,18 @@ function Slider({ icon, label, name = label, value, of, text, set, press }: { ic
       <input type="range" min={of.min} max={of.max} step={1} value={value} aria-label={name} aria-valuetext={text} style={filled(value, of)}
         onChange={e => set(Number(e.target.value))} onPointerDown={e => { before.current = value; if (!e.button) press?.() }} onPointerCancel={() => set(before.current)} />
     </label>
+  )
+}
+/** A row of buttons of which one is chosen (the foil's finish and placement, the sky's placement). swatches: each has a little
+    sample of its colours. */
+function Choices<T extends string>({ label, options, value, set, swatches }: { label: string; options: { id: T; label: string; title?: string }[]; value: T; set: (v: T) => void; swatches?: boolean }) {
+  return (
+    <div className="holo-studio__choices" role="group" aria-label={label}>
+      <h3>{label}</h3>
+      <div data-swatches={swatches || undefined}>
+        {options.map(o => <button key={o.id} type="button" aria-pressed={o.id === value} title={o.title} onClick={() => set(o.id)}>{swatches && <span className={`holo-studio__swatch holo-studio__swatch--${o.id}`} aria-hidden="true" />}{o.label}</button>)}
+      </div>
+    </div>
   )
 }
 /** How often there is a beat, in words. */

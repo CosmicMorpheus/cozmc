@@ -115,7 +115,7 @@
     }
   }
   // Two nested waves drive lateral ripple and light transport separately. The
-  // fine strands wrap around a broader moving glow instead of shifting the sky.
+  // fine strands wrap around a broader moving reflection instead of shifting the sky.
   function current(c,path,phase,level) {
     const {pts,hue,dir,offset}=path
     const t=phase*dir
@@ -161,23 +161,101 @@
       }
     }
   }
-  // Call after drawing the nebula plate, before drawing the portrait.
-  window.CozmcSky = function(c,art,cfg,time,flowTime) {
-    if(!cfg.nebula || !(cfg.twinkle || (cfg.flow && cfg.energy))) return
+  // The additional Cosmos layers use the same eight-second clock as the foil.
+  // Pre-render curtain folds once. Bending and sliding the strips does not
+  // require a new gradient or texture for each animation frame.
+  let curtains
+  function makeCurtain(color, phase) {
+    const canvas=document.createElement('canvas')
+    canvas.width=720; canvas.height=236
+    const c=canvas.getContext('2d')
+    const g=c.createLinearGradient(0,0,0,1)
+    g.addColorStop(0,color+'00'); g.addColorStop(.5,color+'38')
+    g.addColorStop(.84,color+'bb'); g.addColorStop(.91,'#efffffba')
+    g.addColorStop(1,color+'00')
+    c.fillStyle=g
+    for(let x=0;x<720;x++) {
+      const t=x/720*tau
+      const hem=167+30*sin(t*1.65+phase)+14*sin(t*3.2+phase)+4*sin(t*7.6)
+      const height=128+31*cos(t*2+phase)+14*sin(t*6.2)
+      const fold=.27+.5*(.5+.5*cos(t*13+phase+2*sin(t*6)))**2+.17*(.5+.5*sin(t*54))
+      c.globalAlpha=fold*Math.min(1,x/100,(720-x)/100)
+      c.setTransform(1,0,0,height,x,hem-height)
+      c.fillRect(0,0,1,1)
+    }
+    return canvas
+  }
+  function aurora(c,phase,level,tilt) {
+    curtains??=['#39ff94','#2acfe8','#ac7aff'].map((color,i)=>makeCurtain(color,i*2.3))
+    curtains.forEach((image,i)=>{
+      const t=phase*(i===1?-1:1)+i*2.1
+      c.save()
+      c.translate(435+122*sin(t)-tilt.x*18,145+102*i+33*cos(t)-tilt.y*12)
+      c.rotate(-.16+.06*cos(t))
+      c.globalAlpha=level*(.72+.24*cos(t))
+      const h=432+56*sin(t)
+      c.drawImage(image,-670,-h/2,1340,h)
+      c.restore()
+    })
+  }
+  function dust(c,phase,level,tilt) {
+    // Reuse the star atlas and stationary positions. Each grain traces a closed orbit.
+    for(let i=24;i<stars.length;i+=2) {
+      const p=stars[i], t=p.phase+p.rate*phase
+      const x=p.x+sin(t)*(12+2*p.size)-tilt.x*18
+      const y=p.y+cos(t+p.phase)*(20+p.size)-tilt.y*18
+      const flash=(.5+.5*cos(t*2+p.phase))**3
+      const size=(4+p.size)*(.75+.75*flash)
+      c.globalAlpha=level*(.32+.68*flash)
+      c.drawImage(p.brush,x-size/2,y-size/2,size,size)
+    }
+  }
+  const flights=[[815,42,2.56,590,0],[50,100,.67,546,2],[850,240,2.35,460,4.25],
+    [298,0,1.03,508,5.6],[871,517,2.61,495,7]]
+  let tail
+  function comets(c,time,level) {
+    if (!tail) {
+      tail=document.createElement('canvas')
+      tail.width=384;tail.height=24
+      const t=tail.getContext('2d'),g=t.createLinearGradient(0,0,384,0)
+      g.addColorStop(0,'#406bff00');g.addColorStop(.66,'#57cdff77');g.addColorStop(1,'#ffffff')
+      t.fillStyle=g
+      for(const width of [11,3]){
+        t.globalAlpha=width>3?.28:.98
+        t.beginPath();t.moveTo(0,12);t.lineTo(384,12-width);t.lineTo(384,12+width);t.fill()
+      }
+    }
+    for(let i=0;i<Math.ceil(level*flights.length);i++) {
+      const [x,y,angle,distance,mid]=flights[i], t=(((time-mid+20)%8)-4)/1.65+.5
+      if(t<=0 || t>=1) continue
+      const p=sin(t*Math.PI), length=310*p
+      c.save()
+      c.translate(x,y);c.rotate(angle);c.translate(distance*t*t*(3-2*t),0)
+      c.globalAlpha=p*(.4+.6*level)
+      c.drawImage(tail,-length,-7,length,14)
+      c.drawImage(atlas.ice,-43,-43,86,86)
+      c.restore()
+    }
+  }
+  window.CozmcSky = function(c,art,cfg,time,flowTime,tilt={x:0,y:0}) {
     if(!atlas) prepare()
-    const light=cfg.nebula/100
+    const light=cfg.nebula/100,phase=tau*((time%8)/8)
     c.save()
     c.translate(art.x,art.y)
     c.scale(art.size/870,art.size/870)
     c.beginPath(); c.rect(0,0,870,870);c.clip()
-    c.translate(-15,0)
     c.imageSmoothingQuality='low'
     c.globalCompositeOperation='screen'
-    if(cfg.flow && cfg.energy) {
-      const phase=tau*((flowTime%8)/8)
-      for(const path of paths) current(c,path,phase,light*cfg.energy/100)
+    if(cfg.aurora) aurora(c,phase,cfg.aurora/100,tilt)
+    c.translate(-15,0)
+    if(light && cfg.flow && cfg.energy) {
+      const currentPhase=tau*((flowTime%8)/8)
+      for(const path of paths) current(c,path,currentPhase,light*cfg.energy/100)
     }
-    if(cfg.twinkle) starlight(c,tau*((time%8)/8),light*cfg.twinkle/100)
+    if(light && cfg.twinkle) starlight(c,phase,light*cfg.twinkle/100)
+    if(cfg.stardust) dust(c,phase,cfg.stardust/100,tilt)
+    c.translate(15,0)
+    if(cfg.comets) comets(c,time,cfg.comets/100)
     c.restore()
   }
 })()
