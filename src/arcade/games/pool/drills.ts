@@ -1,4 +1,5 @@
 import { ball, H, R, W, type Ball, type Hit } from './physics'
+import { rng } from '../../../lib/daily'
 
 export type Drill = {
   title: string
@@ -89,14 +90,22 @@ export function evaluate(d: Drill, balls: Ball[], hits: Hit[]): { cleared: boole
 }
 
 // Foot spot at 3/4 length. The 8 is central, and the back corners split suits.
-export function rack(): Ball[] {
-  const ids = [1, 12, 4, 7, 8, 14, 9, 2, 15, 3, 6, 13, 5, 11, 10]
-  const pitch = 2 * R + 1e-6
+// A seed (the Daily's) shuffles the rest and leaves hair-width gaps, as a hand-set rack has, so each day breaks its own way.
+export function rack(seed?: number): Ball[] {
+  let ids = [1, 12, 4, 7, 8, 14, 9, 2, 15, 3, 6, 13, 5, 11, 10]
+  const random = seed === undefined ? null : rng(seed ^ 0x8ba11)
+  if (random) {
+    const mix = (a: number[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+    const solids = mix([1, 2, 3, 4, 5, 6, 7]), stripes = mix([9, 10, 11, 12, 13, 14, 15])
+    const ends = mix([solids.pop()!, stripes.pop()!]), rest = mix([...solids, ...stripes])
+    ids = [...rest.slice(0, 4), 8, ...rest.slice(4, 9), ends[0], ...rest.slice(9), ends[1]]
+  }
+  const pitch = 2 * R + (random ? 4e-4 : 1e-6), off = () => random ? (random() - .5) * 2.4e-4 : 0
   const balls = [ball(0, W / 4, H / 2)]
   let i = 0
   for (let row = 0; row < 5; row++) {
     for (let k = 0; k <= row; k++) {
-      balls.push(ball(ids[i++], .75 * W + row * pitch * Math.sqrt(3) / 2, H / 2 + (k - row / 2) * pitch))
+      balls.push(ball(ids[i++], .75 * W + row * pitch * Math.sqrt(3) / 2 + off(), H / 2 + (k - row / 2) * pitch + off()))
     }
   }
   return balls

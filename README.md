@@ -78,7 +78,7 @@ its pictures so that the page still answers (`public/holo/kit/cozmc-card.js`). T
 
 To rebuild the `dist` folder yourself after edits: `npm install`, then `npm run build`.
 
-Visitors who already have the site open pick up a new deploy on their next visit (the app's offline cache updates itself).
+Visitors who already have the site open pick up a new deploy on their next visit (the app's offline cache updates itself). A picture in `public/assets/` or `public/icons/` replaced under the same file name shows on that visit too, even when nothing else changed: the service worker asks the server first and uses its kept copy only offline or when the server is slow (`public/sw.js`). Gallery pictures show from the visit after (GALLERY.md, "Offline"). Tests: `tests/release-version.test.ts` and `npm run test:browser -- updates`.
 
 ## Edit the basics: `src/config.ts`
 
@@ -146,7 +146,7 @@ Names, thresholds and the pixel badges can all be edited there.
 ## Daily prizes (Arcade › Daily prizes)
 
 From **Monday 9 Nov 2026** the weekly giveaway is replaced by daily high-score prizes: **9,000 COZMC every day**.
-- Each UTC day has one **prize game**, rotating Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze (from 31 Dec 2026; the dated entries in `rotationUpdates` keep earlier days as they were).
+- Each UTC day has one **prize game**, rotating COZMC Billiards → Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze (from 6 Jan 2027; from 31 Dec 2026 the same six without COZMC Billiards; the dated entries in `rotationUpdates` keep earlier days as they were).
 - That day's **Daily Challenge** board for it decides the winners. Each wallet's best paid run posted that day counts, and ties go to the earlier post.
 - The top three win **5,000 / 3,000 / 1,000 COZMC**.
 - The logic is in `src/lib/dailyPrize.ts`, and the site and the payout job both use it, so they always agree.
@@ -355,9 +355,11 @@ It also works offline once the site has loaded, as long as anything it loads on 
 - **Prizes.** It joins the daily prizes at **00:00 UTC on Thursday 31 Dec 2026** (the 2026-12-31 entry in `DAILY_PRIZES.rotationUpdates`). From then the prize game rotates Nightshift Salvage → Reaper Relics → Moon Bounce → Moonshot → Brick by Brick → Infinity Maze, one a day. `RELEASE-NIGHTSHIFT-SALVAGE.md` has the Discord notice.
 - Tests: `tests/salvage.test.ts` (a test pilot, `tests/salvageBot.ts`, finishes the contract on several seeds).
 
-**COZMC Billiards** (`cosmic-pool`; called Cosmic Pool until 29 Dec 2026, and the id stays, because scores are stored under it) is the pool table: a stop shot, follow, draw, a cut and a one-rail kick, three attempts each at 1,000, 800 and 600 points, 5,000 at most. Free Play is always the same five shots; the Daily's seed moves the last two. It is not a prize game.
+**COZMC Billiards** (`cosmic-pool`; called Cosmic Pool until 29 Dec 2026, and the id stays, because scores are stored under it) is the pool table: a stop shot, follow, draw, a cut and a one-rail kick, three attempts each at 1,000, 800 and 600 points, 5,000 at most. Free Play is always the same five shots. Until 1 Jan 2027 the Daily was those five with the last two moved by its seed; from 2 Jan 2027 (`DAILY_MATCH_FROM`) it is a scored match against the computer.
+- **The Daily match.** One game of eight-ball against Regular, for up to 5,000 points (`matchScore` in `eightball.ts`): 200 for each of the player's seven that is down; for a win 1,600, 100 for each ball the computer has left, and up to 1,300 for control (50 off for each stroke past eight, 100 off for each foul). The seed sets the rack and the computer's luck, so the same shots give the same game for everyone. A match left early has no score. Its limits (`dailyLimits`) are tighter than the five shots'; `limitsBefore` keeps the earlier Dailies as they were.
+- **Prizes.** It joins the daily prizes at **00:00 UTC on Wednesday 6 Jan 2027** (the 2027-01-06 entry in `DAILY_PRIZES.rotationUpdates`), first in a seven-game rotation. `RELEASE-COZMC-BILLIARDS-PRIZES.md` has the Discord notice and rollback.
 - `src/arcade/games/pool/`: `physics.ts` (real pool in SI units, 240 fixed steps a second, no DOM), `drills.ts` (the layouts and what clears them), `session.ts` (turns, scoring, replays), `table.ts`, `spheres.ts`, `ui.ts` and `sound.ts`. `cosmicPool.ts` is the cabinet. The space theme is only a look: it never changes how a ball moves.
-- **The menu.** Start always goes straight to the five ranked shots. In Free Play a "Play the computer" button on the table (or `F`) opens the menu until the first stroke: eight-ball against the computer, a free rack, or the five shots. `?` then `F` opens it at any time. Only the five shots report a score or call `onOver`; a match and the free rack never do.
+- **The menu.** Start always goes straight to the five ranked shots. In Free Play a "Play the computer" button on the table (or `F`) opens the menu until the first stroke: eight-ball against the computer, a free rack, or the five shots. `?` then `F` opens it at any time. In the Daily, the menu's ranked game is today's match. Only the ranked game reports a score or calls `onOver`; a casual match and the free rack never do.
 - **The computer.** `eightball.ts` has the rules (no called shots, any pocket for the 8, ball in hand after a foul, the breaks alternate). `rival.ts` is the opponent: it tries shots on a copy of the table with the same physics, a few milliseconds each frame, picks one, and its aim and power then shake by its level (`LEVELS`: Rookie, Regular, Pro). Wins and losses are kept in the browser (`cozmc-pool-matches`).
 - **Art.** `pool/art/celestial.webp` (the 16 balls) and `observatory.webp` (the start screen) are the supplied pictures, pixel for pixel (lossless WebP, 3.8 MB together). They load only when the cabinet opens and are not precached: offline before a first visit, the balls are drawn plainly instead. The cards show `public/assets/cosmic-pool/cover.webp`. Load a game's pictures with `import()` only: the daily payout job imports the games registry in Node, and a picture imported up front stops it.
 - Tests: `tests/cosmic-pool-*.test.ts` and `tests/cosmic-pool.browser.mjs`.
