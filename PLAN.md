@@ -77,7 +77,7 @@ wide, so a larger original would look sharper.
 8. **Deploy the website review?** In `main` since 31 Dec (merged at Mark's request), not deployed: the header's grouped
    row with the Holo Studio beside the Gallery (order approved by Mark), the Holo Studio showcase and five ways in on
    Home, the showcase on the Gallery's front page, lighter game covers, and brand kit v4 (for approval). Tests: all 33
-   browser runs and all unit tests pass. Still open from it: approve brand kit v4; rename "Zodiac - Starprints" (with
+   browser runs and all unit tests pass. Still open from it: approve brand kit v4.1 (ChatGPT's review R1 applied; its last page lists what the site still has to follow, review/chatgpt-r1/); rename "Zodiac - Starprints" (with
    BEX)?; new words for the Six Paths collection, whose description still says the Guardian NFTs aren't live; text-free
    game covers (asked of ChatGPT). Details: review/README.md.
 

@@ -1,0 +1,74 @@
+[
+  {
+    "foreground": "#F1EFE6",
+    "background": "#000000",
+    "ratio": 18.229,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#F1EFE6",
+    "background": "#070707",
+    "ratio": 17.486,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#F1EFE6",
+    "background": "#0E0E0E",
+    "ratio": 16.758,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#F1EFE6",
+    "background": "#151515",
+    "ratio": 15.852,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#A3A199",
+    "background": "#000000",
+    "ratio": 8.115,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#A3A199",
+    "background": "#070707",
+    "ratio": 7.784,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#A3A199",
+    "background": "#0E0E0E",
+    "ratio": 7.46,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#A3A199",
+    "background": "#151515",
+    "ratio": 7.057,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#7D7C76",
+    "background": "#000000",
+    "ratio": 5.017,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#7D7C76",
+    "background": "#070707",
+    "ratio": 4.812,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#7D7C76",
+    "background": "#0E0E0E",
+    "ratio": 4.612,
+    "meets_4_5": true
+  },
+  {
+    "foreground": "#7D7C76",
+    "background": "#151515",
+    "ratio": 4.362,
+    "meets_4_5": false
+  }
+]

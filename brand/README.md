@@ -1,10 +1,15 @@
 # COZMC brand kit
 
-**Version 4 (31 Dec 2026) is a proposal on the branch `claude/gallant-rubin-ww42tc`, for the founder's approval.** It keeps
-the approved identity and adds pages for navigation and buttons, the Holo Studio, the Gallery and artist credits,
-Starprints and the Zodiac Reapers, the Playtest Lab and the Six Paths, arcade covers, social graphics, and standards. The
-versions before it are in `archive/`: `brand-kit-v3-2026-12-17.*` (the one in `main`) and `brand-kit-v3-2026-12-31.*`
-(sent in chat on 31 Dec). See review/README.md for the review it belongs to.
+**Version 4.1 (31 Dec 2026) is a proposal, for the founder's approval** (16 pages). Version 4 kept the approved identity and
+added pages for navigation and buttons, the Holo Studio, the Gallery and artist credits, Starprints and the Zodiac Reapers,
+the Playtest Lab and the Six Paths, arcade covers, social graphics, and standards (review/README.md). Version 4.1 applies
+ChatGPT's independent review R1 (`review/chatgpt-r1/`): truthful wording, colour roles (gold only for rewards), the
+navigation-overflow and touch-target rules, saving and ownership wording, Find your sign, the strict cover contract, motion
+exceptions and accessibility scoped as a target. Its last page says which points the site already follows and which wait
+on a site change or the founder.
+
+Earlier versions are in `archive/`: `brand-kit-v3-2026-12-17.*`, `brand-kit-v3-2026-12-31.*` (sent in chat on 31 Dec) and
+`brand-kit-v4-2026-12-31.*` (before review R1).
 
 `COZMC-Brand-Kit.pdf` is the brand kit to share with people and other AIs: the logo and icon, colours, fonts, interface style, voice and the site's design tokens. Its text is real text, so an AI can read every hex code and line.
 
