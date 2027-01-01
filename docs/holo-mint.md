@@ -18,7 +18,8 @@ look they made. Mark's rules, 31 Dec 2026:
 2. The Zodiac sale's minting wallet makes the copy's card, once: the same asset whatever look is asked for later. It costs it 0.102 ALGO. 2 ALGO are always left for the sale.
 3. The buyer signs three of a group of four transactions: they accept the card, pay, and send the copy to themself (which proves that they hold it). The server has signed the fourth, which
    sends the card. Algorand carries out all or nothing.
-4. `/api/holo-meta/<serial>` describes a card only once the chain has said which offer, and so which look, was paid. Its picture and its video stand there with their SHA-256.
+4. `/api/holo-meta/<serial>` describes a card from the moment it is made (wallets ask within seconds, and Pera remembers for a while that it found nothing), so it is made only once the buyer has
+   confirmed the finished pictures. Once it is sold it names the look that was paid for, by the chain's word. Its picture and its video stand there with their SHA-256.
 
 The files are served by this site. They can be pinned on IPFS later: the description can then name them there, and their fingerprints stay the same.
 

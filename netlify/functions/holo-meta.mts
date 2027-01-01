@@ -5,7 +5,7 @@ import { previewPool, readConfig } from '../cozmling/runtime.mjs'
 
 export const config: Config = { path: '/api/holo-meta/:serial' }
 
-/** The public description of a Holo card (ARC-3 JSON), as its asset's URL points to: from when it is sold, in the look that was paid for. It stays readable when minting is switched off
+/** The public description of a Holo card (ARC-3 JSON), as its asset's URL points to: from when it is made, and once it is sold in the look that was paid for. It stays readable when minting is switched off
     or paused: an asset's URL is fixed forever. */
 export default async function holoMeta(_request: Request, context: Context) {
   try {

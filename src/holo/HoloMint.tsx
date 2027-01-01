@@ -2,8 +2,8 @@
    /api/holo-mint). Trying looks needs none of this. HoloStudio.tsx loads this file only in a build made for it (flags.ts), and shows it for the Zodiac artworks.
 
    How a purchase goes, as in the Zodiac sale (zodiac/ZodiacSale.tsx):
-   - "Mint this look" fixes the look as it is now. The server draws its picture and its video, which this page asks for and shows; then it makes the card, and offers it for about nine
-     minutes. Nothing is paid by any of this;
+   - "Mint this look" fixes the look as it is now. The server draws its picture and its video, which this page asks for and shows. Only when the buyer wants that very card it is made (wallets
+     look at it from that moment on), and offered for about nine minutes. Nothing is paid by any of this;
    - the page builds the purchase itself (lib/holoMint.ts) and shows everything about it, with the very picture the NFT will have, before the wallet is asked;
    - once the wallet has signed, the server is asked once more, and what is sent is kept in this browser BEFORE it is sent (lib/sentPayments.ts);
    - while it may be on its way there is nothing to buy with. What became of it only the network itself says.
@@ -174,12 +174,14 @@ const OnItsWay = ({ name, net, txid, children }: Pick<Kept, 'name' | 'net' | 'tx
 
 /** What the buyer is shown before paying. design: the look it is for. */
 type Review = { offer: Offer; purchase: Purchase; design: Design; copy: Copy }
+/** The finished pictures of a look, before the card is made in it. */
+type Drawn = { design: Design; copy: Copy; image: string; video: string }
 type Step = '' | 'draw' | 'card' | 'recheck' | 'sign' | 'send'
 const LABELS: Record<Exclude<Step, ''>, string> = { draw: 'Drawing your card…', card: 'Making your card…', recheck: 'Checking once more…', sign: 'Approve in your wallet…', send: 'Sending…' }
 
 function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, onBack, onSignedOut }: Props & { wallet: string; shop: Shop; closed: string; look: Look; told: ReactNode; onBack: () => void; onSignedOut: (why: string) => void }) {
   const { activeAddress, signTransactions, algodClient } = useWallet(), { net } = shop, ids = useId()
-  const [step, setStep] = useState<Step>(''), [note, setNote] = useState(''), [review, setReview] = useState<Review | null>(null), [preview, setPreview] = useState('')
+  const [step, setStep] = useState<Step>(''), [note, setNote] = useState(''), [review, setReview] = useState<Review | null>(null), [shown, setShown] = useState<Drawn | null>(null), [preview, setPreview] = useState('')
   const [yours, setYours] = useState<Kept | null>(null), [chosen, setChosen] = useState(0)
   const alive = useRef(true), body = useRef<HTMLDivElement>(null), approved = useRef(false), connected = useRef(activeAddress), main = useRef(algodClient), signedOut = useRef(onSignedOut), showing = useRef(artworkId)
   connected.current = activeAddress; main.current = algodClient; signedOut.current = onSignedOut; showing.current = artworkId
@@ -250,20 +252,23 @@ function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, on
     } finally { if (alive.current) { setStep(''); setPreview('') } else if (approved.current) setLeft(true) }
   }
   const record = ({ ref, payTxid, lastValid, name, sign, copyId, assetId, image }: Offer): Kept => ({ ref, txid: payTxid, lastValid, wallet, net, name, sign, copyId, assetId, image })
-  function follow(offer: Offer) { approved.current = false; setLeft(false); setReview(null); setSent(list => [...list.filter(s => s.ref !== offer.ref), record(offer)]) }
+  function follow(offer: Offer) { approved.current = false; setLeft(false); setReview(null); setShown(null); setSent(list => [...list.filter(s => s.ref !== offer.ref), record(offer)]) }
   async function build(offer: Offer, of: Copy, given: Design) {
     const { buildPurchase, lookOf } = await within(() => import('../lib/holoMint')), algod = await chain(), look = await lookOf(artworkId, given)
     return within(() => buildPurchase(algod, offer, { wallet, net, sign: of.sign, copy: of.copy, copyId: of.assetId, look, issuer: shop.issuer, payTo: shop.payTo }))
   }
   /** Has a picture drawn, if it isn't yet. One that isn't ready in time is asked for again. */
   const drawn = (address: string) => within(signal => fetch(address, { signal, cache: 'no-store' }).then(async r => { await r.arrayBuffer(); return r.ok }), PICTURE).catch(() => false)
-  /** An offer for this copy's card in this look, with time enough to sign it. null: it has been paid already. */
-  async function offerFor(of: Copy, given: Design): Promise<Review | null> {
+  /** This copy's card in this look: its finished pictures, or, once the buyer wants it (final), an offer with time enough to sign it. null: it has been paid already. */
+  async function askFor(of: Copy, given: Design, final: false): Promise<Drawn | null>
+  async function askFor(of: Copy, given: Design, final: true): Promise<Review | null>
+  async function askFor(of: Copy, given: Design, final: boolean): Promise<Drawn | Review | null> {
     for (let tries = 0; tries < MAKING_TRIES; tries++) {
       mustBeVerifiedWallet()
-      const said = await askServer(ENDPOINT, wallet, { copy: of.assetId, design: leanDesign(given), quantum: isQuantum(wallet) }), offer = said?.offer as Offer | undefined, making = said?.making as Making | undefined
+      const said = await askServer(ENDPOINT, wallet, { copy: of.assetId, design: leanDesign(given), final, quantum: isQuantum(wallet) }), offer = said?.offer as Offer | undefined, making = said?.making as Making | undefined
       if (!offer && !(making && isText(making.image) && isText(making.video))) throw new Say(UNREADABLE)
       if (making?.what === 'pictures') {
+        if (making.ready?.image && making.ready.video) { if (final) throw new Say(UNREADABLE); return { design: given, copy: of, image: making.image, video: making.video } }
         setStep('draw')
         // (each has a function of its own; the picture is there first, and is shown)
         await Promise.all([making.ready?.image || drawn(making.image).then(ok => { if (ok && alive.current) setPreview(making.image) }), making.ready?.video || drawn(making.video)])
@@ -280,13 +285,19 @@ function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, on
     }
     throw new Say('Making the card takes longer than usual. Press the button again in a moment.')
   }
-  /** Step 1: the pictures, the card, and exactly what it takes. The wallet isn't asked for anything yet. */
+  /** Step 1: the finished pictures. */
   const start = (of: Copy) => run(async () => {
-    setStep('draw'); setYours(null)
+    setStep('draw'); setYours(null); setShown(null)
     mustBeVerifiedWallet()
     if ((await refresh()).some(c => c.assetId === of.assetId && c.card)) throw new Say(REASONS.already_framed)
     if (remembered().some(p => p.wallet === wallet && p.net === net)) return changed()
-    const about = artworkId, next = await offerFor(of, design)
+    const about = artworkId, next = await askFor(of, design, false)
+    if (next && alive.current && showing.current === about) setShown(next)
+  })
+  /** Step 2: the buyer wants this very card. It is made, and exactly what it takes is shown. The wallet isn't asked for anything yet. */
+  const make = ({ design: given, copy: of }: Drawn) => run(async () => {
+    setStep('card')
+    const about = artworkId, next = await askFor(of, given, true)
     if (next && alive.current && showing.current === about) setReview(next)
   })
   const stateOf = async (ref: string) => {
@@ -295,7 +306,7 @@ function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, on
     return offer.taken ? 'over' : offer.status
   }
   const facts = ({ offer, purchase }: Review) => JSON.stringify([offer.assetId, offer.copyId, offer.look, offer.algoMicro, offer.payTo, purchase.networkFeeMicro])
-  /** Step 2: checked once more with the server and the network, signed, checked again (the wallet may have taken minutes), kept, and only then sent. */
+  /** Step 3: checked once more with the server and the network, signed, checked again (the wallet may have taken minutes), kept, and only then sent. */
   const pay = (shown: Review) => run(async () => {
     setStep('recheck')
     mustBeVerifiedWallet()
@@ -310,7 +321,7 @@ function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, on
     if (state === 'sold' || whole === 'taken') return follow(shown.offer)
     let now = shown
     if (state !== 'open' || rounds < ROUNDS_TO_SIGN || whole === 'bad') {
-      const next = await offerFor(shown.copy, shown.design)
+      const next = await askFor(shown.copy, shown.design, true)
       if (!next) return
       now = next
       setReview(now)
@@ -344,11 +355,13 @@ function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, on
   const busy = step !== '', paying = step === 'recheck' || step === 'sign' || step === 'send', other = !!review && (!sameDesign(review.design, design) || review.copy.sign !== sign)
   // another look or another artwork: what was offered isn't what is on the screen any more. (While it is being paid the details stay: they are what the wallet was asked for)
   useEffect(() => { if (other && !paying) setReview(null) }, [other, paying])
+  const stale = !!shown && (!sameDesign(shown.design, design) || shown.copy.sign !== sign)
+  useEffect(() => { if (stale && !paying) setShown(null) }, [stale, paying])
   useEffect(() => { if (!paying) { setYours(null); setNote('') } }, [artworkId])
-  const now = all[0], view = now && !(review && paying && step !== 'send') ? 'sent' : review ? 'review' : yours ? 'yours' : 'start', was = useRef(view)
+  const now = all[0], view = now && !(review && paying && step !== 'send') ? 'sent' : review ? 'review' : shown ? 'drawn' : yours ? 'yours' : 'start', was = useRef(view)
   useLayoutEffect(() => { if (was.current !== view) { was.current = view; if (view !== 'start') backToPanel(body.current, body.current?.querySelector('h3')) } }, [view])
   useEffect(() => { if (note) body.current?.querySelector('.zs-note:last-of-type')?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }, [note])
-  const picture = review?.offer.image ?? now?.image ?? yours?.image
+  const picture = view === 'drawn' ? shown!.image : review?.offer.image ?? now?.image ?? yours?.image
   return (
     <div className="zs-do" ref={body} tabIndex={-1}>
       {view === 'start' ? <>
@@ -358,14 +371,21 @@ function Minting({ artworkId, sign, design, wallet, shop, closed, look, told, on
             {bare.length > 1 && <label className="holo-mint__which">Your NFT <select value={copy.assetId} disabled={busy} onChange={e => setChosen(Number(e.target.value))}>{bare.map(c => <option key={c.assetId} value={c.assetId}>{c.name}</option>)}</select></label>}
             <div className="zs-actions"><button type="button" className="btn btn--fire" aria-disabled={busy} aria-describedby={`${ids}next`} onClick={() => { if (!busy) void start(copy) }}>{busy ? LABELS[step as Exclude<Step, ''>] : `Mint this look on ${copy.name}`}</button></div>
             {step === 'draw' && <p className="state state--load"><span className="blink">▮</span> Your card’s picture and video are being drawn. This takes up to a minute.</p>}
-            {step === 'card' && <p className="state state--load"><span className="blink">▮</span> Your card is being made. This takes a few seconds.</p>}
             {busy && preview && <img className="holo-mint__card" src={preview} alt="Your Holo card" width={1080} height={1512} />}
             <p id={`${ids}next`} className="muted small">You see the finished card and every detail before your wallet is asked for anything.</p>
           </> : !framed.length && <p role="status">This wallet doesn’t hold {/^[AEIOU]/.test(signName(sign)) ? 'an' : 'a'} {signName(sign)} Zodiac NFT, which this Holo card needs.{ZODIAC_SALE && <> <a className="link" href={`#/zodiac/${sign}`}>See the {signName(sign)} NFT</a></>}</p>}
         </>}
       </> : <>
-        <h3 tabIndex={-1}>{view === 'review' ? 'Check before you pay' : view === 'sent' ? 'On its way' : `${yours!.name} is yours`}</h3>
+        <h3 tabIndex={-1}>{view === 'drawn' ? 'Is this your card?' : view === 'review' ? 'Check before you pay' : view === 'sent' ? 'On its way' : `${yours!.name} is yours`}</h3>
         {picture && <img className="holo-mint__card" src={picture} alt="Your Holo card, as the NFT shows it" width={1080} height={1512} />}
+        {view === 'drawn' && <>
+          <p className="small">This picture and <a className="link" href={shown!.video} target="_blank" rel="noreferrer">this video</a> are what your NFT will show, for good. To change something, change it in the Studio.</p>
+          <div className="zs-actions">
+            <button type="button" className="btn btn--fire" aria-disabled={busy} onClick={() => { if (!busy) void make(shown!) }}>{busy ? LABELS[step as Exclude<Step, ''>] : 'Yes, make this card'}</button>
+            <button type="button" className="btn btn--ghost" aria-disabled={busy} onClick={() => { if (!busy) { setNote(''); setShown(null) } }}>Go back</button>
+          </div>
+          <p className="muted small">Nothing is paid yet: next you see every cost.</p>
+        </>}
         {view === 'sent' && all.map(p => <OnItsWay key={p.ref} {...p} />)}
         {view === 'review' && review && <Details {...review} net={net} wallet={wallet}>
           <div className="zs-actions">

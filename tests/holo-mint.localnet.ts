@@ -60,7 +60,7 @@ test('a copy’s card on a real network: its holder pays once and has it; a wall
     /** Asks until there is an offer; the pictures are said to be drawn. */
     const offered = async (who: string, copy: number, foil = 66, more = {}) => {
       for (let i = 0; i < 40; i++) {
-        const r = await holo().buy(who, { copy, design: { ...startingDesign(), foil } }, more)
+        const r = await holo().buy(who, { copy, design: { ...startingDesign(), foil }, final: true }, more)
         if (r.offer) return r.offer
         if (r.making.what === 'pictures') for (const kind of ['image', 'video']) await db.query('INSERT INTO holo_media (look, kind, sha256, tries) VALUES ($1, $2, $3, 1)', [r.making.look, kind, 'a'.repeat(64)])
         else await give(bank.address, 0)

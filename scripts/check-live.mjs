@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs'
 /** What the sale of the Zodiac editions is on the live site: 'off', 'paused' (also while it is open for one wallet alone) or 'open'. */
 const SALE = 'open'
 /** The same for the Holo cards from the Studio (docs/holo-mint.md), with --holo. */
-const HOLO = 'off'
+const HOLO = 'open'
 const words = process.argv.slice(2), asked = (name, usual) => { const at = words.indexOf(name); return at < 0 ? usual : words.splice(at, 2)[1] }, sale = asked('--sale', SALE), holo = asked('--holo', HOLO)
 if (!['off', 'paused', 'open'].includes(sale)) { console.error('Usage: npm run check:live -- [url] [--sale off|paused|open]'); process.exit(1) }
 const site = new URL(words[0] ?? 'https://cozmc.live').origin

@@ -97,8 +97,10 @@ Minting wallet: `R2OM…YS6U` (24.9 ALGO on 31 Dec, about 0.102 ALGO a copy; all
 
 ## Opening: Holo cards from the Studio (31 Dec 2026)
 
-Who holds a Zodiac copy can mint it as a Holo card in their own look: 10 ALGO to the team's wallet, one card for each copy. How it works, and its switches: `docs/holo-mint.md`. Mark's go: 31 Dec ("push live"); BEX agrees. It
-opens in steps: deployed switched off, then for one wallet of Mark's, then for everybody. **While this is under way, nobody else deploys `main`.** Then: Six Paths (holders only) and COZMC Originals (everybody; how many of each?).
+Who holds a Zodiac copy can mint it as a Holo card in their own look: 10 ALGO to the team's wallet, one card for each copy. How it works, and its switches: `docs/holo-mint.md`. BEX agrees.
+**Open for everybody since 1 Jan 2027 (Mark, 31 Dec: "push button live for everyone").** The first card, Framed Capricorn #1 (asset 3829738057), was minted by Mark on 31 Dec and checked on the chain: exactly 10 ALGO to the team's wallet.
+Pera had asked for its details before it was paid and found nothing; since then a card gives them from the moment it is made. `npm run check:live` now expects the minting to be open. Its cards come from the
+sale's minting wallet (`R2OM…YS6U`, 0.102 ALGO each), which somebody has to watch and top up. Next: Six Paths (holders only) and COZMC Originals (everybody; how many of each?).
 
 ## Next: Starprint NFTs on MainNet
 

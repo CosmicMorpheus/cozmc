@@ -58,7 +58,7 @@ function holo(w, { method, asWallet, body }) {
   const design = readDesign(body.design); if (!design) return no('design_invalid', 400)
   if (w.holds[0]?.card) return no('already_framed', 409)
   const look = lookOf(design), pictures = { look, image: `/api/holo-image/${look}.png`, video: `/api/holo-video/${look}.mp4` }, ready = { image: w.drawn.has(pictures.image), video: w.drawn.has(pictures.video) }
-  if (!ready.image || !ready.video) return { status: 200, json: { making: { what: 'pictures', ...pictures, ready } } }
+  if (!ready.image || !ready.video || !body.final) return { status: 200, json: { making: { what: 'pictures', ...pictures, ready } } }
   if (!w.copies.length) { w.copies.push({ serial: 301, name: cardName('leo', 7), sign: 'leo', copy: 7, assetId: 9301, holder: issuer }); return { status: 200, json: { making: { what: 'card', ...pictures } } } }
   const fee = w.minFee * (body.quantum ? 3 : 1); let o = w.cardOffers.find(x => x.look === look && x.fee === fee && x.lastValid - w.round >= 100)
   if (!o) {
@@ -103,7 +103,9 @@ async function open(w, { artwork = 'bex-v31-leo', show = 'on', connected = walle
 }
 const eventually = async (test, ms = 15_000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await new Promise(done => setTimeout(done, 50))) if (await test()) return; assert.fail(`never came true: ${test}`) }
 const mint = s => s.panel.getByRole('button', { name: 'Mint this look on Zodiac Leo #7', exact: true }), pay = s => s.panel.getByRole('button', { name: 'Pay 10 ALGO', exact: true }), note = s => s.panel.locator('.zs-note[role="alert"]')
-const toCheck = async s => { await mint(s).click(); await pay(s).waitFor() }
+const yes = s => s.panel.getByRole('button', { name: 'Yes, make this card', exact: true })
+/** The finished pictures, and then every detail, with nothing paid. */
+const toCheck = async s => { await mint(s).click(); await yes(s).click(); await pay(s).waitFor() }
 const untouched = async (s, why) => assert.deepEqual([await s.signed(), s.w.sent.length, await s.kept()], [[], 0, []], why)
 const shot = (s, name) => shots ? s.page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }) : null
 const results = [], [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number); let seen = 0
@@ -124,7 +126,7 @@ await check('trying looks stays free and needs no wallet; the panel is only ther
 })
 
 await check('a whole purchase: the look on the screen is drawn and shown, the wallet signs three of four, the network has it, and it is theirs', async () => {
-  const s = await open(start()); await mint(s).waitFor(); await s.page.getByRole('slider', { name: 'Foil intensity', exact: true }).fill('31'); await shot(s, 'holder'); await toCheck(s); await untouched(s, 'nothing is asked before'); await shot(s, 'check')
+  const s = await open(start()); await mint(s).waitFor(); await s.page.getByRole('slider', { name: 'Foil intensity', exact: true }).fill('31'); await shot(s, 'holder'); await mint(s).click(); await yes(s).waitFor(); assert.equal(s.w.copies.length, 0, 'no card is made before the buyer has seen it'); await shot(s, 'drawn'); await s.panel.getByRole('button', { name: 'Go back' }).click(); await toCheck(s); await untouched(s, 'nothing is asked before'); await shot(s, 'check')
   const [asked] = s.w.posts, look = lookOf(asked.design); assert.deepEqual([asked.copy, asked.design.foil, asked.quantum], [7001, 31, false]); assert.deepEqual([...new Set(s.w.paints)].sort(), [`/api/holo-image/${look}.png`, `/api/holo-video/${look}.mp4`])
   assert.equal(await s.panel.locator('.holo-mint__card').getAttribute('src'), `/api/holo-image/${look}.png`)
   const said = (await s.panel.innerText()).replace(/\s+/g, ' '); for (const words of [/Framed Leo #7, a new collectible NFT of your Zodiac Leo #7/, /You pay 10 ALGO/i, new RegExp(TERMS.payTo), /Zodiac Leo #7 stays yours/, /0\.003 ALGO/, /0\.1 ALGO/, /name “SOL” as the artist/]) assert.match(said, words)
@@ -141,10 +143,10 @@ await check('a wallet without this sign is told so, and shown where to get one',
 
 await check('a server that lies about anything can’t get the wallet asked', async () => {
   for (const [what, forge] of Object.entries({ price: { algoMicro: 11_000_000 }, payee: { payTo: other }, look: { look: 'a'.repeat(32) }, copy: { copyId: 7002 }, number: { copy: 8, name: 'Framed Leo #8' }, card: { assetId: 9302 }, fee: { fee: 2000 }, window: { lastValid: 9000 }, maker: { issuer: other }, network: { network: 'testnet' }, own: { signed: 'AAAA' }, ids: { payTxid: 'A'.repeat(52) } })) {
-    const s = await open(start({ forge })); await mint(s).click(); await note(s).waitFor(); assert.match(await note(s).innerText(), /Nothing was paid\.$/, what); await untouched(s, what); assert.equal(await pay(s).count(), 0, what); await s.close()
+    const s = await open(start({ forge })); await mint(s).click(); await yes(s).click(); await note(s).waitFor(); assert.match(await note(s).innerText(), /Nothing was paid\.$/, what); await untouched(s, what); assert.equal(await pay(s).count(), 0, what); await s.close()
   }
-  for (const [what, build_] of Object.entries({ price: { algoMicro: 20_000_000 }, copy: { copyId: 7002 }, payee: { payTo: other } })) { const s = await open(start({ build: build_ })); await mint(s).click(); await note(s).waitFor(); assert.match(await note(s).innerText(), /the shop’s own part of it/); await untouched(s, what); await s.close() }
-  for (const asset of [{ total: 2 }, { clawback: other }, { freeze: other }, { creator: other }, { name: 'Framed Leo #8' }]) { const w = start(); Object.assign(w.asset, asset); const s = await open(w); await mint(s).click(); await note(s).waitFor(); await untouched(s, JSON.stringify(asset)); await s.close() }
+  for (const [what, build_] of Object.entries({ price: { algoMicro: 20_000_000 }, copy: { copyId: 7002 }, payee: { payTo: other } })) { const s = await open(start({ build: build_ })); await mint(s).click(); await yes(s).click(); await note(s).waitFor(); assert.match(await note(s).innerText(), /the shop’s own part of it/); await untouched(s, what); await s.close() }
+  for (const asset of [{ total: 2 }, { clawback: other }, { freeze: other }, { creator: other }, { name: 'Framed Leo #8' }]) { const w = start(); Object.assign(w.asset, asset); const s = await open(w); await mint(s).click(); await yes(s).click(); await note(s).waitFor(); await untouched(s, JSON.stringify(asset)); await s.close() }
 })
 
 await check('cancelled, blocked or changed by the wallet: nothing is sent, and it can be tried again', async () => {
@@ -165,7 +167,7 @@ await check('the look or the artwork changes while the details are shown: they g
 
 await check('gone back while the wallet is asked: what is approved there afterwards isn’t sent', async () => {
   const s = await open(start()); await toCheck(s); await s.page.evaluate(() => { window.__sign = () => new Promise(done => { window.__go = done }) }); await pay(s).click(); await eventually(async () => (await s.signed()).length === 1)
-  await s.panel.getByRole('button', { name: 'Go back' }).click(); await mint(s).waitFor(); await s.page.evaluate(() => window.__go()); await note(s).waitFor(); assert.match(await note(s).innerText(), /wasn’t sent/); assert.deepEqual([s.w.sent.length, await s.kept()], [0, []]); await s.close()
+  await s.panel.getByRole('button', { name: 'Go back' }).click(); await mint(s).waitFor(); assert.equal(await yes(s).count(), 0); await s.page.evaluate(() => window.__go()); await note(s).waitFor(); assert.match(await note(s).innerText(), /wasn’t sent/); assert.deepEqual([s.w.sent.length, await s.kept()], [0, []]); await s.close()
 })
 
 await check('every refusal of the server is said in words; a picture that isn’t ready is asked for again; paused and unreachable', async () => {

@@ -57,10 +57,12 @@ function holoOf(w: World) {
     draw: async (artwork: any, design: any) => { drawn.push(`${kind} ${artwork.id}`); return Buffer.from(`${kind} of ${artwork.id} ${JSON.stringify(design)}`) }, ...more })
   /** What the page does: asks, has the pictures drawn, and asks again until there is an offer. */
   async function ask(me: Wallet, copy: number, design: Design = look(), more = {}): Promise<any> {
+    let seen = false
     for (let i = 0; i < 8; i++) {
-      const got: any = await service().buy(me.address, { copy, design }, more)
+      const got: any = await service().buy(me.address, { copy, design, final: seen }, more)
       if (got.offer) return got.offer
-      if (got.making.what === 'pictures') for (const kind of ['image', 'video'] as const) assert.equal((await file_(got.making.look, kind)).status, 200)
+      if (got.making.what === 'pictures' && got.making.ready.image && got.making.ready.video) { assert.equal(seen, false); seen = true }
+      else if (got.making.what === 'pictures') for (const kind of ['image', 'video'] as const) assert.equal((await file_(got.making.look, kind)).status, 200)
       else w.node.tick()
     }
     throw new Error('no offer after eight times')
@@ -121,7 +123,7 @@ real('nothing of an offer can be changed: another price, receiver, copy or card,
 real('two looks of one copy are offered, and only one can be paid: the card has the look that was paid for, whichever was asked for last', async w => {
   const h = holoOf(w), me = w.wallet(), copy = await buyNow(w, me, 'virgo'), one = await h.ask(me, copy.assetId, look({ foil: 1 })), two = await h.ask(me, copy.assetId, look({ foil: 2 }))
   assert.deepEqual([one.assetId === two.assetId, one.look === two.look, (await w.rows('SELECT count(*)::int AS n FROM holo_mints'))[0].n], [true, false, 1], 'one asset for both')
-  assert.equal(await h.service().cardOf(one.serial), null, 'not sold: it says nothing')
+  assert.match((await h.service().cardOf(one.serial) as any).image, new RegExp(two.look), 'not sold: the newest look that is offered'); assert.equal(await h.service().cardOf(999), null)
   await send(w, me, one); await assert.rejects(w.node.sendRawTransaction(groupOf(me, two)).do(), /underflow/)
   // a wallet asks at once, before the page has told the server anything
   const said: any = await h.service().cardOf(one.serial)
@@ -149,7 +151,7 @@ real('asked again: the same offer while it has time, then a new one for the same
 real('twenty requests at once for one copy: one card, one row, one of each picture', async w => {
   const h = holoOf(w), me = w.wallet(), copy = await buyNow(w, me, 'gemini'), first: any = await h.service().buy(me.address, { copy: copy.assetId, design: look() })
   await Promise.all(Array.from({ length: 20 }, (_, i) => h.file(first.making.look, i % 2 ? 'image' : 'video'))); assert.deepEqual(h.drawn.sort(), ['image bex-v31-gemini', 'video bex-v31-gemini'])
-  const got = await Promise.all(Array.from({ length: 20 }, () => h.service().buy(me.address, { copy: copy.assetId, design: look() }).catch(e => ({ error: e.message })))) as any[]
+  const got = await Promise.all(Array.from({ length: 20 }, () => h.service().buy(me.address, { copy: copy.assetId, design: look(), final: true }).catch(e => ({ error: e.message })))) as any[]
   w.node.tick(); const o = await h.ask(me, copy.assetId)
   assert.deepEqual([got.filter(g => g.error).map(g => g.error), new Set([...got.filter(g => g.offer).map(g => g.offer.assetId), o.assetId]).size], [[], 1])
   assert.equal(w.node.ledger().filter((t: any) => t.type === 'acfg' && t.assetConfig.unitName === 'ZFRAME').length, 1)
@@ -163,7 +165,7 @@ real('refused kindly, and nothing is made: too little ALGO, a design that isn’
   w.node.fund(me.address, { algo: keeps + needed + 6000n }); await h.ask(me, copy.assetId, look(), { quantum: true })
   w.node.fund(me.address, { algo: keeps + needed + 5999n }); await assert.rejects(h.service().buy(me.address, { copy: copy.assetId, design: look() }, { quantum: true }), says('not_enough_funds', 402)); w.node.fund(me.address, { algo: 1_000_000_000n })
   for (let i = 1; i < LOOKS_A_DAY; i++) await buy(look({ foil: i })); await assert.rejects(buy(look({ foil: 99 })), says('too_many_looks', 429)); assert.ok(await buy(look({ foil: 3 })), 'one that is there already can still be had')
-  const next = await buyNow(w, me, 'leo'), again = (more = {}) => h.service(more).buy(me.address, { copy: next.assetId, design: look() })
+  const next = await buyNow(w, me, 'leo'), again = (more = {}) => h.service(more).buy(me.address, { copy: next.assetId, design: look(), final: true })
   await w.rows("UPDATE holo_looks SET created_at = now() - interval '2 days'"); const m: any = await again(); await h.file(m.making.look, 'image'); await h.file(m.making.look, 'video')
   await assert.rejects(again({ dailyCap: 1 }), says('daily_cap_reached', 429))
   const { spendableAlgo } = await w.sale().info(); w.node.fund(w.issuer, { algo: w.node.algo(w.issuer) - BigInt(Math.round(spendableAlgo! * 1e6)) + BigInt(KEPT_FOR_COPIES + ISSUER_COST_MICRO - 1) }); await assert.rejects(again(), says('issuer_low', 503))
@@ -190,4 +192,12 @@ real('the pictures: made once and kept; a failure waits; a lost one that comes o
   const bytes = Buffer.from(await good.arrayBuffer()), part = await h.file(it, 'image', { headers: { range: 'bytes=2-5' } }); assert.deepEqual([part.status, part.headers.get('content-range'), await part.text()], [206, `bytes 2-5/${bytes.length}`, bytes.subarray(2, 6).toString()])
   h.kept.clear(); await w.rows("UPDATE holo_media SET last_try_at = now() - interval '1 hour'"); assert.equal((await h.file(it, 'image', { draw: async () => Buffer.from('another') })).status, 503)
   await w.rows("UPDATE holo_media SET last_try_at = now() - interval '1 day'"); assert.equal(sha(Buffer.from(await (await h.file(it, 'image')).arrayBuffer())), sha(bytes))
+})
+
+real('the card is made only once the buyer has seen the finished pictures; and from the moment it is written down it says what it is, before anybody pays: wallets ask within seconds', async w => {
+  const h = holoOf(w), me = w.wallet(), copy = await buyNow(w, me, 'capricorn'), buy = (final: boolean): Promise<any> => h.service().buy(me.address, { copy: copy.assetId, design: look({ foil: 7 }), final })
+  const { making } = await buy(true); assert.equal(making.what, 'pictures', 'not even if it is asked for before they are there'); await h.file(making.look, 'image'); await h.file(making.look, 'video')
+  assert.deepEqual((await buy(false)).making.ready, { image: true, video: true }); assert.equal((await w.rows('SELECT count(*)::int AS n FROM holo_mints'))[0].n, 0)
+  w.mood.lose = 1; await buy(true); const [{ serial, status }] = await w.rows('SELECT serial, status FROM holo_mints'); assert.notEqual(status, 'confirmed')
+  const said: any = await h.service().cardOf(Number(serial)); assert.deepEqual([said.name, said.image, said.properties.look], ['Framed Capricorn #1', `${origin}/api/holo-image/${making.look}.png`, making.look]); assert.match(said.image_integrity, /^sha256-/)
 })

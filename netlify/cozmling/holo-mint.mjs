@@ -5,7 +5,9 @@
      whatever look is asked for afterwards: the offer that is paid says in which look it is sold, and that one it keeps. So asking again and again costs the minting wallet nothing more.
    - The buyer must hold the copy. The network itself checks that, in the purchase's own group (src/holo/purchase.mjs); here it is asked before, only to say so kindly.
    - A look's picture and video are drawn before anything is offered (holo-media.mjs), and never change.
-   - What a card says of itself (cardOf) is told only once the chain has said which offer sold it: never a look that nobody paid for.
+   - What a card says of itself (cardOf) is there from the moment it is made, in the look it is made for: wallets ask within seconds, and remember for long that they found nothing (Pera,
+     with the first card, 31 Dec 2026). So it is made only once the buyer has seen the finished pictures and wants them (final). If they change their mind afterwards it says the newest look
+     that is offered; and once it is paid, by the chain's word, the look that was paid for, for good.
    The same minting wallet makes the copies and the cards. Copies go first: it always keeps KEPT_FOR_COPIES for them. */
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import algosdk from 'algosdk'
@@ -214,8 +216,8 @@ export function createHoloMint({ db, cards, algod, indexer, terms, origin, mainn
     if (today >= LOOKS_A_DAY) refuse('too_many_looks', 429)
     await client.query('INSERT INTO holo_looks (look, artwork_id, design, wallet_address) VALUES ($1, $2, $3, $4) ON CONFLICT (look) DO NOTHING', [look, artwork.id, JSON.stringify(design), wallet])
   })
-  /** Writes a copy's card down, unless it is there. */
-  const keepCard = (copy, issuer) => transaction(db, async client => {
+  /** Writes a copy's card down, made for a look, unless it is there. */
+  const keepCard = (copy, look, issuer) => transaction(db, async client => {
     await lock(client)
     const there = await cardOfCopy(copy.asset_id, client)
     if (there) return there
@@ -226,7 +228,7 @@ export function createHoloMint({ db, cards, algod, indexer, terms, origin, mainn
     if (issuer.free < BigInt(ISSUER_COST_MICRO * (unpaid + 1) + KEPT_FOR_COPIES)) refuse('issuer_low', 503)
     const { sign, copy_number: number, traits: { title, supply } } = copy
     return (await client.query(`INSERT INTO holo_mints (network, companion_id, wallet_address, mint_ref, status, traits, copy_asset_id) VALUES ($1, $2, $3, $4, 'queued', $5, $6) RETURNING *`,
-      [network, randomUUID(), issuer.address, randomBytes(12).toString('hex'), { sign, title, copy: number, supply, artist: terms.credit }, copy.asset_id])).rows[0]
+      [network, randomUUID(), issuer.address, randomBytes(12).toString('hex'), { sign, title, copy: number, supply, artist: terms.credit, look }, copy.asset_id])).rows[0]
   })
 
   /** Makes this wallet's offer of a card in a look: the minting wallet's transaction is signed, and written down with the rest. */
@@ -240,12 +242,13 @@ export function createHoloMint({ db, cards, algod, indexer, terms, origin, mainn
     const txns = purchaseGroup(algosdk, { ref, buyer: wallet, issuer, payTo, assetId: Number(card.asset_id), copyId: Number(copyId), algoMicro, fee, minFee: minFeeOf(params), firstValid, lastValid, genesisID: params.genesisID, genesisHash: params.genesisHash })
     await client.query(`INSERT INTO holo_offers (ref, network, serial, look, wallet_address, price_micro, price_receiver, fee_micro, first_valid, last_valid, pay_txid, send_txid, signed)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, [ref, network, serial, look, wallet, algoMicro, payTo, fee, firstValid, lastValid, txns[AT.pay].txID(), txns[AT.send].txID(), Buffer.from(await sign(txns[AT.send]))])
+    await client.query("UPDATE holo_mints SET traits = traits || jsonb_build_object('look', $2::text) WHERE serial = $1", [serial, look])   // (what it says of itself until it is sold)
     return (await offersWhere('o.ref = $2', [ref], client))[0]
   })
 
   /** A wallet asks for the card of a copy it holds, in a look: { offer }, or { making } while its picture and video ('pictures': the page asks for both, which draws them) or the
-      asset ('card') are still being made: the page then asks again. */
-  async function buy(wallet, { copy: copyId, design: given }, { quantum = false } = {}) {
+      asset ('card') are still being made: the page then asks again. final: the buyer has seen both and wants this card. Before that it isn't made ('pictures', both ready). */
+  async function buy(wallet, { copy: copyId, design: given, final = false }, { quantum = false } = {}) {
     const design = readDesign(given)
     if (!design) refuse('design_invalid', 400)
     const signer = await cards.signer(), { address: issuer, sign } = signer
@@ -264,9 +267,9 @@ export function createHoloMint({ db, cards, algod, indexer, terms, origin, mainn
 
     await keepLook(wallet, artwork, look, design)
     const drawn = await mediaHashes(db, look), pictures = { look, image: mediaPath(look, 'image'), video: mediaPath(look, 'video') }
-    if (!drawn.image || !drawn.video) return { making: { what: 'pictures', ...pictures, ready: { image: !!drawn.image, video: !!drawn.video } } }
+    if (!drawn.image || !drawn.video || !final) return { making: { what: 'pictures', ...pictures, ready: { image: !!drawn.image, video: !!drawn.video } } }
 
-    const card = await keepCard(copy, { address: issuer, free: till })
+    const card = await keepCard(copy, look, { address: issuer, free: till })
     mustBeFree(card)
     if (card.status !== 'confirmed') {
       const made = await within(makingMs, cards.mint(issuer, card.companion_id)).catch(error => {
@@ -294,18 +297,19 @@ export function createHoloMint({ db, cards, algod, indexer, terms, origin, mainn
     return { ...fateView(it), ...(it.status === 'open' && it.offer_ref && it.offer_ref !== it.ref && { taken: true }) }
   }
 
-  /** What a card says of itself, by its serial; null as long as it isn't sold. Wallets ask for it the moment they have it, before anybody has told the server: then the chain is
-      asked here. Throws if that can't be known just now: no wallet may ever be told of a look that wasn't the one paid for. */
+  /** What a card says of itself, by its serial, from when it is written down. Wallets ask for it the moment they see it, before anybody has told the server that it is paid: then the
+      chain is asked here. Throws if it has left the minting wallet and nobody can say just now by which offer: a sold card never names another look than the one paid for. */
   async function cardOf(serial) {
     const find = async () => (await db.query('SELECT m.*, o.look FROM holo_mints m LEFT JOIN holo_offers o ON o.ref = m.offer_ref WHERE m.network = $1 AND m.serial = $2', [network, serial])).rows[0]
     let card = await find()
-    if (!card || card.status !== 'confirmed') return null
+    if (!card) return null
     if (!card.offer_ref) {
       const fates = await settle(await offersWhere("o.status = 'open' AND o.serial = $2", [serial]))
       card = await find()
-      if (!card.offer_ref) { if (fates.some(f => f.gone)) throw notKnown(); return null }
+      if (!card.offer_ref && fates.some(f => f.gone)) throw notKnown()
     }
-    return cardMetadata(card, await mediaHashes(db, card.look), origin)
+    const look = card.offer_ref ? card.look : card.traits.look
+    return look ? cardMetadata({ ...card, look }, await mediaHashes(db, look), origin) : null
   }
 
   /** For the watch: looks up the offers that are out, as the sale's does. */
